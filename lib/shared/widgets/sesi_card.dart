@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_sizes.dart';
+import '../../data/models/sesi.dart';
+import '../../data/models/sirkel.dart';
+import '../../features/sirkel_saya/jadwal_util.dart';
+import '../../features/sirkel_saya/sirkel_saya_strings.dart';
+import 'cover_image.dart';
+import 'user_avatar.dart';
+
+/// Kartu satu sesi dengan hierarki yang sama seperti SirkelCard: sampul kecil,
+/// MATA KULIAH, judul topik, avatar + nama mentor, lalu waktu dan lokasi.
+/// Dipakai di Sirkel Saya dan bagian "Jadwal terdekat" di Beranda.
+class SesiCard extends StatelessWidget {
+  const SesiCard({
+    super.key,
+    required this.sirkel,
+    required this.sesi,
+    required this.sekarang,
+    this.onTap,
+    this.tampilkanTanggal = false,
+    this.onAksi,
+  });
+
+  final Sirkel sirkel;
+  final Sesi sesi;
+
+  /// Waktu acuan untuk teks status dan tombol aksi (bisa diisi tetap saat test).
+  final DateTime sekarang;
+  final VoidCallback? onTap;
+
+  /// true = waktu ditulis lengkap dengan tanggal, misalnya "Rabu, 4 Nov · 16.00–17.30".
+  /// Di Sirkel Saya cukup jamnya, karena tanggal sudah ada di judul daftar.
+  final bool tampilkanTanggal;
+
+  /// Bila diisi, bagian bawah kartu menampilkan status ("Mulai 2 hari lagi") dan
+  /// tombol aksi. Dipakai untuk sesi terdekat saja.
+  final VoidCallback? onAksi;
+
+  static const _ukuranSampul = 56.0;
+  static const _ukuranAvatar = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final online = sirkel.mode == ModeBelajar.online;
+
+    final rentang = SirkelSayaStrings.rentangJam(
+      jamDari(sesi.waktu),
+      jamDari(sesi.waktu.add(Sesi.durasi)),
+    );
+    final waktu = tampilkanTanggal
+        ? SirkelSayaStrings.waktuSesi(
+            SirkelSayaStrings.hariTanggal(
+              namaHariDari(sesi.waktu),
+              tanggalSingkat(sesi.waktu),
+            ),
+            rentang,
+          )
+        : rentang;
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CoverImage(
+                    path: sirkel.cover,
+                    width: _ukuranSampul,
+                    height: _ukuranSampul,
+                    radius: AppSizes.s,
+                  ),
+                  const SizedBox(width: AppSizes.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          sirkel.mataKuliah.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium?.copyWith(color: scheme.primary),
+                        ),
+                        Text(
+                          sirkel.judul,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium,
+                        ),
+                        const SizedBox(height: AppSizes.xs),
+                        Row(
+                          children: [
+                            UserAvatar(
+                              imagePath: sirkel.mentor.avatar,
+                              nama: sirkel.mentor.nama,
+                              size: _ukuranAvatar,
+                            ),
+                            const SizedBox(width: AppSizes.s),
+                            Expanded(
+                              child: Text(
+                                sirkel.mentor.nama,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodyMedium
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSizes.xs),
+                        // P6: Wrap agar waktu dan lokasi turun ke baris kedua bila
+                        // tidak muat dalam satu baris (layar sempit atau tanggal panjang).
+                        Wrap(
+                          spacing: AppSizes.sm,
+                          runSpacing: AppSizes.xs,
+                          children: [
+                            _IkonTeks(ikon: Icons.schedule, teks: waktu),
+                            _IkonTeks(
+                              ikon: online ? Icons.videocam : Icons.place,
+                              teks: sirkel.lokasi,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (onAksi != null) ...[
+                const Divider(height: AppSizes.l),
+                _BarisAksi(
+                  sesi: sesi,
+                  online: online,
+                  sekarang: sekarang,
+                  onAksi: onAksi!,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ikon kecil + teks satu baris (terpotong elipsis bila terlalu panjang).
+class _IkonTeks extends StatelessWidget {
+  const _IkonTeks({required this.ikon, required this.teks});
+
+  final IconData ikon;
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: AppSizes.iconS, color: scheme.onSurfaceVariant),
+        const SizedBox(width: AppSizes.xs),
+        Flexible(
+          child: Text(
+            teks,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Baris status + tombol untuk sesi terdekat, di dalam kartu yang sama.
+class _BarisAksi extends StatelessWidget {
+  const _BarisAksi({
+    required this.sesi,
+    required this.online,
+    required this.sekarang,
+    required this.onAksi,
+  });
+
+  final Sesi sesi;
+  final bool online;
+  final DateTime sekarang;
+  final VoidCallback onAksi;
+
+  @override
+  Widget build(BuildContext context) {
+    // Online & sudah waktunya → "Masuk sesi"; offline → "Lihat lokasi" (lokasi
+    // boleh dilihat kapan saja); selain itu → "Detail sesi". Semuanya membuka sheet sesi.
+    final (label, ikon) = online && bisaMasukSesi(sesi.waktu, sekarang)
+        ? (SirkelSayaStrings.masukSesi, Icons.videocam)
+        : !online
+            ? (SirkelSayaStrings.lihatLokasi, Icons.place)
+            : (SirkelSayaStrings.detailSesi, Icons.info_outline);
+
+    return Row(
+      children: [
+        Expanded(
+          // Dihitung dari selisih waktu sesi dan sekarang.
+          child: Text(
+            teksMulai(sesi.waktu, sekarang),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+        const SizedBox(width: AppSizes.s),
+        FilledButton.tonalIcon(
+          onPressed: onAksi,
+          icon: Icon(ikon),
+          label: Text(label),
+        ),
+      ],
+    );
+  }
+}

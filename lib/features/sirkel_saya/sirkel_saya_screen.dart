@@ -5,8 +5,8 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import 'jadwal_util.dart';
 import 'sirkel_saya_strings.dart';
@@ -14,8 +14,8 @@ import 'widgets/sesi_sheet.dart';
 
 enum _Segmen { jadwal, sirkel }
 
-/// Layar Sirkel Saya: jadwal sesi per minggu (bisa disaring per tanggal),
-/// detail tiap sesi lewat bottom sheet, dan daftar sirkel yang diikuti.
+/// Layar Sirkel Saya: jadwal sesi per hari seperti kalender (selalu ada satu
+/// tanggal terpilih), detail tiap sesi lewat bottom sheet, dan daftar sirkel diikuti.
 class SirkelSayaScreen extends StatefulWidget {
   const SirkelSayaScreen({super.key});
 
@@ -29,13 +29,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   /// 0 = minggu ini, 1 = minggu depan, dan seterusnya (selama masih ada data jadwal).
   int _mingguKe = 0;
 
-  /// Tanggal yang dipilih di strip; null = tampilkan semua sesi.
+  /// Tanggal yang dipilih di strip. null = belum dipilih, sehingga dipakai
+  /// [tanggalAwalTerpilih] (hari ini atau tanggal bersesi pertama minggu ini).
   DateTime? _hariTerpilih;
 
-  static const _lebarJam = 44.0;
-  static const _ukuranSampul = 56.0;
   static const _ukuranTitik = 6.0;
-  static const _ukuranIkonLokasi = 16.0;
 
   Future<void> _bukaDetail(String sirkelId) async {
     await Navigator.of(context).pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
@@ -49,19 +47,33 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     if (mounted) setState(() {});
   }
 
-  void _pindahMinggu(int mingguKe) {
+  /// Tujuh tanggal (Senin–Minggu) pada minggu ke-[mingguKe] dari [sekarang].
+  List<DateTime> _hariMinggu(DateTime sekarang, int mingguKe) => mingguDari(
+        DateTime(sekarang.year, sekarang.month, sekarang.day + 7 * mingguKe),
+      );
+
+  /// Pindah minggu dengan panah: tanggal terpilih ikut pindah ke hari yang sama
+  /// di minggu itu (atau tanggal bersesi pertama bila hari itu kosong).
+  void _pindahMinggu(int mingguKe, DateTime terpilihLama) {
+    final minggu = _hariMinggu(DateTime.now(), mingguKe);
     setState(() {
       _mingguKe = mingguKe;
-      // Tanggal terpilih milik minggu lama, jadi saringannya dilepas.
-      _hariTerpilih = null;
+      _hariTerpilih = tanggalSetelahPindahMinggu(
+        minggu,
+        DummyData.jadwalSesi,
+        terpilihLama.weekday,
+      );
     });
   }
 
-  void _pilihHari(DateTime tgl) {
-    // Mengetuk tanggal yang sama sekali lagi membatalkan saringan.
+  void _pilihHari(DateTime tgl) => setState(() => _hariTerpilih = awalHari(tgl));
+
+  /// Tombol "Sesi berikutnya": memilih tanggal sesi itu, pindah minggu bila perlu.
+  void _lompatKe(Sesi sesi) {
+    final sekarang = DateTime.now();
     setState(() {
-      final sama = _hariTerpilih != null && hariSama(_hariTerpilih!, tgl);
-      _hariTerpilih = sama ? null : awalHari(tgl);
+      _mingguKe = selisihHari(seninDari(sekarang), seninDari(sesi.waktu)) ~/ 7;
+      _hariTerpilih = awalHari(sesi.waktu);
     });
   }
 
@@ -139,18 +151,20 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // Data jadwal mencakup 14 hari, jadi minggu yang bisa dibuka dibatasi.
     final jumlah = jumlahMinggu(sekarang, DummyData.rentangJadwalHari);
     final mingguKe = _mingguKe.clamp(0, jumlah - 1);
-    final hari = mingguDari(
-      DateTime(sekarang.year, sekarang.month, sekarang.day + 7 * mingguKe),
-    );
+    final hari = _hariMinggu(sekarang, mingguKe);
 
-    // Saringan dua tahap: (1) hanya sesi di minggu yang tampil di strip,
-    // (2) bila ada tanggal terpilih, hanya sesi tanggal itu.
-    final sesiMinggu =
-        sesi.where((s) => hari.any((h) => hariSama(h, s.waktu))).toList();
-    final terpilih = _hariTerpilih;
-    final tampil = terpilih == null
-        ? sesiMinggu
-        : sesiMinggu.where((s) => hariSama(s.waktu, terpilih)).toList();
+    // Selalu ada satu tanggal terpilih (seperti kalender pada umumnya). Bila
+    // pilihan tersimpan tidak ada di minggu yang tampil, dihitung ulang.
+    final tersimpan = _hariTerpilih;
+    final terpilih = tersimpan != null && hari.any((h) => hariSama(h, tersimpan))
+        ? tersimpan
+        : mingguKe == 0
+            ? tanggalAwalTerpilih(hari, sesi, sekarang)
+            : tanggalSetelahPindahMinggu(hari, sesi, sekarang.weekday);
+    // Daftar hanya berisi sesi pada tanggal terpilih.
+    final tampil = sesi.where((s) => hariSama(s.waktu, terpilih)).toList();
+    final berikutnya =
+        tampil.isEmpty ? sesiBerikutnyaSetelah(sesi, terpilih) : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -173,13 +187,15 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             ),
             IconButton(
               tooltip: SirkelSayaStrings.mingguSebelumnya,
-              onPressed: mingguKe > 0 ? () => _pindahMinggu(mingguKe - 1) : null,
+              onPressed: mingguKe > 0
+                  ? () => _pindahMinggu(mingguKe - 1, terpilih)
+                  : null,
               icon: const Icon(Icons.chevron_left),
             ),
             IconButton(
               tooltip: SirkelSayaStrings.mingguBerikutnya,
               onPressed: mingguKe < jumlah - 1
-                  ? () => _pindahMinggu(mingguKe + 1)
+                  ? () => _pindahMinggu(mingguKe + 1, terpilih)
                   : null,
               icon: const Icon(Icons.chevron_right),
             ),
@@ -194,93 +210,63 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                 child: _selHari(
                   context,
                   tgl,
-                  aktif: terpilih != null && hariSama(tgl, terpilih),
+                  aktif: hariSama(tgl, terpilih),
                   hariIni: hariSama(tgl, sekarang),
                   // Titik hanya untuk tanggal yang benar-benar punya sesi.
-                  bertitik: sesi.any((s) => hariSama(s.waktu, tgl)),
+                  bertitik: adaSesiPada(sesi, tgl),
                 ),
               ),
           ],
         ),
         const SizedBox(height: AppSizes.l),
-        if (terpilih != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSizes.s),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(tanggalPanjang(terpilih), style: text.titleMedium),
+        Text(tanggalPanjang(terpilih), style: text.titleMedium),
+        const SizedBox(height: AppSizes.sm),
+        if (tampil.isNotEmpty)
+          for (final (i, s) in tampil.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSizes.sm),
+            _kartuSesi(s, sekarang, terdekat: identical(s, terdekat)),
+          ]
+        else if (sesi.isEmpty)
+          const EmptyState(
+            title: SirkelSayaStrings.jadwalKosongJudul,
+            message: SirkelSayaStrings.jadwalKosongPesan,
+          )
+        else ...[
+          const EmptyState(
+            title: SirkelSayaStrings.tidakAdaSesiJudul,
+            message: SirkelSayaStrings.tidakAdaSesiPesan,
+          ),
+          if (berikutnya != null)
+            Center(
+              child: TextButton(
+                onPressed: () => _lompatKe(berikutnya),
+                child: Text(
+                  SirkelSayaStrings.sesiBerikutnya(
+                    SirkelSayaStrings.hariTanggal(
+                      namaHariDari(berikutnya.waktu),
+                      tanggalSingkat(berikutnya.waktu),
+                    ),
+                  ),
                 ),
-                TextButton(
-                  onPressed: () => setState(() => _hariTerpilih = null),
-                  child: const Text(SirkelSayaStrings.tampilkanSemua),
-                ),
-              ],
+              ),
             ),
-          ),
-        if (tampil.isEmpty)
-          terpilih != null
-              ? const EmptyState(
-                  title: SirkelSayaStrings.tidakAdaSesiJudul,
-                  message: SirkelSayaStrings.tidakAdaSesiPesan,
-                )
-              : sesi.isEmpty
-                  ? const EmptyState(
-                      title: SirkelSayaStrings.jadwalKosongJudul,
-                      message: SirkelSayaStrings.jadwalKosongPesan,
-                    )
-                  : const EmptyState(
-                      title: SirkelSayaStrings.tidakAdaSesiMingguJudul,
-                      message: SirkelSayaStrings.tidakAdaSesiMingguPesan,
-                    )
-        else
-          ..._daftarSesi(
-            context,
-            tampil,
-            terdekat,
-            sekarang,
-            // Saat disaring, judul tanggal sudah ada di baris "Tampilkan semua".
-            denganJudulTanggal: terpilih == null,
-          ),
+        ],
       ],
     );
   }
 
-  /// Baris-baris sesi; judul tanggal ditambahkan setiap kali tanggal berganti.
-  List<Widget> _daftarSesi(
-    BuildContext context,
-    List<Sesi> daftar,
-    Sesi? terdekat,
-    DateTime sekarang, {
-    required bool denganJudulTanggal,
-  }) {
-    final text = Theme.of(context).textTheme;
-    final isi = <Widget>[];
-    DateTime? tanggalSebelum;
-
-    for (final s in daftar) {
-      final sirkel = DummyData.cariSirkel(s.sirkelId);
-      if (sirkel == null) continue;
-
-      final hariBaru = tanggalSebelum == null || !hariSama(tanggalSebelum, s.waktu);
-      final judulTanggal = hariBaru && denganJudulTanggal;
-      if (isi.isNotEmpty) {
-        isi.add(SizedBox(height: judulTanggal ? AppSizes.l : AppSizes.sm));
-      }
-      if (judulTanggal) {
-        isi.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSizes.sm),
-            child: Text(tanggalPanjang(s.waktu), style: text.titleMedium),
-          ),
-        );
-      }
-      tanggalSebelum = s.waktu;
-      isi.add(
-        _barisSesi(context, s, sirkel, sekarang, terdekat: identical(s, terdekat)),
-      );
-    }
-    return isi;
+  /// Satu sesi memakai SesiCard (jam di dalam kartu, hierarki sama dengan
+  /// Beranda). Sesi terdekat mendapat baris status + tombol di kartu yang sama.
+  Widget _kartuSesi(Sesi sesi, DateTime sekarang, {required bool terdekat}) {
+    final sirkel = DummyData.cariSirkel(sesi.sirkelId);
+    if (sirkel == null) return const SizedBox.shrink();
+    return SesiCard(
+      sirkel: sirkel,
+      sesi: sesi,
+      sekarang: sekarang,
+      onTap: () => _bukaSesi(sirkel, sesi),
+      onAksi: terdekat ? () => _bukaSesi(sirkel, sesi) : null,
+    );
   }
 
   Widget _selHari(
@@ -340,131 +326,6 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _barisSesi(
-    BuildContext context,
-    Sesi sesi,
-    Sirkel sirkel,
-    DateTime sekarang, {
-    required bool terdekat,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final online = sirkel.mode == ModeBelajar.online;
-    final bisaMasuk = bisaMasukSesi(sesi.waktu, sekarang);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: _lebarJam,
-          child: Padding(
-            padding: const EdgeInsets.only(top: AppSizes.sm),
-            child: Text(jamDari(sesi.waktu), style: text.titleSmall),
-          ),
-        ),
-        const SizedBox(width: AppSizes.sm),
-        Expanded(
-          // Satu sesi = satu Card. Sesi terdekat mendapat baris aksi di dalam Card
-          // yang sama (dipisah Divider), bukan kotak terpisah, agar gaya seragam.
-          child: Card(
-            child: InkWell(
-              onTap: () => _bukaSesi(sirkel, sesi),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        CoverImage(
-                          path: sirkel.cover,
-                          width: _ukuranSampul,
-                          height: _ukuranSampul,
-                          radius: AppSizes.sm,
-                        ),
-                        const SizedBox(width: AppSizes.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                sirkel.mataKuliah.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelMedium
-                                    ?.copyWith(color: scheme.primary),
-                              ),
-                              Text(
-                                sirkel.judul,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleMedium,
-                              ),
-                              Row(
-                                children: [
-                                  Icon(
-                                    online ? Icons.videocam : Icons.place,
-                                    size: _ukuranIkonLokasi,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: AppSizes.xs),
-                                  Expanded(
-                                    child: Text(
-                                      sirkel.lokasi,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: text.bodyMedium?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    // Baris waktu mulai + tombol sesi hanya untuk sesi terdekat.
-                    // Label "Masuk sesi" bila sudah ≤ 15 menit lagi, selain itu "Detail sesi".
-                    if (terdekat) ...[
-                      const Divider(height: AppSizes.l),
-                      Row(
-                        children: [
-                          Expanded(
-                            // Dihitung dari selisih waktu sesi dan sekarang.
-                            child: Text(
-                              teksMulai(sesi.waktu, sekarang),
-                              style: text.labelLarge,
-                            ),
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          FilledButton.tonalIcon(
-                            onPressed: () => _bukaSesi(sirkel, sesi),
-                            icon: Icon(
-                              bisaMasuk
-                                  ? (online ? Icons.videocam : Icons.place)
-                                  : Icons.info_outline,
-                            ),
-                            label: Text(
-                              bisaMasuk
-                                  ? SirkelSayaStrings.masukSesi
-                                  : SirkelSayaStrings.detailSesi,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

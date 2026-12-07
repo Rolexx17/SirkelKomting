@@ -9,6 +9,7 @@ import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/section_header.dart';
+import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../notifikasi/notifikasi_screen.dart';
@@ -58,7 +59,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
   static const _tinggiNamaMk = 20.0;
-  static const _ukuranSampulJadwal = 44.0;
 
   /// Mata kuliah yang tampil di carousel; diubah lewat sheet "Atur".
   List<String> _mataKuliah =
@@ -151,7 +151,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // P7: ≥ 840 kolom kiri diisi "Jadwal terdekat" agar tidak ada ruang kosong.
             if (ukuran == WindowSize.expanded && sesiBerikutnya.isNotEmpty) ...[
               const SizedBox(height: AppSizes.xl),
-              _jadwalTerdekat(context, sesiBerikutnya),
+              _jadwalTerdekat(context, sesiBerikutnya, sekarang),
             ],
           ];
 
@@ -296,7 +296,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _jadwalTerdekat(BuildContext context, List<Sesi> daftar) {
+  /// Jadwal terdekat (layar ≥ 840) memakai SesiCard yang sama dengan Sirkel Saya,
+  /// dengan tanggal di baris waktu ("Rabu, 4 Nov · 16.00–17.30").
+  Widget _jadwalTerdekat(
+    BuildContext context,
+    List<Sesi> daftar,
+    DateTime sekarang,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -306,73 +312,19 @@ class _BerandaScreenState extends State<BerandaScreen> {
           onAction: () => _buka(AppRoutes.sirkelSaya),
         ),
         const SizedBox(height: AppSizes.s),
-        for (final sesi in daftar) _barisJadwal(context, sesi),
+        for (final sesi in daftar)
+          if (DummyData.cariSirkel(sesi.sirkelId) case final sirkel?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSizes.s),
+              child: SesiCard(
+                sirkel: sirkel,
+                sesi: sesi,
+                sekarang: sekarang,
+                tampilkanTanggal: true,
+                onTap: () => _bukaSesi(sirkel, sesi),
+              ),
+            ),
       ],
-    );
-  }
-
-  Widget _barisJadwal(BuildContext context, Sesi sesi) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final sirkel = DummyData.cariSirkel(sesi.sirkelId);
-    if (sirkel == null) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSizes.s),
-      child: _kartuJadwal(context, sesi, sirkel, scheme, text),
-    );
-  }
-
-  Widget _kartuJadwal(
-    BuildContext context,
-    Sesi sesi,
-    Sirkel sirkel,
-    ColorScheme scheme,
-    TextTheme text,
-  ) {
-    return Card(
-      child: InkWell(
-        onTap: () => _bukaSesi(sirkel, sesi),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.sm),
-          child: Row(
-            children: [
-              CoverImage(
-                path: sirkel.cover,
-                width: _ukuranSampulJadwal,
-                height: _ukuranSampulJadwal,
-                radius: AppSizes.sm,
-              ),
-              const SizedBox(width: AppSizes.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sirkel.mataKuliah,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall,
-                    ),
-                    Text(
-                      BerandaStrings.jadwalRingkas(
-                        namaHariDari(sesi.waktu),
-                        tanggalSingkat(sesi.waktu),
-                        jamDari(sesi.waktu),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
