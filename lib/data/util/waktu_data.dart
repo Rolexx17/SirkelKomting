@@ -57,3 +57,37 @@ int? menitDariJam(String jam) {
   if (j == null || m == null || j < 0 || j > 23 || m < 0 || m > 59) return null;
   return j * 60 + m;
 }
+
+// ---------------- Tahun akademik ----------------
+// Semester ganjil berjalan Agustus–Januari, genap Februari–Juli.
+
+/// Tahun awal tahun akademik pada [tanggal]: Agustus–Desember 2026 dan
+/// Januari–Juli 2027 sama-sama termasuk tahun akademik 2026/2027 (→ 2026).
+int tahunAkademikMulai(DateTime tanggal) =>
+    tanggal.month >= 8 ? tanggal.year : tanggal.year - 1;
+
+/// true untuk semester ganjil (Agustus–Januari).
+bool semesterGanjil(DateTime tanggal) =>
+    tanggal.month >= 8 || tanggal.month == 1;
+
+/// Semester ke berapa mahasiswa angkatan [angkatan] pada [sekarang].
+/// Contoh: angkatan 2026 pada Desember 2026 → 1; angkatan 2024 pada Maret 2027 → 6.
+/// Mengembalikan 0 bila angkatan itu belum mulai kuliah.
+int semesterSaatIni(int angkatan, DateTime sekarang) {
+  final selisihTahun = tahunAkademikMulai(sekarang) - angkatan;
+  if (selisihTahun < 0) return 0;
+  return selisihTahun * 2 + (semesterGanjil(sekarang) ? 1 : 2);
+}
+
+/// Label tahun akademik berjalan, misalnya "2026/2027 Ganjil".
+String labelTahunAkademik(DateTime sekarang) {
+  final mulai = tahunAkademikMulai(sekarang);
+  final semester = semesterGanjil(sekarang) ? 'Ganjil' : 'Genap';
+  return '$mulai/${mulai + 1} $semester';
+}
+
+/// Jumlah jam untuk ditampilkan: 24.0 → "24", 25.5 → "25,5" (koma desimal Indonesia).
+String formatJam(double jam) {
+  if (jam == jam.roundToDouble()) return jam.toStringAsFixed(0);
+  return jam.toStringAsFixed(1).replaceAll('.', ',');
+}
