@@ -24,9 +24,9 @@ class DummyData {
     id: 'u1',
     nama: 'Nadia Putri',
     prodi: 'Sistem Informasi',
-    angkatan: '2025',
+    angkatan: '2026',
     avatar: AppAssets.avatarNadia,
-    nim: '251200017',
+    nim: '261200017',
     email: 'nadia.putri@kampus.ac.id',
   );
   static const _raka = AppUser(
@@ -154,11 +154,12 @@ class DummyData {
   };
 
   static const _akademikContoh = <String, DataAkademik>{
-    '251200017': DataAkademik(
-      nim: '251200017',
+    // Nadia: mahasiswa baru (semester 1 pada 2026/2027 Ganjil), belum punya nilai.
+    '261200017': DataAkademik(
+      nim: '261200017',
       nama: 'Nadia Putri',
       prodi: 'Sistem Informasi',
-      angkatan: 2025,
+      angkatan: 2026,
       krs: ['Kalkulus I', 'Struktur Data', 'Basis Data', 'Statistika'],
       transkrip: {},
       ipk: 0,
@@ -239,18 +240,22 @@ class DummyData {
       nama: 'Bima Aditya',
       prodi: 'Teknik Informatika',
       angkatan: 2025,
-      krs: ['Kalkulus I', 'Struktur Data', 'Pemrograman Mobile'],
-      transkrip: {},
-      ipk: 0,
+      krs: ['Struktur Data', 'Statistika', 'Pemrograman Mobile'],
+      transkrip: {
+        'Kalkulus I': 'B+',
+        'B. Inggris Akademik': 'B',
+        'Basis Data': 'B+',
+      },
+      ipk: 3.24,
     ),
     '252200019': DataAkademik(
       nim: '252200019',
       nama: 'Putri Ayu',
       prodi: 'Akuntansi',
       angkatan: 2025,
-      krs: ['Statistika', 'B. Inggris Akademik'],
-      transkrip: {},
-      ipk: 0,
+      krs: ['Statistika', 'Pemrograman Mobile'],
+      transkrip: {'Kalkulus I': 'B', 'B. Inggris Akademik': 'B+'},
+      ipk: 3.10,
     ),
     '242100026': DataAkademik(
       nim: '242100026',
