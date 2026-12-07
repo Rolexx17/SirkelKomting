@@ -64,7 +64,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
 
     if (materi == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
         body: const Padding(
           padding: EdgeInsets.all(AppSizes.pagePadding),
           child: EmptyState(
@@ -85,6 +85,8 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // Judul halaman konsisten dengan layar lain yang punya AppBar.
+        title: const Text(MateriStrings.judulDetail),
         actions: [
           IconButton(
             tooltip: tersimpan
@@ -192,7 +194,8 @@ class _TataLetakLandscape extends StatelessWidget {
   }
 }
 
-/// Judul, chip, kartu pengunggah, dan isi materi bernomor.
+/// Hierarki: MATA KULIAH → judul → satu baris info (format, halaman, waktu) →
+/// kartu pengunggah → isi materi bernomor.
 class _Info extends StatelessWidget {
   const _Info({required this.materi});
 
@@ -209,19 +212,17 @@ class _Info extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          materi.mataKuliah.toUpperCase(),
+          style: text.labelMedium?.copyWith(color: scheme.primary),
+        ),
+        const SizedBox(height: AppSizes.xs),
         Text(materi.judul, style: text.titleLarge),
-        const SizedBox(height: AppSizes.sm),
-        // P6: Wrap agar chip turun ke baris baru bila layar sempit.
-        Wrap(
-          spacing: AppSizes.s,
-          runSpacing: AppSizes.s,
-          children: [
-            _InfoChip(
-              icon: Icons.description,
-              label: MateriStrings.formatHalaman(materi.format, materi.halaman),
-            ),
-            _InfoChip(icon: Icons.menu_book, label: materi.mataKuliah),
-          ],
+        const SizedBox(height: AppSizes.s),
+        // Teks biasa (bukan chip) agar tidak tampak seperti tombol.
+        Text(
+          MateriStrings.infoMateri(materi.format, materi.halaman, materi.waktu),
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AppSizes.l),
         Card(
@@ -229,17 +230,22 @@ class _Info extends StatelessWidget {
             padding: const EdgeInsets.all(AppSizes.m),
             child: Row(
               children: [
-                UserAvatar(imagePath: pengunggah.avatar, size: _ukuranAvatar),
+                UserAvatar(
+                  imagePath: pengunggah.avatar,
+                  nama: pengunggah.nama,
+                  size: _ukuranAvatar,
+                ),
                 const SizedBox(width: AppSizes.m),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(pengunggah.nama, style: text.titleSmall),
+                      // "dibagikan …" sudah ada di baris info, jadi di sini prodi.
                       Text(
-                        MateriStrings.infoPengunggah(
-                          pengunggah.isMentor,
-                          materi.waktu,
+                        MateriStrings.prodiAngkatan(
+                          pengunggah.prodi,
+                          pengunggah.angkatan,
                         ),
                         style: text.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
@@ -384,25 +390,6 @@ class _Kertas extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Chip(
-      avatar: Icon(icon, color: scheme.onSurfaceVariant),
-      label: Text(label),
-      backgroundColor: scheme.surfaceContainerLow,
-      side: BorderSide.none,
     );
   }
 }

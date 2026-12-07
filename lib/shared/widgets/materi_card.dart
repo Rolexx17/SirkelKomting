@@ -7,7 +7,9 @@ import '../../features/materi/materi_strings.dart';
 import 'cover_image.dart';
 import 'user_avatar.dart';
 
-/// Kartu satu materi untuk grid Ruang Materi: sampul, judul, format, dan pengunggah.
+/// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
+/// SirkelCard: sampul → MATA KULIAH → judul → avatar + nama pengunggah.
+/// Format & jumlah halaman cukup ditampilkan di Detail Materi.
 class MateriCard extends StatelessWidget {
   const MateriCard({super.key, required this.materi, this.onTap});
 
@@ -17,7 +19,7 @@ class MateriCard extends StatelessWidget {
   static const tinggiSampul = 92.0;
   static const ukuranAvatar = 20.0;
 
-  /// Perkiraan tinggi bagian teks (padding + judul 2 baris + format + baris pengunggah).
+  /// Perkiraan tinggi bagian teks (padding + overline + judul 2 baris + baris pengunggah).
   /// Dipakai grid untuk menghitung tinggi sel agar kartu tidak terpotong.
   static const tinggiIsi = 124.0;
 
@@ -25,7 +27,6 @@ class MateriCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final namaDepan = materi.pengunggah.nama.split(' ').first;
 
     // P4: Card warna surfaceContainerLow, elevation 0, sudut 16 (dari cardTheme).
     return Card(
@@ -77,31 +78,34 @@ class MateriCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Mata kuliah lebih penting daripada format, jadi tampil sebagai
+                  // overline (gaya sama dengan SirkelCard). Satu baris agar tinggi
+                  // kartu tetap sesuai tinggiIsi.
+                  Text(
+                    materi.mataKuliah.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(color: scheme.primary),
+                  ),
+                  const SizedBox(height: AppSizes.xs),
                   Text(
                     materi.judul,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleMedium,
                   ),
-                  const SizedBox(height: AppSizes.xs),
-                  Text(
-                    MateriStrings.formatHalaman(materi.format, materi.halaman),
-                    // Satu baris saja agar tinggi kartu tetap sesuai tinggiIsi.
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
                   const SizedBox(height: AppSizes.s),
                   Row(
                     children: [
                       UserAvatar(
                         imagePath: materi.pengunggah.avatar,
+                        nama: materi.pengunggah.nama,
                         size: ukuranAvatar,
                       ),
                       const SizedBox(width: AppSizes.s),
                       Expanded(
                         child: Text(
-                          namaDepan,
+                          materi.pengunggah.nama,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium
