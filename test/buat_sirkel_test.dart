@@ -11,9 +11,11 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
+import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 
 /// NIM kakak tingkat (angkatan 2023, Teknik Informatika) yang tidak ada di data
 /// contoh, sehingga data akademiknya dibentuk dari NIM: Kalkulus I A,
@@ -524,11 +526,12 @@ void main() {
     });
   });
   group('Iterasi 5: data akademik (unit test)', () {
-    test('cariDataAkademik: data contoh Nadia dari SIAKAD', () {
-      final nadia = DummyData.cariDataAkademik('251200017')!;
+    test('cariDataAkademik: data contoh Nadia (mahasiswa baru) dari SIAKAD', () {
+      final nadia = DummyData.cariDataAkademik('261200017')!;
 
       expect(nadia.prodi, 'Sistem Informasi');
-      expect(nadia.angkatan, 2025);
+      expect(nadia.angkatan, 2026);
+      expect(semesterSaatIni(nadia.angkatan, desember2026), 1);
       expect(nadia.krs, hasLength(4));
       expect(nadia.transkrip, isEmpty);
     });
@@ -610,7 +613,11 @@ void main() {
       expect(hasil.alasan, 'Minimal semester 3');
     });
 
-    test('Nadia (transkrip kosong) tidak punya mata kuliah yang bisa diajukan', () {
+    test('Nadia (semester 1) tidak punya mata kuliah yang bisa diajukan', () {
+      expect(
+        DummyData.cekSyaratMentor('Kalkulus I', sekarang: desember2026).alasan,
+        'Minimal semester 3',
+      );
       expect(DummyData.mataKuliahBisaDiajukan, isEmpty);
 
       DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
@@ -831,6 +838,67 @@ void main() {
 
     test('formatJam memakai koma desimal', () {
       expect(formatJam(25.5), '25,5');
+    });
+  });
+  group('Iterasi 5: MateriCard & Detail Materi (widget test)', () {
+    Future<void> pasangHp(WidgetTester tester, Widget layar) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: layar));
+    }
+
+    testWidgets('MateriCard: mata kuliah sebagai overline, tanpa "PDF ·"',
+        (tester) async {
+      await pasangHp(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 180,
+              child: MateriCard(materi: DummyData.cariMateri('m1')!),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('KALKULUS I'), findsOneWidget);
+      expect(find.text('Rangkuman Limit Fungsi'), findsOneWidget);
+      expect(find.text('Raka Pratama'), findsOneWidget);
+      expect(find.textContaining('PDF ·'), findsNothing);
+      // Overline berada di atas judul.
+      expect(
+        tester.getTopLeft(find.text('KALKULUS I')).dy,
+        lessThan(tester.getTopLeft(find.text('Rangkuman Limit Fungsi')).dy),
+      );
+    });
+
+    testWidgets('Detail Materi: judul AppBar dan baris info teks biasa',
+        (tester) async {
+      await pasangHp(tester, const DetailMateriScreen(materiId: 'm1'));
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(MateriStrings.judulDetail),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(MateriStrings.infoMateri('PDF', 12, '2 hari lalu')),
+        findsOneWidget,
+      );
+      // Info tidak lagi berupa chip yang tampak seperti tombol.
+      expect(find.byType(Chip), findsNothing);
+      // Hierarki: mata kuliah → judul → info. Judul juga tertulis kecil di
+      // "kertas" pratinjau, jadi diambil yang terakhir (bagian info).
+      double y(String teks) => tester.getTopLeft(find.text(teks).last).dy;
+      expect(y('KALKULUS I'), lessThan(y('Rangkuman Limit Fungsi')));
+      expect(
+        y('Rangkuman Limit Fungsi'),
+        lessThan(y(MateriStrings.infoMateri('PDF', 12, '2 hari lalu'))),
+      );
     });
   });
 }

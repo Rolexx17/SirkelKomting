@@ -292,11 +292,31 @@ void main() {
       expect(ilustrasiDialog, findsOneWidget);
     });
 
-    testWidgets('dialog Gabung menyembunyikan ilustrasi di HP landscape',
+    testWidgets('dialog Gabung di HP landscape: ilustrasi tampil di samping teks',
         (tester) async {
       await bukaDialogGabung(tester, hpLandscape);
-      expect(ilustrasiDialog, findsNothing);
-      expect(find.text(SirkelStrings.gabungJudul), findsOneWidget);
+
+      expect(ilustrasiDialog, findsOneWidget);
+      // Iterasi 5: berdampingan, jadi tepi kanan ilustrasi di kiri judul.
+      final kananIlustrasi = tester.getTopRight(ilustrasiDialog).dx;
+      final kiriJudul =
+          tester.getTopLeft(find.text(SirkelStrings.gabungJudul)).dx;
+      expect(kananIlustrasi, lessThan(kiriJudul));
+      // Tinggi ilustrasi tidak lebih dari 40% tinggi layar.
+      expect(
+        tester.getSize(ilustrasiDialog).height,
+        lessThanOrEqualTo(hpLandscape.height * 0.4),
+      );
+    });
+
+    testWidgets('dialog Gabung di HP potret: ilustrasi di atas judul',
+        (tester) async {
+      await bukaDialogGabung(tester, hpPortrait);
+
+      final bawahIlustrasi = tester.getBottomLeft(ilustrasiDialog).dy;
+      final atasJudul =
+          tester.getTopLeft(find.text(SirkelStrings.gabungJudul)).dy;
+      expect(bawahIlustrasi, lessThan(atasJudul));
     });
   });
 
@@ -385,12 +405,13 @@ void main() {
       }
     });
 
-    test('Rating mentor: rating tidak pernah naik', () {
+    test('Rating mentor: rating (rata-rata ulasan) tidak pernah naik', () {
       final hasil = saringSirkel(
         DummyData.semuaSirkel,
         filter: const FilterSirkel(urutan: UrutanSirkel.ratingMentor),
       );
-      double rating(Sirkel s) => s.mentor.rating ?? 0;
+      // Iterasi 5: sumbernya DummyData.ratingMentor, sama dengan Detail Sirkel.
+      double rating(Sirkel s) => DummyData.ratingMentor(s.mentor.id) ?? 0;
       for (var i = 1; i < hasil.length; i++) {
         expect(rating(hasil[i]), lessThanOrEqualTo(rating(hasil[i - 1])));
       }
@@ -510,6 +531,111 @@ void main() {
       await tester.tap(find.widgetWithText(InputChip, 'kalkulus'));
       await tester.pump();
       expect(find.byType(SirkelCard), findsOneWidget);
+    });
+  });
+  group('Iterasi 5: SirkelCard, filter, dan chip Jelajah', () {
+    Future<void> pasangKartu(
+      WidgetTester tester,
+      Sirkel sirkel, {
+      Size ukuran = hpPortrait,
+      double? lebarKartu,
+    }) =>
+        pasang(
+          tester,
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: lebarKartu,
+                child: SirkelCard(sirkel: sirkel),
+              ),
+            ),
+          ),
+          ukuran: ukuran,
+        );
+
+    testWidgets('baris mentor: nama lengkap tanpa kata "Mentor"', (tester) async {
+      await pasangKartu(tester, DummyData.cariSirkel('s1')!);
+
+      expect(find.text('Raka Pratama'), findsOneWidget);
+      expect(find.textContaining('Mentor'), findsNothing);
+    });
+
+    testWidgets('anggota lebih dari 3 ditulis "+N"', (tester) async {
+      // s2 punya 6 anggota → 3 foto + "+3".
+      await pasangKartu(tester, DummyData.cariSirkel('s2')!);
+      expect(find.text('+3'), findsOneWidget);
+    });
+
+    testWidgets('kuota ditulis "Sisa N kursi", atau "Penuh" bila habis',
+        (tester) async {
+      final s1 = DummyData.cariSirkel('s1')!; // 5 dari 8
+      await pasangKartu(tester, s1);
+      expect(find.text(SirkelStrings.sisaKursi(3)), findsOneWidget);
+
+      await pasangKartu(tester, s1.copyWith(kuota: s1.anggota.length));
+      expect(find.text(SirkelStrings.penuh), findsOneWidget);
+    });
+
+    testWidgets('kartu tidak overflow di layar 320 px dan kartu selebar 200 px',
+        (tester) async {
+      // s4: 7 anggota (+4) dan sisa 1 kursi, isi baris bawah paling panjang.
+      final s4 = DummyData.cariSirkel('s4')!;
+      await pasangKartu(tester, s4, ukuran: const Size(320, 800));
+      await pasangKartu(tester, s4, lebarKartu: 200);
+      // Overflow akan menggagalkan test secara otomatis.
+      expect(find.text(SirkelStrings.sisaKursi(1)), findsOneWidget);
+    });
+
+    test('urutAbjad mengurutkan salinan, daftar asli tetap', () {
+      expect(urutAbjad(DummyData.daftarMataKuliah), [
+        'B. Inggris Akademik',
+        'Basis Data',
+        'Kalkulus I',
+        'Pemrograman Mobile',
+        'Statistika',
+        'Struktur Data',
+      ]);
+      expect(DummyData.daftarMataKuliah.first, 'Kalkulus I');
+    });
+
+    testWidgets('sheet Filter: chip mata kuliah tampil urut abjad', (tester) async {
+      await pasang(tester, const JelajahScreen());
+      await tester.tap(find.byTooltip(JelajahStrings.tooltipFilter));
+      await tester.pumpAndSettle();
+
+      final label = tester
+          .widgetList<FilterChip>(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(FilterChip),
+            ),
+          )
+          .map((chip) => (chip.label as Text).data)
+          .where(DummyData.daftarMataKuliah.contains)
+          .toList();
+      expect(label, urutAbjad(DummyData.daftarMataKuliah));
+    });
+
+    testWidgets('chip cepat tanpa "Semua", tidak terpotong, filter tetap bekerja',
+        (tester) async {
+      await pasang(tester, const JelajahScreen());
+
+      final chip = find.byType(FilterChip);
+      expect(chip, findsNWidgets(3));
+      expect(find.widgetWithText(FilterChip, 'Semua'), findsNothing);
+      // Semua chip berada utuh di dalam lebar layar 360 px.
+      for (var i = 0; i < 3; i++) {
+        expect(
+          tester.getRect(chip.at(i)).right,
+          lessThanOrEqualTo(hpPortrait.width),
+        );
+      }
+
+      expect(find.text('Tree & Graph'), findsOneWidget); // s2 offline
+      await tester.tap(find.widgetWithText(FilterChip, SirkelStrings.online));
+      await tester.pump();
+      expect(find.text('Tree & Graph'), findsNothing);
     });
   });
 }

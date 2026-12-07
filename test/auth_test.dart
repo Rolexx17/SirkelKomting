@@ -21,7 +21,7 @@ import 'package:sirkel_mobile/shared/widgets/app_logo.dart';
 const _tandaBeranda = 'Halaman Beranda (uji)';
 
 /// Masuk sebagai akun baru kakak tingkat (angkatan 2023, Kalkulus I bernilai A)
-/// yang memenuhi syarat mentor; Nadia (transkrip kosong) tidak memenuhinya.
+/// yang memenuhi syarat mentor; Nadia (semester 1, transkrip kosong) tidak memenuhinya.
 void masukSebagaiKakakTingkat() => DummyData.daftarAkun(
       nama: 'Budi Santoso',
       nim: '231100001',

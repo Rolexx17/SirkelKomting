@@ -8,6 +8,7 @@ import 'package:sirkel_mobile/data/models/notifikasi.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/features/beranda/beranda_screen.dart';
 import 'package:sirkel_mobile/features/beranda/beranda_strings.dart';
+import 'package:sirkel_mobile/features/beranda/widgets/hari_ini_card.dart';
 import 'package:sirkel_mobile/features/notifikasi/notifikasi_screen.dart';
 import 'package:sirkel_mobile/features/notifikasi/notifikasi_strings.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
@@ -17,13 +18,14 @@ import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/sesi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 
 /// Judul tab Jelajah (Bagian 10 brief); tampil hanya bila tab Jelajah aktif.
 const _judulJelajah = 'Jelajah sirkel';
 
 /// Masuk sebagai akun baru kakak tingkat (angkatan 2023, Kalkulus I bernilai A)
-/// yang memenuhi syarat mentor; Nadia (transkrip kosong) tidak memenuhinya.
+/// yang memenuhi syarat mentor; Nadia (semester 1, transkrip kosong) tidak memenuhinya.
 void masukSebagaiKakakTingkat() => DummyData.daftarAkun(
       nama: 'Budi Santoso',
       nim: '231100001',
@@ -152,7 +154,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(SirkelSayaStrings.tidakAdaSesiJudul), findsOneWidget);
-      expect(find.text(SirkelSayaStrings.tampilkanSemua), findsOneWidget);
+      // Iterasi 5: tidak ada lagi "Tampilkan semua"; diganti tombol sesi berikutnya.
+      expect(find.text('Tampilkan semua'), findsNothing);
+      expect(find.textContaining('Sesi berikutnya:'), findsOneWidget);
     });
   });
   group('Iterasi 3: MainShell & Beranda', () {
@@ -320,17 +324,19 @@ void main() {
       final mingguDepan = mingguDari(
         DateTime(sekarang.year, sekarang.month, sekarang.day + 7),
       );
-      final sesiMingguDepan = DummyData.jadwalSesi
-          .where((s) => mingguDepan.any((h) => hariSama(h, s.waktu)))
-          .toList();
-      final judulPertama = tanggalPanjang(sesiMingguDepan.first.waktu);
+      final jadwal = DummyData.jadwalSesi;
+      // Iterasi 5: tanggal terpilih ikut pindah ke hari yang sama di minggu depan
+      // (atau tanggal bersesi pertama bila hari itu kosong).
+      final awal = tanggalAwalTerpilih(mingguDari(sekarang), jadwal, sekarang);
+      final tujuan = tanggalSetelahPindahMinggu(mingguDepan, jadwal, awal.weekday);
+      final judulTujuan = tanggalPanjang(tujuan);
 
       await tester.pumpWidget(
         MaterialApp(theme: AppTheme.light(), home: const SirkelSayaScreen()),
       );
       await tester.pumpAndSettle();
-      // Minggu ini: sesi minggu depan belum boleh tampil.
-      expect(find.text(judulPertama), findsNothing);
+      // Minggu ini: tanggal minggu depan belum boleh tampil sebagai judul.
+      expect(find.text(judulTujuan), findsNothing);
 
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
@@ -340,7 +346,7 @@ void main() {
         tanggalSingkat(mingguDepan.last),
       );
       expect(find.text(rentang), findsOneWidget);
-      expect(find.text(judulPertama), findsOneWidget);
+      expect(find.text(judulTujuan), findsOneWidget);
     });
 
     /// Memasang tombol yang membuka sheet sesi; bawaan sirkel s1 (online).
@@ -542,6 +548,164 @@ void main() {
       // AppBar Sirkel Saya memakai BackButton bawaan, yang tooltip-nya diterjemahkan.
       expect(find.byTooltip('Kembali'), findsOneWidget);
       expect(find.byTooltip('Back'), findsNothing);
+    });
+  });
+  group('Iterasi 5: kartu sesi seragam & jadwal per hari', () {
+    // s3: Basis Data · Normalisasi 1NF–3NF, mentor Kevin Halim, Ruang Diskusi B.
+    final rabu = DateTime(2026, 11, 4, 16);
+
+    Future<void> pasangWidget(WidgetTester tester, Widget isi) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(body: SingleChildScrollView(child: isi)),
+        ),
+      );
+    }
+
+    testWidgets('HariIniCard: label → mata kuliah → judul → mentor → jam',
+        (tester) async {
+      final s3 = DummyData.cariSirkel('s3')!;
+      await pasangWidget(
+        tester,
+        HariIniCard(
+          sirkel: s3,
+          sesi: Sesi(sirkelId: 's3', waktu: rabu),
+          label: BerandaStrings.hariIni,
+          bisaMasuk: false,
+          onBukaSesi: () {},
+        ),
+      );
+
+      double y(String teks) => tester.getTopLeft(find.text(teks)).dy;
+      final jam = BerandaStrings.jamMode('16.00', BerandaStrings.offline);
+      expect(y(BerandaStrings.hariIni), lessThan(y('BASIS DATA')));
+      expect(y('BASIS DATA'), lessThan(y('Normalisasi 1NF–3NF')));
+      expect(y('Normalisasi 1NF–3NF'), lessThan(y('Kevin Halim')));
+      expect(y('Kevin Halim'), lessThan(y(jam)));
+      // Nama mentor tanpa "·" atau kata Mentor; anggota ditulis jelas.
+      expect(find.text('Normalisasi 1NF–3NF · Kevin'), findsNothing);
+      expect(find.text(BerandaStrings.jumlahAnggota(3)), findsOneWidget);
+    });
+
+    testWidgets('SesiCard: mata kuliah, judul, mentor, rentang jam, dan lokasi',
+        (tester) async {
+      final s3 = DummyData.cariSirkel('s3')!;
+      await pasangWidget(
+        tester,
+        SesiCard(
+          sirkel: s3,
+          sesi: Sesi(sirkelId: 's3', waktu: rabu),
+          sekarang: rabu.subtract(const Duration(days: 2)),
+        ),
+      );
+
+      expect(find.text('BASIS DATA'), findsOneWidget);
+      expect(find.text('Normalisasi 1NF–3NF'), findsOneWidget);
+      expect(find.text('Kevin Halim'), findsOneWidget);
+      expect(find.text('16.00–17.30'), findsOneWidget);
+      expect(find.text('Ruang Diskusi B'), findsOneWidget);
+    });
+
+    testWidgets('SesiCard tampilkanTanggal + aksi: tanggal, status, "Lihat lokasi"',
+        (tester) async {
+      final s3 = DummyData.cariSirkel('s3')!;
+      await pasangWidget(
+        tester,
+        SesiCard(
+          sirkel: s3,
+          sesi: Sesi(sirkelId: 's3', waktu: rabu),
+          sekarang: rabu.subtract(const Duration(days: 2)),
+          tampilkanTanggal: true,
+          onAksi: () {},
+        ),
+      );
+
+      expect(find.text('Rabu, 4 Nov · 16.00–17.30'), findsOneWidget);
+      expect(find.text(SirkelSayaStrings.mulaiHari(2)), findsOneWidget);
+      expect(find.text(SirkelSayaStrings.lihatLokasi), findsOneWidget);
+    });
+
+    Future<void> pasangSirkelSaya(WidgetTester tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const SirkelSayaScreen()),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('jadwal dibuka dengan satu tanggal terpilih dan sesinya saja',
+        (tester) async {
+      final sekarang = DateTime.now();
+      final jadwal = DummyData.jadwalSesi;
+      final terpilih =
+          tanggalAwalTerpilih(mingguDari(sekarang), jadwal, sekarang);
+      final sesiTanggalItu =
+          jadwal.where((s) => hariSama(s.waktu, terpilih)).toList();
+
+      await pasangSirkelSaya(tester);
+
+      expect(find.text(tanggalPanjang(terpilih)), findsOneWidget);
+      expect(find.byType(SesiCard), findsNWidgets(sesiTanggalItu.length));
+      expect(find.text('Tampilkan semua'), findsNothing);
+    });
+
+    testWidgets('jam tidak lagi berada di luar kartu sesi', (tester) async {
+      final sekarang = DateTime.now();
+      final jadwal = DummyData.jadwalSesi;
+      final terpilih =
+          tanggalAwalTerpilih(mingguDari(sekarang), jadwal, sekarang);
+      final sesi = jadwal.where((s) => hariSama(s.waktu, terpilih)).toList();
+
+      await pasangSirkelSaya(tester);
+
+      if (sesi.isEmpty) return; // minggu tanpa sesi: tidak ada kartu untuk dicek
+      final mulai = jamDari(sesi.first.waktu);
+      // Dulu jam "16.00" berdiri sendiri di kiri kartu; kini hanya rentang di dalam kartu.
+      expect(find.text(mulai), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SesiCard),
+          matching: find.textContaining('$mulai–'),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('tombol "Sesi berikutnya" memilih tanggal sesi itu',
+        (tester) async {
+      // Jumat minggu ini tidak punya sesi (lihat data awal).
+      final jumat = mingguDari(DateTime.now())[4];
+      final berikutnya = sesiBerikutnyaSetelah(DummyData.jadwalSesi, jumat)!;
+
+      await pasangSirkelSaya(tester);
+      await tester.tap(find.text(SirkelSayaStrings.namaHariSingkat[4]));
+      await tester.pumpAndSettle();
+
+      final tombol = find.textContaining('Sesi berikutnya:');
+      await tester.ensureVisible(tombol);
+      await tester.tap(tombol);
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelSayaStrings.tidakAdaSesiJudul), findsNothing);
+      expect(find.text(tanggalPanjang(berikutnya.waktu)), findsOneWidget);
+      expect(find.byType(SesiCard), findsWidgets);
+    });
+
+    test('sesiBerikutnyaSetelah dan tanggalSetelahPindahMinggu', () {
+      final jumat = DateTime(2026, 11, 6);
+      final daftar = [
+        Sesi(sirkelId: 's2', waktu: DateTime(2026, 11, 7, 10)),
+        Sesi(sirkelId: 's3', waktu: DateTime(2026, 11, 11, 16)),
+      ];
+      expect(sesiBerikutnyaSetelah(daftar, jumat)!.sirkelId, 's2');
+      expect(sesiBerikutnyaSetelah(daftar, DateTime(2026, 11, 11)), isNull);
+
+      final minggu = mingguDari(DateTime(2026, 11, 9)); // 9–15 Nov
+      // Rabu 11 Nov bersesi → tetap Rabu; Jumat kosong → tanggal bersesi pertama (Rabu).
+      expect(tanggalSetelahPindahMinggu(minggu, daftar, 3), DateTime(2026, 11, 11));
+      expect(tanggalSetelahPindahMinggu(minggu, daftar, 5), DateTime(2026, 11, 11));
     });
   });
 }
