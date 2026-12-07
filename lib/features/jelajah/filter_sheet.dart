@@ -7,6 +7,11 @@ import '../sirkel/sirkel_strings.dart';
 import '../sirkel/sirkel_waktu.dart';
 import 'jelajah_strings.dart';
 
+/// Salinan [daftar] mata kuliah yang diurutkan abjad (tanpa membedakan huruf besar/kecil).
+/// Daftar aslinya tidak diubah karena urutannya dipakai untuk memilih sampul.
+List<String> urutAbjad(Iterable<String> daftar) =>
+    [...daftar]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
 /// Pilihan urutan hasil Jelajah. [relevan] = urutan bawaan data (sirkel yang baru
 /// diterbitkan di atas), kecuali chip "Minggu ini" aktif yang mengurutkan dari sesi terdekat.
 enum UrutanSirkel { relevan, terdekat, kursiTerbanyak, ratingMentor }
@@ -193,7 +198,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                     spacing: AppSizes.s,
                     runSpacing: AppSizes.s,
                     children: [
-                      for (final mk in DummyData.daftarMataKuliah)
+                      // Diurutkan abjad agar mata kuliah mudah ditemukan.
+                      for (final mk in urutAbjad(DummyData.daftarMataKuliah))
                         FilterChip(
                           label: Text(mk),
                           selected: _mataKuliah.contains(mk),

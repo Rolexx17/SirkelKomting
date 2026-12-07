@@ -8,7 +8,6 @@ class JelajahStrings {
   static const judul = 'Jelajah sirkel';
   static const cariHint = 'Cari mata kuliah atau topik';
   static const tooltipFilter = 'Filter';
-  static const chipSemua = 'Semua';
   static const chipMingguIni = 'Minggu ini';
   static const kosongJudul = 'Sirkel tidak ditemukan';
   static const kosongPesan = 'Coba kata kunci atau filter lain.';

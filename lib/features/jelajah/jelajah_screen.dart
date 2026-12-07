@@ -52,8 +52,10 @@ List<Sirkel> saringSirkel(
       (Sirkel s) => _menitKeSesiBerikutnya(s, nomorHariIni),
     // Dinegatifkan agar yang terbesar (kursi/rating) berada di atas.
     UrutanSirkel.kursiTerbanyak => (Sirkel s) => -s.sisaKursi,
-    UrutanSirkel.ratingMentor =>
-      (Sirkel s) => -((s.mentor.rating ?? 0) * 10).round(),
+    // Rating = rata-rata ulasan (DummyData.ratingMentor), sama dengan angka di
+    // Detail Sirkel. Dikali 100 agar selisih dua desimal (4,67 vs 4,5) tetap terbaca.
+    UrutanSirkel.ratingMentor => (Sirkel s) =>
+      -((DummyData.ratingMentor(s.mentor.id) ?? 0) * 100).round(),
   };
   if (nilaiUrut == null) return hasil;
 
@@ -200,11 +202,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
       );
     });
   }
-
-  void _pilihSemua() => setState(() {
-        _filter = const FilterSirkel();
-        _mingguIni = false;
-      });
 
   void _pilihMode(ModeBelajar mode, bool pilih) =>
       setState(() => _filter = _filter.denganMode(pilih ? mode : null));
@@ -399,19 +396,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
     );
   }
 
+  /// Chip cepat. Tanpa chip "Semua": bila tidak ada yang dipilih, berarti semua.
+  /// P6: Wrap agar chip turun ke baris berikutnya di layar sempit, bukan terpotong.
   Widget _buildChips() {
-    final semua = !_filter.aktif && !_mingguIni;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Row(
+      child: Wrap(
         spacing: AppSizes.s,
+        runSpacing: AppSizes.s,
         children: [
-          FilterChip(
-            label: const Text(JelajahStrings.chipSemua),
-            selected: semua,
-            onSelected: (_) => _pilihSemua(),
-          ),
           FilterChip(
             avatar: const Icon(Icons.videocam),
             label: const Text(SirkelStrings.online),
