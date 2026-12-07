@@ -5,11 +5,13 @@ import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
 import '../../../shared/widgets/avatar_stack.dart';
 import '../../../shared/widgets/cover_image.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import '../../sirkel_saya/jadwal_util.dart';
 import '../beranda_strings.dart';
 
-/// Kartu sesi berikutnya berlatar primary: label hari ("HARI INI", "BESOK",
-/// "KAMIS, 5 NOV"), mata kuliah, jam sesi, anggota, dan tombol ke detail sesi.
+/// Kartu sesi berikutnya berlatar primary. Hierarki sama dengan SirkelCard dan
+/// SesiCard: label hari ("HARI INI", "BESOK", "KAMIS, 5 NOV") → MATA KULIAH →
+/// judul topik → avatar + nama mentor → jam & mode, lalu anggota dan tombol sesi.
 class HariIniCard extends StatelessWidget {
   const HariIniCard({
     super.key,
@@ -45,7 +47,6 @@ class HariIniCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final teksLembut = scheme.onPrimary.withValues(alpha: 0.8);
 
-    final namaDepanMentor = sirkel.mentor.nama.split(' ').first;
     final mode = sirkel.mode == ModeBelajar.online
         ? BerandaStrings.online
         : BerandaStrings.offline;
@@ -82,18 +83,40 @@ class HariIniCard extends StatelessWidget {
                         style: text.labelMedium?.copyWith(color: teksLembut),
                       ),
                       const SizedBox(height: AppSizes.xs),
+                      // Overline mata kuliah (gaya sama dengan SirkelCard, warna
+                      // onPrimary karena latarnya primary).
                       Text(
-                        sirkel.mataKuliah,
+                        sirkel.mataKuliah.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelMedium?.copyWith(color: scheme.onPrimary),
+                      ),
+                      const SizedBox(height: AppSizes.xs),
+                      Text(
+                        sirkel.judul,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: text.titleLarge?.copyWith(color: scheme.onPrimary),
                       ),
-                      const SizedBox(height: AppSizes.xs),
-                      Text(
-                        BerandaStrings.topikMentor(sirkel.judul, namaDepanMentor),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium?.copyWith(color: teksLembut),
+                      const SizedBox(height: AppSizes.s),
+                      Row(
+                        children: [
+                          UserAvatar(
+                            imagePath: sirkel.mentor.avatar,
+                            nama: sirkel.mentor.nama,
+                            size: AppSizes.avatarS,
+                          ),
+                          const SizedBox(width: AppSizes.s),
+                          Expanded(
+                            child: Text(
+                              sirkel.mentor.nama,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  text.bodyMedium?.copyWith(color: teksLembut),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSizes.sm),
                       Row(
@@ -126,10 +149,25 @@ class HariIniCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: AvatarStack(
-                          images: avatar,
-                          size: _ukuranAvatar,
-                          extra: sisaAnggota,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AvatarStack(
+                              images: avatar,
+                              size: _ukuranAvatar,
+                              extra: sisaAnggota,
+                            ),
+                            const SizedBox(width: AppSizes.s),
+                            // Jumlah anggota ditulis agar avatar tidak terbaca
+                            // sebagai jumlah kursi.
+                            Text(
+                              BerandaStrings.jumlahAnggota(
+                                sirkel.anggota.length,
+                              ),
+                              style: text.labelMedium
+                                  ?.copyWith(color: teksLembut),
+                            ),
+                          ],
                         ),
                       ),
                     ),
