@@ -24,18 +24,25 @@ class SirkelCard extends StatelessWidget {
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
 
-  /// Banyak avatar anggota yang ditampilkan di kanan bawah kartu.
+  /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
+
+  /// Porsi lebar maksimum kelompok [anggota + sisa kursi] di baris bawah, agar
+  /// teks jadwal di kirinya tetap terbaca di kartu sempit (grid 3 kolom, 320 px).
+  static const _porsiKanan = 0.6;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final namaDepanMentor = sirkel.mentor.nama.split(' ').first;
-
-    // Sisa kursi ≤ 2 diberi warna peringatan agar pengguna cepat mendaftar.
+    // Sisa kursi ≤ 2 (termasuk penuh) diberi warna peringatan.
     final kursiSedikit = sirkel.sisaKursi <= 2;
     final warnaKursi = kursiSedikit ? scheme.error : scheme.onSurface;
+    final teksKursi = sirkel.penuh
+        ? SirkelStrings.penuh
+        : SirkelStrings.sisaKursi(sirkel.sisaKursi);
+    final fotoAnggota =
+        sirkel.anggota.take(_maksAvatar).map((a) => a.avatar).toList();
 
     // InkWell di dalam Card: efek ripple tergambar di permukaan Card dan ikut
     // terpotong sudut 16 karena Card memakai clipBehavior antiAlias (tema).
@@ -103,9 +110,10 @@ class SirkelCard extends StatelessWidget {
                         size: AppSizes.avatarS,
                       ),
                       const SizedBox(width: AppSizes.s),
+                      // Hierarki baku: cukup avatar + nama mentor, tanpa kata "Mentor".
                       Expanded(
                         child: Text(
-                          SirkelStrings.mentorSingkat(namaDepanMentor),
+                          sirkel.mentor.nama,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium
@@ -115,36 +123,56 @@ class SirkelCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSizes.s),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: AppSizes.iconS,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSizes.xs),
-                      Expanded(
-                        child: Text(
-                          SirkelStrings.jadwalSingkat(sirkel.hari, sirkel.jam),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium,
+                  // P7: LayoutBuilder membaca lebar kartu. Kelompok anggota + sisa
+                  // kursi dibatasi 60% lebar dan mengecil (FittedBox) bila kurang,
+                  // sehingga baris ini tidak overflow di kartu sempit.
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: AppSizes.iconS,
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ),
-                      AvatarStack(
-                        images: sirkel.anggota
-                            .take(_maksAvatar)
-                            .map((a) => a.avatar)
-                            .toList(),
-                        size: AppSizes.avatarS,
-                        extra: 0,
-                      ),
-                      const SizedBox(width: AppSizes.s),
-                      Text(
-                        SirkelStrings.kursi(sirkel.sisaKursi),
-                        style: text.labelMedium?.copyWith(color: warnaKursi),
-                      ),
-                    ],
+                        const SizedBox(width: AppSizes.xs),
+                        Expanded(
+                          child: Text(
+                            SirkelStrings.jadwalSingkat(sirkel.hari, sirkel.jam),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelMedium,
+                          ),
+                        ),
+                        const SizedBox(width: AppSizes.s),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * _porsiKanan,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Maksimal 3 foto + "+N", jadi jumlah foto tidak
+                                // terbaca sebagai jumlah kursi.
+                                AvatarStack(
+                                  images: fotoAnggota,
+                                  size: AppSizes.avatarS,
+                                  extra: sirkel.anggota.length - fotoAnggota.length,
+                                ),
+                                const SizedBox(width: AppSizes.s),
+                                Text(
+                                  teksKursi,
+                                  style: text.labelMedium
+                                      ?.copyWith(color: warnaKursi),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

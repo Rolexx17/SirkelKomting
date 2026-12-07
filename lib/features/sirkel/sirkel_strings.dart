@@ -7,9 +7,9 @@ class SirkelStrings {
   static const offline = 'Offline';
 
   // SirkelCard
-  static String mentorSingkat(String namaDepan) => 'Mentor · $namaDepan';
   static String jadwalSingkat(String hari, String jam) => '$hari, $jam';
-  static String kursi(int n) => '$n kursi';
+  static String sisaKursi(int n) => 'Sisa $n kursi';
+  static const penuh = 'Penuh';
   static const tandaDisimpan = 'Disimpan';
 
   // Detail Sirkel
