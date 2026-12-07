@@ -20,6 +20,15 @@ import 'package:sirkel_mobile/shared/widgets/app_logo.dart';
 /// Penanda halaman tujuan setelah Masuk/Daftar berhasil (pengganti MainShell khusus di test ini).
 const _tandaBeranda = 'Halaman Beranda (uji)';
 
+/// Masuk sebagai akun baru kakak tingkat (angkatan 2023, Kalkulus I bernilai A)
+/// yang memenuhi syarat mentor; Nadia (transkrip kosong) tidak memenuhinya.
+void masukSebagaiKakakTingkat() => DummyData.daftarAkun(
+      nama: 'Budi Santoso',
+      nim: '231100001',
+      email: 'budi@kampus.ac.id',
+      kataSandi: 'rahasia1',
+    );
+
 void main() {
   // Data disimpan statis; dikembalikan ke kondisi awal agar test tidak saling memengaruhi.
   setUp(DummyData.resetUntukTes);
@@ -143,12 +152,19 @@ void main() {
       expect(find.text(_tandaBeranda), findsOneWidget);
       final pengguna = DummyData.penggunaAktif;
       expect(pengguna.nama, 'Budi Santoso');
+      // Prodi berasal dari data akademik NIM (kode prodi 11 = Teknik Informatika).
       expect(pengguna.prodi, 'Teknik Informatika');
-      // Peran Mentor saat daftar = pengajuan, bukan langsung mentor.
+      expect(pengguna.email, 'budi@mhs.ac.id');
+      // Iterasi 5: semua akun mulai sebagai peserta; memilih Mentor hanya
+      // mengarahkan ke pengajuan dari Profil.
       expect(pengguna.isMentor, isFalse);
-      expect(DummyData.statusMentor, StatusMentor.menunggu);
-      // akunBaru: avatar dikosongkan agar tampil inisial, bukan foto Nadia.
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(find.text(AuthStrings.akunDibuatAjukanMentor), findsOneWidget);
+      // Akun baru: tanpa foto (inisial), tanpa sirkel, jam belajar 0.
       expect(pengguna.avatar, isEmpty);
+      expect(DummyData.sirkelDiikuti, isEmpty);
+      expect(DummyData.jumlahJamBelajar, 0);
+      expect(DummyData.cocokKataSandi('rahasia'), isTrue);
     });
   });
 
@@ -277,8 +293,22 @@ void main() {
       expect(find.byType(ProfilScreen), findsNothing);
     });
 
-    testWidgets('Ajukan mentor mengubah menu menjadi status ditinjau',
+    testWidgets('Nadia belum memenuhi syarat: status tetap peserta',
         (tester) async {
+      await pasangProfil(tester);
+
+      await ketuk(tester, find.text(ProfilStrings.menuDaftarMentor));
+      await ketuk(tester, find.widgetWithText(TextButton, ProfilStrings.ajukan));
+
+      // Transkrip Nadia masih kosong, jadi tidak ada mata kuliah yang bisa diajukan.
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(find.text(ProfilStrings.belumMemenuhiSyarat), findsOneWidget);
+      expect(find.text(ProfilStrings.menuDaftarMentor), findsOneWidget);
+    });
+
+    testWidgets('Ajukan mentor (kakak tingkat) mengubah menu menjadi status ditinjau',
+        (tester) async {
+      masukSebagaiKakakTingkat();
       await pasangProfil(tester);
 
       await ketuk(tester, find.text(ProfilStrings.menuDaftarMentor));

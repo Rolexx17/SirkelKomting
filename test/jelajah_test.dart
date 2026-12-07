@@ -59,15 +59,22 @@ Finder get ilustrasiDialog => find.descendant(
     );
 
 /// Membuat sirkel multi-hari lewat fungsi Buat Sirkel milik DummyData; Nadia jadi mentornya.
-String buatSirkelSeninRabu() => DummyData.tambahSirkel(
-      mataKuliah: 'Kalkulus I',
-      judul: 'Latihan Integral',
-      mode: ModeBelajar.online,
-      hari: 'Senin & Rabu',
-      jam: '16.00',
-      kuota: 6,
-      cover: AppAssets.coverKalkulus,
-    );
+/// Sejak Iterasi 5 hanya mentor terverifikasi yang bisa membuat sirkel, jadi Nadia
+/// dijadikan mentor Kalkulus I lebih dulu.
+String buatSirkelSeninRabu() {
+  DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+  return DummyData.tambahSirkel(
+    mataKuliah: 'Kalkulus I',
+    judul: 'Latihan Integral',
+    deskripsi: 'Latihan soal integral tak tentu bersama-sama.',
+    mode: ModeBelajar.online,
+    lokasi: 'Google Meet',
+    hari: 'Senin & Rabu',
+    jam: '16.00',
+    kuota: 6,
+    cover: AppAssets.coverKalkulus,
+  );
+}
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.

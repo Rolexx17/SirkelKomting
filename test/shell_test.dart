@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sirkel_mobile/app.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
@@ -20,6 +21,15 @@ import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 
 /// Judul tab Jelajah (Bagian 10 brief); tampil hanya bila tab Jelajah aktif.
 const _judulJelajah = 'Jelajah sirkel';
+
+/// Masuk sebagai akun baru kakak tingkat (angkatan 2023, Kalkulus I bernilai A)
+/// yang memenuhi syarat mentor; Nadia (transkrip kosong) tidak memenuhinya.
+void masukSebagaiKakakTingkat() => DummyData.daftarAkun(
+      nama: 'Budi Santoso',
+      nim: '231100001',
+      email: 'budi@kampus.ac.id',
+      kataSandi: 'rahasia1',
+    );
 
 void main() {
   // Data disimpan statis; dikembalikan ke kondisi awal agar test tidak saling memengaruhi.
@@ -163,7 +173,7 @@ void main() {
       await pasangShell(tester, const Size(360, 800));
       expect(find.text('Budi'), findsNothing);
 
-      DummyData.ubahProfil(nama: 'Budi Santoso', prodi: 'Teknik Informatika');
+      DummyData.ubahProfil(nama: 'Budi Santoso');
       await pulangKeBeranda(tester);
 
       expect(find.text('Budi'), findsOneWidget);
@@ -182,7 +192,9 @@ void main() {
 
     testWidgets('notifikasi mentor bisa diketuk dan membuka tab Profil',
         (tester) async {
-      DummyData.ajukanMentor();
+      // Nadia belum memenuhi syarat mentor, jadi dipakai akun kakak tingkat.
+      masukSebagaiKakakTingkat();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
       await pasangShell(tester, const Size(360, 800));
 
       await tester.tap(find.byIcon(Icons.notifications_outlined));
@@ -430,7 +442,8 @@ void main() {
     });
 
     test('saringNotifikasi "Akun" hanya berisi lencana dan mentor', () {
-      DummyData.ajukanMentor();
+      masukSebagaiKakakTingkat();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
       final akun = saringNotifikasi(DummyData.notifikasi, KategoriNotifikasi.akun);
 
       expect(akun, isNotEmpty);
@@ -494,6 +507,41 @@ void main() {
       expect(belumDibaca(), isFalse);
       // Item tidak hilang, hanya status bacanya yang berubah.
       expect(find.textContaining('Cheat Sheet'), findsOneWidget);
+    });
+  });
+  group('Iterasi 5: bahasa Indonesia untuk widget bawaan', () {
+    testWidgets('tooltip tombol kembali bawaan berbunyi "Kembali"',
+        (tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      // Lokalisasi sama dengan SirkelApp (locale id + delegate GlobalMaterial…).
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          locale: SirkelApp.locale,
+          supportedLocales: const [SirkelApp.locale],
+          localizationsDelegates: SirkelApp.localizationsDelegates,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SirkelSayaScreen(),
+                    ),
+                  ),
+                  child: const Text('buka'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+
+      // AppBar Sirkel Saya memakai BackButton bawaan, yang tooltip-nya diterjemahkan.
+      expect(find.byTooltip('Kembali'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
     });
   });
 }

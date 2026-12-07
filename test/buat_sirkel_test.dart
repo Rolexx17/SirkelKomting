@@ -7,12 +7,48 @@ import 'package:sirkel_mobile/data/models/app_user.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
+import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+
+/// NIM kakak tingkat (angkatan 2023, Teknik Informatika) yang tidak ada di data
+/// contoh, sehingga data akademiknya dibentuk dari NIM: Kalkulus I A,
+/// B. Inggris Akademik A-, Basis Data B.
+const nimKakakTingkat = '231100001';
+
+/// NIM mahasiswa baru angkatan 2026 (Sistem Informasi).
+const nimMahasiswaBaru = '261200123';
+
+/// Acuan waktu tetap untuk test syarat semester: Senin, 7 Desember 2026.
+final desember2026 = DateTime(2026, 12, 7, 9);
+
+/// Masuk sebagai akun baru kakak tingkat yang memenuhi syarat mentor.
+void masukSebagaiKakakTingkat() => DummyData.daftarAkun(
+      nama: 'Budi Santoso',
+      nim: nimKakakTingkat,
+      email: 'budi@kampus.ac.id',
+      kataSandi: 'rahasia1',
+    );
+
+/// Sirkel Kalkulus I baru dengan pengguna aktif sebagai mentor terverifikasi.
+String buatSirkelKalkulus({String judul = 'Latihan Integral'}) {
+  DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+  return DummyData.tambahSirkel(
+    mataKuliah: 'Kalkulus I',
+    judul: judul,
+    deskripsi: 'Latihan soal integral tak tentu bersama-sama.',
+    mode: ModeBelajar.online,
+    lokasi: 'Zoom',
+    hari: 'Senin & Rabu',
+    jam: '16.00',
+    kuota: 6,
+    cover: DummyData.cariSirkel('s1')!.cover,
+  );
+}
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -50,15 +86,7 @@ void main() {
     });
 
     test('setelah tambahSirkel, jadwalSesi memuat sesi sirkel baru', () {
-      final id = DummyData.tambahSirkel(
-        mataKuliah: 'Kalkulus I',
-        judul: 'Latihan Integral',
-        mode: ModeBelajar.online,
-        hari: 'Senin & Rabu',
-        jam: '16.00',
-        kuota: 6,
-        cover: DummyData.cariSirkel('s1')!.cover,
-      );
+      final id = buatSirkelKalkulus();
 
       expect(DummyData.jadwalSesi.any((s) => s.sirkelId == id), isTrue);
       expect(DummyData.adalahMentorSirkel(id), isTrue);
@@ -128,10 +156,11 @@ void main() {
     });
 
     test('ubahProfil mengganti nama di pengguna aktif dan anggota sirkel', () {
-      DummyData.ubahProfil(nama: 'Budi Santoso', prodi: 'Manajemen', mentor: true);
+      DummyData.ubahProfil(nama: 'Budi Santoso');
 
       expect(DummyData.penggunaAktif.nama, 'Budi Santoso');
-      expect(DummyData.penggunaAktif.isMentor, isTrue);
+      // Prodi dari data akademik, tidak ikut berubah.
+      expect(DummyData.penggunaAktif.prodi, 'Sistem Informasi');
       final anggotaS1 = DummyData.cariSirkel('s1')!.anggota;
       expect(anggotaS1.any((a) => a.nama == 'Budi Santoso'), isTrue);
       expect(anggotaS1.any((a) => a.nama == 'Nadia Putri'), isFalse);
@@ -142,15 +171,7 @@ void main() {
     // Kamis 5 Nov 2026 pukul 20.31: sesi Kalkulus I (Kamis 19.00–20.30) hari itu sudah selesai.
     final kamisMalam = DateTime(2026, 11, 5, 20, 31);
 
-    String buatSirkelBaru() => DummyData.tambahSirkel(
-          mataKuliah: 'Kalkulus I',
-          judul: 'Latihan Integral',
-          mode: ModeBelajar.online,
-          hari: 'Senin & Rabu',
-          jam: '16.00',
-          kuota: 6,
-          cover: DummyData.cariSirkel('s1')!.cover,
-        );
+    String buatSirkelBaru() => buatSirkelKalkulus();
 
     test('pengingat sesi merujuk sirkel dari sesi pertama jadwal', () {
       final sesiPertama = DummyData.jadwalSesiSejak(kamisMalam).first;
@@ -214,9 +235,10 @@ void main() {
     });
 
     test('ajukanMentor: status menjadi menunggu dan ada notifikasi mentor', () {
+      masukSebagaiKakakTingkat();
       expect(DummyData.statusMentor, StatusMentor.peserta);
 
-      DummyData.ajukanMentor();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
 
       expect(DummyData.statusMentor, StatusMentor.menunggu);
       expect(
@@ -226,12 +248,34 @@ void main() {
       );
     });
 
-    test('tambahSirkel tidak mengubah status peran dan menambah notifikasi terbit', () {
+    test('tambahSirkel ditolak bila mata kuliah belum terverifikasi', () {
+      final jumlahAwal = DummyData.semuaSirkel.length;
+      String coba() => DummyData.tambahSirkel(
+            mataKuliah: 'Statistika',
+            judul: 'Latihan Uji-t',
+            deskripsi: 'Latihan soal uji-t dari awal sampai kesimpulan.',
+            mode: ModeBelajar.offline,
+            lokasi: 'Ruang Diskusi A',
+            hari: 'Selasa',
+            jam: '10.00',
+            kuota: 6,
+            cover: DummyData.cariSirkel('s4')!.cover,
+          );
+
+      // Peserta biasa: ditolak.
+      expect(coba(), isEmpty);
+      // Mentor Kalkulus I membuat sirkel Statistika: tetap ditolak.
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      expect(coba(), isEmpty);
+      expect(DummyData.semuaSirkel.length, jumlahAwal);
+    });
+
+    test('tambahSirkel oleh mentor: peran tetap dan ada notifikasi terbit', () {
       final id = buatSirkelBaru();
 
-      // Peran hanya berubah lewat pengajuan mentor, bukan lewat menerbitkan sirkel.
-      expect(DummyData.statusMentor, StatusMentor.peserta);
-      expect(DummyData.penggunaAktif.isMentor, isFalse);
+      expect(id, isNotEmpty);
+      // Menerbitkan sirkel tidak mengubah status peran.
+      expect(DummyData.statusMentor, StatusMentor.mentor);
       expect(
         DummyData.notifikasi
             .any((n) => n.sirkelId == id && n.teks.contains('Latihan Integral')),
@@ -240,8 +284,9 @@ void main() {
     });
 
     test('pengajuan mentor disetujui otomatis setelah lamaPeninjauanMentor', () {
+      masukSebagaiKakakTingkat();
       final diajukan = DateTime(2026, 11, 4, 10);
-      DummyData.ajukanMentor(diajukan);
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I'], sekarang: diajukan);
 
       final hampir = diajukan.add(
         DummyData.lamaPeninjauanMentor - const Duration(seconds: 1),
@@ -271,18 +316,16 @@ void main() {
       expect(DummyData.materiTersimpan.map((m) => m.id).toList(), ['m3', 'm1']);
     });
 
-    test('ubahProfil(akunBaru: true) mengosongkan avatar di semua tempat', () {
-      DummyData.ubahProfil(
-        nama: 'Budi Santoso',
-        prodi: 'Manajemen',
-        akunBaru: true,
-      );
+    test('daftarAkun: akun baru tanpa foto, Nadia tetap di sirkelnya', () {
+      masukSebagaiKakakTingkat();
 
       expect(DummyData.penggunaAktif.avatar, isEmpty);
+      expect(DummyData.penggunaAktif.id, isNot('u1'));
+      // Nadia adalah orang lain sekarang; datanya di sirkel tidak berubah.
       final diS1 =
           DummyData.cariSirkel('s1')!.anggota.firstWhere((a) => a.id == 'u1');
-      expect(diS1.avatar, isEmpty);
-      expect(diS1.nama, 'Budi Santoso');
+      expect(diS1.nama, 'Nadia Putri');
+      expect(diS1.avatar, isNotEmpty);
     });
 
     test('pengingat yang sudah dibaca tampil belum dibaca lagi bila sesinya berganti',
@@ -316,6 +359,8 @@ void main() {
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
 
+      // Form Buat Sirkel hanya untuk mentor terverifikasi (dropdown dari mata kuliahnya).
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
       await tester.pumpWidget(
         MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
       );
@@ -434,8 +479,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('peserta: dialog "Khusus mentor", Ajukan → status menunggu',
+    testWidgets('peserta belum memenuhi syarat: Ajukan → status tetap peserta',
         (tester) async {
+      await pasangTombol(tester);
+
+      expect(find.text(BuatSirkelStrings.khususMentorJudul), findsOneWidget);
+      await tester.tap(find.text(BuatSirkelStrings.ajukanMentor));
+      await tester.pumpAndSettle();
+
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(find.text(BuatSirkelStrings.belumMemenuhiSyarat), findsOneWidget);
+    });
+
+    testWidgets('peserta kakak tingkat: dialog "Khusus mentor", Ajukan → status menunggu',
+        (tester) async {
+      masukSebagaiKakakTingkat();
       await pasangTombol(tester);
 
       expect(find.text(BuatSirkelStrings.khususMentorJudul), findsOneWidget);
@@ -450,7 +508,8 @@ void main() {
 
     testWidgets('sedang ditinjau: dialog status, form tidak terbuka',
         (tester) async {
-      DummyData.ajukanMentor();
+      masukSebagaiKakakTingkat();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
       await pasangTombol(tester);
 
       expect(find.text(BuatSirkelStrings.ditinjauJudul), findsOneWidget);
@@ -458,14 +517,320 @@ void main() {
     });
 
     testWidgets('mentor: langsung membuka form Buat Sirkel', (tester) async {
-      DummyData.ubahProfil(
-        nama: 'Nadia Putri',
-        prodi: 'Sistem Informasi',
-        mentor: true,
-      );
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
       await pasangTombol(tester);
 
       expect(find.byType(BuatSirkelScreen), findsOneWidget);
+    });
+  });
+  group('Iterasi 5: data akademik (unit test)', () {
+    test('cariDataAkademik: data contoh Nadia dari SIAKAD', () {
+      final nadia = DummyData.cariDataAkademik('251200017')!;
+
+      expect(nadia.prodi, 'Sistem Informasi');
+      expect(nadia.angkatan, 2025);
+      expect(nadia.krs, hasLength(4));
+      expect(nadia.transkrip, isEmpty);
+    });
+
+    test('cariDataAkademik: NIM baru dibentuk dari angkatan dan kode prodi', () {
+      final lama =
+          DummyData.cariDataAkademik(nimKakakTingkat, sekarang: desember2026)!;
+      expect(lama.prodi, 'Teknik Informatika');
+      expect(lama.angkatan, 2023);
+      expect(lama.transkrip['Kalkulus I'], 'A');
+      expect(lama.transkrip.values, contains('B'));
+
+      final baru =
+          DummyData.cariDataAkademik(nimMahasiswaBaru, sekarang: desember2026)!;
+      expect(baru.prodi, 'Sistem Informasi');
+      expect(baru.angkatan, 2026);
+      expect(baru.krs, ['Kalkulus I', 'B. Inggris Akademik', 'Basis Data']);
+      expect(baru.transkrip, isEmpty);
+    });
+
+    test('cariDataAkademik: NIM tidak valid → null', () {
+      expect(DummyData.cariDataAkademik('12345'), isNull); // bukan 9 digit
+      expect(DummyData.cariDataAkademik('239900001'), isNull); // kode prodi 99
+      // Angkatan 2027 belum ada pada Desember 2026.
+      expect(
+        DummyData.cariDataAkademik('271100001', sekarang: desember2026),
+        isNull,
+      );
+    });
+
+    test('semesterSaatIni dan labelTahunAkademik', () {
+      expect(semesterSaatIni(2026, desember2026), 1);
+      expect(semesterSaatIni(2025, desember2026), 3);
+      expect(semesterSaatIni(2024, DateTime(2027, 3, 1)), 6);
+      expect(semesterSaatIni(2027, desember2026), 0);
+      expect(labelTahunAkademik(desember2026), '2026/2027 Ganjil');
+      expect(labelTahunAkademik(DateTime(2027, 3, 1)), '2026/2027 Genap');
+    });
+
+    test('mataKuliahKrs Nadia mengikuti KRS dengan urutan daftarMataKuliah', () {
+      expect(
+        DummyData.mataKuliahKrs,
+        ['Kalkulus I', 'Struktur Data', 'Basis Data', 'Statistika'],
+      );
+    });
+  });
+
+  group('Iterasi 5: syarat & pengajuan mentor (unit test)', () {
+    test('cekSyaratMentor: lolos, nilai kurang, dan belum menempuh', () {
+      masukSebagaiKakakTingkat();
+
+      final kalkulus =
+          DummyData.cekSyaratMentor('Kalkulus I', sekarang: desember2026);
+      expect(kalkulus.lolos, isTrue);
+      expect(kalkulus.alasan, 'Nilai A');
+
+      final basisData =
+          DummyData.cekSyaratMentor('Basis Data', sekarang: desember2026);
+      expect(basisData.lolos, isFalse);
+      expect(basisData.alasan, 'Nilai B (minimal A-)');
+
+      final statistika =
+          DummyData.cekSyaratMentor('Statistika', sekarang: desember2026);
+      expect(statistika.lolos, isFalse);
+      expect(statistika.alasan, 'Belum menempuh mata kuliah ini');
+    });
+
+    test('cekSyaratMentor: mahasiswa semester 1 → "Minimal semester 3"', () {
+      DummyData.daftarAkun(
+        nama: 'Citra Lestari',
+        nim: nimMahasiswaBaru,
+        email: 'citra@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      );
+
+      final hasil =
+          DummyData.cekSyaratMentor('Kalkulus I', sekarang: desember2026);
+      expect(hasil.lolos, isFalse);
+      expect(hasil.alasan, 'Minimal semester 3');
+    });
+
+    test('Nadia (transkrip kosong) tidak punya mata kuliah yang bisa diajukan', () {
+      expect(DummyData.mataKuliahBisaDiajukan, isEmpty);
+
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
+
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(
+        DummyData.notifikasi.any((n) => n.jenis == JenisNotifikasi.mentor),
+        isFalse,
+      );
+    });
+
+    test('mataKuliahBisaDiajukan kakak tingkat: hanya nilai A/A-', () {
+      masukSebagaiKakakTingkat();
+      expect(
+        DummyData.mataKuliahBisaDiajukan,
+        ['Kalkulus I', 'B. Inggris Akademik'],
+      );
+    });
+
+    test('ajukanMentor per mata kuliah: yang tidak lolos dibuang, disetujui 30 detik',
+        () {
+      masukSebagaiKakakTingkat();
+      final diajukan = DateTime(2026, 12, 7, 10);
+
+      DummyData.ajukanMentor(
+        mataKuliah: ['Kalkulus I', 'Basis Data', 'Statistika'],
+        sekarang: diajukan,
+      );
+
+      expect(DummyData.statusMentorSejak(diajukan), StatusMentor.menunggu);
+      expect(DummyData.mataKuliahMentorSejak(diajukan), isEmpty);
+      expect(
+        DummyData.notifikasiSejak(diajukan).any(
+          (n) => n.teks.contains('untuk 1 mata kuliah sedang diverifikasi'),
+        ),
+        isTrue,
+      );
+
+      final setelah = diajukan.add(DummyData.lamaPeninjauanMentor);
+      expect(DummyData.mataKuliahMentorSejak(setelah), ['Kalkulus I']);
+      expect(
+        DummyData.notifikasiSejak(setelah).first.teks,
+        contains('Kalkulus I'),
+      );
+    });
+
+    test('mataKuliahMentorAktif kosong untuk peserta, terisi untuk mentor', () {
+      expect(DummyData.mataKuliahMentorAktif, isEmpty);
+
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+
+      expect(DummyData.mataKuliahMentorAktif, ['Kalkulus I']);
+    });
+
+    test('mentor contoh: mata kuliah terverifikasi beserta nilainya', () {
+      expect(
+        DummyData.mataKuliahTerverifikasi('u2'),
+        ['Kalkulus I', 'B. Inggris Akademik'],
+      );
+      expect(DummyData.nilaiMataKuliah('u2', 'Kalkulus I'), 'A');
+      expect(DummyData.nilaiMataKuliah('u6', 'Basis Data'), 'A');
+      expect(DummyData.nilaiMataKuliah('u1', 'Kalkulus I'), isNull);
+    });
+
+    test('manfaat mentor: sesi dipandu, jam membimbing, sertifikat', () {
+      expect(DummyData.sesiDipandu('u2'), 24);
+      expect(DummyData.jamMembimbing('u2'), 36);
+      expect(DummyData.sertifikatTersedia('u2'), isTrue);
+      // 6 sesi = 9 jam, belum mencapai 10 jam.
+      expect(DummyData.jamMembimbing('u6'), 9);
+      expect(DummyData.sertifikatTersedia('u6'), isFalse);
+      // Mentor baru belum memandu sesi apa pun.
+      buatSirkelKalkulus();
+      expect(DummyData.sesiDipandu(DummyData.penggunaAktif.id), 0);
+    });
+  });
+
+  group('Iterasi 5: ulasan, laporan, akun (unit test)', () {
+    // Kamis 5 Nov 2026 20.31: sesi s1 (Kamis 19.00–20.30) baru saja selesai.
+    final kamisMalam = DateTime(2026, 11, 5, 20, 31);
+
+    test('ratingMentor = rata-rata ulasan, jumlahUlasan sesuai data', () {
+      expect(DummyData.jumlahUlasan('u3'), 3);
+      expect(DummyData.ratingMentor('u3'), closeTo((5 + 4 + 5) / 3, 0.001));
+      expect(DummyData.ratingMentor('u2'), 5.0);
+    });
+
+    test('sesiPerluDinilaiSejak: sesi selesai 7 hari terakhir, terbaru di atas', () {
+      final daftar = DummyData.sesiPerluDinilaiSejak(kamisMalam);
+
+      // Kamis 5 Nov (s1), Rabu 4 Nov (s3), Sabtu 31 Okt (s2).
+      expect(daftar.map((s) => s.sirkelId).toList(), ['s1', 's3', 's2']);
+      expect(daftar.first.waktu, DateTime(2026, 11, 5, 19));
+    });
+
+    test('beriPenilaian menambah ulasan dan sesi tidak perlu dinilai lagi', () {
+      final sesi = DummyData.sesiPerluDinilaiSejak(kamisMalam).first;
+      final jumlahAwal = DummyData.jumlahUlasan('u2');
+
+      DummyData.beriPenilaian(sesi: sesi, bintang: 4, komentar: 'Jelas sekali.');
+
+      expect(DummyData.jumlahUlasan('u2'), jumlahAwal + 1);
+      final terbaru = DummyData.ulasanMentor('u2').first;
+      expect(terbaru.namaPenulis, 'Nadia Putri');
+      expect(terbaru.bintang, 4);
+      expect(
+        DummyData.sesiPerluDinilaiSejak(kamisMalam).any(
+          (s) => s.sirkelId == sesi.sirkelId && s.waktu == sesi.waktu,
+        ),
+        isFalse,
+      );
+    });
+
+    test('laporkanSirkel menyimpan laporan dan menambah notifikasi', () {
+      DummyData.laporkanSirkel(
+        sirkelId: 's2',
+        alasan: DummyData.alasanLaporan.first,
+      );
+
+      expect(DummyData.laporanTerkirim, hasLength(1));
+      expect(DummyData.laporanTerkirim.single.alasan, 'Mentor tidak hadir');
+      expect(
+        DummyData.notifikasi.any(
+          (n) => n.sirkelId == 's2' && n.teks.contains('Laporanmu'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('tambahSirkel menyimpan deskripsi dan lokasi yang diisi', () {
+      final id = buatSirkelKalkulus();
+      final sirkel = DummyData.cariSirkel(id)!;
+
+      expect(sirkel.deskripsi, 'Latihan soal integral tak tentu bersama-sama.');
+      expect(sirkel.lokasi, 'Zoom');
+    });
+
+    test('sirkel offline contoh memakai ruang kampus, online memakai platform', () {
+      for (final s in DummyData.semuaSirkel) {
+        final daftar = s.mode == ModeBelajar.offline
+            ? DummyData.ruangKampus
+            : DummyData.platformOnline;
+        expect(daftar, contains(s.lokasi));
+      }
+    });
+
+    test('daftarAkun: data dari NIM, peserta, tanpa sirkel, jam belajar 0', () {
+      final berhasil = DummyData.daftarAkun(
+        nama: 'Budi Santoso',
+        nim: nimKakakTingkat,
+        email: 'budi@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      );
+
+      expect(berhasil, isTrue);
+      final budi = DummyData.penggunaAktif;
+      expect(budi.prodi, 'Teknik Informatika');
+      expect(budi.angkatan, '2023');
+      expect(budi.nim, nimKakakTingkat);
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(DummyData.sirkelDiikuti, isEmpty);
+      expect(DummyData.jumlahJamBelajar, 0);
+      // Notifikasi milik akun demo Nadia tidak ikut tampil.
+      expect(
+        DummyData.notifikasi.any((n) => n.teks.contains('Rajin Hadir')),
+        isFalse,
+      );
+    });
+
+    test('daftarAkun dengan NIM tidak dikenal gagal tanpa mengubah data', () {
+      final berhasil = DummyData.daftarAkun(
+        nama: 'Budi Santoso',
+        nim: '239900001',
+        email: 'budi@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      );
+
+      expect(berhasil, isFalse);
+      expect(DummyData.penggunaAktif.nama, 'Nadia Putri');
+    });
+
+    test('ubahKataSandi: gagal bila sandi lama salah atau sama, berhasil bila benar',
+        () {
+      expect(DummyData.cocokKataSandi(DummyData.kataSandiContoh), isTrue);
+
+      expect(
+        DummyData.ubahKataSandi(lama: 'salah123', baru: 'Baru1234!'),
+        isFalse,
+      );
+      expect(
+        DummyData.ubahKataSandi(
+          lama: DummyData.kataSandiContoh,
+          baru: DummyData.kataSandiContoh,
+        ),
+        isFalse,
+      );
+      expect(
+        DummyData.ubahKataSandi(
+          lama: DummyData.kataSandiContoh,
+          baru: 'Baru1234!',
+        ),
+        isTrue,
+      );
+      expect(DummyData.cocokKataSandi('Baru1234!'), isTrue);
+      expect(DummyData.cocokKataSandi(DummyData.kataSandiContoh), isFalse);
+    });
+
+    test('jumlahJamBelajar: Nadia 24 jam + 1,5 jam per sesi yang selesai', () {
+      expect(DummyData.jumlahJamBelajar, 24);
+      expect(formatJam(DummyData.jumlahJamBelajar), '24');
+
+      // 8 hari kemudian: setiap sirkel mingguan (s1, s2, s3) pasti sudah bersesi.
+      final nanti = DateTime.now().add(const Duration(days: 8));
+      final jam = DummyData.jumlahJamBelajarSejak(nanti);
+      expect(jam, greaterThanOrEqualTo(24 + 3 * DummyData.jamPerSesi));
+      expect((jam - 24) % DummyData.jamPerSesi, 0);
+    });
+
+    test('formatJam memakai koma desimal', () {
+      expect(formatJam(25.5), '25,5');
     });
   });
 }
