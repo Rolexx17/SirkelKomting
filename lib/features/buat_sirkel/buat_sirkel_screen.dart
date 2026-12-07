@@ -115,7 +115,12 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final id = DummyData.tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
+      // Sementara: deskripsi & lokasi bawaan sampai kolomnya ada (Prompt 5.3, 5-E3).
+      deskripsi: BuatSirkelStrings.deskripsiSementara(DummyData.penggunaAktif.nama),
       mode: _mode,
+      lokasi: _mode == ModeBelajar.online
+          ? DummyData.platformOnline.first
+          : DummyData.ruangKampus.first,
       hari: _hariTeks(),
       jam: _jam.text.trim(),
       kuota: _kuota,
@@ -248,7 +253,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             errorText: field.errorText,
             initialSelection: _mataKuliah,
             dropdownMenuEntries: [
-              for (final mk in DummyData.daftarMataKuliah)
+              // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
+              for (final mk in DummyData.mataKuliahMentorAktif)
                 DropdownMenuEntry(value: mk, label: mk),
             ],
             onSelected: (mk) {

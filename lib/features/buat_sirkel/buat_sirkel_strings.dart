@@ -33,6 +33,10 @@ class BuatSirkelStrings {
   static const tambahKuota = 'Tambah kuota';
 
   static const terbitkan = 'Terbitkan sirkel';
+
+  /// Deskripsi sementara sampai kolom Deskripsi ditambahkan (Prompt 5.3).
+  static String deskripsiSementara(String namaMentor) =>
+      'Sirkel baru dari $namaMentor. Detail materi akan dibagikan mentor sebelum sesi pertama.';
   static const berhasil = 'Sirkel berhasil diterbitkan';
 
   // Pintu masuk Buat Sirkel (hanya untuk mentor yang sudah disetujui)
@@ -43,6 +47,8 @@ class BuatSirkelStrings {
   static const nanti = 'Nanti';
   static const ajukanMentor = 'Ajukan jadi mentor';
   static const pengajuanTerkirim = 'Pengajuan mentor dikirim. Tunggu persetujuan, ya.';
+  static const belumMemenuhiSyarat =
+      'Belum memenuhi syarat mentor: nilai minimal A- dan minimal semester 3.';
   static const ditinjauJudul = 'Pengajuan sedang ditinjau';
   static const ditinjauPesan =
       'Kamu bisa membuat sirkel setelah pengajuan mentor disetujui. '

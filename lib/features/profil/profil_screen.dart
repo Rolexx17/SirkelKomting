@@ -4,6 +4,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -88,10 +89,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
       labelYa: ProfilStrings.ajukan,
     );
     if (!ya || !mounted) return;
-    // Status peserta → menunggu; DummyData juga menambah notifikasi jenis mentor.
-    DummyData.ajukanMentor();
+    // Sementara (sampai form pengajuan per mata kuliah di Prompt 5.3): semua mata
+    // kuliah yang lolos syarat diajukan. Bila tidak ada, status tetap peserta.
+    final mataKuliah = DummyData.mataKuliahBisaDiajukan;
+    DummyData.ajukanMentor(mataKuliah: mataKuliah);
     setState(() {});
-    _info(ProfilStrings.pengajuanTerkirim);
+    _info(
+      mataKuliah.isEmpty
+          ? ProfilStrings.belumMemenuhiSyarat
+          : ProfilStrings.pengajuanTerkirim,
+    );
   }
 
   Future<void> _bukaSimpanan() async {
@@ -247,7 +254,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             _pemisah(),
             _kolomStatistik(
-              '${DummyData.jumlahJamBelajar}',
+              formatJam(DummyData.jumlahJamBelajar),
               ProfilStrings.statJamBelajar,
             ),
             _pemisah(),

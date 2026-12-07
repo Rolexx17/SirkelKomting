@@ -44,13 +44,21 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
   );
   if (ajukan != true) return;
 
-  // Sama dengan "Daftar jadi mentor" di Profil: status menjadi "sedang ditinjau".
-  DummyData.ajukanMentor();
+  // Sementara (sampai form pengajuan per mata kuliah di Prompt 5.3): semua mata
+  // kuliah yang lolos syarat nilai & semester langsung diajukan.
+  final mataKuliah = DummyData.mataKuliahBisaDiajukan;
+  DummyData.ajukanMentor(mataKuliah: mataKuliah);
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      const SnackBar(content: Text(BuatSirkelStrings.pengajuanTerkirim)),
+      SnackBar(
+        content: Text(
+          mataKuliah.isEmpty
+              ? BuatSirkelStrings.belumMemenuhiSyarat
+              : BuatSirkelStrings.pengajuanTerkirim,
+        ),
+      ),
     );
 }
 

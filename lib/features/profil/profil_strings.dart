@@ -60,6 +60,8 @@ class ProfilStrings {
       'Pengajuanmu akan ditinjau tim Sirkel. Setelah disetujui, kamu bisa membuat sirkel.';
   static const ajukan = 'Ajukan';
   static const pengajuanTerkirim = 'Pengajuan terkirim';
+  static const belumMemenuhiSyarat =
+      'Belum memenuhi syarat mentor: nilai minimal A- dan minimal semester 3.';
   static const keluarJudul = 'Keluar dari akun?';
   static const keluarIsi =
       'Kamu perlu masuk lagi untuk melihat sirkel dan jadwalmu.';

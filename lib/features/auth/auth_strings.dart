@@ -40,6 +40,8 @@ class AuthStrings {
   static const setuju = 'Saya setuju dengan ketentuan penggunaan';
   static const buatAkun = 'Buat akun';
   static const akunDibuat = 'Akun berhasil dibuat';
+  static const akunDibuatAjukanMentor =
+      'Akun berhasil dibuat. Ajukan jadi mentor dari Profil.';
 
   // Pesan validasi
   static const emailWajib = 'Email kampus wajib diisi';

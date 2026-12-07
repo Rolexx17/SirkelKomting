@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'auth_strings.dart';
@@ -54,18 +55,15 @@ class _DaftarScreenState extends State<DaftarScreen> {
     });
     if (!formValid || _prodi == null) return;
 
-    // Data pendaftaran disimpan sebagai pengguna aktif, sehingga Beranda dan Profil
-    // langsung menampilkan nama dan prodi yang baru. akunBaru: avatar dikosongkan,
-    // jadi UserAvatar menampilkan inisial, bukan foto Nadia.
-    DummyData.ubahProfil(
+    // Akun baru menjadi pengguna aktif; prodi & angkatan dibaca dari data akademik
+    // NIM. Semua akun mulai sebagai peserta: pengajuan mentor butuh pemeriksaan
+    // nilai per mata kuliah, jadi peran Mentor di sini belum mengajukan apa pun.
+    DummyData.daftarAkun(
       nama: _namaController.text.trim(),
-      prodi: _prodi!,
-      mentor: false,
-      akunBaru: true,
+      nim: _nimSementara(_prodi!),
+      email: _emailController.text.trim(),
+      kataSandi: _sandiController.text,
     );
-    // Memilih Mentor tidak langsung menjadi mentor: sama seperti "Daftar jadi mentor"
-    // di Profil, statusnya menjadi "menunggu" (sedang ditinjau) + notifikasi mentor.
-    if (_peran == _Peran.mentor) DummyData.ajukanMentor();
 
     // Messenger diambil sebelum pindah halaman; SnackBar tetap tampil di MainShell.
     final messenger = ScaffoldMessenger.of(context);
@@ -75,7 +73,27 @@ class _DaftarScreenState extends State<DaftarScreen> {
     );
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(AuthStrings.akunDibuat)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            _peran == _Peran.mentor
+                ? AuthStrings.akunDibuatAjukanMentor
+                : AuthStrings.akunDibuat,
+          ),
+        ),
+      );
+  }
+
+  /// Sementara, sampai kolom NIM ditambahkan di form (Prompt 5.3): NIM dibentuk dari
+  /// 2 digit tahun akademik berjalan + kode prodi yang dipilih + nomor urut contoh.
+  String _nimSementara(String prodi) {
+    final kode = DummyData.kodeProdi.entries
+        .firstWhere((e) => e.value == prodi)
+        .key;
+    final tahun = (tahunAkademikMulai(DateTime.now()) % 100)
+        .toString()
+        .padLeft(2, '0');
+    return '$tahun${kode}00001';
   }
 
   @override
