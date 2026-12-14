@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'auth_strings.dart';
@@ -197,8 +199,26 @@ class _RingkasAkademik extends StatelessWidget {
     final akademik = AuthValidator.nim(nim) == null
         ? DummyData.cariDataAkademik(nim)
         : null;
-    if (akademik == null) return const SizedBox.shrink();
 
+    // Umpan balik: kartu muncul (tinggi membesar + fade) saat NIM dikenali dan
+    // hilang halus saat NIM diubah menjadi tidak valid.
+    return AnimatedSize(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: AppMotion.durasi(context, AppMotion.sedang),
+        child: akademik == null
+            ? const SizedBox(key: ValueKey('kosong'), width: double.infinity)
+            : KeyedSubtree(
+                key: ValueKey(akademik.nim),
+                child: _kartu(context, akademik),
+              ),
+      ),
+    );
+  }
+
+  Widget _kartu(BuildContext context, DataAkademik akademik) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: AppSizes.s),

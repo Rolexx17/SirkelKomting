@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../auth_strings.dart';
 import '../auth_validator.dart';
@@ -13,8 +14,18 @@ class IndikatorSandi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (sandi.isEmpty) return const SizedBox.shrink();
+    // Umpan balik: indikator muncul/hilang dengan tinggi yang berubah halus.
+    return AnimatedSize(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+      alignment: Alignment.topCenter,
+      child: sandi.isEmpty ? const SizedBox(width: double.infinity) : _isi(context),
+    );
+  }
 
+  static const _tinggiBilah = 4.0;
+
+  Widget _isi(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     // Satu tingkat → (porsi bilah, warna, label). Warna dari tema, bukan hex.
@@ -29,13 +40,44 @@ class IndikatorSandi extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LinearProgressIndicator(
-            value: porsi,
-            color: warna,
-            backgroundColor: scheme.surfaceContainerHighest,
+          // Umpan balik ("cangkir berubah sesuai pilihan"): panjang & warna
+          // bilah mengikuti kekuatan sandi secara halus setiap kali mengetik.
+          LayoutBuilder(
+            builder: (context, constraints) => Container(
+              height: _tinggiBilah,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(_tinggiBilah / 2),
+              ),
+              alignment: Alignment.centerLeft,
+              child: AnimatedContainer(
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                curve: AppMotion.kurva,
+                width: constraints.maxWidth * porsi,
+                decoration: BoxDecoration(
+                  color: warna,
+                  borderRadius: BorderRadius.circular(_tinggiBilah / 2),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: AppSizes.xs),
-          Text(label, style: text.labelMedium?.copyWith(color: warna)),
+          // Umpan balik: label lemah/sedang/kuat berganti dengan fade.
+          AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.pendek),
+            layoutBuilder: (sekarang, sebelumnya) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                ...sebelumnya,
+                ?sekarang,
+              ],
+            ),
+            child: Text(
+              label,
+              key: ValueKey(label),
+              style: text.labelMedium?.copyWith(color: warna),
+            ),
+          ),
           if (porsi < 1)
             Text(
               AuthStrings.saranSandi,

@@ -18,16 +18,28 @@ class OnboardingItem {
 
 /// Isi satu slide Onboarding (ilustrasi + teks).
 class OnboardingPage extends StatelessWidget {
-  const OnboardingPage({super.key, required this.item});
+  const OnboardingPage({super.key, required this.item, this.geser = 0});
 
   final OnboardingItem item;
+
+  /// Posisi slide relatif terhadap halaman yang sedang tampil (−1…1) saat
+  /// digeser. Dipakai untuk parallax ringan ilustrasi.
+  final double geser;
+
+  /// Ilustrasi tertinggal 30% dari teks, jadi terlihat bergerak lebih lambat.
+  static const _porsiParallax = 0.3;
 
   @override
   Widget build(BuildContext context) {
     // P7: LayoutBuilder membaca lebar yang benar-benar tersedia untuk slide ini.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final gambar = Image.asset(item.gambar, fit: BoxFit.contain);
+        // Umpan balik: saat slide digeser, ilustrasi bergeser sedikit lebih
+        // lambat dari teks (parallax ringan). Diam (geser 0) saat tidak digeser.
+        final gambar = FractionalTranslation(
+          translation: Offset(geser * _porsiParallax, 0),
+          child: Image.asset(item.gambar, fit: BoxFit.contain),
+        );
 
         // P7: orientasi dibaca langsung dari layar. Row (ilustrasi kiri, teks kanan)
         // dipakai saat landscape, karena tinggi layar terlalu pendek untuk Column,
