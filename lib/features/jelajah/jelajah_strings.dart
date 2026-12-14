@@ -17,6 +17,7 @@ class JelajahStrings {
   static const buatSirkel = 'Buat sirkel';
   static const riwayatJudul = 'Pencarian terakhir';
   static const hapusRiwayat = 'Hapus dari riwayat';
+  static String jumlahHasil(int n) => '$n sirkel';
 
   // Filter
   static const filterJudul = 'Filter sirkel';

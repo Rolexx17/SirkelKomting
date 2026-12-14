@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
@@ -292,7 +293,25 @@ class _FilterSheetState extends State<_FilterSheet> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(_filter),
-                    child: Text(JelajahStrings.tampilkan(jumlah)),
+                    // Umpan balik: angka hasil berganti (geser naik + fade)
+                    // setiap pilihan filter diubah.
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.durasi(context, AppMotion.pendek),
+                      transitionBuilder: (child, animasi) => FadeTransition(
+                        opacity: animasi,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: const Offset(0, 0.4),
+                            end: Offset.zero,
+                          ).animate(animasi),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        JelajahStrings.tampilkan(jumlah),
+                        key: ValueKey(jumlah),
+                      ),
+                    ),
                   ),
                 ),
               ],
