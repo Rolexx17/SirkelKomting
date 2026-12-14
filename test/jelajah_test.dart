@@ -12,6 +12,7 @@ import 'package:sirkel_mobile/features/sirkel/gabung_dialog.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_waktu.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
+import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 
 /// Ukuran layar uji (logical pixel).
@@ -636,6 +637,101 @@ void main() {
       await tester.tap(find.widgetWithText(FilterChip, SirkelStrings.online));
       await tester.pump();
       expect(find.text('Tree & Graph'), findsNothing);
+    });
+  });
+  group('Iterasi 5 (5-J4, 5-J5): Detail Sirkel tepercaya & laporkan', () {
+    testWidgets('label mode/level statis, mentor terverifikasi, rating ulasan',
+        (tester) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+      final s1 = DummyData.cariSirkel('s1')!;
+
+      // Bukan Chip bergaya tombol lagi.
+      expect(find.byType(Chip), findsNothing);
+      expect(find.byType(ModeBadge), findsOneWidget);
+      expect(find.text(s1.level), findsOneWidget);
+      expect(
+        find.text(SirkelStrings.terverifikasi('A', 'Kalkulus I')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          SirkelStrings.ratingUlasan(
+            SirkelStrings.angkaRating(DummyData.ratingMentor('u2')!),
+            DummyData.jumlahUlasan('u2'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      // Istilah kursi seragam dengan SirkelCard.
+      expect(find.text(SirkelStrings.sisaKursi(s1.sisaKursi)), findsOneWidget);
+    });
+
+    testWidgets('ketuk kartu mentor membuka profil mentor berisi ulasan',
+        (tester) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+
+      final kartu = find.text(SirkelStrings.terverifikasi('A', 'Kalkulus I'));
+      await tester.ensureVisible(kartu);
+      await tester.pumpAndSettle();
+      await tester.tap(kartu);
+      await tester.pumpAndSettle();
+
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(SirkelStrings.mataKuliahTerverifikasi),
+        ),
+        findsOneWidget,
+      );
+      final ulasan = DummyData.ulasanMentor('u2').first;
+      expect(
+        find.descendant(of: sheet, matching: find.text(ulasan.komentar)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('mentor tanpa ulasan: "Belum ada ulasan"', (tester) async {
+      final id = buatSirkelSeninRabu();
+      await pasang(tester, DetailSirkelScreen(sirkelId: id));
+
+      final nama = find.text(DummyData.penggunaAktif.nama);
+      await tester.ensureVisible(nama.first);
+      await tester.pumpAndSettle();
+      await tester.tap(nama.first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelStrings.belumAdaUlasan), findsOneWidget);
+    });
+
+    testWidgets('sirkel offline: lokasi diberi keterangan "Di area kampus"',
+        (tester) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's2'));
+      expect(find.text(SirkelStrings.areaKampus), findsOneWidget);
+    });
+
+    testWidgets('Laporkan sirkel: pilih alasan → SnackBar & notifikasi baru',
+        (tester) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+      final jumlahNotifikasi = DummyData.notifikasi.length;
+
+      await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.laporkan));
+      await tester.pumpAndSettle();
+
+      final kirim = find.widgetWithText(FilledButton, SirkelStrings.kirimLaporan);
+      expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
+
+      await tester.tap(find.text('Lokasi tidak aman'));
+      await tester.pump();
+      await tester.ensureVisible(kirim);
+      await tester.tap(kirim);
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelStrings.laporanTerkirim), findsOneWidget);
+      expect(DummyData.laporanTerkirim.single.alasan, 'Lokasi tidak aman');
+      expect(DummyData.notifikasi.length, jumlahNotifikasi + 1);
     });
   });
 }

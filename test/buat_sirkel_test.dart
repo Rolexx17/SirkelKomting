@@ -14,6 +14,8 @@ import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
+import 'package:sirkel_mobile/features/profil/profil_strings.dart';
+import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 
@@ -481,7 +483,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('peserta belum memenuhi syarat: Ajukan → status tetap peserta',
+    testWidgets('peserta semester 1: Ajukan membuka form, "Belum memenuhi syarat"',
         (tester) async {
       await pasangTombol(tester);
 
@@ -489,8 +491,11 @@ void main() {
       await tester.tap(find.text(BuatSirkelStrings.ajukanMentor));
       await tester.pumpAndSettle();
 
+      // Iterasi 5: tombol membuka form pengajuan, bukan langsung mengajukan.
+      expect(find.text(ProfilStrings.ajukanJudul), findsOneWidget);
+      expect(find.text(ProfilStrings.belumMemenuhiJudul), findsOneWidget);
+      expect(find.text('Minimal semester 3'), findsOneWidget);
       expect(DummyData.statusMentor, StatusMentor.peserta);
-      expect(find.text(BuatSirkelStrings.belumMemenuhiSyarat), findsOneWidget);
     });
 
     testWidgets('peserta kakak tingkat: dialog "Khusus mentor", Ajukan → status menunggu',
@@ -504,8 +509,16 @@ void main() {
       await tester.tap(find.text(BuatSirkelStrings.ajukanMentor));
       await tester.pumpAndSettle();
 
+      // Form pengajuan: pilih Kalkulus I (nilai A) lalu Ajukan.
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
+      await tester.pump();
+      final ajukan = find.widgetWithText(FilledButton, ProfilStrings.ajukan);
+      await tester.ensureVisible(ajukan);
+      await tester.tap(ajukan);
+      await tester.pumpAndSettle();
+
       expect(DummyData.statusMentor, StatusMentor.menunggu);
-      expect(find.text(BuatSirkelStrings.pengajuanTerkirim), findsOneWidget);
+      expect(find.text(ProfilStrings.pengajuanDikirim), findsOneWidget);
     });
 
     testWidgets('sedang ditinjau: dialog status, form tidak terbuka',
@@ -899,6 +912,116 @@ void main() {
         y('Rangkuman Limit Fungsi'),
         lessThan(y(MateriStrings.infoMateri('PDF', 12, '2 hari lalu'))),
       );
+    });
+  });
+  group('Iterasi 5 (5-E3): form Buat Sirkel lengkap (widget test)', () {
+    Future<void> pasangForm(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          routes: {AppRoutes.detailSirkel: (_) => const DetailSirkelScreen()},
+          home: const BuatSirkelScreen(),
+        ),
+      );
+    }
+
+    Future<void> ketukPilihan(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Finder kolomDeskripsi() =>
+        find.widgetWithText(TextFormField, BuatSirkelStrings.deskripsi);
+
+    Future<void> terbitkan(WidgetTester tester) async {
+      final tombol = find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan);
+      await tester.ensureVisible(tombol);
+      await tester.tap(tombol);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('bantuan mata kuliah dan chip Sabtu tampil', (tester) async {
+      await pasangForm(tester);
+
+      expect(find.text(BuatSirkelStrings.mataKuliahBantuan), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'Sab'), findsOneWidget);
+    });
+
+    testWidgets('deskripsi & lokasi wajib; deskripsi pendek ditolak', (tester) async {
+      await pasangForm(tester);
+      await terbitkan(tester);
+
+      expect(find.text(BuatSirkelStrings.deskripsiWajib), findsOneWidget);
+      expect(find.text(BuatSirkelStrings.lokasiWajib), findsOneWidget);
+
+      await tester.enterText(kolomDeskripsi(), 'Terlalu pendek');
+      await terbitkan(tester);
+
+      expect(find.text(BuatSirkelStrings.deskripsiMinimal(20)), findsOneWidget);
+      // Penghitung karakter maxLength: 14/200.
+      expect(find.text('14/200'), findsOneWidget);
+    });
+
+    testWidgets('mode Offline: pilihan lokasi hanya ruang kampus', (tester) async {
+      await pasangForm(tester);
+
+      await ketukPilihan(tester, find.text(BuatSirkelStrings.offline));
+      await ketukPilihan(tester, find.byType(DropdownMenu<String>).last);
+
+      expect(
+        find.widgetWithText(MenuItemButton, 'Ruang Diskusi A'),
+        findsWidgets,
+      );
+      expect(find.widgetWithText(MenuItemButton, 'Zoom'), findsNothing);
+    });
+
+    testWidgets('form lengkap menyimpan deskripsi, lokasi, dan hari Sabtu',
+        (tester) async {
+      await pasangForm(tester);
+      const deskripsi = 'Latihan soal limit dan turunan, bawa catatan kuliah.';
+
+      // Mata kuliah (dropdown pertama) — item tampil adalah .last.
+      await ketukPilihan(tester, find.byType(DropdownMenu<String>).first);
+      await ketukPilihan(
+        tester,
+        find.widgetWithText(MenuItemButton, 'Kalkulus I').last,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+        'Kupas Limit',
+      );
+      await tester.enterText(kolomDeskripsi(), deskripsi);
+      // Lokasi online (dropdown kedua).
+      await ketukPilihan(tester, find.byType(DropdownMenu<String>).last);
+      await ketukPilihan(tester, find.widgetWithText(MenuItemButton, 'Zoom').last);
+      await ketukPilihan(tester, find.widgetWithText(FilterChip, 'Sab'));
+
+      // Jam lewat time picker: langsung OK memakai jam bawaan.
+      final kolomJam = find.text(BuatSirkelStrings.jam);
+      await tester.ensureVisible(kolomJam);
+      await tester.tap(kolomJam, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final jumlahAwal = DummyData.semuaSirkel.length;
+      await terbitkan(tester);
+
+      expect(DummyData.semuaSirkel.length, jumlahAwal + 1);
+      final baru = DummyData.semuaSirkel.first;
+      expect(baru.deskripsi, deskripsi);
+      expect(baru.lokasi, 'Zoom');
+      expect(baru.hari, 'Sabtu');
+      expect(baru.daftarNomorHari, [6]);
+      // Detail Sirkel yang terbuka menampilkan deskripsi & lokasi isian form.
+      expect(find.byType(DetailSirkelScreen), findsOneWidget);
+      expect(find.text(deskripsi), findsOneWidget);
+      expect(find.text('Zoom'), findsOneWidget);
     });
   });
 }

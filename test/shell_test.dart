@@ -103,14 +103,14 @@ void main() {
   });
 
   group('Iterasi 2', () {
-    testWidgets('setelah "Tandai dibaca" lalu kembali, titik Badge di Beranda hilang',
+    testWidgets('setelah "Tandai semua dibaca" lalu kembali, titik Badge di Beranda hilang',
         (tester) async {
       await pasangShell(tester, const Size(360, 800));
       expect(badgeTampil(tester), isTrue);
 
       await tester.tap(find.byIcon(Icons.notifications_outlined));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(NotifikasiStrings.tandaiDibaca));
+      await tester.tap(find.byTooltip(NotifikasiStrings.tandaiSemuaDibaca));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -485,10 +485,7 @@ void main() {
       await pasangNotifikasi(tester);
       expect(find.textContaining('Rajin Hadir'), findsOneWidget);
 
-      final labelSirkel = NotifikasiStrings.labelKategori(
-        KategoriNotifikasi.sirkel,
-        jumlahBelumDibaca(DummyData.notifikasi, KategoriNotifikasi.sirkel),
-      );
+      final labelSirkel = NotifikasiStrings.labelKategori(KategoriNotifikasi.sirkel);
       // Deretan chip bisa digulir ke samping; pastikan chip terlihat dulu.
       final chipSirkel = find.widgetWithText(ChoiceChip, labelSirkel);
       await tester.ensureVisible(chipSirkel);
@@ -706,6 +703,185 @@ void main() {
       // Rabu 11 Nov bersesi → tetap Rabu; Jumat kosong → tanggal bersesi pertama (Rabu).
       expect(tanggalSetelahPindahMinggu(minggu, daftar, 3), DateTime(2026, 11, 11));
       expect(tanggalSetelahPindahMinggu(minggu, daftar, 5), DateTime(2026, 11, 11));
+    });
+  });
+  group('Iterasi 5 (5-C4, 5-C5): KRS, notifikasi, sesi offline, penilaian', () {
+    // Lebar satu item carousel "Mata kuliahmu" (itemExtent di Beranda).
+    const geserItemCarousel = 140.0;
+
+    testWidgets('carousel berisi mata kuliah KRS + keterangan "KRS …"',
+        (tester) async {
+      await pasangShell(tester, const Size(360, 800));
+      final carousel = find.byType(CarouselView);
+      await tester.ensureVisible(carousel);
+      await tester.pumpAndSettle();
+
+      // CarouselView membangun item secara lazy: di 360 px hanya ±3 item yang
+      // ada di pohon widget. Carousel digeser selebar satu item per langkah
+      // sampai ujung, dan setiap mata kuliah yang pernah terbangun dicatat.
+      final terlihat = <String>{};
+      void catat() {
+        for (final mk in DummyData.daftarMataKuliah) {
+          if (find
+              .descendant(of: carousel, matching: find.text(mk))
+              .evaluate()
+              .isNotEmpty) {
+            terlihat.add(mk);
+          }
+        }
+      }
+
+      catat();
+      for (var i = 0; i < DummyData.mataKuliahKrs.length; i++) {
+        await tester.drag(carousel, const Offset(-geserItemCarousel, 0));
+        await tester.pumpAndSettle();
+        catat();
+      }
+
+      expect(terlihat, DummyData.mataKuliahKrs.toSet());
+      // B. Inggris Akademik tidak ada di KRS Nadia, jadi tidak pernah tampil.
+      expect(terlihat, isNot(contains('B. Inggris Akademik')));
+      expect(find.textContaining('KRS '), findsOneWidget);
+    });
+
+    testWidgets('sheet Atur hanya menampilkan mata kuliah KRS', (tester) async {
+      await pasangShell(tester, const Size(360, 800));
+
+      await tester.ensureVisible(find.text(BerandaStrings.atur));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(BerandaStrings.atur));
+      await tester.pumpAndSettle();
+
+      expect(find.text(BerandaStrings.aturPesan), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(FilterChip),
+        ),
+        findsNWidgets(DummyData.mataKuliahKrs.length),
+      );
+      expect(
+        find.widgetWithText(FilterChip, 'Pemrograman Mobile'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('chip notifikasi memakai Badge angka belum dibaca',
+        (tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const NotifikasiScreen()),
+      );
+      await tester.pumpAndSettle();
+      final total =
+          jumlahBelumDibaca(DummyData.notifikasi, KategoriNotifikasi.semua);
+
+      final chipSemua = find.widgetWithText(
+        ChoiceChip,
+        NotifikasiStrings.labelKategori(KategoriNotifikasi.semua),
+      );
+      expect(
+        find.descendant(of: chipSemua, matching: find.byType(Badge)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: chipSemua, matching: find.text('$total')),
+        findsOneWidget,
+      );
+      // Teks lama "Semua · N" tidak dipakai lagi.
+      expect(find.textContaining(' · $total'), findsNothing);
+
+      await tester.tap(find.byTooltip(NotifikasiStrings.tandaiSemuaDibaca));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: chipSemua, matching: find.byType(Badge)),
+        findsNothing,
+      );
+    });
+
+    Future<void> bukaSheetSesi(WidgetTester tester, String sirkelId) async {
+      aturUkuran(tester, const Size(360, 800));
+      final sirkel = DummyData.cariSirkel(sirkelId)!;
+      final sesi = Sesi(
+        sirkelId: sirkelId,
+        waktu: DateTime.now().add(const Duration(days: 2)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () =>
+                      showSesiSheet(context, sirkel: sirkel, sesi: sesi),
+                  child: const Text('buka'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sheet offline: "Lihat lokasi" aktif walau sesi masih 2 hari lagi',
+        (tester) async {
+      // s2 offline di Perpustakaan Lt. 2.
+      await bukaSheetSesi(tester, 's2');
+
+      final tombol = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text(SirkelSayaStrings.lihatLokasi),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+      );
+      expect(tombol.onPressed, isNotNull);
+      expect(
+        find.text(SirkelSayaStrings.bantuanMasuk(batasMasukAwal.inMinutes)),
+        findsNothing,
+      );
+      // Mentor tampil dengan hierarki baku (avatar + nama).
+      final s2 = DummyData.cariSirkel('s2')!;
+      expect(find.text(s2.mentor.nama), findsOneWidget);
+    });
+
+    testWidgets('kartu penilaian: beri 4 bintang → ulasan tersimpan, kartu hilang',
+        (tester) async {
+      final sesi = DummyData.sesiPerluDinilaiSejak(DateTime.now()).first;
+      final sirkel = DummyData.cariSirkel(sesi.sirkelId)!;
+      final jumlahAwal = DummyData.jumlahUlasan(sirkel.mentor.id);
+
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const SirkelSayaScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      final pertanyaan = find.textContaining(
+        'Bagaimana sesi ${sirkel.mataKuliah}',
+      );
+      expect(pertanyaan, findsOneWidget);
+      await tester.tap(find.text(SirkelSayaStrings.beriNilai));
+      await tester.pumpAndSettle();
+
+      // Kirim nonaktif sebelum bintang dipilih.
+      final kirim = find.widgetWithText(FilledButton, SirkelSayaStrings.kirim);
+      expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
+
+      await tester.tap(find.byTooltip(SirkelSayaStrings.labelBintang(4)));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'Penjelasannya runtut.');
+      await tester.tap(kirim);
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelSayaStrings.terimaKasihPenilaian), findsOneWidget);
+      expect(pertanyaan, findsNothing);
+      expect(DummyData.jumlahUlasan(sirkel.mentor.id), jumlahAwal + 1);
+      final terbaru = DummyData.ulasanMentor(sirkel.mentor.id).first;
+      expect(terbaru.bintang, 4);
+      expect(terbaru.komentar, 'Penjelasannya runtut.');
     });
   });
 }
