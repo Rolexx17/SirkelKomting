@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/info_row.dart';
 import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/section_header.dart';
+import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'anggota_sheet.dart';
 import 'gabung_dialog.dart';
@@ -17,8 +20,20 @@ import 'sirkel_layout.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 
+/// Argumen route Detail Sirkel bila sampul kartu asal perlu terbang (Hero).
+/// Pemanggil lain cukup mengirim id (String).
+class DetailSirkelArgumen {
+  const DetailSirkelArgumen(this.sirkelId, {required this.heroTag});
+
+  final String sirkelId;
+
+  /// Sama dengan [SirkelCard.heroTag] kartu yang diketuk.
+  final Object heroTag;
+}
+
 /// Layar Detail Sirkel. Id sirkel dikirim lewat argumen route `/detail-sirkel`
-/// (atau lewat [sirkelId]), lalu datanya diambil dengan `DummyData.cariSirkel`.
+/// (String atau [DetailSirkelArgumen]), atau lewat [sirkelId], lalu datanya
+/// diambil dengan `DummyData.cariSirkel`.
 class DetailSirkelScreen extends StatefulWidget {
   const DetailSirkelScreen({super.key, this.sirkelId});
 
@@ -30,10 +45,30 @@ class DetailSirkelScreen extends StatefulWidget {
 }
 
 class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
+  Object? get _argumen => ModalRoute.of(context)?.settings.arguments;
+
   String? get _id {
-    final arg = ModalRoute.of(context)?.settings.arguments;
-    return widget.sirkelId ?? (arg is String ? arg : null);
+    final arg = _argumen;
+    return widget.sirkelId ??
+        switch (arg) {
+          final String id => id,
+          final DetailSirkelArgumen a => a.sirkelId,
+          _ => null,
+        };
   }
+
+  /// Tag Hero sampul: dari kartu asal, atau tag "detail" bila dibuka dari
+  /// tempat tanpa kartu (notifikasi, sheet sesi).
+  Object _heroTag(String id) {
+    final arg = _argumen;
+    return arg is DetailSirkelArgumen
+        ? arg.heroTag
+        : SirkelCard.tagSampul('detail', id);
+  }
+
+  /// true sesaat setelah pengguna bergabung di layar ini; avatarnya di baris
+  /// anggota lalu muncul dengan fade + scale.
+  bool _baruGabung = false;
 
   void _snack(String pesan) {
     ScaffoldMessenger.of(context)
@@ -52,7 +87,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     if (!mounted) return;
     // Gabung mengubah data di memori: Nadia masuk anggota & sirkelDiikuti, kursi berkurang.
     DummyData.gabung(sirkel.id);
-    setState(() {});
+    setState(() => _baruGabung = true);
     await showGabungDialog(context, DummyData.cariSirkel(sirkel.id) ?? sirkel);
   }
 
@@ -62,7 +97,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     if (yakin != true || !mounted) return;
     // Pengguna dihapus dari anggota & sirkelDiikuti → sesinya hilang dari jadwal.
     DummyData.keluarSirkel(sirkel.id);
-    setState(() {});
+    setState(() => _baruGabung = false);
     _snack(SirkelStrings.keluarBerhasil);
   }
 
@@ -93,6 +128,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
           children: [
             _Header(
               sirkel: sirkel,
+              heroTag: _heroTag(sirkel.id),
               disimpan: DummyData.sirkelDisimpan(sirkel.id),
               onSimpan: () => _toggleSimpan(sirkel.id),
               onLaporkan: () => showLaporanSheet(context, sirkel.id),
@@ -110,6 +146,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
                     sirkel: sirkel,
                     sudahGabung: sudahGabung,
                     mentorSendiri: mentorSendiri,
+                    baruGabung: _baruGabung,
                     onLihatAnggota: () => showAnggotaSheet(context, sirkel),
                     onLihatMentor: () =>
                         showProfilMentorSheet(context, sirkel.mentor),
@@ -204,12 +241,14 @@ Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
 class _Header extends StatelessWidget {
   const _Header({
     required this.sirkel,
+    required this.heroTag,
     required this.disimpan,
     required this.onSimpan,
     required this.onLaporkan,
   });
 
   final Sirkel sirkel;
+  final Object heroTag;
   final bool disimpan;
   final VoidCallback onSimpan;
   final VoidCallback onLaporkan;
@@ -228,11 +267,15 @@ class _Header extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          CoverImage(
-            path: sirkel.cover,
-            width: double.infinity,
-            height: tinggi,
-            radius: 0,
+          // Sampul kartu yang diketuk terbang ke sini (Hero).
+          Hero(
+            tag: heroTag,
+            child: CoverImage(
+              path: sirkel.cover,
+              width: double.infinity,
+              height: tinggi,
+              radius: 0,
+            ),
           ),
           SafeArea(
             bottom: false,
@@ -248,13 +291,7 @@ class _Header extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const Spacer(),
-                  _TombolBulat(
-                    icon: disimpan ? Icons.bookmark : Icons.bookmark_border,
-                    tooltip: disimpan
-                        ? SirkelStrings.hapusSimpanan
-                        : SirkelStrings.simpan,
-                    onPressed: onSimpan,
-                  ),
+                  _TombolSimpan(disimpan: disimpan, onPressed: onSimpan),
                   const SizedBox(width: AppSizes.s),
                   _MenuLainnya(onLaporkan: onLaporkan),
                 ],
@@ -301,6 +338,36 @@ class _MenuLainnya extends StatelessWidget {
   }
 }
 
+/// Tombol bookmark bulat; ikonnya beranimasi lewat [IkonSimpan] (pola gerak
+/// bersama yang juga dipakai Detail Materi).
+class _TombolSimpan extends StatelessWidget {
+  const _TombolSimpan({required this.disimpan, required this.onPressed});
+
+  final bool disimpan;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: AppSizes.circleButton,
+      height: AppSizes.circleButton,
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.9),
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        tooltip: disimpan ? SirkelStrings.hapusSimpanan : SirkelStrings.simpan,
+        onPressed: onPressed,
+        icon: IkonSimpan(
+          disimpan: disimpan,
+          warna: disimpan ? scheme.primary : scheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
 class _TombolBulat extends StatelessWidget {
   const _TombolBulat({
     required this.icon,
@@ -337,6 +404,7 @@ class _Konten extends StatelessWidget {
     required this.sirkel,
     required this.sudahGabung,
     required this.mentorSendiri,
+    required this.baruGabung,
     required this.onLihatAnggota,
     required this.onLihatMentor,
   });
@@ -344,6 +412,7 @@ class _Konten extends StatelessWidget {
   final Sirkel sirkel;
   final bool sudahGabung;
   final bool mentorSendiri;
+  final bool baruGabung;
   final VoidCallback onLihatAnggota;
   final VoidCallback onLihatMentor;
 
@@ -366,7 +435,8 @@ class _Konten extends StatelessWidget {
         // Label statis (bukan Chip yang tampak seperti tombol): ModeBadge + level.
         Row(
           children: [
-            ModeBadge(mode: sirkel.mode),
+            // Versi polos agar rata kiri dengan judul.
+            ModeBadge(mode: sirkel.mode, polos: true),
             const SizedBox(width: AppSizes.sm),
             Icon(
               Icons.signal_cellular_alt,
@@ -429,34 +499,64 @@ class _Konten extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
         // P6: Wrap agar avatar anggota pindah baris otomatis bila tidak muat.
-        Wrap(
-          spacing: AppSizes.m,
-          runSpacing: AppSizes.m,
-          children: [
-            for (final a in sirkel.anggota)
-              SizedBox(
-                width: AppSizes.avatarAnggota + AppSizes.m,
-                child: Column(
-                  children: [
-                    UserAvatar(
-                      imagePath: a.avatar,
-                      nama: a.nama,
-                      size: AppSizes.avatarAnggota,
+        // Umpan balik: tinggi baris anggota menyesuaikan halus saat gabung/keluar.
+        AnimatedSize(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          curve: AppMotion.kurva,
+          alignment: Alignment.topLeft,
+          child: Wrap(
+            spacing: AppSizes.m,
+            runSpacing: AppSizes.m,
+            children: [
+              for (final a in sirkel.anggota)
+                _munculBila(
+                  context,
+                  aktif: baruGabung && a.id == DummyData.penggunaAktif.id,
+                  child: SizedBox(
+                    width: AppSizes.avatarAnggota + AppSizes.m,
+                    child: Column(
+                      children: [
+                        UserAvatar(
+                          imagePath: a.avatar,
+                          nama: a.nama,
+                          size: AppSizes.avatarAnggota,
+                        ),
+                        const SizedBox(height: AppSizes.xs),
+                        Text(
+                          a.nama.split(' ').first,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSizes.xs),
-                    Text(
-                      a.nama.split(' ').first,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: text.bodySmall,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  /// Umpan balik: avatar pengguna yang baru bergabung muncul dengan fade + scale.
+  /// Anggota lain (dan saat halaman baru dibuka) tampil langsung tanpa animasi.
+  Widget _munculBila(
+    BuildContext context, {
+    required bool aktif,
+    required Widget child,
+  }) {
+    if (!aktif) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurva,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: t, child: child),
+      ),
+      child: child,
     );
   }
 
@@ -644,33 +744,50 @@ class _BarBawah extends StatelessWidget {
                           style: text.bodySmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
-                        Text(
-                          sirkel.penuh
-                              ? SirkelStrings.penuh
-                              : SirkelStrings.sisaKursi(sirkel.sisaKursi),
-                          style: text.titleMedium,
+                        // Umpan balik: sisa kursi berhitung turun saat bergabung
+                        // (dan naik saat keluar). Tween awal begin = end, jadi
+                        // tidak beranimasi saat halaman dibuka.
+                        TweenAnimationBuilder<int>(
+                          tween: IntTween(
+                            begin: sirkel.sisaKursi,
+                            end: sirkel.sisaKursi,
+                          ),
+                          duration: AppMotion.durasi(context, AppMotion.panjang),
+                          curve: AppMotion.kurva,
+                          builder: (context, sisa, _) => Text(
+                            sisa == 0
+                                ? SirkelStrings.penuh
+                                : SirkelStrings.sisaKursi(sisa),
+                            style: text.titleMedium,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppSizes.m),
-                  // Mentor tidak bisa bergabung/keluar dari sirkelnya sendiri.
-                  if (mentorSendiri)
-                    OutlinedButton(
-                      onPressed: () =>
-                          Navigator.of(context).pushNamed(AppRoutes.sirkelSaya),
-                      child: const Text(SirkelStrings.lihatJadwal),
-                    )
-                  else if (sudahGabung)
-                    OutlinedButton(
-                      onPressed: onKeluar,
-                      child: const Text(SirkelStrings.keluarSirkel),
-                    )
-                  else
-                    FilledButton(
-                      onPressed: bisaGabung ? onGabung : null,
-                      child: const Text(SirkelStrings.gabung),
-                    ),
+                  // Umpan balik: tombol Gabung ↔ Keluar sirkel berganti dengan fade.
+                  AnimatedSwitcher(
+                    duration: AppMotion.durasi(context, AppMotion.sedang),
+                    // Mentor tidak bisa bergabung/keluar dari sirkelnya sendiri.
+                    child: mentorSendiri
+                        ? OutlinedButton(
+                            key: const ValueKey('mentor'),
+                            onPressed: () => Navigator.of(context)
+                                .pushNamed(AppRoutes.sirkelSaya),
+                            child: const Text(SirkelStrings.lihatJadwal),
+                          )
+                        : sudahGabung
+                            ? OutlinedButton(
+                                key: const ValueKey('anggota'),
+                                onPressed: onKeluar,
+                                child: const Text(SirkelStrings.keluarSirkel),
+                              )
+                            : FilledButton(
+                                key: const ValueKey('gabung'),
+                                onPressed: bisaGabung ? onGabung : null,
+                                child: const Text(SirkelStrings.gabung),
+                              ),
+                  ),
                 ],
               ),
             ),

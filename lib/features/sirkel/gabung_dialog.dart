@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
@@ -190,13 +191,28 @@ class _Ilustrasi extends StatelessWidget {
   final double lebar;
   final double tinggi;
 
+  static const _skalaAwal = 0.8;
+
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      AppAssets.onboarding1,
-      width: lebar,
-      height: tinggi,
-      fit: BoxFit.contain,
+    // Umpan balik: ilustrasi membesar halus (0,8 → 1) + fade saat berhasil bergabung.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurva,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(
+          scale: _skalaAwal + (1 - _skalaAwal) * t,
+          child: child,
+        ),
+      ),
+      child: Image.asset(
+        AppAssets.onboarding1,
+        width: lebar,
+        height: tinggi,
+        fit: BoxFit.contain,
+      ),
     );
   }
 }

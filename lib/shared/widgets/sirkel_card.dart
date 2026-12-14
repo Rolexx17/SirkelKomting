@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
@@ -16,6 +17,7 @@ class SirkelCard extends StatelessWidget {
     required this.sirkel,
     this.onTap,
     this.compact = false,
+    this.heroTag,
   });
 
   final Sirkel sirkel;
@@ -24,12 +26,37 @@ class SirkelCard extends StatelessWidget {
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
 
+  /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero (misalnya pratinjau).
+  final Object? heroTag;
+
+  /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
+  /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
+  static String tagSampul(String konteks, String sirkelId) =>
+      'sampul-$konteks-$sirkelId';
+
   /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
 
   /// Porsi lebar maksimum kelompok [anggota + sisa kursi] di baris bawah, agar
   /// teks jadwal di kirinya tetap terbaca di kartu sempit (grid 3 kolom, 320 px).
   static const _porsiKanan = 0.6;
+
+  /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
+  /// Sirkel). Bila [SirkelCard.heroTag] ada, sampul terbang ke header Detail.
+  Widget _sampul(BuildContext context) {
+    final gambar = AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      child: CoverImage(
+        key: ValueKey(sirkel.cover),
+        path: sirkel.cover,
+        width: double.infinity,
+        height: compact ? AppSizes.coverCardCompact : AppSizes.coverCard,
+        radius: 0,
+      ),
+    );
+    final tag = heroTag;
+    return tag == null ? gambar : Hero(tag: tag, child: gambar);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,16 +84,18 @@ class SirkelCard extends StatelessWidget {
             // di kanan atas sampul.
             Stack(
               children: [
-                CoverImage(
-                  path: sirkel.cover,
-                  width: double.infinity,
-                  height: compact ? AppSizes.coverCardCompact : AppSizes.coverCard,
-                  radius: 0,
-                ),
+                _sampul(context),
                 Positioned(
                   left: AppSizes.sm,
                   top: AppSizes.sm,
-                  child: ModeBadge(mode: sirkel.mode),
+                  // Umpan balik: badge berganti saat mode diganti (pratinjau Buat Sirkel).
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.durasi(context, AppMotion.pendek),
+                    child: ModeBadge(
+                      key: ValueKey(sirkel.mode),
+                      mode: sirkel.mode,
+                    ),
+                  ),
                 ),
                 // Status simpan dibaca dari DummyData, jadi sama di semua layar.
                 if (DummyData.sirkelDisimpan(sirkel.id))
