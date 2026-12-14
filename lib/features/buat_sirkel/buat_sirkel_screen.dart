@@ -22,11 +22,15 @@ class BuatSirkelScreen extends StatefulWidget {
 class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   final _formKey = GlobalKey<FormState>();
   final _judul = TextEditingController();
+  final _deskripsi = TextEditingController();
   final _jam = TextEditingController();
 
   String? _sampul;
   String? _mataKuliah;
   ModeBelajar _mode = ModeBelajar.online;
+
+  /// Platform (online) atau ruang kampus (offline); dikosongkan saat mode berganti.
+  String? _lokasi;
 
   /// Kode hari terpilih, misalnya {'Rab'}.
   final Set<String> _hari = {};
@@ -36,6 +40,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   bool _sudahKirim = false;
 
   static const _jamBawaan = TimeOfDay(hour: 16, minute: 0);
+
+  static const _deskripsiMin = 20;
+  static const _deskripsiMaks = 200;
+  static const _barisDeskripsiMin = 3;
+  static const _barisDeskripsiMaks = 5;
 
   static const _kuotaMin = 2;
   static const _kuotaMaks = 12;
@@ -50,6 +59,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   @override
   void dispose() {
     _judul.dispose();
+    _deskripsi.dispose();
     _jam.dispose();
     super.dispose();
   }
@@ -103,7 +113,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   void _terbitkan() {
     _sudahKirim = true;
-    // validate() menjalankan semua validator: mata kuliah, judul, hari, dan jam.
+    // validate() menjalankan semua validator: mata kuliah, judul, deskripsi,
+    // lokasi, hari, dan jam.
     if (!_formKey.currentState!.validate()) return;
 
     final mataKuliah = _mataKuliah!;
@@ -115,12 +126,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final id = DummyData.tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
-      // Sementara: deskripsi & lokasi bawaan sampai kolomnya ada (Prompt 5.3, 5-E3).
-      deskripsi: BuatSirkelStrings.deskripsiSementara(DummyData.penggunaAktif.nama),
+      deskripsi: _deskripsi.text.trim(),
       mode: _mode,
-      lokasi: _mode == ModeBelajar.online
-          ? DummyData.platformOnline.first
-          : DummyData.ruangKampus.first,
+      lokasi: _lokasi!,
       hari: _hariTeks(),
       jam: _jam.text.trim(),
       kuota: _kuota,
@@ -250,6 +258,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             requestFocusOnTap: false,
             label: const Text(BuatSirkelStrings.mataKuliah),
             leadingIcon: const Icon(Icons.menu_book),
+            helperText: BuatSirkelStrings.mataKuliahBantuan,
             errorText: field.errorText,
             initialSelection: _mataKuliah,
             dropdownMenuEntries: [
@@ -272,7 +281,30 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               ? BuatSirkelStrings.judulWajib
               : null,
         ),
-        const SizedBox(height: AppSizes.l),
+        const SizedBox(height: AppSizes.m),
+        // Deskripsi multiline 3–5 baris; maxLength memunculkan penghitung "0/200".
+        TextFormField(
+          controller: _deskripsi,
+          minLines: _barisDeskripsiMin,
+          maxLines: _barisDeskripsiMaks,
+          maxLength: _deskripsiMaks,
+          keyboardType: TextInputType.multiline,
+          decoration: const InputDecoration(
+            labelText: BuatSirkelStrings.deskripsi,
+            hintText: BuatSirkelStrings.deskripsiPetunjuk,
+            alignLabelWithHint: true,
+          ),
+          // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
+          validator: (v) {
+            final isi = v?.trim() ?? '';
+            if (isi.isEmpty) return BuatSirkelStrings.deskripsiWajib;
+            if (isi.length < _deskripsiMin) {
+              return BuatSirkelStrings.deskripsiMinimal(_deskripsiMin);
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: AppSizes.m),
         Text(BuatSirkelStrings.modeBelajar, style: text.titleSmall),
         const SizedBox(height: AppSizes.s),
         SegmentedButton<ModeBelajar>(
@@ -288,8 +320,14 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             ),
           ],
           selected: {_mode},
-          onSelectionChanged: (pilihan) => setState(() => _mode = pilihan.first),
+          // Daftar lokasi berbeda per mode, jadi pilihan lokasi lama dikosongkan.
+          onSelectionChanged: (pilihan) => setState(() {
+            _mode = pilihan.first;
+            _lokasi = null;
+          }),
         ),
+        const SizedBox(height: AppSizes.m),
+        _buildLokasi(),
         const SizedBox(height: AppSizes.l),
         Text(BuatSirkelStrings.hari, style: text.titleSmall),
         const SizedBox(height: AppSizes.s),
@@ -372,6 +410,33 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           child: const Text(BuatSirkelStrings.terbitkan),
         ),
       ],
+    );
+  }
+
+  /// Lokasi wajib: online → platform rapat, offline → hanya ruang di area kampus.
+  /// Key mengikuti mode agar DropdownMenu dan pesan errornya mulai dari kosong.
+  Widget _buildLokasi() {
+    final online = _mode == ModeBelajar.online;
+    final pilihan = online ? DummyData.platformOnline : DummyData.ruangKampus;
+
+    return FormField<String>(
+      key: ValueKey(_mode),
+      validator: (_) => _lokasi == null ? BuatSirkelStrings.lokasiWajib : null,
+      builder: (field) => DropdownMenu<String>(
+        expandedInsets: EdgeInsets.zero,
+        requestFocusOnTap: false,
+        label: const Text(BuatSirkelStrings.lokasi),
+        leadingIcon: Icon(online ? Icons.videocam : Icons.place),
+        errorText: field.errorText,
+        initialSelection: _lokasi,
+        dropdownMenuEntries: [
+          for (final l in pilihan) DropdownMenuEntry(value: l, label: l),
+        ],
+        onSelected: (l) {
+          setState(() => _lokasi = l);
+          field.didChange(l);
+        },
+      ),
     );
   }
 
