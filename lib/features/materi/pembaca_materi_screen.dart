@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
 import 'materi_strings.dart';
@@ -26,6 +27,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
   static const _batasTinggiHp = 600.0;
+  static const _tinggiBilah = 3.0;
 
   Materi get _materi => widget.materi;
   int get _jumlah => _materi.jumlahBagian;
@@ -94,6 +96,21 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
+        ),
+        // Bilah progres bacaan di bawah AppBar.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(_tinggiBilah),
+          // Umpan balik: bilah terisi halus ke bagian baru saat pindah bagian.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: (_bagian + 1) / _jumlah),
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            curve: AppMotion.kurva,
+            builder: (context, progres, _) => LinearProgressIndicator(
+              value: progres,
+              minHeight: _tinggiBilah,
+              backgroundColor: scheme.surfaceContainerHighest,
+            ),
+          ),
         ),
       ),
       body: Column(

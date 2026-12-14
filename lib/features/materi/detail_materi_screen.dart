@@ -2,17 +2,32 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/materi.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
 
+/// Argumen route Detail Materi bila sampul kartu asal perlu terbang (Hero).
+/// Pemanggil lain cukup mengirim id (String).
+class DetailMateriArgumen {
+  const DetailMateriArgumen(this.materiId, {required this.heroTag});
+
+  final String materiId;
+
+  /// Sama dengan [MateriCard.heroTag] kartu yang diketuk.
+  final Object heroTag;
+}
+
 /// Layar Detail Materi. Id materi dikirim lewat argumen route `/detail-materi`
-/// (atau lewat [materiId]), lalu datanya diambil dengan `DummyData.cariMateri`.
+/// (String atau [DetailMateriArgumen]), atau lewat [materiId], lalu datanya
+/// diambil dengan `DummyData.cariMateri`.
 class DetailMateriScreen extends StatefulWidget {
   const DetailMateriScreen({super.key, this.materiId});
 
@@ -59,7 +74,12 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
   Widget build(BuildContext context) {
     // Navigasi dengan argumen: id dikirim RuangMateriScreen lewat pushNamed.
     final arg = ModalRoute.of(context)?.settings.arguments;
-    final id = widget.materiId ?? (arg is String ? arg : null);
+    final id = widget.materiId ??
+        switch (arg) {
+          final String teks => teks,
+          final DetailMateriArgumen a => a.materiId,
+          _ => null,
+        };
     final materi = id == null ? null : DummyData.cariMateri(id);
 
     if (materi == null) {
@@ -76,6 +96,10 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
     }
 
     final tersimpan = DummyData.materiDisimpan(materi.id);
+    // Tag Hero dari kartu asal, atau tag "detail" bila dibuka tanpa kartu.
+    final heroTag = arg is DetailMateriArgumen
+        ? arg.heroTag
+        : MateriCard.tagSampul('detail', materi.id);
 
     // P7 (orientasi): HP diputar ke landscape → pratinjau di kiri, info di kanan,
     // supaya pratinjau 200 px tidak menutupi lebih dari separuh layar.
@@ -92,14 +116,15 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
             tooltip: tersimpan
                 ? MateriStrings.tooltipBatalSimpan
                 : MateriStrings.tooltipSimpan,
-            icon: Icon(tersimpan ? Icons.bookmark : Icons.bookmark_border),
+            // Pola gerak sama dengan bookmark Detail Sirkel.
+            icon: IkonSimpan(disimpan: tersimpan),
             onPressed: () => _toggleSimpan(materi),
           ),
         ],
       ),
       body: landscapeHp
-          ? _TataLetakLandscape(materi: materi)
-          : _TataLetakTegak(materi: materi),
+          ? _TataLetakLandscape(materi: materi, heroTag: heroTag)
+          : _TataLetakTegak(materi: materi, heroTag: heroTag),
       bottomNavigationBar: _BarBawah(
         tersimpan: tersimpan,
         onSimpan: () => _toggleSimpan(materi),
@@ -111,9 +136,10 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
 
 /// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah.
 class _TataLetakTegak extends StatelessWidget {
-  const _TataLetakTegak({required this.materi});
+  const _TataLetakTegak({required this.materi, required this.heroTag});
 
   final Materi materi;
+  final Object heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +158,11 @@ class _TataLetakTegak extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Pratinjau(materi: materi, tinggi: _Pratinjau.tinggiNormal),
+                _Pratinjau(
+                  materi: materi,
+                  tinggi: _Pratinjau.tinggiNormal,
+                  heroTag: heroTag,
+                ),
                 const SizedBox(height: AppSizes.xl),
                 _Info(materi: materi),
               ],
@@ -146,9 +176,10 @@ class _TataLetakTegak extends StatelessWidget {
 
 /// HP landscape: pratinjau tetap di kiri (±40%), informasi di kanan bisa di-scroll.
 class _TataLetakLandscape extends StatelessWidget {
-  const _TataLetakLandscape({required this.materi});
+  const _TataLetakLandscape({required this.materi, required this.heroTag});
 
   final Materi materi;
+  final Object heroTag;
 
   static const _tinggiMin = 120.0;
 
@@ -175,7 +206,11 @@ class _TataLetakLandscape extends StatelessWidget {
                     .toDouble();
                 return Align(
                   alignment: Alignment.topCenter,
-                  child: _Pratinjau(materi: materi, tinggi: tinggi),
+                  child: _Pratinjau(
+                    materi: materi,
+                    tinggi: tinggi,
+                    heroTag: heroTag,
+                  ),
                 );
               },
             ),
@@ -282,10 +317,15 @@ class _Info extends StatelessWidget {
 
 /// Pratinjau: sampul di belakang dan "kertas" miring di depannya.
 class _Pratinjau extends StatelessWidget {
-  const _Pratinjau({required this.materi, required this.tinggi});
+  const _Pratinjau({
+    required this.materi,
+    required this.tinggi,
+    required this.heroTag,
+  });
 
   final Materi materi;
   final double tinggi;
+  final Object heroTag;
 
   static const tinggiNormal = 200.0;
   static const _radius = 20.0;
@@ -303,7 +343,11 @@ class _Pratinjau extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CoverImage(path: materi.cover, radius: 0),
+            // Sampul kartu yang diketuk terbang ke sini (Hero).
+            Hero(
+              tag: heroTag,
+              child: CoverImage(path: materi.cover, radius: 0),
+            ),
             // P5: Align menurunkan kertas sedikit; FractionallySizedBox membuat
             // ukurannya mengikuti kotak sehingga tetap proporsional.
             Align(
@@ -429,11 +473,16 @@ class _BarBawah extends StatelessWidget {
                     flex: 3,
                     child: OutlinedButton.icon(
                       onPressed: onSimpan,
-                      icon: Icon(
-                        tersimpan ? Icons.bookmark : Icons.bookmark_border,
-                      ),
-                      label: Text(
-                        tersimpan ? MateriStrings.tersimpan : MateriStrings.simpan,
+                      icon: IkonSimpan(disimpan: tersimpan),
+                      // Umpan balik: label Simpan ↔ Tersimpan berganti dengan fade.
+                      label: AnimatedSwitcher(
+                        duration: AppMotion.durasi(context, AppMotion.pendek),
+                        child: Text(
+                          tersimpan
+                              ? MateriStrings.tersimpan
+                              : MateriStrings.simpan,
+                          key: ValueKey(tersimpan),
+                        ),
                       ),
                     ),
                   ),

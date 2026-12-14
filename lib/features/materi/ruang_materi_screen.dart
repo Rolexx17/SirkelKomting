@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -7,6 +8,7 @@ import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/materi_card.dart';
+import 'detail_materi_screen.dart';
 import 'materi_strings.dart';
 
 /// Tab Materi: daftar materi dalam grid yang bisa disaring per mata kuliah.
@@ -22,9 +24,25 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
   /// Mata kuliah yang dipilih; null berarti chip "Semua".
   String? _terpilih;
 
+  /// Naik setiap kali chip mata kuliah diganti; dipakai sebagai key kartu agar
+  /// grid baru masuk dengan fade (0 = belum diganti, tanpa animasi).
+  int _versiGrid = 0;
+
+  void _pilih(String? mk) => setState(() {
+        _terpilih = mk;
+        _versiGrid++;
+      });
+
   Future<void> _bukaDetail(Materi materi) async {
-    // Hanya id yang dikirim; Detail Materi mengambil datanya sendiri lewat cariMateri.
-    await Navigator.pushNamed(context, AppRoutes.detailMateri, arguments: materi.id);
+    // Id + tag Hero dikirim; Detail Materi mengambil datanya sendiri lewat cariMateri.
+    await Navigator.pushNamed(
+      context,
+      AppRoutes.detailMateri,
+      arguments: DetailMateriArgumen(
+        materi.id,
+        heroTag: MateriCard.tagSampul('ruang', materi.id),
+      ),
+    );
     // Setelah kembali, bangun ulang grid agar penanda "tersimpan" di kartu ikut berubah.
     if (mounted) setState(() {});
   }
@@ -96,10 +114,25 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
                   mainAxisExtent: tinggiSel,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, i) => MateriCard(
-                    materi: hasil[i],
-                    onTap: () => _bukaDetail(hasil[i]),
-                  ),
+                  (context, i) {
+                    final kartu = MateriCard(
+                      materi: hasil[i],
+                      heroTag: MateriCard.tagSampul('ruang', hasil[i].id),
+                      onTap: () => _bukaDetail(hasil[i]),
+                    );
+                    if (_versiGrid == 0) return kartu;
+                    // Umpan balik: grid berganti dengan fade singkat saat chip
+                    // mata kuliah diganti (key baru → kartu masuk ulang).
+                    return TweenAnimationBuilder<double>(
+                      key: ValueKey((_versiGrid, hasil[i].id)),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: AppMotion.durasi(context, AppMotion.sedang),
+                      curve: AppMotion.kurva,
+                      builder: (context, t, child) =>
+                          Opacity(opacity: t, child: child),
+                      child: kartu,
+                    );
+                  },
                   childCount: hasil.length,
                 ),
               ),
@@ -137,14 +170,14 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
           FilterChip(
             label: const Text(MateriStrings.semua),
             selected: _terpilih == null,
-            onSelected: (_) => setState(() => _terpilih = null),
+            onSelected: (_) => _pilih(null),
           ),
           for (final mk in mataKuliah)
             FilterChip(
               label: Text(mk),
               selected: _terpilih == mk,
               // Mengetuk chip yang sudah aktif mengembalikan ke "Semua".
-              onSelected: (pilih) => setState(() => _terpilih = pilih ? mk : null),
+              onSelected: (pilih) => _pilih(pilih ? mk : null),
             ),
         ],
       ),

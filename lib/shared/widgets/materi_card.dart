@@ -11,10 +11,17 @@ import 'user_avatar.dart';
 /// SirkelCard: sampul → MATA KULIAH → judul → avatar + nama pengunggah.
 /// Format & jumlah halaman cukup ditampilkan di Detail Materi.
 class MateriCard extends StatelessWidget {
-  const MateriCard({super.key, required this.materi, this.onTap});
+  const MateriCard({super.key, required this.materi, this.onTap, this.heroTag});
 
   final Materi materi;
   final VoidCallback? onTap;
+
+  /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero.
+  final Object? heroTag;
+
+  /// Tag Hero unik per konteks layar (Ruang Materi, Simpanan).
+  static String tagSampul(String konteks, String materiId) =>
+      'materi-$konteks-$materiId';
 
   static const tinggiSampul = 92.0;
   static const ukuranAvatar = 20.0;
@@ -22,6 +29,18 @@ class MateriCard extends StatelessWidget {
   /// Perkiraan tinggi bagian teks (padding + overline + judul 2 baris + baris pengunggah).
   /// Dipakai grid untuk menghitung tinggi sel agar kartu tidak terpotong.
   static const tinggiIsi = 124.0;
+
+  /// Sampul kartu; bila [heroTag] ada, sampul terbang ke pratinjau Detail Materi.
+  Widget _sampul() {
+    final gambar = CoverImage(
+      path: materi.cover,
+      width: double.infinity,
+      height: tinggiSampul,
+      radius: 0,
+    );
+    final tag = heroTag;
+    return tag == null ? gambar : Hero(tag: tag, child: gambar);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +57,7 @@ class MateriCard extends StatelessWidget {
             // P6: Stack menumpuk penanda "tersimpan" di pojok kanan atas sampul.
             Stack(
               children: [
-                CoverImage(
-                  path: materi.cover,
-                  width: double.infinity,
-                  height: tinggiSampul,
-                  radius: 0,
-                ),
+                _sampul(),
                 // Status dibaca langsung dari DummyData, jadi selalu sama dengan Detail Materi.
                 if (DummyData.materiDisimpan(materi.id))
                   Positioned(
