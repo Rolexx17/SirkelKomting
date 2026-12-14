@@ -87,6 +87,7 @@ class SirkelStrings {
       'yang sudah kamu ikuti. Tetap gabung?';
   static const tetapGabung = 'Tetap gabung';
   static const keluar = 'Keluar';
+  static const judulDetail = 'Detail sirkel';
   static const tidakDitemukan = 'Sirkel tidak ditemukan.';
   static const tidakDitemukanPesan =
       'Sirkel ini mungkin sudah dihapus. Silakan kembali dan pilih sirkel lain.';

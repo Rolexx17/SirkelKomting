@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
@@ -70,6 +71,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   /// anggota lalu muncul dengan fade + scale.
   bool _baruGabung = false;
 
+  /// Pengguna yang baru keluar: data sudah dihapus seketika, tetapi avatarnya
+  /// ditahan sebentar di baris anggota untuk animasi memudar + mengecil.
+  AppUser? _avatarKeluar;
+
   void _snack(String pesan) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -87,7 +92,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     if (!mounted) return;
     // Gabung mengubah data di memori: Nadia masuk anggota & sirkelDiikuti, kursi berkurang.
     DummyData.gabung(sirkel.id);
-    setState(() => _baruGabung = true);
+    setState(() {
+      _baruGabung = true;
+      _avatarKeluar = null;
+    });
     await showGabungDialog(context, DummyData.cariSirkel(sirkel.id) ?? sirkel);
   }
 
@@ -96,8 +104,16 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     final yakin = await _konfirmasiKeluar(context, sirkel);
     if (yakin != true || !mounted) return;
     // Pengguna dihapus dari anggota & sirkelDiikuti → sesinya hilang dari jadwal.
+    final pengguna = DummyData.penggunaAktif;
     DummyData.keluarSirkel(sirkel.id);
-    setState(() => _baruGabung = false);
+    // Avatar hanya ditahan bila animasi aktif (bila "kurangi gerak" aktif,
+    // avatar langsung hilang).
+    final animasiAktif =
+        AppMotion.durasi(context, AppMotion.panjang) > Duration.zero;
+    setState(() {
+      _baruGabung = false;
+      _avatarKeluar = animasiAktif ? pengguna : null;
+    });
     _snack(SirkelStrings.keluarBerhasil);
   }
 
@@ -147,6 +163,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
                     sudahGabung: sudahGabung,
                     mentorSendiri: mentorSendiri,
                     baruGabung: _baruGabung,
+                    avatarKeluar: _avatarKeluar,
+                    onAvatarHilang: () {
+                      if (mounted) setState(() => _avatarKeluar = null);
+                    },
                     onLihatAnggota: () => showAnggotaSheet(context, sirkel),
                     onLihatMentor: () =>
                         showProfilMentorSheet(context, sirkel.mentor),
@@ -405,6 +425,8 @@ class _Konten extends StatelessWidget {
     required this.sudahGabung,
     required this.mentorSendiri,
     required this.baruGabung,
+    required this.avatarKeluar,
+    required this.onAvatarHilang,
     required this.onLihatAnggota,
     required this.onLihatMentor,
   });
@@ -413,6 +435,12 @@ class _Konten extends StatelessWidget {
   final bool sudahGabung;
   final bool mentorSendiri;
   final bool baruGabung;
+
+  /// Avatar pengguna yang baru keluar (ditahan selama animasi), atau null.
+  final AppUser? avatarKeluar;
+
+  /// Dipanggil setelah animasi avatar keluar selesai.
+  final VoidCallback onAvatarHilang;
   final VoidCallback onLihatAnggota;
   final VoidCallback onLihatMentor;
 
@@ -493,7 +521,7 @@ class _Konten extends StatelessWidget {
           onAction: onLihatAnggota,
         ),
         const SizedBox(height: AppSizes.sm),
-        if (sirkel.anggota.isEmpty)
+        if (sirkel.anggota.isEmpty && avatarKeluar == null)
           Text(
             SirkelStrings.belumAdaAnggota,
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -512,31 +540,51 @@ class _Konten extends StatelessWidget {
                 _munculBila(
                   context,
                   aktif: baruGabung && a.id == DummyData.penggunaAktif.id,
-                  child: SizedBox(
-                    width: AppSizes.avatarAnggota + AppSizes.m,
-                    child: Column(
-                      children: [
-                        UserAvatar(
-                          imagePath: a.avatar,
-                          nama: a.nama,
-                          size: AppSizes.avatarAnggota,
-                        ),
-                        const SizedBox(height: AppSizes.xs),
-                        Text(
-                          a.nama.split(' ').first,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: text.bodySmall,
-                        ),
-                      ],
-                    ),
+                  child: _itemAnggota(text, a),
+                ),
+              // Umpan balik: avatar pengguna yang keluar memudar + mengecil
+              // (kebalikan animasi gabung), lalu dilepas dari baris.
+              if (avatarKeluar case final a?)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey('keluar-${a.id}'),
+                  tween: Tween(begin: 1, end: 0),
+                  duration: AppMotion.durasi(context, AppMotion.panjang),
+                  curve: AppMotion.kurva,
+                  onEnd: onAvatarHilang,
+                  builder: (context, t, child) => Opacity(
+                    opacity: t,
+                    child: Transform.scale(scale: t, child: child),
                   ),
+                  child: _itemAnggota(text, a),
                 ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// Satu anggota: avatar + nama depan.
+  Widget _itemAnggota(TextTheme text, AppUser a) {
+    return SizedBox(
+      width: AppSizes.avatarAnggota + AppSizes.m,
+      child: Column(
+        children: [
+          UserAvatar(
+            imagePath: a.avatar,
+            nama: a.nama,
+            size: AppSizes.avatarAnggota,
+          ),
+          const SizedBox(height: AppSizes.xs),
+          Text(
+            a.nama.split(' ').first,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: text.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 
@@ -806,7 +854,7 @@ class _TidakDitemukan extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(title: const Text(SirkelStrings.judulDetail)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.pagePadding),

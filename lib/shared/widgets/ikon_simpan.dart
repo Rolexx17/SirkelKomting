@@ -7,12 +7,24 @@ import '../../core/constants/app_motion.dart';
 /// ikon kosong ↔ terisi berganti (fade + scale) dan ikon sedikit membesar
 /// lalu kembali.
 class IkonSimpan extends StatefulWidget {
-  const IkonSimpan({super.key, required this.disimpan, this.warna});
+  const IkonSimpan({
+    super.key,
+    required this.disimpan,
+    this.warna,
+    this.ukuran,
+    this.labelSemantik,
+  });
 
   final bool disimpan;
 
   /// Warna ikon; null = warna bawaan IconTheme (misalnya dari IconButton).
   final Color? warna;
+
+  /// Ukuran ikon; null = ukuran bawaan IconTheme.
+  final double? ukuran;
+
+  /// Label pembaca layar bila ikon berdiri sendiri (bukan di dalam tombol bertooltip).
+  final String? labelSemantik;
 
   @override
   State<IkonSimpan> createState() => _IkonSimpanState();
@@ -52,6 +64,8 @@ class _IkonSimpanState extends State<IkonSimpan> {
           widget.disimpan ? Icons.bookmark : Icons.bookmark_border,
           key: ValueKey(widget.disimpan),
           color: widget.warna,
+          size: widget.ukuran,
+          semanticLabel: widget.labelSemantik,
         ),
       ),
     );

@@ -7,6 +7,7 @@ import '../../data/models/sirkel.dart';
 import '../../features/sirkel/sirkel_strings.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
+import 'ikon_simpan.dart';
 import 'mode_badge.dart';
 import 'user_avatar.dart';
 
@@ -18,6 +19,7 @@ class SirkelCard extends StatelessWidget {
     this.onTap,
     this.compact = false,
     this.heroTag,
+    this.penandaSampul,
   });
 
   final Sirkel sirkel;
@@ -28,6 +30,10 @@ class SirkelCard extends StatelessWidget {
 
   /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero (misalnya pratinjau).
   final Object? heroTag;
+
+  /// Teks di sampul netral bila `sirkel.cover` masih kosong (pratinjau Buat
+  /// Sirkel sebelum sampul/mata kuliah dipilih).
+  final String? penandaSampul;
 
   /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
   /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
@@ -44,15 +50,22 @@ class SirkelCard extends StatelessWidget {
   /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
   /// Sirkel). Bila [SirkelCard.heroTag] ada, sampul terbang ke header Detail.
   Widget _sampul(BuildContext context) {
+    final tinggi = compact ? AppSizes.coverCardCompact : AppSizes.coverCard;
     final gambar = AnimatedSwitcher(
       duration: AppMotion.durasi(context, AppMotion.sedang),
-      child: CoverImage(
-        key: ValueKey(sirkel.cover),
-        path: sirkel.cover,
-        width: double.infinity,
-        height: compact ? AppSizes.coverCardCompact : AppSizes.coverCard,
-        radius: 0,
-      ),
+      child: sirkel.cover.isEmpty
+          ? _SampulNetral(
+              key: const ValueKey('sampul-netral'),
+              tinggi: tinggi,
+              teks: penandaSampul,
+            )
+          : CoverImage(
+              key: ValueKey(sirkel.cover),
+              path: sirkel.cover,
+              width: double.infinity,
+              height: tinggi,
+              radius: 0,
+            ),
     );
     final tag = heroTag;
     return tag == null ? gambar : Hero(tag: tag, child: gambar);
@@ -213,6 +226,45 @@ class SirkelCard extends StatelessWidget {
   }
 }
 
+/// Sampul netral (belum ada gambar): latar surfaceContainerHighest + ikon
+/// gambar + teks penanda, agar tidak terkesan sudah memilih mata kuliah tertentu.
+class _SampulNetral extends StatelessWidget {
+  const _SampulNetral({super.key, required this.tinggi, this.teks});
+
+  final double tinggi;
+  final String? teks;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final penanda = teks;
+    return Container(
+      width: double.infinity,
+      height: tinggi,
+      color: scheme.surfaceContainerHighest,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.add_photo_alternate_outlined,
+            color: scheme.onSurfaceVariant,
+          ),
+          if (penanda != null) ...[
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              penanda,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Ikon bookmark kecil bergaya sama dengan ModeBadge (latar surface 92%, sudut 8).
 class _TandaSimpan extends StatelessWidget {
   const _TandaSimpan();
@@ -227,11 +279,12 @@ class _TandaSimpan extends StatelessWidget {
         color: scheme.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(AppSizes.radiusS),
       ),
-      child: Icon(
-        Icons.bookmark,
-        size: AppSizes.iconS,
-        color: scheme.primary,
-        semanticLabel: SirkelStrings.tandaDisimpan,
+      // Pola ikon simpan yang sama dengan Detail Sirkel/Materi.
+      child: IkonSimpan(
+        disimpan: true,
+        ukuran: AppSizes.iconS,
+        warna: scheme.primary,
+        labelSemantik: SirkelStrings.tandaDisimpan,
       ),
     );
   }

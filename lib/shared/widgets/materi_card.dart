@@ -5,6 +5,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/materi.dart';
 import '../../features/materi/materi_strings.dart';
 import 'cover_image.dart';
+import 'ikon_simpan.dart';
 import 'user_avatar.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
@@ -72,10 +73,11 @@ class MateriCard extends StatelessWidget {
                           color: scheme.surface.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(AppSizes.radiusS),
                         ),
-                        child: Icon(
-                          Icons.bookmark,
-                          size: AppSizes.iconS,
-                          color: scheme.primary,
+                        // Pola ikon simpan yang sama dengan Detail Materi.
+                        child: IkonSimpan(
+                          disimpan: true,
+                          ukuran: AppSizes.iconS,
+                          warna: scheme.primary,
                         ),
                       ),
                     ),
