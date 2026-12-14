@@ -10,6 +10,7 @@ import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import 'jadwal_util.dart';
 import 'sirkel_saya_strings.dart';
+import 'widgets/penilaian_sheet.dart';
 import 'widgets/sesi_sheet.dart';
 
 enum _Segmen { jadwal, sirkel }
@@ -34,6 +35,12 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   DateTime? _hariTerpilih;
 
   static const _ukuranTitik = 6.0;
+
+  Future<void> _beriNilai(Sesi sesi) async {
+    final terkirim = await showPenilaianSheet(context, sesi: sesi);
+    // Sesi yang sudah dinilai hilang dari daftar, jadi kartu penilaian ikut hilang.
+    if (terkirim == true && mounted) setState(() {});
+  }
 
   Future<void> _bukaDetail(String sirkelId) async {
     await Navigator.of(context).pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
@@ -140,6 +147,56 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   // ---------------- Tab Jadwal ----------------
 
+  /// Kartu kecil "Bagaimana sesi X kemarin?" + tombol "Beri nilai".
+  Widget _kartuPenilaian(BuildContext context, Sesi sesi, DateTime sekarang) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final sirkel = DummyData.cariSirkel(sesi.sirkelId);
+    if (sirkel == null) return const SizedBox.shrink();
+
+    final kemarin = sekarang.subtract(const Duration(days: 1));
+    final kapan = hariSama(sesi.waktu, sekarang)
+        ? SirkelSayaStrings.hariIni
+        : hariSama(sesi.waktu, kemarin)
+            ? SirkelSayaStrings.kemarin
+            : SirkelSayaStrings.hariLalu(namaHariDari(sesi.waktu));
+
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.m,
+          AppSizes.s,
+          AppSizes.s,
+          AppSizes.s,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
+            const SizedBox(width: AppSizes.sm),
+            Expanded(
+              child: Text(
+                SirkelSayaStrings.tanyaPenilaian(sirkel.mataKuliah, kapan),
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onTertiaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSizes.s),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onTertiaryContainer,
+              ),
+              onPressed: () => _beriNilai(sesi),
+              child: const Text(SirkelSayaStrings.beriNilai),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _tabJadwal(
     BuildContext context,
     List<Sesi> sesi,
@@ -165,6 +222,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     final tampil = sesi.where((s) => hariSama(s.waktu, terpilih)).toList();
     final berikutnya =
         tampil.isEmpty ? sesiBerikutnyaSetelah(sesi, terpilih) : null;
+    // Satu kartu penilaian untuk sesi selesai terbaru yang belum dinilai.
+    final perluDinilai = DummyData.sesiPerluDinilaiSejak(sekarang).firstOrNull;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -174,6 +233,10 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         AppSizes.pagePadding,
       ),
       children: [
+        if (perluDinilai != null) ...[
+          _kartuPenilaian(context, perluDinilai, sekarang),
+          const SizedBox(height: AppSizes.sm),
+        ],
         Row(
           children: [
             Expanded(
@@ -231,26 +294,25 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             title: SirkelSayaStrings.jadwalKosongJudul,
             message: SirkelSayaStrings.jadwalKosongPesan,
           )
-        else ...[
-          const EmptyState(
+        else
+          // Tombol "Sesi berikutnya" memakai slot action EmptyState (jarak seragam).
+          EmptyState(
             title: SirkelSayaStrings.tidakAdaSesiJudul,
             message: SirkelSayaStrings.tidakAdaSesiPesan,
-          ),
-          if (berikutnya != null)
-            Center(
-              child: TextButton(
-                onPressed: () => _lompatKe(berikutnya),
-                child: Text(
-                  SirkelSayaStrings.sesiBerikutnya(
-                    SirkelSayaStrings.hariTanggal(
-                      namaHariDari(berikutnya.waktu),
-                      tanggalSingkat(berikutnya.waktu),
+            action: berikutnya == null
+                ? null
+                : TextButton(
+                    onPressed: () => _lompatKe(berikutnya),
+                    child: Text(
+                      SirkelSayaStrings.sesiBerikutnya(
+                        SirkelSayaStrings.hariTanggal(
+                          namaHariDari(berikutnya.waktu),
+                          tanggalSingkat(berikutnya.waktu),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-        ],
+          ),
       ],
     );
   }

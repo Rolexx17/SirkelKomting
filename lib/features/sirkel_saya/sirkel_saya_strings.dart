@@ -52,6 +52,20 @@ class SirkelSayaStrings {
       'Membuka peta ke $lokasi… (simulasi)';
   static const lihatDetailSirkel = 'Lihat detail sirkel';
 
+  // Penilaian mentor setelah sesi
+  /// Contoh: "Bagaimana sesi Kalkulus I kemarin?".
+  static String tanyaPenilaian(String mataKuliah, String kapan) =>
+      'Bagaimana sesi $mataKuliah $kapan?';
+  static const hariIni = 'hari ini';
+  static const kemarin = 'kemarin';
+  static String hariLalu(String hari) => '$hari lalu';
+  static const beriNilai = 'Beri nilai';
+  static const beriNilaiJudul = 'Beri nilai sesi';
+  static String labelBintang(int n) => '$n bintang';
+  static const komentarOpsional = 'Komentar (opsional)';
+  static const kirim = 'Kirim';
+  static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';
+
   static const jadwalKosongJudul = 'Belum ada jadwal';
   static const jadwalKosongPesan = 'Gabung sirkel untuk melihat jadwal sesimu.';
   static const sirkelKosongJudul = 'Belum ikut sirkel';
