@@ -25,6 +25,9 @@ import 'widgets/ubah_profil_sheet.dart';
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
 
+  /// Key baris label peran di kepala profil (dipakai test).
+  static const kunciLabelPeran = ValueKey('label-peran');
+
   @override
   State<ProfilScreen> createState() => _ProfilScreenState();
 }
@@ -235,11 +238,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
     // Dibaca ulang setiap build, jadi perubahan dari Daftar/Ubah profil langsung tampil.
     final pengguna = DummyData.penggunaAktif;
     final statusMentor = DummyData.statusMentor;
-    // switch expression: satu status → satu pasangan label & ikon.
-    final (labelPeran, ikonPeran) = switch (statusMentor) {
-      StatusMentor.peserta => (ProfilStrings.peranPeserta, Icons.person),
-      StatusMentor.menunggu => (ProfilStrings.peranMenunggu, Icons.hourglass_top),
-      StatusMentor.mentor => (ProfilStrings.peranMentor, Icons.school),
+    // switch expression: satu status → label, ikon, dan warna.
+    final (labelPeran, ikonPeran, warnaPeran) = switch (statusMentor) {
+      StatusMentor.peserta => (
+          ProfilStrings.peranPeserta,
+          Icons.person_outline,
+          scheme.onSurfaceVariant,
+        ),
+      StatusMentor.menunggu => (
+          ProfilStrings.peranMenunggu,
+          Icons.hourglass_top,
+          scheme.tertiary,
+        ),
+      StatusMentor.mentor => (
+          ProfilStrings.peranMentor,
+          Icons.verified,
+          scheme.primary,
+        ),
     };
 
     return Column(
@@ -263,17 +278,20 @@ class _ProfilScreenState extends State<ProfilScreen> {
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AppSizes.s),
-        // P4: Chip kecil sebagai label peran (bukan tombol). Status mentor hanya
-        // tampil di sini; menu bawah tidak lagi mengulangnya.
-        Chip(
-          avatar: Icon(ikonPeran),
-          label: Text(labelPeran),
-          backgroundColor: statusMentor == StatusMentor.menunggu
-              ? scheme.tertiaryContainer
-              : scheme.secondaryContainer,
-          side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // Label peran statis (ikon + teks, tanpa bentuk chip) agar tidak tampak
+        // seperti tombol; gayanya sama dengan baris "Online · Pemula" di Detail
+        // Sirkel. Status mentor hanya tampil di sini, tidak diulang di menu.
+        Row(
+          key: ProfilScreen.kunciLabelPeran,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(ikonPeran, size: AppSizes.iconS, color: warnaPeran),
+            const SizedBox(width: AppSizes.xs),
+            Text(
+              labelPeran,
+              style: text.labelLarge?.copyWith(color: warnaPeran),
+            ),
+          ],
         ),
         // Keterangan pendek hanya bila perlu (menunggu / mentor).
         if (statusMentor != StatusMentor.peserta) ...[
@@ -305,31 +323,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   /// "Sedang diverifikasi" atau "Membimbing Kalkulus I, …" dengan ikon kecil.
+  /// Keterangan di bawah label peran: "Sedang diverifikasi" atau "Membimbing …".
+  /// Teks biasa tanpa ikon, karena ikonnya sudah ada di label peran.
   Widget _barisStatus(StatusMentor status) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final menunggu = status == StatusMentor.menunggu;
-    final warna = menunggu ? scheme.tertiary : scheme.primary;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          menunggu ? Icons.hourglass_top : Icons.verified,
-          size: AppSizes.iconS,
-          color: warna,
-        ),
-        const SizedBox(width: AppSizes.xs),
-        Flexible(
-          child: Text(
-            menunggu
-                ? ProfilStrings.sedangDiverifikasi
-                : ProfilStrings.membimbing(DummyData.mataKuliahMentorAktif),
-            textAlign: TextAlign.center,
-            style: text.labelLarge?.copyWith(color: warna),
-          ),
-        ),
-      ],
+    return Text(
+      status == StatusMentor.menunggu
+          ? ProfilStrings.sedangDiverifikasi
+          : ProfilStrings.membimbing(DummyData.mataKuliahMentorAktif),
+      textAlign: TextAlign.center,
+      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
     );
   }
 
