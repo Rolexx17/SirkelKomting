@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/dummy/dummy_data.dart';
 import '../../../data/util/waktu_data.dart';
@@ -83,20 +84,38 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
             // P3/P4: CheckboxListTile; yang tidak lolos syarat dinonaktifkan
             // (onChanged null) dan alasannya tampil sebagai subtitle.
             for (final MapEntry(key: mk, value: s) in syarat.entries)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _dipilih.contains(mk),
-                title: Text(mk),
-                subtitle: Text(s.alasan),
-                onChanged: s.lolos
-                    ? (pilih) => setState(() {
-                          if (pilih ?? false) {
-                            _dipilih.add(mk);
-                          } else {
-                            _dipilih.remove(mk);
-                          }
-                        })
-                    : null,
+              // Umpan balik: baris yang dicentang diberi latar lembut yang
+              // muncul (dan hilang) halus.
+              AnimatedContainer(
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                curve: AppMotion.kurva,
+                decoration: BoxDecoration(
+                  color: _dipilih.contains(mk)
+                      ? scheme.secondaryContainer
+                      : scheme.secondaryContainer.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusS),
+                ),
+                // Material transparan agar efek ketuk tetap terlihat di atas latar.
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.s,
+                    ),
+                    value: _dipilih.contains(mk),
+                    title: Text(mk),
+                    subtitle: Text(s.alasan),
+                    onChanged: s.lolos
+                        ? (pilih) => setState(() {
+                              if (pilih ?? false) {
+                                _dipilih.add(mk);
+                              } else {
+                                _dipilih.remove(mk);
+                              }
+                            })
+                        : null,
+                  ),
+                ),
               ),
             const SizedBox(height: AppSizes.m),
             const _Manfaat(
@@ -115,7 +134,27 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
             FilledButton(
               // Aktif bila minimal satu mata kuliah dipilih.
               onPressed: _dipilih.isEmpty ? null : _ajukan,
-              child: const Text(ProfilStrings.ajukan),
+              // Umpan balik: label "Ajukan N mata kuliah" berganti (geser +
+              // fade) setiap centang berubah.
+              child: AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.pendek),
+                transitionBuilder: (child, animasi) => FadeTransition(
+                  opacity: animasi,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, 0.4),
+                      end: Offset.zero,
+                    ).animate(animasi),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  _dipilih.isEmpty
+                      ? ProfilStrings.ajukan
+                      : ProfilStrings.ajukanJumlah(_dipilih.length),
+                  key: ValueKey(_dipilih.length),
+                ),
+              ),
             ),
           ],
         ],

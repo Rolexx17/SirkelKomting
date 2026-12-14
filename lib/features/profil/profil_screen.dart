@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -345,16 +346,19 @@ class _ProfilScreenState extends State<ProfilScreen> {
               _kolomStatistik(
                 '${DummyData.sirkelDiikuti.length}',
                 ProfilStrings.statSirkel,
+                angka: DummyData.sirkelDiikuti.length,
               ),
               _pemisah(),
               _kolomStatistik(
                 formatJam(DummyData.jumlahJamBelajar),
                 ProfilStrings.statJamBelajar,
+                angka: DummyData.jumlahJamBelajar,
               ),
               _pemisah(),
               _kolomStatistik(
                 '${progres.where((p) => p.didapat).length}',
                 ProfilStrings.statLencana,
+                angka: progres.where((p) => p.didapat).length,
               ),
             ],
           ),
@@ -421,7 +425,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             if (!DummyData.sertifikatTersedia(id)) ...[
               const SizedBox(height: AppSizes.s),
-              LinearProgressIndicator(value: (jam / target).clamp(0.0, 1.0)),
+              BilahProgres(rasio: (jam / target).clamp(0.0, 1.0)),
             ],
             const SizedBox(height: AppSizes.s),
             Text(
@@ -435,14 +439,30 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   // Expanded membagi lebar kartu menjadi 3 kolom sama besar.
-  Widget _kolomStatistik(String nilai, String label) {
+  /// Satu angka statistik + label. Bila [angka] diisi, angka berhitung naik
+  /// dari 0 saat Profil pertama tampil (dan berhitung ke nilai baru bila
+  /// berubah); di akhir animasi tampil [nilai] persis.
+  Widget _kolomStatistik(String nilai, String label, {num? angka}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final akhir = angka?.toDouble();
 
     return Expanded(
       child: Column(
         children: [
-          Text(nilai, style: text.headlineSmall),
+          if (akhir == null)
+            Text(nilai, style: text.headlineSmall)
+          else
+            // Umpan balik: angka statistik berhitung naik singkat saat tampil.
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: akhir),
+              duration: AppMotion.durasi(context, AppMotion.panjang),
+              curve: AppMotion.kurva,
+              builder: (context, v, _) => Text(
+                v == akhir ? nilai : '${v.round()}',
+                style: text.headlineSmall,
+              ),
+            ),
           Text(
             label,
             textAlign: TextAlign.center,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../lencana_progres.dart';
 import '../profil_strings.dart';
@@ -130,6 +131,26 @@ class KotakLencana extends StatelessWidget {
       ),
       // Ikon ikut membesar bersama kotak (±45% sisi kotak).
       child: Icon(ikon, color: warnaIkon, size: ukuran * _porsiIkon),
+    );
+  }
+}
+
+/// Bilah progres (lencana, sertifikat) yang terisi dari 0 ke [rasio] saat
+/// pertama tampil, lalu ke nilai baru bila berubah.
+class BilahProgres extends StatelessWidget {
+  const BilahProgres({super.key, required this.rasio});
+
+  /// 0–1.
+  final double rasio;
+
+  @override
+  Widget build(BuildContext context) {
+    // Umpan balik: bilah terisi halus saat Profil/sheet lencana dibuka.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: rasio),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurva,
+      builder: (context, v, _) => LinearProgressIndicator(value: v),
     );
   }
 }

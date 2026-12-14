@@ -92,6 +92,7 @@ class ProfilStrings {
   static const manfaatJam = 'Jam membimbing tercatat otomatis';
   static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
   static const ajukan = 'Ajukan';
+  static String ajukanJumlah(int n) => 'Ajukan $n mata kuliah';
   static const pengajuanDikirim = 'Pengajuan dikirim untuk diverifikasi';
 
   // Menu
