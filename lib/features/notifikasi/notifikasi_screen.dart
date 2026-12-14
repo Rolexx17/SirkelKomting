@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/notifikasi.dart';
@@ -207,10 +208,22 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(NotifikasiStrings.labelKategori(k)),
-        if (belumDibaca > 0) ...[
-          const SizedBox(width: AppSizes.s),
-          Badge.count(count: belumDibaca),
-        ],
+        // Umpan balik: angka badge berganti (scale + fade) dan hilang halus
+        // saat notifikasi ditandai dibaca.
+        AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.pendek),
+          transitionBuilder: (child, animasi) => ScaleTransition(
+            scale: animasi,
+            child: FadeTransition(opacity: animasi, child: child),
+          ),
+          child: belumDibaca > 0
+              ? Padding(
+                  key: ValueKey(belumDibaca),
+                  padding: const EdgeInsets.only(left: AppSizes.s),
+                  child: Badge.count(count: belumDibaca),
+                )
+              : const SizedBox.shrink(key: ValueKey(0)),
+        ),
       ],
     );
   }
@@ -284,9 +297,13 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                 ],
               ),
             ),
-            if (n.belumDibaca) ...[
-              const SizedBox(width: AppSizes.sm),
-              Container(
+            const SizedBox(width: AppSizes.sm),
+            // Umpan balik: titik belum-dibaca memudar saat ditandai dibaca.
+            AnimatedOpacity(
+              opacity: n.belumDibaca ? 1 : 0,
+              duration: AppMotion.durasi(context, AppMotion.sedang),
+              curve: AppMotion.kurva,
+              child: Container(
                 width: _ukuranTitik,
                 height: _ukuranTitik,
                 decoration: BoxDecoration(
@@ -294,17 +311,23 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                   shape: BoxShape.circle,
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),
     );
 
     // Latar surfaceContainerLow hanya untuk notifikasi yang belum dibaca.
-    // Ink (bukan Container) dipakai agar efek ketuk InkWell tetap terlihat di atas latar.
-    return n.belumDibaca
-        ? Ink(color: scheme.surfaceContainerLow, child: isi)
-        : isi;
+    // Umpan balik: latar memudar ke transparan saat ditandai dibaca.
+    // Material transparan di dalamnya menjaga efek ketuk InkWell tetap terlihat.
+    return AnimatedContainer(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+      color: n.belumDibaca
+          ? scheme.surfaceContainerLow
+          : scheme.surfaceContainerLow.withValues(alpha: 0),
+      child: Material(type: MaterialType.transparency, child: isi),
+    );
   }
 
   Widget _gambar(BuildContext context, Notifikasi n) {
