@@ -4,6 +4,7 @@ class BuatSirkelStrings {
 
   static const judulHalaman = 'Buat sirkel';
   static const pratinjau = 'Pratinjau';
+  static const pilihSampul = 'Pilih sampul';
   static const judulPratinjau = 'Judul sirkelmu';
   static const gantiSampul = 'Ketuk kartu untuk mengganti sampul';
 

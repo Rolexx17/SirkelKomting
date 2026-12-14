@@ -126,7 +126,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       mataKuliah: _mataKuliah ?? BuatSirkelStrings.mataKuliah,
       judul: judul.isEmpty ? BuatSirkelStrings.judulPratinjau : judul,
       deskripsi: _deskripsi.text.trim(),
-      cover: _sampul ?? _sampulBawaan(_mataKuliah),
+      // Sebelum sampul & mata kuliah dipilih: sampul netral (cover kosong),
+      // bukan sampul Kalkulus, agar tidak terkesan sudah memilih.
+      cover: _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah)),
       hari: _hari.isEmpty ? BuatSirkelStrings.hari : _hariTeks(),
       jam: _jam.text.isEmpty ? BuatSirkelStrings.jamKosong : _jam.text,
       lokasi: _lokasi ?? '',
@@ -266,6 +268,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           child: SirkelCard(
             key: const ValueKey(kunciPratinjau),
             sirkel: _sirkelPratinjau(),
+            penandaSampul: BuatSirkelStrings.pilihSampul,
             onTap: _pilihSampul,
           ),
         ),
