@@ -2,16 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
-import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
 import 'widgets/auth_form_layout.dart';
+import 'widgets/indikator_sandi.dart';
 
-enum _Peran { peserta, mentor }
-
-/// Halaman Daftar: nama, email, program studi, kata sandi, peran, dan persetujuan.
+/// Halaman Daftar: nama, NIM, email, kata sandi, dan persetujuan.
+/// Prodi, angkatan, dan KRS dibaca dari data akademik NIM (simulasi SIAKAD).
 class DaftarScreen extends StatefulWidget {
   const DaftarScreen({super.key});
 
@@ -22,48 +21,35 @@ class DaftarScreen extends StatefulWidget {
 class _DaftarScreenState extends State<DaftarScreen> {
   final _formKey = GlobalKey<FormState>();
   final _namaController = TextEditingController();
+  final _nimController = TextEditingController();
   final _emailController = TextEditingController();
   final _sandiController = TextEditingController();
 
-  String? _prodi;
-  String? _prodiError;
-  _Peran _peran = _Peran.peserta;
   bool _setuju = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
   @override
   void dispose() {
     _namaController.dispose();
+    _nimController.dispose();
     _emailController.dispose();
     _sandiController.dispose();
     super.dispose();
   }
 
-  void _pilihProdi(String? nilai) {
-    setState(() {
-      _prodi = nilai;
-      _prodiError = null;
-    });
-  }
-
   void _buatAkun() {
-    final formValid = _formKey.currentState!.validate();
-    // DropdownMenu bukan FormField, jadi program studi divalidasi manual lewat errorText.
-    setState(() {
-      _prodiError = _prodi == null ? AuthStrings.prodiWajib : null;
-      _modeValidasi = AutovalidateMode.onUserInteraction;
-    });
-    if (!formValid || _prodi == null) return;
+    setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
+    if (!_formKey.currentState!.validate()) return;
 
-    // Akun baru menjadi pengguna aktif; prodi & angkatan dibaca dari data akademik
-    // NIM. Semua akun mulai sebagai peserta: pengajuan mentor butuh pemeriksaan
-    // nilai per mata kuliah, jadi peran Mentor di sini belum mengajukan apa pun.
-    DummyData.daftarAkun(
+    // Akun baru menjadi pengguna aktif dan selalu mulai sebagai peserta;
+    // pengajuan mentor dilakukan dari Profil (butuh pemeriksaan nilai).
+    final berhasil = DummyData.daftarAkun(
       nama: _namaController.text.trim(),
-      nim: _nimSementara(_prodi!),
+      nim: _nimController.text.trim(),
       email: _emailController.text.trim(),
       kataSandi: _sandiController.text,
     );
+    if (!berhasil) return;
 
     // Messenger diambil sebelum pindah halaman; SnackBar tetap tampil di MainShell.
     final messenger = ScaffoldMessenger.of(context);
@@ -73,27 +59,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
     );
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            _peran == _Peran.mentor
-                ? AuthStrings.akunDibuatAjukanMentor
-                : AuthStrings.akunDibuat,
-          ),
-        ),
-      );
-  }
-
-  /// Sementara, sampai kolom NIM ditambahkan di form (Prompt 5.3): NIM dibentuk dari
-  /// 2 digit tahun akademik berjalan + kode prodi yang dipilih + nomor urut contoh.
-  String _nimSementara(String prodi) {
-    final kode = DummyData.kodeProdi.entries
-        .firstWhere((e) => e.value == prodi)
-        .key;
-    final tahun = (tahunAkademikMulai(DateTime.now()) % 100)
-        .toString()
-        .padLeft(2, '0');
-    return '$tahun${kode}00001';
+      ..showSnackBar(const SnackBar(content: Text(AuthStrings.akunDibuat)));
   }
 
   @override
@@ -138,25 +104,25 @@ class _DaftarScreenState extends State<DaftarScreen> {
               ),
               const SizedBox(height: AppSizes.m),
               AppTextField(
+                label: AuthStrings.labelNim,
+                icon: Icons.badge_outlined,
+                controller: _nimController,
+                keyboardType: TextInputType.number,
+                validator: AuthValidator.nim,
+              ),
+              // Ringkasan akademik muncul begitu NIM dikenali data akademik.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _nimController,
+                builder: (context, nilai, _) =>
+                    _RingkasAkademik(nim: nilai.text),
+              ),
+              const SizedBox(height: AppSizes.m),
+              AppTextField(
                 label: AuthStrings.labelEmail,
                 icon: Icons.mail_outline,
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
                 validator: AuthValidator.email,
-              ),
-              const SizedBox(height: AppSizes.m),
-              DropdownMenu<String>(
-                expandedInsets: EdgeInsets.zero,
-                requestFocusOnTap: false,
-                label: const Text(AuthStrings.labelProdi),
-                leadingIcon: const Icon(Icons.school),
-                initialSelection: _prodi,
-                errorText: _prodiError,
-                onSelected: _pilihProdi,
-                dropdownMenuEntries: [
-                  for (final prodi in AuthStrings.daftarProdi)
-                    DropdownMenuEntry(value: prodi, label: prodi),
-                ],
               ),
               const SizedBox(height: AppSizes.m),
               AppTextField(
@@ -170,31 +136,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _sandiController,
                 builder: (context, nilai, _) =>
-                    _IndikatorSandi(sandi: nilai.text),
-              ),
-              const SizedBox(height: AppSizes.l),
-              Text(
-                AuthStrings.daftarSebagai,
-                style: text.titleSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSizes.s),
-              // Lebar penuh: Column stretch memberi lebar tetap, segmen dibagi rata.
-              SegmentedButton<_Peran>(
-                segments: const [
-                  ButtonSegment(
-                    value: _Peran.peserta,
-                    label: Text(AuthStrings.peserta),
-                  ),
-                  ButtonSegment(
-                    value: _Peran.mentor,
-                    label: Text(AuthStrings.mentor),
-                  ),
-                ],
-                selected: {_peran},
-                onSelectionChanged: (pilihan) =>
-                    setState(() => _peran = pilihan.first),
+                    IndikatorSandi(sandi: nilai.text),
               ),
               const SizedBox(height: AppSizes.s),
               InkWell(
@@ -222,52 +164,68 @@ class _DaftarScreenState extends State<DaftarScreen> {
           ),
         ),
         // onPressed null = tombol nonaktif sampai checkbox persetujuan dicentang.
-        bawah: FilledButton(
-          onPressed: _setuju ? _buatAkun : null,
-          child: const Text(AuthStrings.buatAkun),
+        bawah: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              onPressed: _setuju ? _buatAkun : null,
+              child: const Text(AuthStrings.buatAkun),
+            ),
+            const SizedBox(height: AppSizes.s),
+            Text(
+              AuthStrings.infoMentor,
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Bilah dan label kekuatan kata sandi; tidak tampil selama sandi masih kosong.
-class _IndikatorSandi extends StatelessWidget {
-  const _IndikatorSandi({required this.sandi});
+/// Kartu kecil "Prodi · Angkatan X · N mata kuliah di KRS"; kosong bila NIM
+/// belum dikenali.
+class _RingkasAkademik extends StatelessWidget {
+  const _RingkasAkademik({required this.nim});
 
-  final String sandi;
+  final String nim;
 
   @override
   Widget build(BuildContext context) {
-    if (sandi.isEmpty) return const SizedBox.shrink();
+    final akademik = AuthValidator.nim(nim) == null
+        ? DummyData.cariDataAkademik(nim)
+        : null;
+    if (akademik == null) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    // Satu tingkat → (porsi bilah, warna, label). Warna dari tema, bukan hex.
-    final (porsi, warna, label) = switch (AuthValidator.kekuatanSandi(sandi)) {
-      KekuatanSandi.lemah => (1 / 3, scheme.error, AuthStrings.sandiLemah),
-      KekuatanSandi.sedang => (2 / 3, scheme.tertiary, AuthStrings.sandiSedang),
-      KekuatanSandi.kuat => (1.0, scheme.primary, AuthStrings.sandiKuat),
-    };
-
     return Padding(
       padding: const EdgeInsets.only(top: AppSizes.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LinearProgressIndicator(
-            value: porsi,
-            color: warna,
-            backgroundColor: scheme.surfaceContainerHighest,
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        color: scheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.sm),
+          child: Row(
+            children: [
+              Icon(Icons.school, color: scheme.onSecondaryContainer),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: Text(
+                  AuthStrings.ringkasAkademik(
+                    akademik.prodi,
+                    akademik.angkatan,
+                    akademik.krs.length,
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSizes.xs),
-          Text(label, style: text.labelMedium?.copyWith(color: warna)),
-          if (porsi < 1)
-            Text(
-              AuthStrings.saranSandi,
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-        ],
+        ),
       ),
     );
   }
