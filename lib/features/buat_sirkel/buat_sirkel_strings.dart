@@ -3,8 +3,9 @@ class BuatSirkelStrings {
   BuatSirkelStrings._();
 
   static const judulHalaman = 'Buat sirkel';
-  static const pilihSampul = 'Pilih sampul sirkel';
-  static const gantiSampul = 'Ketuk untuk mengganti sampul';
+  static const pratinjau = 'Pratinjau';
+  static const judulPratinjau = 'Judul sirkelmu';
+  static const gantiSampul = 'Ketuk kartu untuk mengganti sampul';
 
   static const mataKuliah = 'Mata kuliah';
   static const mataKuliahWajib = 'Pilih mata kuliah terlebih dahulu';
@@ -34,6 +35,7 @@ class BuatSirkelStrings {
   static const namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
   static const jam = 'Jam';
+  static const jamKosong = '--.--';
   static const jamWajib = 'Jam wajib diisi';
   static const jamFormat = 'Format HH.MM, misalnya 16.00';
   static const pilihJam = 'Pilih jam sesi';
