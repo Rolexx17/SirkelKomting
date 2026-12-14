@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -14,6 +15,7 @@ import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../notifikasi/notifikasi_screen.dart';
+import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/jadwal_util.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
@@ -53,6 +55,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   // Ukuran item carousel mata kuliah.
   static const _lebarItemMk = 140.0;
+  static const _ukuranTitikBadge = 6.0;
   static const _lebarItemMinMk = 100.0;
   static const _tinggiSampulMk = 84.0;
   static const _radiusSampulMk = 14.0;
@@ -231,8 +234,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
-          icon: Badge(
-            isLabelVisible: DummyData.adaNotifikasiBaru,
+          // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
+          icon: TweenAnimationBuilder<double>(
+            tween: Tween(end: DummyData.adaNotifikasiBaru ? 1 : 0),
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            curve: AppMotion.kurva,
+            builder: (context, t, ikon) => Badge(
+              isLabelVisible: t > 0,
+              smallSize: _ukuranTitikBadge * t,
+              child: ikon,
+            ),
             child: const Icon(Icons.notifications_outlined),
           ),
         ),
@@ -375,10 +386,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         ? SirkelCard(
                             sirkel: daftar[j],
                             compact: kolom > 1,
-                            // Navigasi dengan argumen: hanya id yang dikirim ke Detail Sirkel.
+                            // Sampul terbang ke header Detail (tag konteks Beranda).
+                            heroTag: SirkelCard.tagSampul('beranda', daftar[j].id),
                             onTap: () => _buka(
                               AppRoutes.detailSirkel,
-                              arguments: daftar[j].id,
+                              arguments: DetailSirkelArgumen(
+                                daftar[j].id,
+                                heroTag: SirkelCard.tagSampul(
+                                  'beranda',
+                                  daftar[j].id,
+                                ),
+                              ),
                             ),
                           )
                         : const SizedBox.shrink(),

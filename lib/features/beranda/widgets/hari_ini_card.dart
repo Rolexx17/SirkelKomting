@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
@@ -179,10 +180,16 @@ class HariIniCard extends StatelessWidget {
                       foregroundColor: scheme.primary,
                     ),
                     onPressed: onBukaSesi,
-                    child: Text(
-                      bisaMasuk
-                          ? BerandaStrings.masukSesi
-                          : BerandaStrings.detailSesi,
+                    // Umpan balik: label berganti halus dari "Detail sesi" ke
+                    // "Masuk sesi" saat waktu sesi sudah dekat.
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.durasi(context, AppMotion.sedang),
+                      child: Text(
+                        bisaMasuk
+                            ? BerandaStrings.masukSesi
+                            : BerandaStrings.detailSesi,
+                        key: ValueKey(bisaMasuk),
+                      ),
                     ),
                   ),
                 ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
@@ -218,7 +219,12 @@ class _BarisAksi extends StatelessWidget {
         FilledButton.tonalIcon(
           onPressed: onAksi,
           icon: Icon(ikon),
-          label: Text(label),
+          // Umpan balik: label berganti halus (misalnya "Detail sesi" →
+          // "Masuk sesi") saat status sesi berubah.
+          label: AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            child: Text(label, key: ValueKey(label)),
+          ),
         ),
       ],
     );

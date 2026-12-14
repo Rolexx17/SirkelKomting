@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/dummy/dummy_data.dart';
 import '../../../data/models/sesi.dart';
@@ -32,6 +33,14 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
 
   /// 0 = belum memilih bintang (tombol Kirim nonaktif).
   int _bintang = 0;
+
+  /// Bintang yang baru diketuk; membesar sesaat lalu kembali (null = tidak ada).
+  int? _denyut;
+
+  static const _skalaDenyut = 1.3;
+
+  /// Waktu isi per bintang, agar bintang terisi berurutan sampai yang diketuk.
+  static const _durasiPerBintang = Duration(milliseconds: 60);
 
   static const _jumlahBintang = 5;
   static const _maksKomentar = 200;
@@ -83,20 +92,47 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
             ),
           const SizedBox(height: AppSizes.m),
           // Bintang 1–5: semua bintang sampai yang diketuk ikut terisi.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 1; i <= _jumlahBintang; i++)
-                IconButton(
-                  iconSize: _ukuranBintang,
-                  tooltip: SirkelSayaStrings.labelBintang(i),
-                  onPressed: () => setState(() => _bintang = i),
-                  icon: Icon(
-                    i <= _bintang ? Icons.star_rounded : Icons.star_outline_rounded,
-                    color: i <= _bintang ? scheme.tertiary : scheme.outline,
+          // Umpan balik: jumlah bintang terisi dianimasikan dari nilai lama ke
+          // nilai baru, sehingga bintang terisi (atau kosong) berurutan.
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: _bintang.toDouble()),
+            duration: AppMotion.durasi(
+              context,
+              _durasiPerBintang * _jumlahBintang,
+            ),
+            builder: (context, terisi, _) => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 1; i <= _jumlahBintang; i++)
+                  IconButton(
+                    iconSize: _ukuranBintang,
+                    tooltip: SirkelSayaStrings.labelBintang(i),
+                    onPressed: () => setState(() {
+                      _bintang = i;
+                      _denyut = i;
+                    }),
+                    // Umpan balik: bintang yang diketuk membesar sesaat.
+                    icon: AnimatedScale(
+                      scale: _denyut == i ? _skalaDenyut : 1,
+                      duration: AppMotion.durasi(context, AppMotion.pendek),
+                      curve: AppMotion.kurva,
+                      onEnd: () {
+                        if (_denyut == i && mounted) {
+                          setState(() => _denyut = null);
+                        }
+                      },
+                      child: Icon(
+                        i <= terisi.round()
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: i <= terisi.round()
+                            ? scheme.tertiary
+                            : scheme.outline,
+                      ),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSizes.m),
           TextField(
