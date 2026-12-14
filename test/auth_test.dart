@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/models/app_user.dart';
+import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/auth/auth_strings.dart';
 import 'package:sirkel_mobile/features/auth/auth_validator.dart';
 import 'package:sirkel_mobile/features/auth/daftar_screen.dart';
 import 'package:sirkel_mobile/features/auth/masuk_screen.dart';
 import 'package:sirkel_mobile/features/auth/widgets/auth_brand_panel.dart';
+import 'package:sirkel_mobile/features/auth/widgets/indikator_sandi.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
@@ -17,6 +19,7 @@ import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/app_logo.dart';
+import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 
 /// Penanda halaman tujuan setelah Masuk/Daftar berhasil (pengganti MainShell khusus di test ini).
 const _tandaBeranda = 'Halaman Beranda (uji)';
@@ -315,10 +318,15 @@ void main() {
       expect(tile('Basis Data').onChanged, isNull);
       expect(find.text('Nilai B (minimal A-)'), findsOneWidget);
       // Tombol Ajukan nonaktif sebelum ada mata kuliah dipilih.
-      final ajukan = find.widgetWithText(FilledButton, ProfilStrings.ajukan);
-      expect(tester.widget<FilledButton>(ajukan).onPressed, isNull);
+      final belumPilih =
+          find.widgetWithText(FilledButton, ProfilStrings.ajukan);
+      expect(tester.widget<FilledButton>(belumPilih).onPressed, isNull);
 
       await ketuk(tester, find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
+      // Iterasi 5.4: label tombol menyebut jumlah mata kuliah terpilih.
+      final ajukan =
+          find.widgetWithText(FilledButton, ProfilStrings.ajukanJumlah(1));
+      expect(ajukan, findsOneWidget);
       await ketuk(tester, ajukan);
 
       expect(DummyData.statusMentor, StatusMentor.menunggu);
@@ -687,6 +695,113 @@ void main() {
 
       expect(find.text(ProfilStrings.sandiDiperbarui), findsOneWidget);
       expect(DummyData.cocokKataSandi('BaruKuat#9'), isTrue);
+    });
+  });
+  group('Iterasi 5 (5-R6): detail interaksi akun & profil', () {
+    testWidgets('label kekuatan sandi berganti sesuai input (setelah animasi)',
+        (tester) async {
+      await pasang(tester, const DaftarScreen());
+      final kolomSandi = find.byType(TextFormField).at(3);
+
+      await tester.enterText(kolomSandi, 'abcdef');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthStrings.sandiLemah), findsOneWidget);
+      expect(find.byType(AnimatedSwitcher), findsWidgets);
+
+      await tester.enterText(kolomSandi, 'Abcdef12!');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthStrings.sandiKuat), findsOneWidget);
+      expect(find.text(AuthStrings.sandiLemah), findsNothing);
+
+      // Bilah AnimatedContainer selebar penuh untuk sandi kuat.
+      final bilah = find.descendant(
+        of: find.byType(IndikatorSandi),
+        matching: find.byType(AnimatedContainer),
+      );
+      final lebarTrek = tester
+          .getSize(find.ancestor(of: bilah, matching: find.byType(Container)).first)
+          .width;
+      expect(tester.getSize(bilah).width, closeTo(lebarTrek, 0.5));
+    });
+
+    testWidgets('kartu data akademik muncul untuk NIM valid, hilang bila diubah',
+        (tester) async {
+      await pasang(tester, const DaftarScreen());
+      final kolomNim = find.byType(TextFormField).at(1);
+      final ringkas =
+          find.text(AuthStrings.ringkasAkademik('Sistem Informasi', 2026, 4));
+
+      await tester.enterText(kolomNim, '261200017');
+      await tester.pumpAndSettle();
+      expect(ringkas, findsOneWidget);
+
+      await tester.enterText(kolomNim, '26120001');
+      await tester.pumpAndSettle();
+      expect(ringkas, findsNothing);
+    });
+
+    testWidgets('tombol pengajuan menampilkan jumlah mata kuliah terpilih',
+        (tester) async {
+      masukSebagaiKakakTingkat();
+      await pasang(tester, const ProfilScreen());
+      await ketuk(tester, find.text(ProfilStrings.jadiMentor));
+
+      await ketuk(tester, find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
+      await ketuk(
+        tester,
+        find.widgetWithText(CheckboxListTile, 'B. Inggris Akademik'),
+      );
+
+      expect(
+        find.widgetWithText(FilledButton, ProfilStrings.ajukanJumlah(2)),
+        findsOneWidget,
+      );
+      // Baris tercentang diberi latar lembut (AnimatedContainer).
+      expect(
+        find.ancestor(
+          of: find.widgetWithText(CheckboxListTile, 'Kalkulus I'),
+          matching: find.byType(AnimatedContainer),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('statistik berhitung naik dan bilah lencana terisi penuh nilainya',
+        (tester) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+
+      // Nilai akhir sama dengan data (jam belajar Nadia).
+      expect(find.text(formatJam(DummyData.jumlahJamBelajar)), findsOneWidget);
+
+      await ketuk(tester, find.text(ProfilStrings.semua));
+      final progres = progresLencanaSaatIni();
+      final bilah = tester
+          .widgetList<LinearProgressIndicator>(
+            find.descendant(
+              of: find.byType(BilahProgres),
+              matching: find.byType(LinearProgressIndicator),
+            ),
+          )
+          .map((b) => b.value)
+          .toList();
+      // Urutan sheet sama dengan progresLencanaSaatIni; cek bilah yang terbangun.
+      expect(bilah, isNotEmpty);
+      for (var i = 0; i < bilah.length; i++) {
+        expect(bilah[i], progres[i].rasio);
+      }
+    });
+
+    testWidgets('onboarding: ilustrasi diam (parallax 0) saat tidak digeser',
+        (tester) async {
+      await pasang(tester, const OnboardingScreen());
+      await tester.pumpAndSettle();
+
+      final geser = tester
+          .widget<FractionalTranslation>(find.byType(FractionalTranslation).first)
+          .translation;
+      expect(geser, Offset.zero);
+      expect(find.byType(PageIndicator), findsOneWidget);
     });
   });
 }

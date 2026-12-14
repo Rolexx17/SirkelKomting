@@ -16,8 +16,12 @@ import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
+import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
+import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
+import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 
 /// NIM kakak tingkat (angkatan 2023, Teknik Informatika) yang tidak ada di data
 /// contoh, sehingga data akademiknya dibentuk dari NIM: Kalkulus I A,
@@ -511,8 +515,9 @@ void main() {
 
       // Form pengajuan: pilih Kalkulus I (nilai A) lalu Ajukan.
       await tester.tap(find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
-      await tester.pump();
-      final ajukan = find.widgetWithText(FilledButton, ProfilStrings.ajukan);
+      await tester.pumpAndSettle();
+      final ajukan =
+          find.widgetWithText(FilledButton, ProfilStrings.ajukanJumlah(1));
       await tester.ensureVisible(ajukan);
       await tester.tap(ajukan);
       await tester.pumpAndSettle();
@@ -1022,6 +1027,184 @@ void main() {
       expect(find.byType(DetailSirkelScreen), findsOneWidget);
       expect(find.text(deskripsi), findsOneWidget);
       expect(find.text('Zoom'), findsOneWidget);
+    });
+  });
+  group('Iterasi 5 (5-E4): pratinjau Buat Sirkel & detail materi', () {
+    Future<void> pasangForm(WidgetTester tester, {Size ukuran = const Size(360, 800)}) async {
+      tester.view.physicalSize = ukuran * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
+      );
+    }
+
+    Finder diPratinjau(Finder f) =>
+        find.descendant(of: find.byType(SirkelCard), matching: f);
+
+    testWidgets('pratinjau mengikuti judul, mata kuliah, dan mode', (tester) async {
+      await pasangForm(tester);
+      expect(find.byType(SirkelCard), findsOneWidget);
+      expect(diPratinjau(find.text(BuatSirkelStrings.judulPratinjau)),
+          findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+        'Kupas Limit',
+      );
+      await tester.pumpAndSettle();
+      expect(diPratinjau(find.text('Kupas Limit')), findsOneWidget);
+
+      final dropdownMk = find.byType(DropdownMenu<String>).first;
+      await tester.ensureVisible(dropdownMk);
+      await tester.tap(dropdownMk);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Kalkulus I').last);
+      await tester.pumpAndSettle();
+      expect(diPratinjau(find.text('KALKULUS I')), findsOneWidget);
+
+      final offline = find.text(BuatSirkelStrings.offline).first;
+      await tester.ensureVisible(offline);
+      await tester.tap(offline);
+      await tester.pumpAndSettle();
+      final badge = tester.widget<ModeBadge>(diPratinjau(find.byType(ModeBadge)));
+      expect(badge.mode, ModeBelajar.offline);
+    });
+
+    testWidgets('kolom lokasi berganti lewat AnimatedSwitcher saat mode diganti',
+        (tester) async {
+      await pasangForm(tester);
+      Finder lokasi() => find.ancestor(
+            of: find.byType(DropdownMenu<String>).last,
+            matching: find.byType(AnimatedSwitcher),
+          );
+      expect(lokasi(), findsOneWidget);
+      final keyAwal = tester
+          .widget<FormField<String>>(
+            find.ancestor(
+              of: find.byType(DropdownMenu<String>).last,
+              matching: find.byType(FormField<String>),
+            ),
+          )
+          .key;
+      expect(keyAwal, const ValueKey(ModeBelajar.online));
+
+      final offline = find.text(BuatSirkelStrings.offline).first;
+      await tester.ensureVisible(offline);
+      await tester.tap(offline);
+      await tester.pumpAndSettle();
+
+      final keyBaru = tester
+          .widget<FormField<String>>(
+            find.ancestor(
+              of: find.byType(DropdownMenu<String>).last,
+              matching: find.byType(FormField<String>),
+            ),
+          )
+          .key;
+      expect(keyBaru, const ValueKey(ModeBelajar.offline));
+    });
+
+    testWidgets('stepper kuota naik/turun dan pratinjau ikut berubah',
+        (tester) async {
+      await pasangForm(tester);
+      final tambah = find.byTooltip(BuatSirkelStrings.tambahKuota);
+      await tester.ensureVisible(tambah);
+      await tester.tap(tambah);
+      await tester.pumpAndSettle();
+      expect(find.text('7'), findsOneWidget);
+      expect(diPratinjau(find.text(SirkelStrings.sisaKursi(7))), findsOneWidget);
+
+      await tester.tap(find.byTooltip(BuatSirkelStrings.kurangiKuota));
+      await tester.tap(find.byTooltip(BuatSirkelStrings.kurangiKuota));
+      await tester.pumpAndSettle();
+      expect(find.text('5'), findsOneWidget);
+      expect(diPratinjau(find.text(SirkelStrings.sisaKursi(5))), findsOneWidget);
+    });
+
+    testWidgets('layar lebar: form di kiri, pratinjau di kanan', (tester) async {
+      await pasangForm(tester, ukuran: const Size(1280, 800));
+      final kartu = tester.getTopLeft(find.byType(SirkelCard));
+      final judul = tester.getTopLeft(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+      );
+      expect(kartu.dx, greaterThan(judul.dx));
+    });
+
+    testWidgets('Hero sampul ada di MateriCard dan pratinjau Detail Materi',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final materi = DummyData.cariMateri('m1')!;
+      final tag = MateriCard.tagSampul('ruang', materi.id);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          routes: {
+            AppRoutes.detailMateri: (_) => const DetailMateriScreen(),
+          },
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 180,
+                  child: MateriCard(
+                    materi: materi,
+                    heroTag: tag,
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.detailMateri,
+                      arguments: DetailMateriArgumen(materi.id, heroTag: tag),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+      await tester.tap(find.byType(MateriCard));
+      await tester.pumpAndSettle();
+
+      final heroDetail = tester.widget<Hero>(
+        find.descendant(
+          of: find.byType(DetailMateriScreen),
+          matching: find.byType(Hero),
+        ),
+      );
+      expect(heroDetail.tag, tag);
+      expect(find.byType(IkonSimpan), findsWidgets);
+    });
+
+    testWidgets('Pembaca Materi: bilah progres terisi sesuai bagian',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final materi = DummyData.cariMateri('m1')!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PembacaMateriScreen(materi: materi),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      double nilai() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value!;
+      expect(nilai(), closeTo(1 / materi.jumlahBagian, 1e-9));
+
+      if (materi.jumlahBagian > 1) {
+        await tester.tap(find.text(MateriStrings.berikutnya));
+        await tester.pumpAndSettle();
+        expect(nilai(), closeTo(2 / materi.jumlahBagian, 1e-9));
+      }
     });
   });
 }

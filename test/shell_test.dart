@@ -884,4 +884,107 @@ void main() {
       expect(terbaru.komentar, 'Penjelasannya runtut.');
     });
   });
+  group('Iterasi 5 (5-C7): detail interaksi jadwal, penilaian, notifikasi', () {
+    Future<void> pasangJadwal(WidgetTester tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const SirkelSayaScreen()),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Alignment posisiPil(WidgetTester tester) => tester
+        .widget<AnimatedAlign>(find.byKey(SirkelSayaScreen.kunciPilTanggal))
+        .alignment as Alignment;
+
+    testWidgets('memilih Kamis: pil bergeser ke Kamis dan daftar berisi sesinya',
+        (tester) async {
+      final kamis = mingguDari(DateTime.now())[3];
+      final sesiKamis =
+          DummyData.jadwalSesi.where((s) => hariSama(s.waktu, kamis)).toList();
+
+      await pasangJadwal(tester);
+      await tester.tap(find.text(SirkelSayaStrings.namaHariSingkat[3]));
+      await tester.pumpAndSettle();
+
+      // Indeks 3 dari 7 sel → Alignment.x = −1 + 2 × 3/6 = 0.
+      expect(posisiPil(tester).x, closeTo(0, 1e-9));
+      expect(find.text(tanggalPanjang(kamis)), findsOneWidget);
+      expect(find.byType(SesiCard), findsNWidgets(sesiKamis.length));
+
+      await tester.tap(find.text(SirkelSayaStrings.namaHariSingkat[0]));
+      await tester.pumpAndSettle();
+      expect(posisiPil(tester).x, closeTo(-1, 1e-9));
+    });
+
+    testWidgets('panah minggu berikutnya: strip berganti ke minggu depan',
+        (tester) async {
+      final depan = mingguDari(DateTime.now().add(const Duration(days: 7)));
+
+      await pasangJadwal(tester);
+      await tester.tap(find.byTooltip(SirkelSayaStrings.mingguBerikutnya));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          SirkelSayaStrings.rentangMinggu(
+            tanggalSingkat(depan.first),
+            tanggalSingkat(depan.last),
+          ),
+        ),
+        findsOneWidget,
+      );
+      // Setelah animasi geser selesai hanya satu strip (satu pil) tersisa.
+      expect(find.byKey(SirkelSayaScreen.kunciPilTanggal), findsOneWidget);
+    });
+
+    testWidgets('bintang terisi berurutan sampai bintang yang diketuk',
+        (tester) async {
+      await pasangJadwal(tester);
+      await tester.tap(find.text(SirkelSayaStrings.beriNilai));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byType(BottomSheet);
+      Finder bintang(IconData ikon) =>
+          find.descendant(of: sheet, matching: find.byIcon(ikon));
+
+      await tester.tap(find.byTooltip(SirkelSayaStrings.labelBintang(3)));
+      await tester.pumpAndSettle();
+      expect(bintang(Icons.star_rounded), findsNWidgets(3));
+      expect(bintang(Icons.star_outline_rounded), findsNWidgets(2));
+
+      await tester.tap(find.byTooltip(SirkelSayaStrings.labelBintang(1)));
+      await tester.pumpAndSettle();
+      expect(bintang(Icons.star_rounded), findsOneWidget);
+      // Denyut bintang sudah kembali ke ukuran normal.
+      for (final s in tester.widgetList<AnimatedScale>(
+        find.descendant(of: sheet, matching: find.byType(AnimatedScale)),
+      )) {
+        expect(s.scale, 1);
+      }
+    });
+
+    testWidgets('tandai semua dibaca: titik & latar belum-dibaca memudar',
+        (tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const NotifikasiScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      double opasitasTitik() => tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .map((o) => o.opacity)
+          .reduce((a, b) => a > b ? a : b);
+      expect(opasitasTitik(), 1);
+
+      await tester.tap(find.byTooltip(NotifikasiStrings.tandaiSemuaDibaca));
+      await tester.pumpAndSettle();
+
+      expect(opasitasTitik(), 0);
+      expect(DummyData.notifikasi.any((n) => n.belumDibaca), isFalse);
+      // Badge angka pada chip hilang lewat AnimatedSwitcher.
+      expect(find.byType(Badge), findsNothing);
+    });
+  });
 }
