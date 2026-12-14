@@ -25,10 +25,12 @@ class BerandaStrings {
 
   // Mata kuliah (carousel) dan sheet Atur
   static const mataKuliahmu = 'Mata kuliahmu';
+  static String krs(String tahunAkademik) => 'KRS $tahunAkademik';
+  static const krsKosong = 'Belum ada mata kuliah di KRS semester ini.';
   static const atur = 'Atur';
   static const aturJudul = 'Atur mata kuliah';
   static const aturPesan =
-      'Pilih mata kuliah yang tampil di Beranda (minimal satu).';
+      'Mata kuliah diambil dari KRS-mu. Pilih yang ingin tampil di Beranda.';
   static const simpan = 'Simpan';
   static const aturTersimpan = 'Mata kuliahmu diperbarui.';
 

@@ -6,6 +6,7 @@ import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/section_header.dart';
@@ -47,7 +48,6 @@ class BerandaScreen extends StatefulWidget {
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  static const _jumlahMataKuliahAwal = 4;
   static const _maksRekomendasi = 3;
   static const _maksJadwalTerdekat = 3;
 
@@ -60,9 +60,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
   static const _tinggiNamaMk = 20.0;
 
-  /// Mata kuliah yang tampil di carousel; diubah lewat sheet "Atur".
-  List<String> _mataKuliah =
-      DummyData.daftarMataKuliah.take(_jumlahMataKuliahAwal).toList();
+  /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
+  /// (data akademik), lalu bisa disaring lewat sheet "Atur".
+  List<String> _mataKuliah = DummyData.mataKuliahKrs;
 
   Future<void> _buka(String route, {Object? arguments}) async {
     await Navigator.of(context).pushNamed(route, arguments: arguments);
@@ -92,7 +92,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Future<void> _aturMataKuliah() async {
     final hasil = await showAturMataKuliahSheet(
       context,
-      semua: DummyData.daftarMataKuliah,
+      // Sheet hanya berisi mata kuliah KRS, tidak bisa menambah di luar KRS.
+      semua: DummyData.mataKuliahKrs,
       terpilih: _mataKuliah,
     );
     if (hasil == null || !mounted) return;
@@ -248,50 +249,59 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final tinggiNama = MediaQuery.textScalerOf(context).scale(_tinggiNamaMk);
     final tinggiCarousel =
         _tinggiSampulMk + tinggiNama + AppSizes.s * 2 + AppSizes.xs * 2;
+    final krsKosong = DummyData.mataKuliahKrs.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Keterangan "KRS 2026/2027 Ganjil" menunjukkan data dari sistem akademik.
         SectionHeader(
           title: BerandaStrings.mataKuliahmu,
-          actionLabel: BerandaStrings.atur,
+          subtitle: BerandaStrings.krs(labelTahunAkademik(DateTime.now())),
+          actionLabel: krsKosong ? null : BerandaStrings.atur,
           onAction: _aturMataKuliah,
         ),
         const SizedBox(height: AppSizes.s),
-        SizedBox(
-          height: tinggiCarousel,
-          // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, item di
-          // tepi mengecil sampai shrinkExtent saat digeser, setiap item sudah
-          // berbentuk kartu yang bisa diketuk (onTap), dan efek riak disediakan otomatis.
-          child: CarouselView(
-            itemExtent: _lebarItemMk,
-            shrinkExtent: _lebarItemMinMk,
-            backgroundColor: scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(_radiusSampulMk),
-            ),
-            onTap: (i) => MainShell.maybeOf(context)
-                ?.bukaJelajah(kataKunci: _mataKuliah[i]),
-            children: [
-              for (final mk in _mataKuliah)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: CoverImage(path: _sampul(mk), radius: 0)),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSizes.s),
-                      child: Text(
-                        mk,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium,
+        if (krsKosong)
+          Text(
+            BerandaStrings.krsKosong,
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          )
+        else
+          SizedBox(
+            height: tinggiCarousel,
+            // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, item di
+            // tepi mengecil sampai shrinkExtent saat digeser, setiap item sudah
+            // berbentuk kartu yang bisa diketuk (onTap), dan efek riak disediakan otomatis.
+            child: CarouselView(
+              itemExtent: _lebarItemMk,
+              shrinkExtent: _lebarItemMinMk,
+              backgroundColor: scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(_radiusSampulMk),
+              ),
+              onTap: (i) => MainShell.maybeOf(context)
+                  ?.bukaJelajah(kataKunci: _mataKuliah[i]),
+              children: [
+                for (final mk in _mataKuliah)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: CoverImage(path: _sampul(mk), radius: 0)),
+                      Padding(
+                        padding: const EdgeInsets.all(AppSizes.s),
+                        child: Text(
+                          mk,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

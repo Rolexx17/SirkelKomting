@@ -121,12 +121,14 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
             appBar: AppBar(
               title: const Text(NotifikasiStrings.judul),
               actions: [
-                TextButton(
-                  // Nonaktif bila semua sudah dibaca.
+                // Ikon + tooltip agar AppBar tidak sesak di 360 px;
+                // nonaktif bila semua sudah dibaca.
+                IconButton(
+                  icon: const Icon(Icons.done_all),
+                  tooltip: NotifikasiStrings.tandaiSemuaDibaca,
                   onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
-                  child: const Text(NotifikasiStrings.tandaiDibaca),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.xs),
               ],
             ),
             body: semua.isEmpty
@@ -175,7 +177,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// Deretan ChoiceChip kategori; angka di label = jumlah belum dibaca.
+  /// Deretan ChoiceChip kategori; jumlah belum dibaca tampil sebagai Badge angka.
   Widget _filterKategori(List<Notifikasi> semua) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -190,14 +192,26 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         children: [
           for (final k in KategoriNotifikasi.values)
             ChoiceChip(
-              label: Text(
-                NotifikasiStrings.labelKategori(k, jumlahBelumDibaca(semua, k)),
-              ),
+              label: _labelChip(k, jumlahBelumDibaca(semua, k)),
               selected: _kategori == k,
               onSelected: (_) => setState(() => _kategori = k),
             ),
         ],
       ),
+    );
+  }
+
+  /// Nama kategori + Badge.count (hanya bila ada yang belum dibaca).
+  Widget _labelChip(KategoriNotifikasi k, int belumDibaca) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(NotifikasiStrings.labelKategori(k)),
+        if (belumDibaca > 0) ...[
+          const SizedBox(width: AppSizes.s),
+          Badge.count(count: belumDibaca),
+        ],
+      ],
     );
   }
 
