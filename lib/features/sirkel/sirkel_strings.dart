@@ -16,15 +16,22 @@ class SirkelStrings {
   static const kembali = 'Kembali';
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
+  static const lainnya = 'Lainnya';
   static const disimpan = 'Sirkel disimpan.';
   static const dihapusDariSimpanan = 'Sirkel dihapus dari simpanan.';
-  static String mentorProdi(String prodi, String angkatan) =>
-      'Mentor · $prodi $angkatan';
+  static String terverifikasi(String nilai, String mataKuliah) =>
+      'Terverifikasi · Nilai $nilai $mataKuliah';
+  static String ratingUlasan(String rating, int jumlah) =>
+      '$rating ($jumlah ulasan)';
+  static String angkaRating(double r) =>
+      r.toStringAsFixed(1).replaceAll('.', ',');
+  static const lihatProfilMentor = 'Lihat profil mentor';
   static const tentang = 'Tentang sirkel';
   static const jadwal = 'Jadwal';
   static const lokasi = 'Lokasi';
   static String jadwalLengkap(String hari, String mulai, String selesai) =>
       'Setiap $hari, $mulai–$selesai';
+  static const areaKampus = 'Di area kampus';
   static const tautanSetelahGabung = 'Tautan muncul setelah kamu bergabung';
   static const tautanDariMentor = 'Tautan dibagikan mentor sebelum sesi dimulai';
   static const tautanUntukMentor = 'Bagikan tautan ke anggota sebelum sesi dimulai';
@@ -40,13 +47,28 @@ class SirkelStrings {
       'Anggota yang bergabung akan muncul di sini.';
 
   static const kuota = 'Kuota';
-  static String kursiTersisa(int n) => '$n kursi tersisa';
-  static const kursiPenuh = 'Kursi penuh';
   static const gabung = 'Gabung sirkel';
   static const kamuMentor = 'Kamu mentor sirkel ini';
   static const kamuAnggota = 'Kamu anggota sirkel ini';
   static const keluarSirkel = 'Keluar sirkel';
   static const keluarBerhasil = 'Kamu keluar dari sirkel';
+
+  // Sheet profil mentor
+  static const mataKuliahTerverifikasi = 'Mata kuliah terverifikasi';
+  static String nilai(String huruf) => 'Nilai $huruf';
+  static const sesiDipandu = 'Sesi dipandu';
+  static const rating = 'Rating';
+  static const tandaKosong = '–';
+  static const ulasan = 'Ulasan';
+  static const belumAdaUlasan = 'Belum ada ulasan';
+  static String bintang(int n) => '$n dari 5 bintang';
+
+  // Laporkan sirkel
+  static const laporkan = 'Laporkan sirkel';
+  static const laporkanPesan = 'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
+  static const komentarOpsional = 'Keterangan (opsional)';
+  static const kirimLaporan = 'Kirim laporan';
+  static const laporanTerkirim = 'Laporan terkirim';
 
   // Dialog konfirmasi keluar
   static String keluarJudul(String judul) => 'Keluar dari $judul?';
