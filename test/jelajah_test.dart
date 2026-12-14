@@ -911,4 +911,44 @@ void main() {
       expect(opacity.opacity, 1);
     });
   });
+  group('Iterasi 5 (5.5): tindak lanjut gerak & ikon simpan', () {
+    testWidgets('keluar sirkel: avatar pengguna dilepas dari baris setelah animasi',
+        (tester) async {
+      final awal = DummyData.cariSirkel('s1')!.sisaKursi;
+      final namaDepan = DummyData.penggunaAktif.nama.split(' ').first;
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+      expect(find.text(namaDepan), findsOneWidget);
+
+      await tester.tap(find.text(SirkelStrings.keluarSirkel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.keluar));
+      await tester.pumpAndSettle();
+
+      // Data langsung berubah; avatar yang ditahan selama animasi sudah lepas.
+      expect(DummyData.sudahGabung('s1'), isFalse);
+      expect(find.text(namaDepan), findsNothing);
+      expect(
+        find.byKey(ValueKey('keluar-${DummyData.penggunaAktif.id}')),
+        findsNothing,
+      );
+      expect(find.text(SirkelStrings.sisaKursi(awal + 1)), findsOneWidget);
+    });
+
+    testWidgets('penanda simpan di SirkelCard memakai IkonSimpan', (tester) async {
+      DummyData.toggleSimpanSirkel('s1');
+      await pasang(
+        tester,
+        Scaffold(body: SirkelCard(sirkel: DummyData.cariSirkel('s1')!)),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(SirkelCard),
+          matching: find.byType(IkonSimpan),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    });
+  });
 }

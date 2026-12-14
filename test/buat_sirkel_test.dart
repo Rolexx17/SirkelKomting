@@ -18,6 +18,7 @@ import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
@@ -1205,6 +1206,36 @@ void main() {
         await tester.pumpAndSettle();
         expect(nilai(), closeTo(2 / materi.jumlahBagian, 1e-9));
       }
+    });
+  });
+  group('Iterasi 5 (5.5): sampul netral pratinjau Buat Sirkel', () {
+    testWidgets('sebelum memilih: sampul netral, bukan sampul Kalkulus',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
+      );
+
+      Finder diPratinjau(Finder f) =>
+          find.descendant(of: find.byType(SirkelCard), matching: f);
+      expect(diPratinjau(find.byType(CoverImage)), findsNothing);
+      expect(diPratinjau(find.text(BuatSirkelStrings.pilihSampul)),
+          findsOneWidget);
+
+      // Setelah mata kuliah dipilih, sampul bawaan mata kuliah itu dipakai.
+      final dropdownMk = find.byType(DropdownMenu<String>).first;
+      await tester.ensureVisible(dropdownMk);
+      await tester.tap(dropdownMk);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Kalkulus I').last);
+      await tester.pumpAndSettle();
+
+      expect(diPratinjau(find.byType(CoverImage)), findsOneWidget);
+      expect(diPratinjau(find.text(BuatSirkelStrings.pilihSampul)),
+          findsNothing);
     });
   });
 }

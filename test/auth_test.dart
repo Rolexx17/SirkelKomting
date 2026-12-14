@@ -804,4 +804,59 @@ void main() {
       expect(find.byType(PageIndicator), findsOneWidget);
     });
   });
+  group('Iterasi 5 (5.5b): label peran statis di kepala Profil', () {
+    Color warnaLabel(WidgetTester tester, String teks) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ProfilScreen.kunciLabelPeran),
+            matching: find.text(teks),
+          ),
+        )
+        .style!
+        .color!;
+
+    ColorScheme skema(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(ProfilScreen))).colorScheme;
+
+    testWidgets('peserta: teks "Peserta" onSurfaceVariant, tanpa Chip',
+        (tester) async {
+      await pasang(tester, const ProfilScreen());
+
+      expect(find.byType(Chip), findsNothing);
+      expect(
+        warnaLabel(tester, ProfilStrings.peranPeserta),
+        skema(tester).onSurfaceVariant,
+      );
+    });
+
+    testWidgets('menunggu: "Menunggu tinjauan" tertiary + "Sedang diverifikasi"',
+        (tester) async {
+      masukSebagaiKakakTingkat();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const ProfilScreen());
+
+      expect(find.byType(Chip), findsNothing);
+      expect(
+        warnaLabel(tester, ProfilStrings.peranMenunggu),
+        skema(tester).tertiary,
+      );
+      expect(find.text(ProfilStrings.sedangDiverifikasi), findsOneWidget);
+    });
+
+    testWidgets('mentor: "Mentor" primary + "Membimbing …"', (tester) async {
+      masukSebagaiKakakTingkat();
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const ProfilScreen());
+
+      expect(find.byType(Chip), findsNothing);
+      expect(
+        warnaLabel(tester, ProfilStrings.peranMentor),
+        skema(tester).primary,
+      );
+      expect(
+        find.text(ProfilStrings.membimbing(['Kalkulus I'])),
+        findsOneWidget,
+      );
+    });
+  });
 }
