@@ -6,15 +6,17 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../profil_strings.dart';
+import 'ubah_sandi_sheet.dart';
 
-/// Membuka form Ubah profil (nama). Prodi dan angkatan berasal dari data akademik
-/// sehingga tidak bisa diubah di sini. Mengembalikan true bila disimpan.
+/// Membuka form Ubah profil: nama bisa diubah; email, NIM, prodi, dan angkatan
+/// hanya dibaca (dari akun kampus & data akademik). Mengembalikan true bila disimpan.
 Future<bool?> showUbahProfilSheet(BuildContext context) {
   return showModalBottomSheet<bool>(
     context: context,
     // isScrollControlled: sheet bisa naik di atas keyboard.
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => const _UbahProfilSheet(),
   );
@@ -48,6 +50,8 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final pengguna = DummyData.penggunaAktif;
+    final akademik = DummyData.akademikAktif;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -71,6 +75,41 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               keyboardType: TextInputType.name,
               validator: AuthValidator.nama,
             ),
+            const SizedBox(height: AppSizes.s),
+            // Data hanya-baca: ListTile biasa, bukan kolom isian.
+            _BarisBaca(
+              ikon: Icons.mail_outline,
+              label: ProfilStrings.labelEmail,
+              nilai: pengguna.email,
+              keterangan: ProfilStrings.emailTerhubung,
+              terkunci: true,
+            ),
+            _BarisBaca(
+              ikon: Icons.badge_outlined,
+              label: ProfilStrings.labelNim,
+              nilai: akademik.nim,
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            _BarisBaca(
+              ikon: Icons.school_outlined,
+              label: ProfilStrings.labelProdi,
+              nilai: akademik.prodi,
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            _BarisBaca(
+              ikon: Icons.event_outlined,
+              label: ProfilStrings.labelAngkatan,
+              nilai: '${akademik.angkatan}',
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            const Divider(),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lock_outline),
+              title: const Text(ProfilStrings.ubahSandi),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showUbahSandiSheet(context),
+            ),
             const SizedBox(height: AppSizes.l),
             FilledButton(
               onPressed: _simpan,
@@ -78,6 +117,60 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Satu baris data yang tidak bisa diubah: label kecil, nilai, dan asal datanya.
+class _BarisBaca extends StatelessWidget {
+  const _BarisBaca({
+    required this.ikon,
+    required this.label,
+    required this.nilai,
+    required this.keterangan,
+    this.terkunci = false,
+  });
+
+  final IconData ikon;
+  final String label;
+  final String nilai;
+  final String keterangan;
+
+  /// Email kampus memberi ikon gembok kecil: tidak bisa diganti.
+  final bool terkunci;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(ikon, color: scheme.onSurfaceVariant),
+      trailing: terkunci
+          ? Icon(
+              Icons.lock_outline,
+              size: AppSizes.iconS,
+              color: scheme.onSurfaceVariant,
+            )
+          : null,
+      title: Text(
+        label,
+        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nilai.isEmpty ? ProfilStrings.tandaKosong : nilai,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurface),
+          ),
+          Text(
+            keterangan,
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }

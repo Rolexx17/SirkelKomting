@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/constants/app_sizes.dart';
+import '../../../data/dummy/dummy_data.dart';
+import '../../../shared/widgets/app_text_field.dart';
+import '../../auth/auth_strings.dart';
+import '../../auth/auth_validator.dart';
+import '../../auth/widgets/indikator_sandi.dart';
+import '../profil_strings.dart';
+
+/// Membuka form Ubah kata sandi: sandi lama, sandi baru (+ indikator kekuatan),
+/// dan konfirmasi. Mengembalikan true bila sandi berhasil diganti.
+Future<bool?> showUbahSandiSheet(BuildContext context) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+    builder: (_) => const _UbahSandiSheet(),
+  );
+}
+
+class _UbahSandiSheet extends StatefulWidget {
+  const _UbahSandiSheet();
+
+  @override
+  State<_UbahSandiSheet> createState() => _UbahSandiSheetState();
+}
+
+class _UbahSandiSheetState extends State<_UbahSandiSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _lama = TextEditingController();
+  final _baru = TextEditingController();
+  final _konfirmasi = TextEditingController();
+
+  @override
+  void dispose() {
+    _lama.dispose();
+    _baru.dispose();
+    _konfirmasi.dispose();
+    super.dispose();
+  }
+
+  void _simpan() {
+    if (!_formKey.currentState!.validate()) return;
+    DummyData.ubahKataSandi(lama: _lama.text, baru: _baru.text);
+
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop(true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text(ProfilStrings.sandiDiperbarui)),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        0,
+        AppSizes.pagePadding,
+        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(ProfilStrings.ubahSandi, style: text.titleLarge),
+            const SizedBox(height: AppSizes.l),
+            AppTextField(
+              label: ProfilStrings.sandiLama,
+              icon: Icons.lock_outline,
+              controller: _lama,
+              obscure: true,
+              validator: (v) {
+                if ((v ?? '').isEmpty) return AuthStrings.sandiWajib;
+                return DummyData.cocokKataSandi(v!)
+                    ? null
+                    : ProfilStrings.sandiLamaSalah;
+              },
+            ),
+            const SizedBox(height: AppSizes.m),
+            // Aturan sandi baru sama dengan Daftar, ditambah harus berbeda.
+            AppTextField(
+              label: ProfilStrings.sandiBaru,
+              icon: Icons.lock_reset,
+              controller: _baru,
+              obscure: true,
+              validator: (v) =>
+                  AuthValidator.kataSandi(v) ??
+                  (v == _lama.text ? ProfilStrings.sandiHarusBeda : null),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _baru,
+              builder: (context, nilai, _) => IndikatorSandi(sandi: nilai.text),
+            ),
+            const SizedBox(height: AppSizes.m),
+            AppTextField(
+              label: ProfilStrings.sandiKonfirmasi,
+              icon: Icons.lock_outline,
+              controller: _konfirmasi,
+              obscure: true,
+              validator: (v) =>
+                  v == _baru.text ? null : ProfilStrings.sandiTidakSama,
+            ),
+            const SizedBox(height: AppSizes.l),
+            FilledButton(
+              onPressed: _simpan,
+              child: const Text(ProfilStrings.simpan),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
