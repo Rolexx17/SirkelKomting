@@ -3,14 +3,26 @@ class BuatSirkelStrings {
   BuatSirkelStrings._();
 
   static const judulHalaman = 'Buat sirkel';
-  static const pilihSampul = 'Pilih sampul sirkel';
-  static const gantiSampul = 'Ketuk untuk mengganti sampul';
+  static const pratinjau = 'Pratinjau';
+  static const pilihSampul = 'Pilih sampul';
+  static const judulPratinjau = 'Judul sirkelmu';
+  static const gantiSampul = 'Ketuk kartu untuk mengganti sampul';
 
   static const mataKuliah = 'Mata kuliah';
   static const mataKuliahWajib = 'Pilih mata kuliah terlebih dahulu';
 
+  static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah diverifikasi.';
+
   static const judulSirkel = 'Judul sirkel';
   static const judulWajib = 'Judul sirkel wajib diisi';
+
+  static const deskripsi = 'Deskripsi';
+  static const deskripsiPetunjuk = 'Apa yang dibahas dan apa yang perlu dibawa peserta';
+  static const deskripsiWajib = 'Deskripsi wajib diisi';
+  static String deskripsiMinimal(int n) => 'Deskripsi minimal $n karakter';
+
+  static const lokasi = 'Lokasi';
+  static const lokasiWajib = 'Pilih lokasi sesi';
 
   static const modeBelajar = 'Mode belajar';
   static const online = 'Online';
@@ -20,10 +32,11 @@ class BuatSirkelStrings {
   static const hariWajib = 'Pilih minimal satu hari';
 
   /// Kode hari pada chip dan nama lengkapnya (urutannya harus sama).
-  static const kodeHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'];
-  static const namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+  static const kodeHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  static const namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
   static const jam = 'Jam';
+  static const jamKosong = '--.--';
   static const jamWajib = 'Jam wajib diisi';
   static const jamFormat = 'Format HH.MM, misalnya 16.00';
   static const pilihJam = 'Pilih jam sesi';
@@ -42,7 +55,6 @@ class BuatSirkelStrings {
       'setelah disetujui, kamu bisa langsung membuat sirkel.';
   static const nanti = 'Nanti';
   static const ajukanMentor = 'Ajukan jadi mentor';
-  static const pengajuanTerkirim = 'Pengajuan mentor dikirim. Tunggu persetujuan, ya.';
   static const ditinjauJudul = 'Pengajuan sedang ditinjau';
   static const ditinjauPesan =
       'Kamu bisa membuat sirkel setelah pengajuan mentor disetujui. '

@@ -104,3 +104,51 @@ String teksMulai(DateTime waktu, DateTime sekarang) {
   if (hari <= 1) return SirkelSayaStrings.besokJam(jamDari(waktu));
   return SirkelSayaStrings.mulaiHari(hari);
 }
+
+// ---------------- Tanggal terpilih di strip (selalu ada satu) ----------------
+
+/// true bila ada sesi di [daftar] pada tanggal [tgl].
+bool adaSesiPada(List<Sesi> daftar, DateTime tgl) =>
+    daftar.any((s) => hariSama(s.waktu, tgl));
+
+/// Tanggal terpilih saat jadwal dibuka: hari ini bila ada sesi hari ini; bila
+/// tidak, tanggal pertama di [minggu] yang punya sesi; bila minggu itu kosong,
+/// tetap hari ini (atau Senin bila hari ini tidak ada di [minggu]).
+DateTime tanggalAwalTerpilih(
+  List<DateTime> minggu,
+  List<Sesi> daftar,
+  DateTime sekarang,
+) {
+  final hariIni = awalHari(sekarang);
+  final hariIniDiMinggu = minggu.any((h) => hariSama(h, hariIni));
+  if (hariIniDiMinggu && adaSesiPada(daftar, hariIni)) return hariIni;
+  for (final h in minggu) {
+    if (adaSesiPada(daftar, h)) return h;
+  }
+  return hariIniDiMinggu ? hariIni : minggu.first;
+}
+
+/// Tanggal terpilih setelah pindah minggu: hari yang sama ([hariPekan], Senin = 1)
+/// bila ada sesi; bila tidak, tanggal pertama bersesi; bila minggu itu kosong,
+/// tetap hari yang sama.
+DateTime tanggalSetelahPindahMinggu(
+  List<DateTime> minggu,
+  List<Sesi> daftar,
+  int hariPekan,
+) {
+  final sama = minggu[hariPekan - 1];
+  if (adaSesiPada(daftar, sama)) return sama;
+  for (final h in minggu) {
+    if (adaSesiPada(daftar, h)) return h;
+  }
+  return sama;
+}
+
+/// Sesi pertama pada tanggal sesudah [tgl] (jam diabaikan); null bila tidak ada.
+Sesi? sesiBerikutnyaSetelah(List<Sesi> daftar, DateTime tgl) {
+  final urut = [...daftar]..sort((a, b) => a.waktu.compareTo(b.waktu));
+  for (final s in urut) {
+    if (selisihHari(tgl, s.waktu) > 0) return s;
+  }
+  return null;
+}

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_strings.dart';
+
 /// Kolom isian outlined (Material 3) dengan label dan ikon di depan.
 /// Jika [obscure] bernilai true, isi disembunyikan dan muncul tombol mata.
 /// Dipakai di Masuk, Daftar, dan Buat Sirkel.
@@ -50,6 +52,9 @@ class _AppTextFieldState extends State<AppTextField> {
         // Tombol mata hanya untuk kolom rahasia; setState menukar tampil/sembunyi.
         suffixIcon: widget.obscure
             ? IconButton(
+                tooltip: _tersembunyi
+                    ? AppStrings.tampilkanSandi
+                    : AppStrings.sembunyikanSandi,
                 icon: Icon(
                   _tersembunyi ? Icons.visibility : Icons.visibility_off,
                 ),

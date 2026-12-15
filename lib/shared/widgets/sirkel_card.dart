@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../features/sirkel/sirkel_strings.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
+import 'ikon_simpan.dart';
 import 'mode_badge.dart';
 import 'user_avatar.dart';
 
@@ -16,6 +18,8 @@ class SirkelCard extends StatelessWidget {
     required this.sirkel,
     this.onTap,
     this.compact = false,
+    this.heroTag,
+    this.penandaSampul,
   });
 
   final Sirkel sirkel;
@@ -24,18 +28,61 @@ class SirkelCard extends StatelessWidget {
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
 
-  /// Banyak avatar anggota yang ditampilkan di kanan bawah kartu.
+  /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero (misalnya pratinjau).
+  final Object? heroTag;
+
+  /// Teks di sampul netral bila `sirkel.cover` masih kosong (pratinjau Buat
+  /// Sirkel sebelum sampul/mata kuliah dipilih).
+  final String? penandaSampul;
+
+  /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
+  /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
+  static String tagSampul(String konteks, String sirkelId) =>
+      'sampul-$konteks-$sirkelId';
+
+  /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
+
+  /// Porsi lebar maksimum kelompok [anggota + sisa kursi] di baris bawah, agar
+  /// teks jadwal di kirinya tetap terbaca di kartu sempit (grid 3 kolom, 320 px).
+  static const _porsiKanan = 0.6;
+
+  /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
+  /// Sirkel). Bila [SirkelCard.heroTag] ada, sampul terbang ke header Detail.
+  Widget _sampul(BuildContext context) {
+    final tinggi = compact ? AppSizes.coverCardCompact : AppSizes.coverCard;
+    final gambar = AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      child: sirkel.cover.isEmpty
+          ? _SampulNetral(
+              key: const ValueKey('sampul-netral'),
+              tinggi: tinggi,
+              teks: penandaSampul,
+            )
+          : CoverImage(
+              key: ValueKey(sirkel.cover),
+              path: sirkel.cover,
+              width: double.infinity,
+              height: tinggi,
+              radius: 0,
+            ),
+    );
+    final tag = heroTag;
+    return tag == null ? gambar : Hero(tag: tag, child: gambar);
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final namaDepanMentor = sirkel.mentor.nama.split(' ').first;
-
-    // Sisa kursi ≤ 2 diberi warna peringatan agar pengguna cepat mendaftar.
+    // Sisa kursi ≤ 2 (termasuk penuh) diberi warna peringatan.
     final kursiSedikit = sirkel.sisaKursi <= 2;
     final warnaKursi = kursiSedikit ? scheme.error : scheme.onSurface;
+    final teksKursi = sirkel.penuh
+        ? SirkelStrings.penuh
+        : SirkelStrings.sisaKursi(sirkel.sisaKursi);
+    final fotoAnggota =
+        sirkel.anggota.take(_maksAvatar).map((a) => a.avatar).toList();
 
     // InkWell di dalam Card: efek ripple tergambar di permukaan Card dan ikut
     // terpotong sudut 16 karena Card memakai clipBehavior antiAlias (tema).
@@ -50,16 +97,18 @@ class SirkelCard extends StatelessWidget {
             // di kanan atas sampul.
             Stack(
               children: [
-                CoverImage(
-                  path: sirkel.cover,
-                  width: double.infinity,
-                  height: compact ? AppSizes.coverCardCompact : AppSizes.coverCard,
-                  radius: 0,
-                ),
+                _sampul(context),
                 Positioned(
                   left: AppSizes.sm,
                   top: AppSizes.sm,
-                  child: ModeBadge(mode: sirkel.mode),
+                  // Umpan balik: badge berganti saat mode diganti (pratinjau Buat Sirkel).
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.durasi(context, AppMotion.pendek),
+                    child: ModeBadge(
+                      key: ValueKey(sirkel.mode),
+                      mode: sirkel.mode,
+                    ),
+                  ),
                 ),
                 // Status simpan dibaca dari DummyData, jadi sama di semua layar.
                 if (DummyData.sirkelDisimpan(sirkel.id))
@@ -103,9 +152,10 @@ class SirkelCard extends StatelessWidget {
                         size: AppSizes.avatarS,
                       ),
                       const SizedBox(width: AppSizes.s),
+                      // Hierarki baku: cukup avatar + nama mentor, tanpa kata "Mentor".
                       Expanded(
                         child: Text(
-                          SirkelStrings.mentorSingkat(namaDepanMentor),
+                          sirkel.mentor.nama,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium
@@ -115,42 +165,101 @@ class SirkelCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSizes.s),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: AppSizes.iconS,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSizes.xs),
-                      Expanded(
-                        child: Text(
-                          SirkelStrings.jadwalSingkat(sirkel.hari, sirkel.jam),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium,
+                  // P7: LayoutBuilder membaca lebar kartu. Kelompok anggota + sisa
+                  // kursi dibatasi 60% lebar dan mengecil (FittedBox) bila kurang,
+                  // sehingga baris ini tidak overflow di kartu sempit.
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: AppSizes.iconS,
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ),
-                      AvatarStack(
-                        images: sirkel.anggota
-                            .take(_maksAvatar)
-                            .map((a) => a.avatar)
-                            .toList(),
-                        size: AppSizes.avatarS,
-                        extra: 0,
-                      ),
-                      const SizedBox(width: AppSizes.s),
-                      Text(
-                        SirkelStrings.kursi(sirkel.sisaKursi),
-                        style: text.labelMedium?.copyWith(color: warnaKursi),
-                      ),
-                    ],
+                        const SizedBox(width: AppSizes.xs),
+                        Expanded(
+                          child: Text(
+                            SirkelStrings.jadwalSingkat(sirkel.hari, sirkel.jam),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelMedium,
+                          ),
+                        ),
+                        const SizedBox(width: AppSizes.s),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * _porsiKanan,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Maksimal 3 foto + "+N", jadi jumlah foto tidak
+                                // terbaca sebagai jumlah kursi.
+                                AvatarStack(
+                                  images: fotoAnggota,
+                                  size: AppSizes.avatarS,
+                                  extra: sirkel.anggota.length - fotoAnggota.length,
+                                ),
+                                const SizedBox(width: AppSizes.s),
+                                Text(
+                                  teksKursi,
+                                  style: text.labelMedium
+                                      ?.copyWith(color: warnaKursi),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Sampul netral (belum ada gambar): latar surfaceContainerHighest + ikon
+/// gambar + teks penanda, agar tidak terkesan sudah memilih mata kuliah tertentu.
+class _SampulNetral extends StatelessWidget {
+  const _SampulNetral({super.key, required this.tinggi, this.teks});
+
+  final double tinggi;
+  final String? teks;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final penanda = teks;
+    return Container(
+      width: double.infinity,
+      height: tinggi,
+      color: scheme.surfaceContainerHighest,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.add_photo_alternate_outlined,
+            color: scheme.onSurfaceVariant,
+          ),
+          if (penanda != null) ...[
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              penanda,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -170,11 +279,12 @@ class _TandaSimpan extends StatelessWidget {
         color: scheme.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(AppSizes.radiusS),
       ),
-      child: Icon(
-        Icons.bookmark,
-        size: AppSizes.iconS,
-        color: scheme.primary,
-        semanticLabel: SirkelStrings.tandaDisimpan,
+      // Pola ikon simpan yang sama dengan Detail Sirkel/Materi.
+      child: IkonSimpan(
+        disimpan: true,
+        ukuran: AppSizes.iconS,
+        warna: scheme.primary,
+        labelSemantik: SirkelStrings.tandaDisimpan,
       ),
     );
   }

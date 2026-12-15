@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -11,13 +15,18 @@ import 'lencana_progres.dart';
 import 'profil_strings.dart';
 import 'simpanan_screen.dart';
 import 'widgets/lencana_item.dart';
+import 'widgets/pengajuan_mentor_sheet.dart';
 import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
 
-/// Tab Profil: identitas, statistik belajar, lencana terbaru, dan menu akun.
+/// Tab Profil: identitas & status mentor, statistik belajar, lencana, manfaat
+/// mentor (khusus mentor), dan menu akun.
 /// Navigasi bawah tidak dibuat di sini karena dipegang MainShell.
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
+
+  /// Key baris label peran di kepala profil (dipakai test).
+  static const kunciLabelPeran = ValueKey('label-peran');
 
   @override
   State<ProfilScreen> createState() => _ProfilScreenState();
@@ -81,17 +90,40 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _daftarMentor() async {
-    final ya = await _konfirmasi(
-      judul: ProfilStrings.daftarMentorJudul,
-      isi: ProfilStrings.daftarMentorIsi,
-      labelYa: ProfilStrings.ajukan,
+  Future<void> _jadiMentor() async {
+    final dikirim = await showPengajuanMentorSheet(context);
+    // Status berubah menjadi "Sedang diverifikasi"; SnackBar dari sheet.
+    if (dikirim == true && mounted) setState(() {});
+  }
+
+  /// Dialog sertifikat (simulasi) dengan tombol Unduh.
+  Future<void> _lihatSertifikat() async {
+    final pengguna = DummyData.penggunaAktif;
+    final unduh = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.workspace_premium),
+        title: const Text(ProfilStrings.sertifikat),
+        content: Text(
+          ProfilStrings.isiSertifikat(
+            pengguna.nama,
+            DummyData.jamMembimbing(pengguna.id),
+          ),
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(ProfilStrings.tutup),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(ProfilStrings.unduhSertifikat),
+          ),
+        ],
+      ),
     );
-    if (!ya || !mounted) return;
-    // Status peserta → menunggu; DummyData juga menambah notifikasi jenis mentor.
-    DummyData.ajukanMentor();
-    setState(() {});
-    _info(ProfilStrings.pengajuanTerkirim);
+    if (unduh == true && mounted) _info(ProfilStrings.sertifikatDiunduh);
   }
 
   Future<void> _bukaSimpanan() async {
@@ -135,8 +167,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // Lencana dihitung sekali per build dari data terbaru (gabung, simpan,
             // status mentor), lalu dipakai kartu statistik dan bagian lencana.
             final progres = progresLencanaSaatIni();
+            // Lebar isi kartu lencana dihitung dari constraints halaman (bukan
+            // LayoutBuilder di dalam kartu) karena kartu dibungkus IntrinsicHeight.
+            final lebarKonten = math.min(
+              constraints.maxWidth - AppSizes.pagePadding * 2,
+              Responsive.expandedBreakpoint,
+            );
+            final lebarKartu = berdampingan
+                ? (lebarKonten - AppSizes.xl) / 2
+                : lebarKonten;
             final statistik = _kartuStatistik(progres);
-            final lencana = _bagianLencana(progres);
+            final lencana = _bagianLencana(
+              progres,
+              lebarKartu - _paddingKartu * 2,
+            );
+            final mentor = DummyData.statusMentor == StatusMentor.mentor;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(AppSizes.pagePadding),
@@ -151,19 +196,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _kepala(),
+                      // Manfaat mentor tepat di bawah kepala profil.
+                      if (mentor) ...[
+                        const SizedBox(height: AppSizes.xl),
+                        _kartuManfaatMentor(),
+                      ],
                       const SizedBox(height: AppSizes.xl),
                       if (berdampingan)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: statistik),
-                            const SizedBox(width: AppSizes.xl),
-                            Expanded(child: lencana),
-                          ],
+                        // IntrinsicHeight + stretch: tinggi kedua kartu disamakan.
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: statistik),
+                              const SizedBox(width: AppSizes.xl),
+                              Expanded(child: lencana),
+                            ],
+                          ),
                         )
                       else ...[
                         statistik,
-                        const SizedBox(height: AppSizes.xl),
+                        const SizedBox(height: AppSizes.m),
                         lencana,
                       ],
                       const SizedBox(height: AppSizes.xl),
@@ -185,11 +238,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
     // Dibaca ulang setiap build, jadi perubahan dari Daftar/Ubah profil langsung tampil.
     final pengguna = DummyData.penggunaAktif;
     final statusMentor = DummyData.statusMentor;
-    // switch expression: satu status → satu pasangan label & ikon.
-    final (labelPeran, ikonPeran) = switch (statusMentor) {
-      StatusMentor.peserta => (ProfilStrings.peranPeserta, Icons.person),
-      StatusMentor.menunggu => (ProfilStrings.peranMenunggu, Icons.hourglass_top),
-      StatusMentor.mentor => (ProfilStrings.peranMentor, Icons.school),
+    // switch expression: satu status → label, ikon, dan warna.
+    final (labelPeran, ikonPeran, warnaPeran) = switch (statusMentor) {
+      StatusMentor.peserta => (
+          ProfilStrings.peranPeserta,
+          Icons.person_outline,
+          scheme.onSurfaceVariant,
+        ),
+      StatusMentor.menunggu => (
+          ProfilStrings.peranMenunggu,
+          Icons.hourglass_top,
+          scheme.tertiary,
+        ),
+      StatusMentor.mentor => (
+          ProfilStrings.peranMentor,
+          Icons.verified,
+          scheme.primary,
+        ),
     };
 
     return Column(
@@ -213,47 +278,164 @@ class _ProfilScreenState extends State<ProfilScreen> {
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AppSizes.s),
-        // P4: Chip kecil sebagai label peran (bukan tombol), mengikuti status mentor.
-        Chip(
-          avatar: Icon(ikonPeran),
-          label: Text(labelPeran),
-          backgroundColor: statusMentor == StatusMentor.menunggu
-              ? scheme.tertiaryContainer
-              : scheme.secondaryContainer,
-          side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // Label peran statis (ikon + teks, tanpa bentuk chip) agar tidak tampak
+        // seperti tombol; gayanya sama dengan baris "Online · Pemula" di Detail
+        // Sirkel. Status mentor hanya tampil di sini, tidak diulang di menu.
+        Row(
+          key: ProfilScreen.kunciLabelPeran,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(ikonPeran, size: AppSizes.iconS, color: warnaPeran),
+            const SizedBox(width: AppSizes.xs),
+            Text(
+              labelPeran,
+              style: text.labelLarge?.copyWith(color: warnaPeran),
+            ),
+          ],
         ),
+        // Keterangan pendek hanya bila perlu (menunggu / mentor).
+        if (statusMentor != StatusMentor.peserta) ...[
+          const SizedBox(height: AppSizes.xs),
+          _barisStatus(statusMentor),
+        ],
         const SizedBox(height: AppSizes.m),
-        OutlinedButton.icon(
-          onPressed: _ubahProfil,
-          icon: const Icon(Icons.edit),
-          label: const Text(ProfilStrings.ubahProfil),
+        // Peserta: tombol tonal "Jadi mentor" di samping Ubah profil.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppSizes.s,
+          runSpacing: AppSizes.s,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _ubahProfil,
+              icon: const Icon(Icons.edit),
+              label: const Text(ProfilStrings.ubahProfil),
+            ),
+            if (statusMentor == StatusMentor.peserta)
+              FilledButton.tonalIcon(
+                onPressed: _jadiMentor,
+                icon: const Icon(Icons.school),
+                label: const Text(ProfilStrings.jadiMentor),
+              ),
+          ],
         ),
       ],
+    );
+  }
+
+  /// "Sedang diverifikasi" atau "Membimbing Kalkulus I, …" dengan ikon kecil.
+  /// Keterangan di bawah label peran: "Sedang diverifikasi" atau "Membimbing …".
+  /// Teks biasa tanpa ikon, karena ikonnya sudah ada di label peran.
+  Widget _barisStatus(StatusMentor status) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Text(
+      status == StatusMentor.menunggu
+          ? ProfilStrings.sedangDiverifikasi
+          : ProfilStrings.membimbing(DummyData.mataKuliahMentorAktif),
+      textAlign: TextAlign.center,
+      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
     );
   }
 
   Widget _kartuStatistik(List<ProgresLencana> progres) {
     return Card(
       shape: _bentukKartu,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSizes.l),
-        child: Row(
+        // Center: saat tingginya disamakan dengan kartu lencana, isi tetap di tengah.
+        child: Center(
+          child: Row(
+            children: [
+              _kolomStatistik(
+                '${DummyData.sirkelDiikuti.length}',
+                ProfilStrings.statSirkel,
+                angka: DummyData.sirkelDiikuti.length,
+              ),
+              _pemisah(),
+              _kolomStatistik(
+                formatJam(DummyData.jumlahJamBelajar),
+                ProfilStrings.statJamBelajar,
+                angka: DummyData.jumlahJamBelajar,
+              ),
+              _pemisah(),
+              _kolomStatistik(
+                '${progres.where((p) => p.didapat).length}',
+                ProfilStrings.statLencana,
+                angka: progres.where((p) => p.didapat).length,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Khusus mentor: sesi dipandu, jam membimbing, rating, dan progres sertifikat.
+  Widget _kartuManfaatMentor() {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final id = DummyData.penggunaAktif.id;
+    final jam = DummyData.jamMembimbing(id);
+    final rating = DummyData.ratingMentor(id);
+    const target = DummyData.jamMinimalSertifikat;
+
+    return Card(
+      shape: _bentukKartu,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(_paddingKartu),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _kolomStatistik(
-              '${DummyData.sirkelDiikuti.length}',
-              ProfilStrings.statSirkel,
+            Text(ProfilStrings.manfaatMentor, style: text.titleMedium),
+            const SizedBox(height: AppSizes.m),
+            Row(
+              children: [
+                _kolomStatistik(
+                  '${DummyData.sesiDipandu(id)}',
+                  ProfilStrings.statSesiDipandu,
+                ),
+                _pemisah(),
+                _kolomStatistik('$jam', ProfilStrings.statJamMembimbing),
+                _pemisah(),
+                _kolomStatistik(
+                  rating == null
+                      ? ProfilStrings.tandaKosong
+                      : ProfilStrings.angkaRating(rating),
+                  ProfilStrings.statRating,
+                ),
+              ],
             ),
-            _pemisah(),
-            _kolomStatistik(
-              '${DummyData.jumlahJamBelajar}',
-              ProfilStrings.statJamBelajar,
+            const SizedBox(height: AppSizes.m),
+            Row(
+              children: [
+                Icon(Icons.workspace_premium_outlined, color: scheme.primary),
+                const SizedBox(width: AppSizes.sm),
+                Expanded(
+                  child: Text(ProfilStrings.sertifikat, style: text.titleSmall),
+                ),
+                if (DummyData.sertifikatTersedia(id))
+                  TextButton(
+                    onPressed: _lihatSertifikat,
+                    child: const Text(ProfilStrings.lihatSertifikat),
+                  )
+                else
+                  Text(
+                    ProfilStrings.progresSertifikat(jam, target),
+                    style: text.labelLarge,
+                  ),
+              ],
             ),
-            _pemisah(),
-            _kolomStatistik(
-              '${progres.where((p) => p.didapat).length}',
-              ProfilStrings.statLencana,
+            if (!DummyData.sertifikatTersedia(id)) ...[
+              const SizedBox(height: AppSizes.s),
+              BilahProgres(rasio: (jam / target).clamp(0.0, 1.0)),
+            ],
+            const SizedBox(height: AppSizes.s),
+            Text(
+              ProfilStrings.catatanSertifikat,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -262,14 +444,30 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   // Expanded membagi lebar kartu menjadi 3 kolom sama besar.
-  Widget _kolomStatistik(String nilai, String label) {
+  /// Satu angka statistik + label. Bila [angka] diisi, angka berhitung naik
+  /// dari 0 saat Profil pertama tampil (dan berhitung ke nilai baru bila
+  /// berubah); di akhir animasi tampil [nilai] persis.
+  Widget _kolomStatistik(String nilai, String label, {num? angka}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final akhir = angka?.toDouble();
 
     return Expanded(
       child: Column(
         children: [
-          Text(nilai, style: text.headlineSmall),
+          if (akhir == null)
+            Text(nilai, style: text.headlineSmall)
+          else
+            // Umpan balik: angka statistik berhitung naik singkat saat tampil.
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: akhir),
+              duration: AppMotion.durasi(context, AppMotion.panjang),
+              curve: AppMotion.kurva,
+              builder: (context, v, _) => Text(
+                v == akhir ? nilai : '${v.round()}',
+                style: text.headlineSmall,
+              ),
+            ),
           Text(
             label,
             textAlign: TextAlign.center,
@@ -288,45 +486,56 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  /// Empat lencana teratas: yang sudah didapat lebih dulu, lalu yang paling
-  /// dekat tercapai. Ketuk lencana untuk melihat syarat dan progresnya.
-  Widget _bagianLencana(List<ProgresLencana> progres) {
+  /// Satu baris lencana teratas (yang sudah didapat lebih dulu, lalu yang paling
+  /// dekat tercapai). Jumlah kolom mengikuti [lebarIsi]: 3 di ponsel, 4–6 di
+  /// layar lebar; kotak ikon 48–72. Ketuk lencana untuk syarat dan progresnya.
+  Widget _bagianLencana(List<ProgresLencana> progres, double lebarIsi) {
     final scheme = Theme.of(context).colorScheme;
-    final daftar = progres.take(_jumlahLencanaDitampilkan).toList();
+    final kolom = LencanaItem.kolomUntukLebar(lebarIsi);
+    final ukuran = LencanaItem.ukuranUntukSel(lebarIsi / kolom);
+    final daftar = progres.take(kolom).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          title: ProfilStrings.lencanaJudul,
-          actionLabel: ProfilStrings.semua,
-          onAction: _bukaSemuaLencana,
-        ),
-        const SizedBox(height: AppSizes.m),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Card(
+      shape: _bentukKartu,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(_paddingKartu),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, item) in daftar.indexed)
-              Expanded(
-                child: LencanaItem(
-                  progres: item,
-                  latar: LencanaItem.warnaKe(scheme, i).$1,
-                  warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
-                  onTap: () => showDetailLencanaSheet(
-                    context,
-                    progres: item,
-                    latar: LencanaItem.warnaKe(scheme, i).$1,
-                    warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
+            SectionHeader(
+              title: ProfilStrings.lencanaJudul,
+              actionLabel: ProfilStrings.semua,
+              onAction: _bukaSemuaLencana,
+            ),
+            const SizedBox(height: AppSizes.s),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, item) in daftar.indexed)
+                  Expanded(
+                    child: LencanaItem(
+                      progres: item,
+                      ukuranKotak: ukuran,
+                      latar: LencanaItem.warnaKe(scheme, i).$1,
+                      warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
+                      onTap: () => showDetailLencanaSheet(
+                        context,
+                        progres: item,
+                        latar: LencanaItem.warnaKe(scheme, i).$1,
+                        warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 
-  static const _jumlahLencanaDitampilkan = 4;
+  static const _paddingKartu = AppSizes.m;
 
   Future<void> _bukaSemuaLencana() => showSemuaLencanaSheet(context);
 
@@ -364,8 +573,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
             onTap: _bukaSimpanan,
           ),
           const Divider(indent: AppSizes.m, endIndent: AppSizes.m),
-          _menuMentor(scheme),
-          const Divider(indent: AppSizes.m, endIndent: AppSizes.m),
           ListTile(
             leading: const Icon(Icons.logout),
             iconColor: scheme.error,
@@ -376,27 +583,5 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ],
       ),
     );
-  }
-
-  /// Menu mentor berubah sesuai status: hanya peserta yang bisa mengajukan;
-  /// status menunggu dan mentor tampil sebagai teks tanpa onTap.
-  Widget _menuMentor(ColorScheme scheme) {
-    return switch (DummyData.statusMentor) {
-      StatusMentor.peserta => ListTile(
-          leading: const Icon(Icons.school),
-          title: const Text(ProfilStrings.menuDaftarMentor),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _daftarMentor,
-        ),
-      StatusMentor.menunggu => ListTile(
-          leading: Icon(Icons.hourglass_top, color: scheme.tertiary),
-          title: const Text(ProfilStrings.mentorDitinjau),
-          subtitle: const Text(ProfilStrings.mentorDitinjauSub),
-        ),
-      StatusMentor.mentor => ListTile(
-          leading: Icon(Icons.verified, color: scheme.primary),
-          title: const Text(ProfilStrings.sudahMentor),
-        ),
-    };
   }
 }

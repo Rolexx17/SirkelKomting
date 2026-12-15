@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../sirkel/sirkel_strings.dart';
 import '../sirkel/sirkel_waktu.dart';
 import 'jelajah_strings.dart';
+
+/// Salinan [daftar] mata kuliah yang diurutkan abjad (tanpa membedakan huruf besar/kecil).
+/// Daftar aslinya tidak diubah karena urutannya dipakai untuk memilih sampul.
+List<String> urutAbjad(Iterable<String> daftar) =>
+    [...daftar]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
 /// Pilihan urutan hasil Jelajah. [relevan] = urutan bawaan data (sirkel yang baru
 /// diterbitkan di atas), kecuali chip "Minggu ini" aktif yang mengurutkan dari sesi terdekat.
@@ -193,7 +199,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                     spacing: AppSizes.s,
                     runSpacing: AppSizes.s,
                     children: [
-                      for (final mk in DummyData.daftarMataKuliah)
+                      // Diurutkan abjad agar mata kuliah mudah ditemukan.
+                      for (final mk in urutAbjad(DummyData.daftarMataKuliah))
                         FilterChip(
                           label: Text(mk),
                           selected: _mataKuliah.contains(mk),
@@ -286,7 +293,25 @@ class _FilterSheetState extends State<_FilterSheet> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(_filter),
-                    child: Text(JelajahStrings.tampilkan(jumlah)),
+                    // Umpan balik: angka hasil berganti (geser naik + fade)
+                    // setiap pilihan filter diubah.
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.durasi(context, AppMotion.pendek),
+                      transitionBuilder: (child, animasi) => FadeTransition(
+                        opacity: animasi,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: const Offset(0, 0.4),
+                            end: Offset.zero,
+                          ).animate(animasi),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        JelajahStrings.tampilkan(jumlah),
+                        key: ValueKey(jumlah),
+                      ),
+                    ),
                   ),
                 ),
               ],

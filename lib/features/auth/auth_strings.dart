@@ -27,16 +27,10 @@ class AuthStrings {
   static const daftarJudul = 'Buat akun';
   static const daftarSubjudul = 'Satu langkah lagi untuk menemukan sirkelmu.';
   static const labelNama = 'Nama lengkap';
-  static const labelProdi = 'Program studi';
-  static const daftarProdi = [
-    'Sistem Informasi',
-    'Teknik Informatika',
-    'Manajemen',
-    'Akuntansi',
-  ];
-  static const daftarSebagai = 'Daftar sebagai';
-  static const peserta = 'Peserta';
-  static const mentor = 'Mentor';
+  static const labelNim = 'NIM';
+  static String ringkasAkademik(String prodi, int angkatan, int jumlahKrs) =>
+      '$prodi · Angkatan $angkatan · $jumlahKrs mata kuliah di KRS';
+  static const infoMentor = 'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
   static const setuju = 'Saya setuju dengan ketentuan penggunaan';
   static const buatAkun = 'Buat akun';
   static const akunDibuat = 'Akun berhasil dibuat';
@@ -52,5 +46,7 @@ class AuthStrings {
   static const sandiKuat = 'Kata sandi kuat';
   static const saranSandi = 'Gunakan 8+ karakter, huruf besar & kecil, angka, dan simbol.';
   static const namaWajib = 'Nama lengkap wajib diisi';
-  static const prodiWajib = 'Pilih program studi';
+  static const nimWajib = 'NIM wajib diisi';
+  static const nimFormat = 'NIM terdiri dari 9 angka';
+  static const nimTidakDitemukan = 'NIM tidak ditemukan di data akademik';
 }

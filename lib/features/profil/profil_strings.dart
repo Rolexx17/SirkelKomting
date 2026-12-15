@@ -43,23 +43,65 @@ class ProfilStrings {
   static const ubahProfil = 'Ubah profil';
   static const simpan = 'Simpan';
   static const profilDiperbarui = 'Profil diperbarui';
+  static const labelEmail = 'Email kampus';
+  static const emailTerhubung = 'Terhubung dengan akun kampus';
+  static const dataAkademik = 'Dari data akademik';
+  static const labelNim = 'NIM';
+  static const labelProdi = 'Program studi';
+  static const labelAngkatan = 'Angkatan';
+  static const ubahSandi = 'Ubah kata sandi';
+
+  // Ubah kata sandi
+  static const sandiLama = 'Kata sandi lama';
+  static const sandiBaru = 'Kata sandi baru';
+  static const sandiKonfirmasi = 'Ulangi kata sandi baru';
+  static const sandiLamaSalah = 'Kata sandi lama salah';
+  static const sandiHarusBeda = 'Kata sandi baru harus berbeda';
+  static const sandiTidakSama = 'Konfirmasi kata sandi tidak sama';
+  static const sandiDiperbarui = 'Kata sandi diperbarui';
+
+  // Status & manfaat mentor (kepala Profil)
+  static const jadiMentor = 'Jadi mentor';
+  static const sedangDiverifikasi = 'Sedang diverifikasi';
+  static String membimbing(List<String> mataKuliah) =>
+      'Membimbing ${mataKuliah.join(', ')}';
+  static const manfaatMentor = 'Manfaat mentor';
+  static const statSesiDipandu = 'Sesi dipandu';
+  static const statJamMembimbing = 'Jam membimbing';
+  static const statRating = 'Rating';
+  static const tandaKosong = '–';
+  static String angkaRating(double r) =>
+      r.toStringAsFixed(1).replaceAll('.', ',');
+  static const sertifikat = 'Sertifikat Mentor Sebaya';
+  static String progresSertifikat(int jam, int target) => '$jam/$target jam';
+  static const lihatSertifikat = 'Lihat sertifikat';
+  static const catatanSertifikat =
+      'Jam membimbing tercatat untuk sertifikat kegiatan.';
+  static const unduhSertifikat = 'Unduh';
+  static const sertifikatDiunduh = 'Sertifikat diunduh (simulasi)';
+  static String isiSertifikat(String nama, int jam) =>
+      'Diberikan kepada $nama atas $jam jam membimbing sebagai mentor sebaya.';
+  static const tutup = 'Tutup';
+
+  // Sheet pengajuan mentor
+  static const ajukanJudul = 'Ajukan jadi mentor';
+  static const syaratMentor = 'Syarat: nilai minimal A- dan minimal semester 3.';
+  static const belumMemenuhiJudul = 'Belum memenuhi syarat';
+  static const tanpaNilaiCukup = 'Belum ada mata kuliah bernilai minimal A-.';
+  static const manfaatSertifikat = 'Sertifikat kegiatan untuk poin keaktifan';
+  static const manfaatJam = 'Jam membimbing tercatat otomatis';
+  static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
+  static const ajukan = 'Ajukan';
+  static String ajukanJumlah(int n) => 'Ajukan $n mata kuliah';
+  static const pengajuanDikirim = 'Pengajuan dikirim untuk diverifikasi';
 
   // Menu
   static const menuSirkelSaya = 'Sirkel saya';
   static const menuSimpanan = 'Simpanan';
-  static const menuDaftarMentor = 'Daftar jadi mentor';
-  static const mentorDitinjau = 'Pengajuan mentor sedang ditinjau';
-  static const mentorDitinjauSub = 'Kabar persetujuannya muncul di Notifikasi';
-  static const sudahMentor = 'Kamu terdaftar sebagai mentor';
   static const keluar = 'Keluar';
   static const batal = 'Batal';
 
   // Dialog konfirmasi
-  static const daftarMentorJudul = 'Daftar jadi mentor?';
-  static const daftarMentorIsi =
-      'Pengajuanmu akan ditinjau tim Sirkel. Setelah disetujui, kamu bisa membuat sirkel.';
-  static const ajukan = 'Ajukan';
-  static const pengajuanTerkirim = 'Pengajuan terkirim';
   static const keluarJudul = 'Keluar dari akun?';
   static const keluarIsi =
       'Kamu perlu masuk lagi untuk melihat sirkel dan jadwalmu.';

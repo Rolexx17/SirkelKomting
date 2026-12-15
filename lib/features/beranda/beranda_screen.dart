@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/section_header.dart';
+import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../notifikasi/notifikasi_screen.dart';
+import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/jadwal_util.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
@@ -46,23 +50,22 @@ class BerandaScreen extends StatefulWidget {
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  static const _jumlahMataKuliahAwal = 4;
   static const _maksRekomendasi = 3;
   static const _maksJadwalTerdekat = 3;
 
   // Ukuran item carousel mata kuliah.
   static const _lebarItemMk = 140.0;
+  static const _ukuranTitikBadge = 6.0;
   static const _lebarItemMinMk = 100.0;
   static const _tinggiSampulMk = 84.0;
   static const _radiusSampulMk = 14.0;
 
   /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
   static const _tinggiNamaMk = 20.0;
-  static const _ukuranSampulJadwal = 44.0;
 
-  /// Mata kuliah yang tampil di carousel; diubah lewat sheet "Atur".
-  List<String> _mataKuliah =
-      DummyData.daftarMataKuliah.take(_jumlahMataKuliahAwal).toList();
+  /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
+  /// (data akademik), lalu bisa disaring lewat sheet "Atur".
+  List<String> _mataKuliah = DummyData.mataKuliahKrs;
 
   Future<void> _buka(String route, {Object? arguments}) async {
     await Navigator.of(context).pushNamed(route, arguments: arguments);
@@ -92,7 +95,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Future<void> _aturMataKuliah() async {
     final hasil = await showAturMataKuliahSheet(
       context,
-      semua: DummyData.daftarMataKuliah,
+      // Sheet hanya berisi mata kuliah KRS, tidak bisa menambah di luar KRS.
+      semua: DummyData.mataKuliahKrs,
       terpilih: _mataKuliah,
     );
     if (hasil == null || !mounted) return;
@@ -151,7 +155,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // P7: ≥ 840 kolom kiri diisi "Jadwal terdekat" agar tidak ada ruang kosong.
             if (ukuran == WindowSize.expanded && sesiBerikutnya.isNotEmpty) ...[
               const SizedBox(height: AppSizes.xl),
-              _jadwalTerdekat(context, sesiBerikutnya),
+              _jadwalTerdekat(context, sesiBerikutnya, sekarang),
             ],
           ];
 
@@ -230,8 +234,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
-          icon: Badge(
-            isLabelVisible: DummyData.adaNotifikasiBaru,
+          // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
+          icon: TweenAnimationBuilder<double>(
+            tween: Tween(end: DummyData.adaNotifikasiBaru ? 1 : 0),
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            curve: AppMotion.kurva,
+            builder: (context, t, ikon) => Badge(
+              isLabelVisible: t > 0,
+              smallSize: _ukuranTitikBadge * t,
+              child: ikon,
+            ),
             child: const Icon(Icons.notifications_outlined),
           ),
         ),
@@ -248,55 +260,70 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final tinggiNama = MediaQuery.textScalerOf(context).scale(_tinggiNamaMk);
     final tinggiCarousel =
         _tinggiSampulMk + tinggiNama + AppSizes.s * 2 + AppSizes.xs * 2;
+    final krsKosong = DummyData.mataKuliahKrs.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Keterangan "KRS 2026/2027 Ganjil" menunjukkan data dari sistem akademik.
         SectionHeader(
           title: BerandaStrings.mataKuliahmu,
-          actionLabel: BerandaStrings.atur,
+          subtitle: BerandaStrings.krs(labelTahunAkademik(DateTime.now())),
+          actionLabel: krsKosong ? null : BerandaStrings.atur,
           onAction: _aturMataKuliah,
         ),
         const SizedBox(height: AppSizes.s),
-        SizedBox(
-          height: tinggiCarousel,
-          // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, item di
-          // tepi mengecil sampai shrinkExtent saat digeser, setiap item sudah
-          // berbentuk kartu yang bisa diketuk (onTap), dan efek riak disediakan otomatis.
-          child: CarouselView(
-            itemExtent: _lebarItemMk,
-            shrinkExtent: _lebarItemMinMk,
-            backgroundColor: scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(_radiusSampulMk),
-            ),
-            onTap: (i) => MainShell.maybeOf(context)
-                ?.bukaJelajah(kataKunci: _mataKuliah[i]),
-            children: [
-              for (final mk in _mataKuliah)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: CoverImage(path: _sampul(mk), radius: 0)),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSizes.s),
-                      child: Text(
-                        mk,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium,
+        if (krsKosong)
+          Text(
+            BerandaStrings.krsKosong,
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          )
+        else
+          SizedBox(
+            height: tinggiCarousel,
+            // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, item di
+            // tepi mengecil sampai shrinkExtent saat digeser, setiap item sudah
+            // berbentuk kartu yang bisa diketuk (onTap), dan efek riak disediakan otomatis.
+            child: CarouselView(
+              itemExtent: _lebarItemMk,
+              shrinkExtent: _lebarItemMinMk,
+              backgroundColor: scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(_radiusSampulMk),
+              ),
+              onTap: (i) => MainShell.maybeOf(context)
+                  ?.bukaJelajah(kataKunci: _mataKuliah[i]),
+              children: [
+                for (final mk in _mataKuliah)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: CoverImage(path: _sampul(mk), radius: 0)),
+                      Padding(
+                        padding: const EdgeInsets.all(AppSizes.s),
+                        child: Text(
+                          mk,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
 
-  Widget _jadwalTerdekat(BuildContext context, List<Sesi> daftar) {
+  /// Jadwal terdekat (layar ≥ 840) memakai SesiCard yang sama dengan Sirkel Saya,
+  /// dengan tanggal di baris waktu ("Rabu, 4 Nov · 16.00–17.30").
+  Widget _jadwalTerdekat(
+    BuildContext context,
+    List<Sesi> daftar,
+    DateTime sekarang,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -306,73 +333,19 @@ class _BerandaScreenState extends State<BerandaScreen> {
           onAction: () => _buka(AppRoutes.sirkelSaya),
         ),
         const SizedBox(height: AppSizes.s),
-        for (final sesi in daftar) _barisJadwal(context, sesi),
+        for (final sesi in daftar)
+          if (DummyData.cariSirkel(sesi.sirkelId) case final sirkel?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSizes.s),
+              child: SesiCard(
+                sirkel: sirkel,
+                sesi: sesi,
+                sekarang: sekarang,
+                tampilkanTanggal: true,
+                onTap: () => _bukaSesi(sirkel, sesi),
+              ),
+            ),
       ],
-    );
-  }
-
-  Widget _barisJadwal(BuildContext context, Sesi sesi) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final sirkel = DummyData.cariSirkel(sesi.sirkelId);
-    if (sirkel == null) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSizes.s),
-      child: _kartuJadwal(context, sesi, sirkel, scheme, text),
-    );
-  }
-
-  Widget _kartuJadwal(
-    BuildContext context,
-    Sesi sesi,
-    Sirkel sirkel,
-    ColorScheme scheme,
-    TextTheme text,
-  ) {
-    return Card(
-      child: InkWell(
-        onTap: () => _bukaSesi(sirkel, sesi),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.sm),
-          child: Row(
-            children: [
-              CoverImage(
-                path: sirkel.cover,
-                width: _ukuranSampulJadwal,
-                height: _ukuranSampulJadwal,
-                radius: AppSizes.sm,
-              ),
-              const SizedBox(width: AppSizes.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sirkel.mataKuliah,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall,
-                    ),
-                    Text(
-                      BerandaStrings.jadwalRingkas(
-                        namaHariDari(sesi.waktu),
-                        tanggalSingkat(sesi.waktu),
-                        jamDari(sesi.waktu),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -413,10 +386,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         ? SirkelCard(
                             sirkel: daftar[j],
                             compact: kolom > 1,
-                            // Navigasi dengan argumen: hanya id yang dikirim ke Detail Sirkel.
+                            // Sampul terbang ke header Detail (tag konteks Beranda).
+                            heroTag: SirkelCard.tagSampul('beranda', daftar[j].id),
                             onTap: () => _buka(
                               AppRoutes.detailSirkel,
-                              arguments: daftar[j].id,
+                              arguments: DetailSirkelArgumen(
+                                daftar[j].id,
+                                heroTag: SirkelCard.tagSampul(
+                                  'beranda',
+                                  daftar[j].id,
+                                ),
+                              ),
                             ),
                           )
                         : const SizedBox.shrink(),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../profil/widgets/pengajuan_mentor_sheet.dart';
 import 'buat_sirkel_strings.dart';
 
 /// Pintu masuk Buat Sirkel, dipakai FAB Jelajah (ponsel) dan FAB NavigationRail.
@@ -23,7 +24,7 @@ Future<bool> bukaBuatSirkel(BuildContext context) async {
   return false;
 }
 
-/// Dialog untuk peserta: jelaskan syaratnya, lalu tawarkan pengajuan mentor.
+/// Dialog untuk peserta: jelaskan syaratnya, lalu buka form pengajuan mentor.
 Future<void> _tawarkanPengajuan(BuildContext context) async {
   final ajukan = await showDialog<bool>(
     context: context,
@@ -42,16 +43,11 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
       ],
     ),
   );
-  if (ajukan != true) return;
+  if (ajukan != true || !context.mounted) return;
 
-  // Sama dengan "Daftar jadi mentor" di Profil: status menjadi "sedang ditinjau".
-  DummyData.ajukanMentor();
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(content: Text(BuatSirkelStrings.pengajuanTerkirim)),
-    );
+  // Pengajuan per mata kuliah (dengan pemeriksaan nilai & semester) memakai
+  // sheet yang sama dengan tombol "Jadi mentor" di Profil.
+  await showPengajuanMentorSheet(context);
 }
 
 /// Dialog untuk pengguna yang pengajuan mentornya masih ditinjau.

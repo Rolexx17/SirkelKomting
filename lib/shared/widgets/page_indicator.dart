@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 
 /// Titik penanda halaman. Titik aktif melebar 24 px (primary), lainnya 8 px (outlineVariant).
@@ -13,8 +14,6 @@ class PageIndicator extends StatelessWidget {
   final int count;
   final int currentIndex;
 
-  static const _durasi = Duration(milliseconds: 250);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -23,10 +22,10 @@ class PageIndicator extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: List.generate(count, (i) {
         final aktif = i == currentIndex;
-        // AnimatedContainer menganimasikan lebar & warna setiap kali currentIndex berubah.
+        // Umpan balik: titik aktif melebar & berganti warna halus saat slide berpindah.
         return AnimatedContainer(
-          duration: _durasi,
-          curve: Curves.easeOut,
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          curve: AppMotion.kurva,
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.xs),
           width: aktif ? AppSizes.xl : AppSizes.s,
           height: AppSizes.s,

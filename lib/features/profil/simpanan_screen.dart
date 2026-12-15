@@ -7,6 +7,8 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../materi/detail_materi_screen.dart';
+import '../sirkel/detail_sirkel_screen.dart';
 import 'profil_strings.dart';
 
 enum _Tab { sirkel, materi }
@@ -49,8 +51,8 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
   // Setelah kembali dari Detail, daftar dibaca ulang: item yang batal disimpan
   // di Detail langsung hilang dari sini.
-  Future<void> _buka(String route, String id) async {
-    await Navigator.of(context).pushNamed(route, arguments: id);
+  Future<void> _buka(String route, Object argumen) async {
+    await Navigator.of(context).pushNamed(route, arguments: argumen);
     if (mounted) setState(() {});
   }
 
@@ -240,7 +242,15 @@ class _SimpananScreenState extends State<SimpananScreen> {
           SirkelCard(
             sirkel: daftar[i],
             compact: compact,
-            onTap: () => _buka(AppRoutes.detailSirkel, daftar[i].id),
+            // Sampul terbang ke header Detail (tag konteks Simpanan).
+            heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
+            onTap: () => _buka(
+              AppRoutes.detailSirkel,
+              DetailSirkelArgumen(
+                daftar[i].id,
+                heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
+              ),
+            ),
           ),
           daftar[i].id,
           sirkel: true,
@@ -268,7 +278,15 @@ class _SimpananScreenState extends State<SimpananScreen> {
         (context, i) => _bisaDigeser(
           MateriCard(
             materi: daftar[i],
-            onTap: () => _buka(AppRoutes.detailMateri, daftar[i].id),
+            // Sampul terbang ke pratinjau Detail Materi (tag konteks Simpanan).
+            heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
+            onTap: () => _buka(
+              AppRoutes.detailMateri,
+              DetailMateriArgumen(
+                daftar[i].id,
+                heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
+              ),
+            ),
           ),
           daftar[i].id,
           sirkel: false,

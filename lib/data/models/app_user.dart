@@ -11,6 +11,8 @@ class AppUser {
     required this.avatar,
     this.isMentor = false,
     this.rating,
+    this.nim = '',
+    this.email = '',
   });
 
   final String id;
@@ -26,8 +28,15 @@ class AppUser {
   /// Hanya mentor yang punya rating, karena itu nullable.
   final double? rating;
 
-  /// Salinan dengan nama, prodi, peran, atau avatar baru (dipakai Daftar dan Ubah profil).
-  /// Id, angkatan, dan rating tetap sama.
+  /// NIM 9 digit: 2 digit akhir tahun angkatan + 2 digit kode prodi + nomor urut.
+  /// Dipakai untuk mencari data akademik (KRS, transkrip). Kosong = belum diisi.
+  final String nim;
+
+  /// Email kampus (berakhiran .ac.id).
+  final String email;
+
+  /// Salinan dengan nama, prodi, peran, atau avatar baru (dipakai Ubah profil).
+  /// Id, angkatan, rating, NIM, dan email tetap sama.
   AppUser copyWith({
     String? nama,
     String? prodi,
@@ -42,6 +51,8 @@ class AppUser {
       avatar: avatar ?? this.avatar,
       isMentor: isMentor ?? this.isMentor,
       rating: rating,
+      nim: nim,
+      email: email,
     );
   }
 }

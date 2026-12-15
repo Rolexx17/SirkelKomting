@@ -16,27 +16,26 @@ class BerandaStrings {
   static String labelTanggal(String hari, String tanggal) =>
       '$hari, $tanggal'.toUpperCase();
 
-  static String topikMentor(String judul, String mentor) => '$judul · $mentor';
   static String jamMode(String jam, String mode) => '$jam · $mode';
   static const online = 'Online';
   static const offline = 'Offline';
   static const masukSesi = 'Masuk sesi';
   static const detailSesi = 'Detail sesi';
+  static String jumlahAnggota(int n) => '$n anggota';
 
   // Mata kuliah (carousel) dan sheet Atur
   static const mataKuliahmu = 'Mata kuliahmu';
+  static String krs(String tahunAkademik) => 'KRS $tahunAkademik';
+  static const krsKosong = 'Belum ada mata kuliah di KRS semester ini.';
   static const atur = 'Atur';
   static const aturJudul = 'Atur mata kuliah';
   static const aturPesan =
-      'Pilih mata kuliah yang tampil di Beranda (minimal satu).';
+      'Mata kuliah diambil dari KRS-mu. Pilih yang ingin tampil di Beranda.';
   static const simpan = 'Simpan';
   static const aturTersimpan = 'Mata kuliahmu diperbarui.';
 
   // Jadwal terdekat (layar lebar ≥ 840)
   static const jadwalTerdekat = 'Jadwal terdekat';
-  /// Contoh: "Kamis, 5 Nov · 19.00".
-  static String jadwalRingkas(String hari, String tanggal, String jam) =>
-      '$hari, $tanggal · $jam';
 
   // Rekomendasi
   static const rekomendasi = 'Rekomendasi untukmu';

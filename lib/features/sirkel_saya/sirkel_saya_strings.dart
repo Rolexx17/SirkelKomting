@@ -11,14 +11,12 @@ class SirkelSayaStrings {
   static const mingguBerikutnya = 'Minggu berikutnya';
   static String rentangMinggu(String awal, String akhir) => '$awal – $akhir';
 
-  // Penyaring tanggal
-  static const tampilkanSemua = 'Tampilkan semua';
-  static const tidakAdaSesiJudul = 'Tidak ada sesi di hari ini';
-  static const tidakAdaSesiPesan =
-      'Pilih tanggal lain atau tampilkan semua jadwal.';
-  static const tidakAdaSesiMingguJudul = 'Tidak ada sesi minggu ini';
-  static const tidakAdaSesiMingguPesan =
-      'Geser ke minggu lain dengan tombol panah.';
+  // Tanggal terpilih tanpa sesi
+  static const tidakAdaSesiJudul = 'Tidak ada sesi';
+  static const tidakAdaSesiPesan = 'Belum ada jadwal di tanggal ini.';
+
+  /// Contoh: "Sesi berikutnya: Kamis, 5 Nov".
+  static String sesiBerikutnya(String tanggal) => 'Sesi berikutnya: $tanggal';
 
   // Keterangan waktu mulai sesi terdekat
   static String mulaiMenit(int menit) => 'Mulai dalam $menit menit';
@@ -37,6 +35,9 @@ class SirkelSayaStrings {
   static String rentangJam(String mulai, String selesai) => '$mulai–$selesai';
   static String waktuSesi(String tanggal, String jam) => '$tanggal · $jam';
 
+  /// Contoh: "Rabu, 4 Nov".
+  static String hariTanggal(String hari, String tanggal) => '$hari, $tanggal';
+
   /// Tautan rapat simulasi (tanpa server).
   static String tautanOnline(String sirkelId) => 'meet.sirkel.app/$sirkelId';
   static const salinTautan = 'Salin tautan';
@@ -50,6 +51,20 @@ class SirkelSayaStrings {
   static String membukaPeta(String lokasi) =>
       'Membuka peta ke $lokasi… (simulasi)';
   static const lihatDetailSirkel = 'Lihat detail sirkel';
+
+  // Penilaian mentor setelah sesi
+  /// Contoh: "Bagaimana sesi Kalkulus I kemarin?".
+  static String tanyaPenilaian(String mataKuliah, String kapan) =>
+      'Bagaimana sesi $mataKuliah $kapan?';
+  static const hariIni = 'hari ini';
+  static const kemarin = 'kemarin';
+  static String hariLalu(String hari) => '$hari lalu';
+  static const beriNilai = 'Beri nilai';
+  static const beriNilaiJudul = 'Beri nilai sesi';
+  static String labelBintang(int n) => '$n bintang';
+  static const komentarOpsional = 'Komentar (opsional)';
+  static const kirim = 'Kirim';
+  static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';
 
   static const jadwalKosongJudul = 'Belum ada jadwal';
   static const jadwalKosongPesan = 'Gabung sirkel untuk melihat jadwal sesimu.';

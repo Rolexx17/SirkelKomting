@@ -9,11 +9,14 @@ class MateriStrings {
   static const kosongJudul = 'Belum ada materi';
   static const kosongPesan = 'Materi untuk mata kuliah ini belum dibagikan.';
 
-  // MateriCard & Detail Materi
-  static String formatHalaman(String format, int halaman) =>
-      '$format · $halaman hlm';
-
   // Detail Materi
+  static const judulDetail = 'Detail materi';
+
+  /// Satu baris info sekunder, contoh: "PDF · 12 halaman · dibagikan 2 hari lalu".
+  static String infoMateri(String format, int halaman, String waktu) =>
+      '$format · $halaman halaman · dibagikan $waktu';
+  static String prodiAngkatan(String prodi, String angkatan) =>
+      '$prodi · $angkatan';
   static const simpan = 'Simpan';
   static const tersimpan = 'Tersimpan';
   static const tooltipSimpan = 'Simpan materi';
@@ -22,8 +25,6 @@ class MateriStrings {
   static const dihapusDariSimpanan = 'Materi dihapus dari simpanan';
   static const bukaMateri = 'Buka materi';
   static const isiMateri = 'Isi materi';
-  static String infoPengunggah(bool isMentor, String waktu) =>
-      '${isMentor ? 'Mentor' : 'Peserta'} · dibagikan $waktu';
   static const tidakDitemukan = 'Materi tidak ditemukan';
   static const tidakDitemukanPesan =
       'Materi ini mungkin sudah dihapus. Silakan kembali dan pilih materi lain.';

@@ -6,14 +6,17 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../profil_strings.dart';
+import 'ubah_sandi_sheet.dart';
 
-/// Membuka form Ubah profil (nama & prodi). Mengembalikan true bila disimpan.
+/// Membuka form Ubah profil: nama bisa diubah; email, NIM, prodi, dan angkatan
+/// hanya dibaca (dari akun kampus & data akademik). Mengembalikan true bila disimpan.
 Future<bool?> showUbahProfilSheet(BuildContext context) {
   return showModalBottomSheet<bool>(
     context: context,
     // isScrollControlled: sheet bisa naik di atas keyboard.
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => const _UbahProfilSheet(),
   );
@@ -31,12 +34,6 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   final _namaController =
       TextEditingController(text: DummyData.penggunaAktif.nama);
 
-  // Prodi lama dipakai sebagai pilihan awal hanya bila ada di daftar dropdown.
-  String? _prodi = AuthStrings.daftarProdi.contains(DummyData.penggunaAktif.prodi)
-      ? DummyData.penggunaAktif.prodi
-      : null;
-  String? _prodiError;
-
   @override
   void dispose() {
     _namaController.dispose();
@@ -44,19 +41,17 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   }
 
   void _simpan() {
-    final formValid = _formKey.currentState!.validate();
-    // DropdownMenu bukan FormField, jadi divalidasi manual lewat errorText.
-    setState(() => _prodiError = _prodi == null ? AuthStrings.prodiWajib : null);
-    if (!formValid || _prodi == null) return;
+    if (!_formKey.currentState!.validate()) return;
 
-    // mentor tidak dikirim, jadi peran pengguna tidak berubah.
-    DummyData.ubahProfil(nama: _namaController.text.trim(), prodi: _prodi!);
+    DummyData.ubahProfil(nama: _namaController.text.trim());
     Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final pengguna = DummyData.penggunaAktif;
+    final akademik = DummyData.akademikAktif;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -80,22 +75,40 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               keyboardType: TextInputType.name,
               validator: AuthValidator.nama,
             ),
-            const SizedBox(height: AppSizes.m),
-            DropdownMenu<String>(
-              expandedInsets: EdgeInsets.zero,
-              requestFocusOnTap: false,
-              label: const Text(AuthStrings.labelProdi),
-              leadingIcon: const Icon(Icons.school),
-              initialSelection: _prodi,
-              errorText: _prodiError,
-              onSelected: (nilai) => setState(() {
-                _prodi = nilai;
-                _prodiError = null;
-              }),
-              dropdownMenuEntries: [
-                for (final prodi in AuthStrings.daftarProdi)
-                  DropdownMenuEntry(value: prodi, label: prodi),
-              ],
+            const SizedBox(height: AppSizes.s),
+            // Data hanya-baca: ListTile biasa, bukan kolom isian.
+            _BarisBaca(
+              ikon: Icons.mail_outline,
+              label: ProfilStrings.labelEmail,
+              nilai: pengguna.email,
+              keterangan: ProfilStrings.emailTerhubung,
+              terkunci: true,
+            ),
+            _BarisBaca(
+              ikon: Icons.badge_outlined,
+              label: ProfilStrings.labelNim,
+              nilai: akademik.nim,
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            _BarisBaca(
+              ikon: Icons.school_outlined,
+              label: ProfilStrings.labelProdi,
+              nilai: akademik.prodi,
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            _BarisBaca(
+              ikon: Icons.event_outlined,
+              label: ProfilStrings.labelAngkatan,
+              nilai: '${akademik.angkatan}',
+              keterangan: ProfilStrings.dataAkademik,
+            ),
+            const Divider(),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lock_outline),
+              title: const Text(ProfilStrings.ubahSandi),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showUbahSandiSheet(context),
             ),
             const SizedBox(height: AppSizes.l),
             FilledButton(
@@ -104,6 +117,60 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Satu baris data yang tidak bisa diubah: label kecil, nilai, dan asal datanya.
+class _BarisBaca extends StatelessWidget {
+  const _BarisBaca({
+    required this.ikon,
+    required this.label,
+    required this.nilai,
+    required this.keterangan,
+    this.terkunci = false,
+  });
+
+  final IconData ikon;
+  final String label;
+  final String nilai;
+  final String keterangan;
+
+  /// Email kampus memberi ikon gembok kecil: tidak bisa diganti.
+  final bool terkunci;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(ikon, color: scheme.onSurfaceVariant),
+      trailing: terkunci
+          ? Icon(
+              Icons.lock_outline,
+              size: AppSizes.iconS,
+              color: scheme.onSurfaceVariant,
+            )
+          : null,
+      title: Text(
+        label,
+        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nilai.isEmpty ? ProfilStrings.tandaKosong : nilai,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurface),
+          ),
+          Text(
+            keterangan,
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }

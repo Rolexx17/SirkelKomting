@@ -60,6 +60,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _controller.nextPage(duration: _durasiGeser, curve: Curves.easeOut);
   }
 
+  /// Selisih slide [i] dengan posisi PageView saat ini (0 = sedang tampil).
+  double _posisiRelatif(BuildContext context, int i) {
+    if (MediaQuery.disableAnimationsOf(context)) return 0;
+    final siap = _controller.hasClients && _controller.position.haveDimensions;
+    final halaman = siap ? _controller.page ?? _indeks.toDouble() : _indeks.toDouble();
+    return (i - halaman).clamp(-1.0, 1.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -81,7 +89,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 controller: _controller,
                 itemCount: _slides.length,
                 onPageChanged: (i) => setState(() => _indeks = i),
-                itemBuilder: (context, i) => OnboardingPage(item: _slides[i]),
+                // AnimatedBuilder membaca posisi PageView setiap frame geser
+                // untuk parallax ilustrasi; tanpa animasi bila gerak dimatikan.
+                itemBuilder: (context, i) => AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) => OnboardingPage(
+                    item: _slides[i],
+                    geser: _posisiRelatif(context, i),
+                  ),
+                ),
               ),
             ),
             Padding(

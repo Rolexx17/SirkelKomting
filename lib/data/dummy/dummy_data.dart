@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
 import '../models/app_user.dart';
+import '../models/data_akademik.dart';
 import '../models/materi.dart';
 import '../models/notifikasi.dart';
 import '../models/sesi.dart';
 import '../models/sirkel.dart';
+import '../models/syarat_mentor.dart';
+import '../models/ulasan.dart';
 import '../util/waktu_data.dart';
 
 /// Data contoh seluruh aplikasi (Bagian 11 brief), disimpan di memori selama aplikasi berjalan.
@@ -21,8 +24,10 @@ class DummyData {
     id: 'u1',
     nama: 'Nadia Putri',
     prodi: 'Sistem Informasi',
-    angkatan: '2025',
+    angkatan: '2026',
     avatar: AppAssets.avatarNadia,
+    nim: '261200017',
+    email: 'nadia.putri@kampus.ac.id',
   );
   static const _raka = AppUser(
     id: 'u2',
@@ -32,6 +37,8 @@ class DummyData {
     avatar: AppAssets.avatarRaka,
     isMentor: true,
     rating: 4.9,
+    nim: '231100045',
+    email: 'raka.pratama@kampus.ac.id',
   );
   static const _sinta = AppUser(
     id: 'u3',
@@ -41,6 +48,8 @@ class DummyData {
     avatar: AppAssets.avatarSinta,
     isMentor: true,
     rating: 4.8,
+    nim: '231100088',
+    email: 'sinta.maharani@kampus.ac.id',
   );
   static const _dimas = AppUser(
     id: 'u4',
@@ -50,6 +59,8 @@ class DummyData {
     avatar: AppAssets.avatarDimas,
     isMentor: true,
     rating: 4.7,
+    nim: '231200052',
+    email: 'dimas.saputra@kampus.ac.id',
   );
   static const _lia = AppUser(
     id: 'u5',
@@ -59,6 +70,8 @@ class DummyData {
     avatar: AppAssets.avatarLia,
     isMentor: true,
     rating: 4.8,
+    nim: '222100031',
+    email: 'lia.angelina@kampus.ac.id',
   );
   static const _kevin = AppUser(
     id: 'u6',
@@ -68,6 +81,8 @@ class DummyData {
     avatar: AppAssets.avatarKevin,
     isMentor: true,
     rating: 4.9,
+    nim: '221200064',
+    email: 'kevin.halim@kampus.ac.id',
   );
 
   // Peserta tambahan: s2 butuh 6 anggota dan s4 butuh 7 anggota, padahal hanya
@@ -79,6 +94,8 @@ class DummyData {
     prodi: 'Teknik Informatika',
     angkatan: '2025',
     avatar: AppAssets.avatarDimas,
+    nim: '251100073',
+    email: 'bima.aditya@kampus.ac.id',
   );
   static const _putri = AppUser(
     id: 'u8',
@@ -86,6 +103,8 @@ class DummyData {
     prodi: 'Akuntansi',
     angkatan: '2025',
     avatar: AppAssets.avatarSinta,
+    nim: '252200019',
+    email: 'putri.ayu@kampus.ac.id',
   );
   static const _rizky = AppUser(
     id: 'u9',
@@ -93,6 +112,8 @@ class DummyData {
     prodi: 'Manajemen',
     angkatan: '2024',
     avatar: AppAssets.avatarKevin,
+    nim: '242100026',
+    email: 'rizky.ramadhan@kampus.ac.id',
   );
 
   // ---------------- Mata kuliah ----------------
@@ -106,10 +127,271 @@ class DummyData {
     'B. Inggris Akademik',
   ];
 
+  /// Semua pengguna contoh (data awal, sebelum ada perubahan profil).
+  static const _penggunaContoh = [
+    _nadiaAwal,
+    _raka,
+    _sinta,
+    _dimas,
+    _lia,
+    _kevin,
+    _bima,
+    _putri,
+    _rizky,
+  ];
+
+  // ---------------- Data akademik (SIAKAD simulasi) ----------------
+  // Sirkel tidak meminta pengguna mengetik prodi atau mata kuliah. Semuanya
+  // dibaca dari data akademik kampus berdasarkan NIM. Karena tanpa backend,
+  // data itu disimulasikan di sini.
+
+  /// Kode prodi pada digit ke-3 dan ke-4 NIM.
+  static const kodeProdi = {
+    '11': 'Teknik Informatika',
+    '12': 'Sistem Informasi',
+    '21': 'Manajemen',
+    '22': 'Akuntansi',
+  };
+
+  static const _akademikContoh = <String, DataAkademik>{
+    // Nadia: mahasiswa baru (semester 1 pada 2026/2027 Ganjil), belum punya nilai.
+    '261200017': DataAkademik(
+      nim: '261200017',
+      nama: 'Nadia Putri',
+      prodi: 'Sistem Informasi',
+      angkatan: 2026,
+      krs: ['Kalkulus I', 'Struktur Data', 'Basis Data', 'Statistika'],
+      transkrip: {},
+      ipk: 0,
+    ),
+    '231100045': DataAkademik(
+      nim: '231100045',
+      nama: 'Raka Pratama',
+      prodi: 'Teknik Informatika',
+      angkatan: 2023,
+      krs: ['Rekayasa Perangkat Lunak', 'Kecerdasan Buatan'],
+      transkrip: {
+        'Kalkulus I': 'A',
+        'B. Inggris Akademik': 'A',
+        'Basis Data': 'A-',
+        'Struktur Data': 'B+',
+        'Statistika': 'B+',
+      },
+      ipk: 3.82,
+    ),
+    '231100088': DataAkademik(
+      nim: '231100088',
+      nama: 'Sinta Maharani',
+      prodi: 'Teknik Informatika',
+      angkatan: 2023,
+      krs: ['Rekayasa Perangkat Lunak', 'Jaringan Komputer'],
+      transkrip: {
+        'Struktur Data': 'A',
+        'Kalkulus I': 'A-',
+        'Pemrograman Mobile': 'A-',
+        'Basis Data': 'B+',
+        'Statistika': 'B',
+      },
+      ipk: 3.71,
+    ),
+    '231200052': DataAkademik(
+      nim: '231200052',
+      nama: 'Dimas Saputra',
+      prodi: 'Sistem Informasi',
+      angkatan: 2023,
+      krs: ['Analisis Proses Bisnis', 'Manajemen Proyek SI'],
+      transkrip: {
+        'Pemrograman Mobile': 'A',
+        'Basis Data': 'A-',
+        'Kalkulus I': 'B+',
+        'Struktur Data': 'B+',
+      },
+      ipk: 3.65,
+    ),
+    '222100031': DataAkademik(
+      nim: '222100031',
+      nama: 'Lia Angelina',
+      prodi: 'Manajemen',
+      angkatan: 2022,
+      krs: ['Seminar Manajemen'],
+      transkrip: {
+        'Statistika': 'A',
+        'B. Inggris Akademik': 'A-',
+        'Kalkulus I': 'B+',
+      },
+      ipk: 3.88,
+    ),
+    '221200064': DataAkademik(
+      nim: '221200064',
+      nama: 'Kevin Halim',
+      prodi: 'Sistem Informasi',
+      angkatan: 2022,
+      krs: ['Tugas Akhir'],
+      transkrip: {
+        'Basis Data': 'A',
+        'Struktur Data': 'A-',
+        'Statistika': 'A-',
+        'Pemrograman Mobile': 'B+',
+      },
+      ipk: 3.76,
+    ),
+    '251100073': DataAkademik(
+      nim: '251100073',
+      nama: 'Bima Aditya',
+      prodi: 'Teknik Informatika',
+      angkatan: 2025,
+      krs: ['Struktur Data', 'Statistika', 'Pemrograman Mobile'],
+      transkrip: {
+        'Kalkulus I': 'B+',
+        'B. Inggris Akademik': 'B',
+        'Basis Data': 'B+',
+      },
+      ipk: 3.24,
+    ),
+    '252200019': DataAkademik(
+      nim: '252200019',
+      nama: 'Putri Ayu',
+      prodi: 'Akuntansi',
+      angkatan: 2025,
+      krs: ['Statistika', 'Pemrograman Mobile'],
+      transkrip: {'Kalkulus I': 'B', 'B. Inggris Akademik': 'B+'},
+      ipk: 3.10,
+    ),
+    '242100026': DataAkademik(
+      nim: '242100026',
+      nama: 'Rizky Ramadhan',
+      prodi: 'Manajemen',
+      angkatan: 2024,
+      krs: ['Statistika', 'B. Inggris Akademik'],
+      transkrip: {'Kalkulus I': 'B', 'B. Inggris Akademik': 'B+'},
+      ipk: 3.20,
+    ),
+  };
+
+  // Data untuk NIM yang tidak ada di data contoh (akun baru dari Daftar).
+  static const _krsSemesterAwal = ['Kalkulus I', 'B. Inggris Akademik', 'Basis Data'];
+  static const _krsLanjutan = ['Struktur Data', 'Statistika', 'Pemrograman Mobile'];
+
+  /// Minimal satu nilai A dan satu nilai B, agar alur syarat mentor bisa dicoba.
+  static const _transkripLanjutan = {
+    'Kalkulus I': 'A',
+    'B. Inggris Akademik': 'A-',
+    'Basis Data': 'B',
+  };
+  static const _ipkLanjutan = 3.45;
+
+  /// NIM yang lebih tua dari ini (dalam tahun) dianggap tidak aktif lagi.
+  static const _maksLamaKuliahTahun = 7;
+  static final _polaNim = RegExp(r'^\d{9}$');
+
+  /// Mencari data akademik dari NIM. Bila NIM tidak ada di data contoh tetapi
+  /// formatnya valid (9 digit, kode prodi dikenal, angkatan masuk akal), data
+  /// dibentuk dari NIM itu: angkatan dari 2 digit awal, prodi dari 2 digit berikutnya.
+  /// Mengembalikan null bila NIM tidak dikenali.
+  static DataAkademik? cariDataAkademik(String nim, {DateTime? sekarang}) {
+    final bersih = nim.trim();
+    final contoh = _akademikContoh[bersih];
+    if (contoh != null) return contoh;
+    if (!_polaNim.hasMatch(bersih)) return null;
+
+    final prodi = kodeProdi[bersih.substring(2, 4)];
+    if (prodi == null) return null;
+    final angkatan = 2000 + int.parse(bersih.substring(0, 2));
+    final tahunIni = tahunAkademikMulai(sekarang ?? DateTime.now());
+    if (angkatan > tahunIni || angkatan < tahunIni - _maksLamaKuliahTahun) {
+      return null;
+    }
+
+    // Angkatan tahun ini = mahasiswa baru: KRS semester 1, belum punya nilai.
+    final mahasiswaBaru = angkatan == tahunIni;
+    return DataAkademik(
+      nim: bersih,
+      nama: '',
+      prodi: prodi,
+      angkatan: angkatan,
+      krs: mahasiswaBaru ? _krsSemesterAwal : _krsLanjutan,
+      transkrip: mahasiswaBaru ? const {} : _transkripLanjutan,
+      ipk: mahasiswaBaru ? 0.0 : _ipkLanjutan,
+    );
+  }
+
+  /// Data akademik pengguna aktif. Bila NIM-nya kosong (data lama), dibentuk
+  /// dari profilnya tanpa KRS dan transkrip.
+  static DataAkademik get akademikAktif =>
+      cariDataAkademik(_aktif.nim) ??
+      DataAkademik(
+        nim: _aktif.nim,
+        nama: _aktif.nama,
+        prodi: _aktif.prodi,
+        angkatan: int.tryParse(_aktif.angkatan) ?? DateTime.now().year,
+        krs: const [],
+        transkrip: const {},
+        ipk: 0,
+      );
+
+  /// KRS pengguna aktif yang ada di Sirkel, dengan urutan [daftarMataKuliah].
+  static List<String> get mataKuliahKrs {
+    final krs = akademikAktif.krs;
+    return [for (final mk in _mataKuliah) if (krs.contains(mk)) mk];
+  }
+
+  // ---------------- Syarat mentor ----------------
+  /// Urutan nilai huruf dari yang tertinggi.
+  static const urutanNilai = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D', 'E'];
+  static const nilaiMinimalMentor = 'A-';
+  static const semesterMinimalMentor = 3;
+
+  /// true bila [nilai] sama dengan atau lebih tinggi dari [nilaiMinimalMentor].
+  static bool _nilaiMemenuhi(String nilai) {
+    final posisi = urutanNilai.indexOf(nilai);
+    return posisi != -1 && posisi <= urutanNilai.indexOf(nilaiMinimalMentor);
+  }
+
+  /// Memeriksa apakah pengguna aktif boleh membimbing [mataKuliah]. Urutan
+  /// pemeriksaan: semester dulu, lalu ada/tidaknya nilai, lalu besar nilainya.
+  static SyaratMentor cekSyaratMentor(String mataKuliah, {DateTime? sekarang}) {
+    final akademik = akademikAktif;
+    final semester = semesterSaatIni(akademik.angkatan, sekarang ?? DateTime.now());
+    if (semester < semesterMinimalMentor) {
+      return const SyaratMentor(
+        lolos: false,
+        alasan: 'Minimal semester $semesterMinimalMentor',
+      );
+    }
+    final nilai = akademik.transkrip[mataKuliah];
+    if (nilai == null) {
+      return const SyaratMentor(
+        lolos: false,
+        alasan: 'Belum menempuh mata kuliah ini',
+      );
+    }
+    if (!_nilaiMemenuhi(nilai)) {
+      return SyaratMentor(
+        lolos: false,
+        alasan: 'Nilai $nilai (minimal $nilaiMinimalMentor)',
+      );
+    }
+    return SyaratMentor(lolos: true, alasan: 'Nilai $nilai');
+  }
+
+  /// Mata kuliah Sirkel yang lolos syarat mentor untuk pengguna aktif saat ini.
+  static List<String> get mataKuliahBisaDiajukan => [
+        for (final mk in _mataKuliah)
+          if (cekSyaratMentor(mk).lolos) mk,
+      ];
+
   // ---------------- Sirkel ----------------
   static const levelBawaan = 'Pemula';
-  static const lokasiOnlineBawaan = 'Google Meet';
-  static const lokasiOfflineBawaan = 'Kampus (lokasi menyusul)';
+
+  /// Tempat sirkel offline: hanya ruang di area kampus agar peserta merasa aman.
+  static const ruangKampus = [
+    'Perpustakaan Lt. 2',
+    'Ruang Diskusi A',
+    'Ruang Diskusi B',
+    'Lab Komputer 3',
+    'Taman Kampus',
+  ];
+  static const platformOnline = ['Google Meet', 'Zoom', 'Discord'];
 
   static const _sirkelAwal = [
     Sirkel(
@@ -362,16 +644,192 @@ class DummyData {
     ),
   ];
 
-  // ---------------- Statistik ----------------
-  // Lencana dan syaratnya dihitung di fitur Profil (lencana_progres.dart) dari
-  // data di kelas ini: sirkel diikuti, simpanan, jam belajar, dan status mentor.
-  static const _jamBelajar = 24;
+  // ---------------- Ulasan mentor ----------------
+  static const _ulasanAwal = [
+    Ulasan(
+      id: 'ul1',
+      mentorId: 'u2',
+      sirkelId: 's1',
+      namaPenulis: 'Dimas Saputra',
+      bintang: 5,
+      komentar: 'Penjelasan limitnya runtut, contoh soalnya mirip UTS.',
+      waktu: '2 hari lalu',
+    ),
+    Ulasan(
+      id: 'ul2',
+      mentorId: 'u2',
+      sirkelId: 's6',
+      namaPenulis: 'Rizky Ramadhan',
+      bintang: 5,
+      komentar: 'Suasananya santai, jadi berani mencoba presentasi.',
+      waktu: '1 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul3',
+      mentorId: 'u2',
+      sirkelId: 's1',
+      namaPenulis: 'Lia Angelina',
+      bintang: 5,
+      waktu: '2 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul4',
+      mentorId: 'u3',
+      sirkelId: 's2',
+      namaPenulis: 'Bima Aditya',
+      bintang: 5,
+      komentar: 'Latihan di papan tulis bikin BFS dan DFS jadi jelas.',
+      waktu: '3 hari lalu',
+    ),
+    Ulasan(
+      id: 'ul5',
+      mentorId: 'u3',
+      sirkelId: 's2',
+      namaPenulis: 'Kevin Halim',
+      bintang: 4,
+      komentar: 'Materinya padat, semoga waktunya ditambah.',
+      waktu: '1 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul6',
+      mentorId: 'u3',
+      sirkelId: 's2',
+      namaPenulis: 'Lia Angelina',
+      bintang: 5,
+      waktu: '2 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul7',
+      mentorId: 'u4',
+      sirkelId: 's5',
+      namaPenulis: 'Putri Ayu',
+      bintang: 5,
+      komentar: 'Contoh layout-nya langsung bisa dipraktikkan.',
+      waktu: '4 hari lalu',
+    ),
+    Ulasan(
+      id: 'ul8',
+      mentorId: 'u4',
+      sirkelId: 's7',
+      namaPenulis: 'Rizky Ramadhan',
+      bintang: 4,
+      komentar: 'Seru, tapi temponya agak cepat.',
+      waktu: '1 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul9',
+      mentorId: 'u4',
+      sirkelId: 's5',
+      namaPenulis: 'Kevin Halim',
+      bintang: 5,
+      waktu: '3 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul10',
+      mentorId: 'u5',
+      sirkelId: 's4',
+      namaPenulis: 'Bima Aditya',
+      bintang: 5,
+      komentar: 'Cara memilih uji statistiknya mudah diingat.',
+      waktu: '2 hari lalu',
+    ),
+    Ulasan(
+      id: 'ul11',
+      mentorId: 'u5',
+      sirkelId: 's4',
+      namaPenulis: 'Putri Ayu',
+      bintang: 4,
+      waktu: '1 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul12',
+      mentorId: 'u5',
+      sirkelId: 's4',
+      namaPenulis: 'Rizky Ramadhan',
+      bintang: 5,
+      komentar: 'Soal latihannya pas, tidak terlalu sulit.',
+      waktu: '2 minggu lalu',
+    ),
+    Ulasan(
+      id: 'ul13',
+      mentorId: 'u6',
+      sirkelId: 's3',
+      namaPenulis: 'Dimas Saputra',
+      bintang: 5,
+      komentar: 'Studi kasus normalisasinya dekat dengan tugas kuliah.',
+      waktu: '5 hari lalu',
+    ),
+    Ulasan(
+      id: 'ul14',
+      mentorId: 'u6',
+      sirkelId: 's3',
+      namaPenulis: 'Lia Angelina',
+      bintang: 5,
+      komentar: 'Penjelasannya sabar dan jelas.',
+      waktu: '2 minggu lalu',
+    ),
+  ];
+
+  // ---------------- Manfaat mentor ----------------
+  /// Riwayat sesi yang sudah dipandu mentor contoh (sebelum data aplikasi dimulai).
+  static const _sesiDipanduContoh = {
+    'u2': 24,
+    'u3': 16,
+    'u4': 20,
+    'u5': 12,
+    'u6': 6,
+  };
+
+  /// Jam membimbing minimal agar Sertifikat Mentor Sebaya bisa diunduh. Sertifikat
+  /// adalah bukti kegiatan yang bisa dilampirkan untuk poin keaktifan/SKPI (simulasi).
+  static const jamMinimalSertifikat = 10;
+
+  // ---------------- Laporan sirkel ----------------
+  static const alasanLaporan = [
+    'Mentor tidak hadir',
+    'Materi tidak sesuai',
+    'Perilaku tidak pantas',
+    'Lokasi tidak aman',
+    'Lainnya',
+  ];
+
+  // ---------------- Akun & jam belajar ----------------
+  /// Kata sandi akun demo Nadia (simulasi, hanya di memori).
+  static const kataSandiContoh = 'sirkel123';
+
+  /// Jam belajar Nadia sebelum data aplikasi dimulai. Akun baru mulai dari 0.
+  static const _jamRiwayatNadia = 24.0;
 
   // ---------------- State yang bisa berubah ----------------
   // Diisi dari data awal; resetUntukTes() mengembalikannya ke kondisi ini.
   static AppUser _aktif = _nadiaAwal;
   static List<Sirkel> _sirkel = List.of(_sirkelAwal);
   static List<String> _diikuti = List.of(_diikutiAwal);
+
+  /// Waktu data aplikasi mulai dicatat. Jam belajar sebelum waktu ini sudah
+  /// termasuk di [_jamRiwayat]; sesi sesudahnya dihitung dari jadwal.
+  static DateTime _awalData = DateTime.now();
+
+  /// Waktu pengguna aktif bergabung/membuat sirkel di aplikasi (id sirkel → waktu).
+  /// Sirkel awal Nadia tidak tercatat di sini karena sudah diikuti sejak lama.
+  static Map<String, DateTime> _waktuGabung = {};
+
+  static double _jamRiwayat = _jamRiwayatNadia;
+  static String _kataSandi = kataSandiContoh;
+
+  /// Mata kuliah yang diajukan (dan setelah disetujui, dibimbing) pengguna aktif.
+  static List<String> _mataKuliahDiajukan = [];
+
+  /// Ulasan yang ditulis pengguna aktif; terbaru di indeks 0.
+  static List<Ulasan> _ulasanTambahan = [];
+
+  /// Kunci sesi (lihat [_kunciSesi]) yang sudah dinilai pengguna aktif.
+  static Set<String> _sesiDinilai = {};
+  static List<({String sirkelId, String alasan, String komentar})> _laporan = [];
+
+  /// Nomor id pengguna baru berikutnya (u10, u11, ...).
+  static int _nomorPengguna = 10;
+  static int _nomorUlasan = 1;
 
   /// Notifikasi dari aksi pengguna (gabung, terbitkan, ajukan mentor); terbaru di indeks 0.
   static List<Notifikasi> _notifikasiTambahan = [];
@@ -426,7 +884,67 @@ class DummyData {
   static List<Materi> get semuaMateri => _materi;
   static List<String> get daftarMataKuliah => _mataKuliah;
 
-  static int get jumlahJamBelajar => _jamBelajar;
+  /// Semua pengguna contoh; pengguna aktif memakai data terbarunya.
+  static List<AppUser> get pengguna => [
+        for (final p in _penggunaContoh) p.id == _aktif.id ? _aktif : p,
+      ];
+
+  static AppUser? _cariPengguna(String id) =>
+      [_aktif, ..._penggunaContoh].where((p) => p.id == id).firstOrNull;
+
+  /// true selama pengguna aktif adalah akun demo Nadia (bukan akun baru dari Daftar).
+  static bool get _akunDemo => _aktif.id == _nadiaAwal.id;
+
+  // ---------------- Jam belajar ----------------
+  /// Lama satu sesi dalam jam (90 menit = 1,5 jam).
+  static double get jamPerSesi => Sesi.durasi.inMinutes / 60;
+
+  static double get jumlahJamBelajar => jumlahJamBelajarSejak(DateTime.now());
+
+  /// Riwayat awal (Nadia 24 jam, akun baru 0) + [jamPerSesi] untuk setiap sesi
+  /// sirkel yang diikuti (bukan sebagai mentor) yang sudah selesai sejak data
+  /// dimulai atau sejak bergabung, mana yang lebih akhir.
+  static double jumlahJamBelajarSejak(DateTime sekarang) {
+    var jumlahSesi = 0;
+    for (final sirkel in sirkelDiikuti) {
+      if (sirkel.mentor.id == _aktif.id) continue;
+      final gabung = _waktuGabung[sirkel.id];
+      final mulai =
+          gabung != null && gabung.isAfter(_awalData) ? gabung : _awalData;
+      jumlahSesi += _sesiSelesaiAntara(sirkel, mulai, sekarang).length;
+    }
+    return _jamRiwayat + jumlahSesi * jamPerSesi;
+  }
+
+  /// Sesi [sirkel] yang mulai pada/sesudah [dari] dan sudah selesai sebelum [sampai].
+  static List<Sesi> _sesiSelesaiAntara(
+    Sirkel sirkel,
+    DateTime dari,
+    DateTime sampai,
+  ) {
+    final menit = menitDariJam(sirkel.jam);
+    if (menit == null || !sampai.isAfter(dari)) return const [];
+    final hariSesi = sirkel.daftarNomorHari;
+    // Selisih hari dihitung dengan tanggal UTC agar tidak terganggu jam musim panas.
+    final jumlahHari = DateTime.utc(sampai.year, sampai.month, sampai.day)
+        .difference(DateTime.utc(dari.year, dari.month, dari.day))
+        .inDays;
+
+    final hasil = <Sesi>[];
+    for (var i = 0; i <= jumlahHari; i++) {
+      final waktu = DateTime(
+        dari.year,
+        dari.month,
+        dari.day + i,
+        menit ~/ 60,
+        menit % 60,
+      );
+      if (!hariSesi.contains(waktu.weekday)) continue;
+      if (waktu.isBefore(dari) || waktu.add(Sesi.durasi).isAfter(sampai)) continue;
+      hasil.add(Sesi(sirkelId: sirkel.id, waktu: waktu));
+    }
+    return hasil;
+  }
 
   // ---------------- Jadwal ----------------
   /// Sesi dari semua sirkel yang diikuti yang belum selesai (termasuk yang sedang
@@ -486,7 +1004,11 @@ class DummyData {
       // Null-aware element: item hanya masuk daftar bila tidak null.
       ?_mentorDisetujui(sekarang),
       ?_pengingatSesi(sekarang),
-      for (final n in [..._notifikasiTambahan, ..._notifikasiStatis])
+      // Notifikasi statis milik akun demo Nadia, jadi tidak tampil di akun baru.
+      for (final n in [
+        ..._notifikasiTambahan,
+        if (_akunDemo) ..._notifikasiStatis,
+      ])
         _notifikasiDibaca.contains(n.id) ? n.copyWith(belumDibaca: false) : n,
     ];
   }
@@ -519,7 +1041,8 @@ class DummyData {
 
     return Notifikasi(
       id: idMentorDisetujui,
-      teks: 'Pengajuan mentor **disetujui**. Sekarang kamu bisa membuat sirkel.',
+      teks: 'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel untuk: '
+          '${_mataKuliahDiajukan.join(', ')}.',
       waktu: _waktuBaru,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.mentor,
@@ -595,6 +1118,7 @@ class DummyData {
     // Objek Sirkel tidak bisa diubah, jadi diganti dengan salinan berisi anggota baru.
     _sirkel[i] = lama.copyWith(anggota: [...lama.anggota, _aktif]);
     _diikuti.add(sirkelId);
+    _waktuGabung[sirkelId] = DateTime.now();
     _tambahNotifikasi(
       teks: 'Kamu bergabung ke sirkel **${lama.mataKuliah} · ${lama.judul}**.',
       jenis: JenisNotifikasi.diterima,
@@ -617,21 +1141,27 @@ class DummyData {
       );
     }
     _diikuti.remove(sirkelId);
+    _waktuGabung.remove(sirkelId);
   }
 
   /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya, lalu mengembalikan id barunya.
-  /// Hanya dipanggil untuk mentor (layar memeriksa [statusMentor] lewat bukaBuatSirkel),
-  /// jadi status peran tidak diubah di sini. Sirkel diletakkan paling atas di Jelajah,
-  /// masuk [sirkelDiikuti] (jadwalnya muncul di Sirkel Saya), dan ada notifikasi "diterbitkan".
+  /// Hanya mentor yang sudah terverifikasi untuk [mataKuliah] yang boleh membuatnya;
+  /// selain itu diabaikan dan mengembalikan string kosong. Status peran tidak diubah.
+  /// Sirkel diletakkan paling atas di Jelajah, masuk [sirkelDiikuti] (jadwalnya
+  /// muncul di Sirkel Saya), dan ada notifikasi "diterbitkan".
   static String tambahSirkel({
     required String mataKuliah,
     required String judul,
+    required String deskripsi,
     required ModeBelajar mode,
+    required String lokasi,
     required String hari,
     required String jam,
     required int kuota,
     required String cover,
   }) {
+    if (!mataKuliahMentorAktif.contains(mataKuliah)) return '';
+
     final id = 's${_nomorBerikut++}';
     _sirkel.insert(
       0,
@@ -639,14 +1169,11 @@ class DummyData {
         id: id,
         mataKuliah: mataKuliah,
         judul: judul,
-        deskripsi:
-            'Sirkel baru dari ${_aktif.nama}. Detail materi akan dibagikan mentor sebelum sesi pertama.',
+        deskripsi: deskripsi,
         cover: cover,
         hari: hari,
         jam: jam,
-        lokasi: mode == ModeBelajar.online
-            ? lokasiOnlineBawaan
-            : lokasiOfflineBawaan,
+        lokasi: lokasi,
         level: levelBawaan,
         mentor: _aktif,
         anggota: const [],
@@ -655,6 +1182,7 @@ class DummyData {
       ),
     );
     _diikuti.add(id);
+    _waktuGabung[id] = DateTime.now();
     _tambahNotifikasi(
       teks: 'Sirkel **$judul** berhasil diterbitkan.',
       jenis: JenisNotifikasi.diterima,
@@ -664,36 +1192,217 @@ class DummyData {
     return id;
   }
 
-  // ---------------- Profil & mentor ----------------
-  /// Mengganti nama, prodi, dan (opsional) peran pengguna aktif. Bila [akunBaru],
-  /// avatar dikosongkan (UserAvatar menampilkan inisial) dan pengajuan mentor dihapus.
-  static void ubahProfil({
+  // ---------------- Akun ----------------
+  /// Membuat akun baru dari form Daftar dan menjadikannya pengguna aktif. Prodi dan
+  /// angkatan diambil dari data akademik NIM (bukan diketik pengguna). Akun baru
+  /// mulai sebagai peserta: tanpa foto (inisial), jam belajar 0, tanpa sirkel,
+  /// tanpa simpanan, dan tanpa pengajuan mentor. Mengembalikan false (tanpa
+  /// perubahan apa pun) bila NIM tidak dikenali.
+  static bool daftarAkun({
     required String nama,
-    required String prodi,
-    bool? mentor,
-    bool akunBaru = false,
+    required String nim,
+    required String email,
+    required String kataSandi,
   }) {
-    _gantiPenggunaAktif(
-      _aktif.copyWith(
-        nama: nama,
-        prodi: prodi,
-        isMentor: mentor,
-        avatar: akunBaru ? '' : null,
-      ),
+    final akademik = cariDataAkademik(nim);
+    if (akademik == null) return false;
+
+    _aktif = AppUser(
+      id: 'u${_nomorPengguna++}',
+      nama: nama.trim(),
+      prodi: akademik.prodi,
+      angkatan: '${akademik.angkatan}',
+      avatar: '',
+      nim: akademik.nim,
+      email: email.trim(),
     );
-    if (akunBaru) _waktuPengajuan = null;
+    _kataSandi = kataSandi;
+    _jamRiwayat = 0;
+    _diikuti = [];
+    _waktuGabung = {};
+    _waktuPengajuan = null;
+    _mataKuliahDiajukan = [];
+    _notifikasiTambahan = [];
+    _notifikasiDibaca = {};
+    _pengingatDibaca = null;
+    _sesiDinilai = {};
+    _sirkelDisimpan = [];
+    _materiDisimpan = [];
+    _riwayatPencarian = [];
+    return true;
   }
 
-  /// Mengajukan diri menjadi mentor: peserta → menunggu, plus notifikasi jenis mentor.
-  /// Disetujui otomatis [lamaPeninjauanMentor] kemudian (simulasi peninjauan).
-  /// Diabaikan bila sudah menunggu atau sudah mentor. [sekarang] bisa diisi untuk test.
-  static void ajukanMentor([DateTime? sekarang]) {
+  static bool cocokKataSandi(String kataSandi) => kataSandi == _kataSandi;
+
+  /// Mengganti kata sandi (simulasi, disimpan di memori). Gagal bila [lama] tidak
+  /// cocok, [baru] kosong, atau [baru] sama dengan [lama]. Aturan kekuatan sandi
+  /// diperiksa di layar (AuthValidator).
+  static bool ubahKataSandi({required String lama, required String baru}) {
+    if (!cocokKataSandi(lama) || baru.isEmpty || baru == lama) return false;
+    _kataSandi = baru;
+    return true;
+  }
+
+  /// Mengganti nama pengguna aktif. Prodi dan angkatan berasal dari data
+  /// akademik, jadi tidak bisa diubah di sini.
+  static void ubahProfil({required String nama}) {
+    _gantiPenggunaAktif(_aktif.copyWith(nama: nama));
+  }
+
+  // ---------------- Pengajuan mentor ----------------
+  /// Mengajukan diri menjadi mentor untuk [mataKuliah]. Hanya mata kuliah yang lolos
+  /// [cekSyaratMentor] yang disimpan. Status peserta → menunggu, plus notifikasi.
+  /// Disetujui otomatis [lamaPeninjauanMentor] kemudian (simulasi verifikasi tim
+  /// akademik). Diabaikan bila tidak ada mata kuliah yang lolos atau status bukan
+  /// peserta. [sekarang] bisa diisi untuk test.
+  static void ajukanMentor({
+    required List<String> mataKuliah,
+    DateTime? sekarang,
+  }) {
     final waktu = sekarang ?? DateTime.now();
     if (statusMentorSejak(waktu) != StatusMentor.peserta) return;
+    final lolos = [
+      for (final mk in _mataKuliah)
+        if (mataKuliah.contains(mk) && cekSyaratMentor(mk, sekarang: waktu).lolos)
+          mk,
+    ];
+    if (lolos.isEmpty) return;
+
+    _mataKuliahDiajukan = lolos;
     _waktuPengajuan = waktu;
     _tambahNotifikasi(
-      teks: 'Pengajuan mentor sedang ditinjau tim Sirkel.',
+      teks: 'Pengajuan mentor untuk ${lolos.length} mata kuliah sedang diverifikasi.',
       jenis: JenisNotifikasi.mentor,
+    );
+  }
+
+  /// Mata kuliah yang sudah terverifikasi untuk pengguna aktif (kosong bila belum mentor).
+  static List<String> get mataKuliahMentorAktif =>
+      mataKuliahMentorSejak(DateTime.now());
+
+  static List<String> mataKuliahMentorSejak(DateTime sekarang) =>
+      statusMentorSejak(sekarang) == StatusMentor.mentor
+          ? List.unmodifiable(_mataKuliahDiajukan)
+          : const [];
+
+  /// Mata kuliah terverifikasi seorang mentor. Untuk mentor contoh: mata kuliah
+  /// sirkel yang ia pandu (semuanya bernilai A atau A- di transkripnya).
+  static List<String> mataKuliahTerverifikasi(String userId) {
+    if (userId == _aktif.id) return mataKuliahMentorAktif;
+    final dipandu = {
+      for (final s in _sirkel)
+        if (s.mentor.id == userId) s.mataKuliah,
+    };
+    return [for (final mk in _mataKuliah) if (dipandu.contains(mk)) mk];
+  }
+
+  /// Nilai huruf [mataKuliah] di transkrip pengguna [userId]; null bila belum ditempuh.
+  static String? nilaiMataKuliah(String userId, String mataKuliah) {
+    if (userId == _aktif.id) return akademikAktif.transkrip[mataKuliah];
+    final nim = _cariPengguna(userId)?.nim;
+    if (nim == null) return null;
+    return cariDataAkademik(nim)?.transkrip[mataKuliah];
+  }
+
+  // ---------------- Manfaat mentor ----------------
+  /// Jumlah sesi yang sudah dipandu. Mentor contoh memakai data riwayat; pengguna
+  /// aktif dihitung dari sesi sirkel buatannya yang sudah selesai (mentor baru = 0).
+  static int sesiDipandu(String userId, {DateTime? sekarang}) {
+    if (userId != _aktif.id) return _sesiDipanduContoh[userId] ?? 0;
+    final waktu = sekarang ?? DateTime.now();
+    var jumlah = 0;
+    for (final sirkel in _sirkel) {
+      if (sirkel.mentor.id != _aktif.id) continue;
+      final dibuat = _waktuGabung[sirkel.id] ?? _awalData;
+      jumlah += _sesiSelesaiAntara(sirkel, dibuat, waktu).length;
+    }
+    return jumlah;
+  }
+
+  /// Jam membimbing = sesi dipandu × 90 menit (dibulatkan ke bawah).
+  static int jamMembimbing(String userId, {DateTime? sekarang}) =>
+      sesiDipandu(userId, sekarang: sekarang) * Sesi.durasi.inMinutes ~/ 60;
+
+  static bool sertifikatTersedia(String userId, {DateTime? sekarang}) =>
+      jamMembimbing(userId, sekarang: sekarang) >= jamMinimalSertifikat;
+
+  // ---------------- Ulasan & penilaian ----------------
+  /// Ulasan untuk [mentorId], yang terbaru di atas.
+  static List<Ulasan> ulasanMentor(String mentorId) => [
+        for (final u in [..._ulasanTambahan, ..._ulasanAwal])
+          if (u.mentorId == mentorId) u,
+      ];
+
+  static int jumlahUlasan(String mentorId) => ulasanMentor(mentorId).length;
+
+  /// Rata-rata bintang ulasan; bila belum ada ulasan memakai [AppUser.rating].
+  static double? ratingMentor(String mentorId) {
+    final daftar = ulasanMentor(mentorId);
+    if (daftar.isEmpty) return _cariPengguna(mentorId)?.rating;
+    final total = daftar.fold<int>(0, (jumlah, u) => jumlah + u.bintang);
+    return total / daftar.length;
+  }
+
+  /// Sesi sirkel yang diikuti (bukan sebagai mentor) yang selesai dalam 7 hari
+  /// terakhir dan belum dinilai, yang terbaru di atas.
+  static List<Sesi> sesiPerluDinilaiSejak(DateTime sekarang) {
+    final dari = sekarang.subtract(const Duration(days: 7));
+    final hasil = <Sesi>[];
+    for (final sirkel in sirkelDiikuti) {
+      if (sirkel.mentor.id == _aktif.id) continue;
+      final gabung = _waktuGabung[sirkel.id];
+      final mulai = gabung != null && gabung.isAfter(dari) ? gabung : dari;
+      for (final sesi in _sesiSelesaiAntara(sirkel, mulai, sekarang)) {
+        if (!_sesiDinilai.contains(_kunciSesi(sesi))) hasil.add(sesi);
+      }
+    }
+    return hasil..sort((a, b) => b.waktu.compareTo(a.waktu));
+  }
+
+  /// Menyimpan ulasan pengguna aktif untuk mentor sirkel dari [sesi] dan menandai
+  /// sesi itu sudah dinilai. [bintang] dibatasi 1–5.
+  static void beriPenilaian({
+    required Sesi sesi,
+    required int bintang,
+    String komentar = '',
+  }) {
+    final sirkel = cariSirkel(sesi.sirkelId);
+    if (sirkel == null) return;
+    _ulasanTambahan.insert(
+      0,
+      Ulasan(
+        id: 'ul-baru-${_nomorUlasan++}',
+        mentorId: sirkel.mentor.id,
+        sirkelId: sirkel.id,
+        namaPenulis: _aktif.nama,
+        bintang: bintang.clamp(1, 5),
+        komentar: komentar.trim(),
+        waktu: _waktuBaru,
+      ),
+    );
+    _sesiDinilai.add(_kunciSesi(sesi));
+  }
+
+  // ---------------- Laporan sirkel ----------------
+  static List<({String sirkelId, String alasan, String komentar})>
+      get laporanTerkirim => List.unmodifiable(_laporan);
+
+  /// Menyimpan laporan tentang sirkel (alasan dari [alasanLaporan]) dan memberi
+  /// kabar bahwa laporan diterima. Peninjauan disimulasikan, tidak ada tindak lanjut.
+  static void laporkanSirkel({
+    required String sirkelId,
+    required String alasan,
+    String komentar = '',
+  }) {
+    final sirkel = cariSirkel(sirkelId);
+    if (sirkel == null) return;
+    _laporan.add((sirkelId: sirkelId, alasan: alasan, komentar: komentar.trim()));
+    _tambahNotifikasi(
+      teks: 'Laporanmu tentang sirkel **${sirkel.mataKuliah} · ${sirkel.judul}** '
+          'sudah diterima dan akan ditinjau.',
+      jenis: JenisNotifikasi.diterima,
+      gambar: sirkel.cover,
+      sirkelId: sirkelId,
     );
   }
 
@@ -764,5 +1473,23 @@ class DummyData {
     _waktuPengajuan = null;
     _nomorBerikut = 8;
     _nomorNotifikasi = 1;
+    _awalData = DateTime.now();
+    _waktuGabung = {};
+    _jamRiwayat = _jamRiwayatNadia;
+    _kataSandi = kataSandiContoh;
+    _mataKuliahDiajukan = [];
+    _ulasanTambahan = [];
+    _sesiDinilai = {};
+    _laporan = [];
+    _nomorPengguna = 10;
+    _nomorUlasan = 1;
+  }
+
+  /// Jalan pintas test: menjadikan pengguna aktif mentor yang sudah terverifikasi
+  /// untuk [mataKuliah], tanpa melewati syarat nilai dan peninjauan 30 detik.
+  @visibleForTesting
+  static void jadikanMentorUntukTes({required List<String> mataKuliah}) {
+    _mataKuliahDiajukan = List.of(mataKuliah);
+    _gantiPenggunaAktif(_aktif.copyWith(isMentor: true));
   }
 }

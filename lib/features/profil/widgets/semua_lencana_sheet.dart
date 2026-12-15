@@ -110,8 +110,8 @@ class _BarisLencana extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: AppSizes.s),
-              // P4: LinearProgressIndicator M3 sebagai bilah progres lencana.
-              LinearProgressIndicator(value: progres.rasio),
+              // P4: LinearProgressIndicator M3 (lewat BilahProgres yang terisi halus).
+              BilahProgres(rasio: progres.rasio),
             ],
           ),
         ),
@@ -185,7 +185,7 @@ class _DetailLencana extends StatelessWidget {
                   ),
                   Text(progres.syarat, style: text.bodyLarge),
                   const SizedBox(height: AppSizes.sm),
-                  LinearProgressIndicator(value: progres.rasio),
+                  BilahProgres(rasio: progres.rasio),
                   const SizedBox(height: AppSizes.s),
                   Row(
                     children: [

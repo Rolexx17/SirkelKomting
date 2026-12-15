@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/sirkel_card.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
 
@@ -22,11 +23,15 @@ class BuatSirkelScreen extends StatefulWidget {
 class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   final _formKey = GlobalKey<FormState>();
   final _judul = TextEditingController();
+  final _deskripsi = TextEditingController();
   final _jam = TextEditingController();
 
   String? _sampul;
   String? _mataKuliah;
   ModeBelajar _mode = ModeBelajar.online;
+
+  /// Platform (online) atau ruang kampus (offline); dikosongkan saat mode berganti.
+  String? _lokasi;
 
   /// Kode hari terpilih, misalnya {'Rab'}.
   final Set<String> _hari = {};
@@ -37,19 +42,35 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   static const _jamBawaan = TimeOfDay(hour: 16, minute: 0);
 
+  static const _deskripsiMin = 20;
+  static const _deskripsiMaks = 200;
+  static const _barisDeskripsiMin = 3;
+  static const _barisDeskripsiMaks = 5;
+
   static const _kuotaMin = 2;
   static const _kuotaMaks = 12;
-  static const _tinggiSampul = 136.0;
-  static const _tinggiSampulLebar = 280.0;
   static const _lebarKuota = 136.0;
-  static const _tinggiIlustrasi = 64.0;
+
+  /// Arah perubahan kuota terakhir: 1 = tambah (angka masuk dari bawah), −1 = kurang.
+  int _arahKuota = 1;
 
   // Validasi jam "HH.MM": jam 00–23, titik, menit 00–59.
   static final _polaJam = RegExp(r'^([01]\d|2[0-3])\.[0-5]\d$');
 
   @override
+  void initState() {
+    super.initState();
+    // Pratinjau ikut berubah seketika saat judul diketik.
+    _judul.addListener(_segarkanPratinjau);
+  }
+
+  void _segarkanPratinjau() => setState(() {});
+
+  @override
   void dispose() {
+    _judul.removeListener(_segarkanPratinjau);
     _judul.dispose();
+    _deskripsi.dispose();
     _jam.dispose();
     super.dispose();
   }
@@ -89,6 +110,39 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     return TimeOfDay(hour: int.parse(bagian[0]), minute: int.parse(bagian[1]));
   }
 
+  /// Sampul bawaan mata kuliah (urutan daftarMataKuliah sama dengan AppAssets.covers).
+  String _sampulBawaan(String? mataKuliah) {
+    final indeks =
+        mataKuliah == null ? -1 : DummyData.daftarMataKuliah.indexOf(mataKuliah);
+    return indeks < 0 ? AppAssets.covers.first : AppAssets.covers[indeks];
+  }
+
+  /// Sirkel sementara dari isian form, untuk pratinjau kartu. Bagian yang belum
+  /// diisi memakai teks penanda.
+  Sirkel _sirkelPratinjau() {
+    final judul = _judul.text.trim();
+    return Sirkel(
+      id: kunciPratinjau,
+      mataKuliah: _mataKuliah ?? BuatSirkelStrings.mataKuliah,
+      judul: judul.isEmpty ? BuatSirkelStrings.judulPratinjau : judul,
+      deskripsi: _deskripsi.text.trim(),
+      // Sebelum sampul & mata kuliah dipilih: sampul netral (cover kosong),
+      // bukan sampul Kalkulus, agar tidak terkesan sudah memilih.
+      cover: _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah)),
+      hari: _hari.isEmpty ? BuatSirkelStrings.hari : _hariTeks(),
+      jam: _jam.text.isEmpty ? BuatSirkelStrings.jamKosong : _jam.text,
+      lokasi: _lokasi ?? '',
+      level: DummyData.levelBawaan,
+      mentor: DummyData.penggunaAktif,
+      anggota: const [],
+      mode: _mode,
+      kuota: _kuota,
+    );
+  }
+
+  /// Id sirkel pratinjau (bukan sirkel sungguhan, tidak pernah disimpan).
+  static const kunciPratinjau = 'pratinjau';
+
   /// Gabungan nama hari terpilih sesuai urutan minggu, misalnya "Senin & Rabu".
   /// Kata pertama tetap nama hari agar fungsi `nomorHari` di fitur Jelajah bisa membacanya.
   String _hariTeks() {
@@ -103,19 +157,20 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   void _terbitkan() {
     _sudahKirim = true;
-    // validate() menjalankan semua validator: mata kuliah, judul, hari, dan jam.
+    // validate() menjalankan semua validator: mata kuliah, judul, deskripsi,
+    // lokasi, hari, dan jam.
     if (!_formKey.currentState!.validate()) return;
 
     final mataKuliah = _mataKuliah!;
-    // Bila sampul belum dipilih, pakai sampul bawaan mata kuliah tersebut
-    // (urutan daftarMataKuliah sama dengan AppAssets.covers).
-    final indeks = DummyData.daftarMataKuliah.indexOf(mataKuliah);
-    final sampul = _sampul ?? AppAssets.covers[indeks];
+    // Bila sampul belum dipilih, pakai sampul bawaan mata kuliah tersebut.
+    final sampul = _sampul ?? _sampulBawaan(mataKuliah);
 
     final id = DummyData.tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
+      deskripsi: _deskripsi.text.trim(),
       mode: _mode,
+      lokasi: _lokasi!,
       hari: _hariTeks(),
       jam: _jam.text.trim(),
       kuota: _kuota,
@@ -134,7 +189,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // P7: ≥ 840 px pemilih sampul di kiri dan form di kanan; selain itu satu kolom.
+    // P7: ≥ 840 px form di kiri dan pratinjau di kanan; selain itu satu kolom
+    // dengan pratinjau di atas form.
     final lebar = context.isExpanded;
 
     final form = Form(
@@ -143,15 +199,15 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _buildSampul(_tinggiSampulLebar)),
-                const SizedBox(width: AppSizes.xl),
                 Expanded(child: _buildIsiForm()),
+                const SizedBox(width: AppSizes.xl),
+                Expanded(child: _buildPratinjau()),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildSampul(_tinggiSampul),
+                _buildPratinjau(),
                 const SizedBox(height: AppSizes.l),
                 _buildIsiForm(),
               ],
@@ -181,51 +237,42 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
-  Widget _buildSampul(double tinggi) {
+  /// Pratinjau kartu langsung: setiap pilihan di form (sampul, mata kuliah,
+  /// judul, mode, hari, jam, kuota) langsung terlihat hasilnya di kartu.
+  /// Mengetuk kartu membuka pemilih sampul (pengganti kotak "Pilih sampul").
+  Widget _buildPratinjau() {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final sampul = _sampul;
 
-    return InkWell(
-      onTap: _pilihSampul,
-      borderRadius: BorderRadius.circular(AppSizes.radiusM),
-      // P5: kotak bergaris putus-putus digambar dengan CustomPainter.
-      child: CustomPaint(
-        painter: _GarisPutusPainter(
-          color: scheme.outline,
-          radius: AppSizes.radiusM,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(BuatSirkelStrings.pratinjau, style: text.titleSmall),
+            const SizedBox(width: AppSizes.s),
+            Expanded(
+              child: Text(
+                BuatSirkelStrings.gantiSampul,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
         ),
-        child: SizedBox(
-          height: tinggi,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.s),
-            child: sampul == null
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Image.asset(
-                        AppAssets.emptyState,
-                        height: _tinggiIlustrasi,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.add_photo_alternate_outlined,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.sm),
-                      Text(
-                        BuatSirkelStrings.pilihSampul,
-                        style: text.titleSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  )
-                : Tooltip(
-                    message: BuatSirkelStrings.gantiSampul,
-                    child: CoverImage(path: sampul, radius: AppSizes.radiusS),
-                  ),
+        const SizedBox(height: AppSizes.s),
+        // Sampul cross-fade dan ModeBadge berganti sudah ditangani SirkelCard.
+        Tooltip(
+          message: BuatSirkelStrings.gantiSampul,
+          child: SirkelCard(
+            key: const ValueKey(kunciPratinjau),
+            sirkel: _sirkelPratinjau(),
+            penandaSampul: BuatSirkelStrings.pilihSampul,
+            onTap: _pilihSampul,
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -245,10 +292,12 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             requestFocusOnTap: false,
             label: const Text(BuatSirkelStrings.mataKuliah),
             leadingIcon: const Icon(Icons.menu_book),
+            helperText: BuatSirkelStrings.mataKuliahBantuan,
             errorText: field.errorText,
             initialSelection: _mataKuliah,
             dropdownMenuEntries: [
-              for (final mk in DummyData.daftarMataKuliah)
+              // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
+              for (final mk in DummyData.mataKuliahMentorAktif)
                 DropdownMenuEntry(value: mk, label: mk),
             ],
             onSelected: (mk) {
@@ -266,7 +315,30 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               ? BuatSirkelStrings.judulWajib
               : null,
         ),
-        const SizedBox(height: AppSizes.l),
+        const SizedBox(height: AppSizes.m),
+        // Deskripsi multiline 3–5 baris; maxLength memunculkan penghitung "0/200".
+        TextFormField(
+          controller: _deskripsi,
+          minLines: _barisDeskripsiMin,
+          maxLines: _barisDeskripsiMaks,
+          maxLength: _deskripsiMaks,
+          keyboardType: TextInputType.multiline,
+          decoration: const InputDecoration(
+            labelText: BuatSirkelStrings.deskripsi,
+            hintText: BuatSirkelStrings.deskripsiPetunjuk,
+            alignLabelWithHint: true,
+          ),
+          // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
+          validator: (v) {
+            final isi = v?.trim() ?? '';
+            if (isi.isEmpty) return BuatSirkelStrings.deskripsiWajib;
+            if (isi.length < _deskripsiMin) {
+              return BuatSirkelStrings.deskripsiMinimal(_deskripsiMin);
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: AppSizes.m),
         Text(BuatSirkelStrings.modeBelajar, style: text.titleSmall),
         const SizedBox(height: AppSizes.s),
         SegmentedButton<ModeBelajar>(
@@ -282,7 +354,30 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             ),
           ],
           selected: {_mode},
-          onSelectionChanged: (pilihan) => setState(() => _mode = pilihan.first),
+          // Daftar lokasi berbeda per mode, jadi pilihan lokasi lama dikosongkan.
+          onSelectionChanged: (pilihan) => setState(() {
+            _mode = pilihan.first;
+            _lokasi = null;
+          }),
+        ),
+        const SizedBox(height: AppSizes.m),
+        // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus) dengan
+        // fade, dan tingginya menyesuaikan halus, saat mode diganti.
+        AnimatedSize(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          curve: AppMotion.kurva,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            layoutBuilder: (sekarang, sebelumnya) => Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                ...sebelumnya,
+                ?sekarang,
+              ],
+            ),
+            child: _buildLokasi(),
+          ),
         ),
         const SizedBox(height: AppSizes.l),
         Text(BuatSirkelStrings.hari, style: text.titleSmall),
@@ -369,6 +464,33 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// Lokasi wajib: online → platform rapat, offline → hanya ruang di area kampus.
+  /// Key mengikuti mode agar DropdownMenu dan pesan errornya mulai dari kosong.
+  Widget _buildLokasi() {
+    final online = _mode == ModeBelajar.online;
+    final pilihan = online ? DummyData.platformOnline : DummyData.ruangKampus;
+
+    return FormField<String>(
+      key: ValueKey(_mode),
+      validator: (_) => _lokasi == null ? BuatSirkelStrings.lokasiWajib : null,
+      builder: (field) => DropdownMenu<String>(
+        expandedInsets: EdgeInsets.zero,
+        requestFocusOnTap: false,
+        label: const Text(BuatSirkelStrings.lokasi),
+        leadingIcon: Icon(online ? Icons.videocam : Icons.place),
+        errorText: field.errorText,
+        initialSelection: _lokasi,
+        dropdownMenuEntries: [
+          for (final l in pilihan) DropdownMenuEntry(value: l, label: l),
+        ],
+        onSelected: (l) {
+          setState(() => _lokasi = l);
+          field.didChange(l);
+        },
+      ),
+    );
+  }
+
   /// Stepper kuota (− angka +). Tombol dinonaktifkan (onPressed null) di batas 2 dan 12.
   Widget _buildKuota() {
     return InputDecorator(
@@ -385,61 +507,50 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             tooltip: BuatSirkelStrings.kurangiKuota,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.remove),
-            onPressed: _kuota > _kuotaMin ? () => setState(() => _kuota--) : null,
+            onPressed: _kuota > _kuotaMin
+                ? () => setState(() {
+                      _arahKuota = -1;
+                      _kuota--;
+                    })
+                : null,
           ),
           Expanded(
-            child: Text(
-              '$_kuota',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
+            // Umpan balik: angka kuota bergeser vertikal sesuai arah
+            // (tambah → masuk dari bawah, kurang → masuk dari atas).
+            child: ClipRect(
+              child: AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.pendek),
+                transitionBuilder: (child, animasi) {
+                  final masuk = child.key == ValueKey(_kuota);
+                  final dari = Offset(0, (masuk ? _arahKuota : -_arahKuota) * 0.8);
+                  return SlideTransition(
+                    position: Tween(begin: dari, end: Offset.zero)
+                        .animate(animasi),
+                    child: FadeTransition(opacity: animasi, child: child),
+                  );
+                },
+                child: Text(
+                  '$_kuota',
+                  key: ValueKey(_kuota),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ),
           ),
           IconButton(
             tooltip: BuatSirkelStrings.tambahKuota,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add),
-            onPressed: _kuota < _kuotaMaks ? () => setState(() => _kuota++) : null,
+            onPressed: _kuota < _kuotaMaks
+                ? () => setState(() {
+                      _arahKuota = 1;
+                      _kuota++;
+                    })
+                : null,
           ),
         ],
       ),
     );
   }
-}
-
-/// Menggambar garis tepi putus-putus bersudut bulat. Flutter tidak punya border
-/// putus-putus bawaan, jadi garis RRect dipotong-potong dengan `computeMetrics`.
-class _GarisPutusPainter extends CustomPainter {
-  _GarisPutusPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  static const _tebal = 1.5;
-  static const _panjangGaris = 6.0;
-  static const _jeda = 4.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _tebal;
-
-    // deflate setengah tebal garis agar garis tidak terpotong di tepi kotak.
-    final kotak = (Offset.zero & size).deflate(_tebal / 2);
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(kotak, Radius.circular(radius)));
-
-    for (final metric in path.computeMetrics()) {
-      var jarak = 0.0;
-      while (jarak < metric.length) {
-        canvas.drawPath(metric.extractPath(jarak, jarak + _panjangGaris), paint);
-        jarak += _panjangGaris + _jeda;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GarisPutusPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
 }

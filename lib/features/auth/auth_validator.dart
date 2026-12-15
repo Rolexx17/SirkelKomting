@@ -1,3 +1,4 @@
+import '../../data/dummy/dummy_data.dart';
 import 'auth_strings.dart';
 
 /// Tingkat kekuatan kata sandi untuk indikator di layar Daftar.
@@ -8,6 +9,8 @@ class AuthValidator {
   AuthValidator._();
 
   static const panjangMinSandi = 6;
+  static const panjangNim = 9;
+  static final _polaNim = RegExp('^\\d{$panjangNim}\$');
 
   // Email kampus: ada teks sebelum "@", ada nama domain, dan diakhiri ".ac.id".
   static final _polaEmailKampus = RegExp(
@@ -42,6 +45,17 @@ class AuthValidator {
     ].where((terpenuhi) => terpenuhi).length;
     if (skor <= 1) return KekuatanSandi.lemah;
     return skor == 4 ? KekuatanSandi.kuat : KekuatanSandi.sedang;
+  }
+
+  /// NIM: wajib, 9 angka, dan harus ada di data akademik (simulasi SIAKAD).
+  static String? nim(String? nilai) {
+    final teks = nilai?.trim() ?? '';
+    if (teks.isEmpty) return AuthStrings.nimWajib;
+    if (!_polaNim.hasMatch(teks)) return AuthStrings.nimFormat;
+    if (DummyData.cariDataAkademik(teks) == null) {
+      return AuthStrings.nimTidakDitemukan;
+    }
+    return null;
   }
 
   static String? nama(String? nilai) {
