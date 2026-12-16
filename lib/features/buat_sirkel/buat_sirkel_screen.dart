@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../state/auth_provider.dart';
+import '../../state/sirkel_provider.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
 
@@ -110,17 +113,42 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     return TimeOfDay(hour: int.parse(bagian[0]), minute: int.parse(bagian[1]));
   }
 
-  /// Sampul bawaan mata kuliah (urutan daftarMataKuliah sama dengan AppAssets.covers).
-  String _sampulBawaan(String? mataKuliah) {
-    final indeks =
-        mataKuliah == null ? -1 : DummyData.daftarMataKuliah.indexOf(mataKuliah);
-    return indeks < 0 ? AppAssets.covers.first : AppAssets.covers[indeks];
+  /// Sampul bawaan mata kuliah, dari rumpunnya di kurikulum.
+  String _sampulBawaan(String mataKuliah) => KurikulumData.sampul(mataKuliah);
+
+  /// Tanggal & jam sesi: hari terpilih terdekat (mulai hari ini) pada jam di
+  /// kolom Jam. Sementara sampai pemilih tanggal di Prompt 6.3; satu sirkel =
+  /// satu sesi, jadi bila beberapa hari dipilih dipakai yang paling dekat.
+  /// null bila hari atau jam belum valid.
+  DateTime? _waktuMulai() {
+    final jam = _jamDariTeks(_jam.text);
+    if (_hari.isEmpty || jam == null) return null;
+    final sekarang = DateTime.now();
+    for (var i = 0; i <= DateTime.daysPerWeek; i++) {
+      final calon = DateTime(
+        sekarang.year,
+        sekarang.month,
+        sekarang.day + i,
+        jam.hour,
+        jam.minute,
+      );
+      final indeks = calon.weekday - 1;
+      if (indeks < BuatSirkelStrings.kodeHari.length &&
+          _hari.contains(BuatSirkelStrings.kodeHari[indeks]) &&
+          calon.isAfter(sekarang)) {
+        return calon;
+      }
+    }
+    return null;
   }
 
   /// Sirkel sementara dari isian form, untuk pratinjau kartu. Bagian yang belum
   /// diisi memakai teks penanda.
   Sirkel _sirkelPratinjau() {
     final judul = _judul.text.trim();
+    final pengguna =
+        Provider.of<AuthProvider>(context, listen: false).pengguna ??
+        DummyData.penggunaAktif;
     return Sirkel(
       id: kunciPratinjau,
       mataKuliah: _mataKuliah ?? BuatSirkelStrings.mataKuliah,
@@ -128,12 +156,12 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       deskripsi: _deskripsi.text.trim(),
       // Sebelum sampul & mata kuliah dipilih: sampul netral (cover kosong),
       // bukan sampul Kalkulus, agar tidak terkesan sudah memilih.
-      cover: _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah)),
-      hari: _hari.isEmpty ? BuatSirkelStrings.hari : _hariTeks(),
-      jam: _jam.text.isEmpty ? BuatSirkelStrings.jamKosong : _jam.text,
+      cover:
+          _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah!)),
+      waktuMulai: _waktuMulai() ?? DateTime.now(),
       lokasi: _lokasi ?? '',
       level: DummyData.levelBawaan,
-      mentor: DummyData.penggunaAktif,
+      mentor: pengguna,
       anggota: const [],
       mode: _mode,
       kuota: _kuota,
@@ -143,8 +171,15 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// Id sirkel pratinjau (bukan sirkel sungguhan, tidak pernah disimpan).
   static const kunciPratinjau = 'pratinjau';
 
+  /// Teks jadwal di pratinjau sebelum hari & jam valid, misalnya "Hari, --.--".
+  String? _jadwalPratinjau() => _waktuMulai() != null
+      ? null
+      : BuatSirkelStrings.jadwalPratinjau(
+          _hari.isEmpty ? BuatSirkelStrings.hari : _hariTeks(),
+          _jam.text.isEmpty ? BuatSirkelStrings.jamKosong : _jam.text,
+        );
+
   /// Gabungan nama hari terpilih sesuai urutan minggu, misalnya "Senin & Rabu".
-  /// Kata pertama tetap nama hari agar fungsi `nomorHari` di fitur Jelajah bisa membacanya.
   String _hariTeks() {
     final nama = [
       for (var i = 0; i < BuatSirkelStrings.kodeHari.length; i++)
@@ -165,14 +200,16 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // Bila sampul belum dipilih, pakai sampul bawaan mata kuliah tersebut.
     final sampul = _sampul ?? _sampulBawaan(mataKuliah);
 
-    final id = DummyData.tambahSirkel(
+    final waktu = _waktuMulai();
+    if (waktu == null) return;
+
+    final id = context.read<SirkelProvider>().tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
       deskripsi: _deskripsi.text.trim(),
       mode: _mode,
       lokasi: _lokasi!,
-      hari: _hariTeks(),
-      jam: _jam.text.trim(),
+      waktuMulai: waktu,
       kuota: _kuota,
       cover: sampul,
     );
@@ -181,7 +218,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
     // tidak membuka formulir lagi. Id dikirim sebagai argumen route.
-    Navigator.pushReplacementNamed(context, AppRoutes.detailSirkel, arguments: id);
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.detailSirkel,
+      arguments: id,
+    );
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );
@@ -268,6 +309,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           child: SirkelCard(
             key: const ValueKey(kunciPratinjau),
             sirkel: _sirkelPratinjau(),
+            labelJadwal: _jadwalPratinjau(),
             penandaSampul: BuatSirkelStrings.pilihSampul,
             onTap: _pilihSampul,
           ),
@@ -297,7 +339,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             initialSelection: _mataKuliah,
             dropdownMenuEntries: [
               // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
-              for (final mk in DummyData.mataKuliahMentorAktif)
+              for (final mk in Provider.of<AuthProvider>(
+                context,
+                listen: false,
+              ).mataKuliahTerverifikasi)
                 DropdownMenuEntry(value: mk, label: mk),
             ],
             onSelected: (mk) {
@@ -371,10 +416,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             duration: AppMotion.durasi(context, AppMotion.sedang),
             layoutBuilder: (sekarang, sebelumnya) => Stack(
               alignment: Alignment.topCenter,
-              children: [
-                ...sebelumnya,
-                ?sekarang,
-              ],
+              children: [...sebelumnya, ?sekarang],
             ),
             child: _buildLokasi(),
           ),
@@ -509,9 +551,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             icon: const Icon(Icons.remove),
             onPressed: _kuota > _kuotaMin
                 ? () => setState(() {
-                      _arahKuota = -1;
-                      _kuota--;
-                    })
+                    _arahKuota = -1;
+                    _kuota--;
+                  })
                 : null,
           ),
           Expanded(
@@ -522,10 +564,15 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                 duration: AppMotion.durasi(context, AppMotion.pendek),
                 transitionBuilder: (child, animasi) {
                   final masuk = child.key == ValueKey(_kuota);
-                  final dari = Offset(0, (masuk ? _arahKuota : -_arahKuota) * 0.8);
+                  final dari = Offset(
+                    0,
+                    (masuk ? _arahKuota : -_arahKuota) * 0.8,
+                  );
                   return SlideTransition(
-                    position: Tween(begin: dari, end: Offset.zero)
-                        .animate(animasi),
+                    position: Tween(
+                      begin: dari,
+                      end: Offset.zero,
+                    ).animate(animasi),
                     child: FadeTransition(opacity: animasi, child: child),
                   );
                 },
@@ -544,9 +591,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             icon: const Icon(Icons.add),
             onPressed: _kuota < _kuotaMaks
                 ? () => setState(() {
-                      _arahKuota = 1;
-                      _kuota++;
-                    })
+                    _arahKuota = 1;
+                    _kuota++;
+                  })
                 : null,
           ),
         ],

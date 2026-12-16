@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
+import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 
 /// Pembaca materi (simulasi): satu "kertas" per poin isi materi yang digeser dengan
 /// PageView, plus deretan thumbnail bagian memakai CarouselView Material 3.
+/// Dibuka di bagian terakhir yang dibaca (progres baca di MateriProvider).
 class PembacaMateriScreen extends StatefulWidget {
   const PembacaMateriScreen({super.key, required this.materi});
 
@@ -19,9 +22,9 @@ class PembacaMateriScreen extends StatefulWidget {
 }
 
 class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
-  final _halamanController = PageController();
-  final _carouselController = CarouselController();
-  int _bagian = 0;
+  late final PageController _halamanController;
+  late final CarouselController _carouselController;
+  late int _bagian;
 
   static const _durasiGeser = Duration(milliseconds: 250);
   static const _tinggiCarousel = 80.0;
@@ -36,6 +39,15 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   /// Judul bagian ke-[i] = poin isi; bila materi tanpa isi, pakai judul materi.
   String _judulBagian(int i) =>
       i < _materi.isi.length ? _materi.isi[i] : _materi.judul;
+
+  @override
+  void initState() {
+    super.initState();
+    final terakhir = context.read<MateriProvider>().bagianTerakhir(_materi.id);
+    _bagian = terakhir.clamp(0, _jumlah - 1);
+    _halamanController = PageController(initialPage: _bagian);
+    _carouselController = CarouselController(initialItem: _bagian);
+  }
 
   @override
   void dispose() {
@@ -54,6 +66,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
 
   void _saatBagianBerubah(int i) {
     setState(() => _bagian = i);
+    // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
+    context.read<MateriProvider>().catatBagian(_materi.id, i);
     // Thumbnail ikut bergeser ke bagian aktif. hasClients dicek karena carousel
     // disembunyikan di HP landscape (controller-nya tidak terpasang).
     if (_carouselController.hasClients) {
@@ -75,7 +89,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     // disembunyikan agar kertas tetap terbaca.
     final landscapeHp =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
-            MediaQuery.sizeOf(context).height < _batasTinggiHp;
+        MediaQuery.sizeOf(context).height < _batasTinggiHp;
 
     return Scaffold(
       backgroundColor: scheme.surfaceContainer,
@@ -159,14 +173,17 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.maxContentWidth,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       // Tombol nonaktif (null) di bagian pertama.
-                      onPressed: _bagian > 0 ? () => _keBagian(_bagian - 1) : null,
+                      onPressed: _bagian > 0
+                          ? () => _keBagian(_bagian - 1)
+                          : null,
                       icon: const Icon(Icons.chevron_left),
                       label: const Text(MateriStrings.sebelumnya),
                     ),
@@ -223,7 +240,9 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final warnaTeks = aktif ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    final warnaTeks = aktif
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
 
     return ColoredBox(
       color: aktif ? scheme.primaryContainer : scheme.surface,
@@ -314,7 +333,8 @@ class _HalamanKertas extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final muat = (constraints.maxHeight / _tinggiBaris).floor();
+                      final muat = (constraints.maxHeight / _tinggiBaris)
+                          .floor();
                       final jumlah = math.max(0, math.min(muat, _maksGaris));
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,8 +349,9 @@ class _HalamanKertas extends StatelessWidget {
                                   height: AppSizes.s,
                                   decoration: BoxDecoration(
                                     color: scheme.outlineVariant,
-                                    borderRadius:
-                                        BorderRadius.circular(AppSizes.xs),
+                                    borderRadius: BorderRadius.circular(
+                                      AppSizes.xs,
+                                    ),
                                   ),
                                 ),
                               ),

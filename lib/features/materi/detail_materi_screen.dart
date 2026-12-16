@@ -1,16 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/materi.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/materi_card.dart';
-import '../../shared/widgets/user_avatar.dart';
+import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
 
@@ -27,7 +27,7 @@ class DetailMateriArgumen {
 
 /// Layar Detail Materi. Id materi dikirim lewat argumen route `/detail-materi`
 /// (String atau [DetailMateriArgumen]), atau lewat [materiId], lalu datanya
-/// diambil dengan `DummyData.cariMateri`.
+/// dibaca dari MateriProvider.
 class DetailMateriScreen extends StatefulWidget {
   const DetailMateriScreen({super.key, this.materiId});
 
@@ -43,10 +43,10 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
   static const _batasTinggiHp = 600.0;
 
   void _toggleSimpan(Materi materi) {
-    // Status simpan disimpan di DummyData, jadi tetap sama saat layar dibuka lagi.
-    DummyData.toggleSimpanMateri(materi.id);
-    setState(() {});
-    final tersimpan = DummyData.materiDisimpan(materi.id);
+    // Status simpan disimpan di MateriProvider, jadi tetap sama saat layar dibuka lagi.
+    final materiProvider = context.read<MateriProvider>()
+      ..toggleSimpan(materi.id);
+    final tersimpan = materiProvider.disimpan(materi.id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -74,13 +74,15 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
   Widget build(BuildContext context) {
     // Navigasi dengan argumen: id dikirim RuangMateriScreen lewat pushNamed.
     final arg = ModalRoute.of(context)?.settings.arguments;
-    final id = widget.materiId ??
+    final id =
+        widget.materiId ??
         switch (arg) {
           final String teks => teks,
           final DetailMateriArgumen a => a.materiId,
           _ => null,
         };
-    final materi = id == null ? null : DummyData.cariMateri(id);
+    final materiProvider = context.watch<MateriProvider>();
+    final materi = id == null ? null : materiProvider.cari(id);
 
     if (materi == null) {
       return Scaffold(
@@ -95,7 +97,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
       );
     }
 
-    final tersimpan = DummyData.materiDisimpan(materi.id);
+    final tersimpan = materiProvider.disimpan(materi.id);
     // Tag Hero dari kartu asal, atau tag "detail" bila dibuka tanpa kartu.
     final heroTag = arg is DetailMateriArgumen
         ? arg.heroTag
@@ -105,7 +107,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
     // supaya pratinjau 200 px tidak menutupi lebih dari separuh layar.
     final landscapeHp =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
-            MediaQuery.sizeOf(context).height < _batasTinggiHp;
+        MediaQuery.sizeOf(context).height < _batasTinggiHp;
 
     return Scaffold(
       appBar: AppBar(
@@ -230,19 +232,16 @@ class _TataLetakLandscape extends StatelessWidget {
 }
 
 /// Hierarki: MATA KULIAH → judul → satu baris info (format, halaman, waktu) →
-/// kartu pengunggah → isi materi bernomor.
+/// isi materi bernomor. Materi disediakan aplikasi, jadi tanpa kartu pengunggah.
 class _Info extends StatelessWidget {
   const _Info({required this.materi});
 
   final Materi materi;
 
-  static const _ukuranAvatar = 40.0;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final pengunggah = materi.pengunggah;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,39 +257,6 @@ class _Info extends StatelessWidget {
         Text(
           MateriStrings.infoMateri(materi.format, materi.halaman, materi.waktu),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: AppSizes.l),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.m),
-            child: Row(
-              children: [
-                UserAvatar(
-                  imagePath: pengunggah.avatar,
-                  nama: pengunggah.nama,
-                  size: _ukuranAvatar,
-                ),
-                const SizedBox(width: AppSizes.m),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(pengunggah.nama, style: text.titleSmall),
-                      // "dibagikan …" sudah ada di baris info, jadi di sini prodi.
-                      Text(
-                        MateriStrings.prodiAngkatan(
-                          pengunggah.prodi,
-                          pengunggah.angkatan,
-                        ),
-                        style: text.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
         const SizedBox(height: AppSizes.xl),
         Text(MateriStrings.isiMateri, style: text.titleMedium),
@@ -464,8 +430,9 @@ class _BarBawah extends StatelessWidget {
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.maxContentWidth,
+              ),
               // P6: Row dengan Expanded berbanding 3:4 seperti mockup.
               child: Row(
                 children: [

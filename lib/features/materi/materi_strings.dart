@@ -12,11 +12,13 @@ class MateriStrings {
   // Detail Materi
   static const judulDetail = 'Detail materi';
 
-  /// Satu baris info sekunder, contoh: "PDF · 12 halaman · dibagikan 2 hari lalu".
+  /// Satu baris info sekunder, contoh: "PDF · 12 halaman · diperbarui 2 hari lalu".
   static String infoMateri(String format, int halaman, String waktu) =>
-      '$format · $halaman halaman · dibagikan $waktu';
-  static String prodiAngkatan(String prodi, String angkatan) =>
-      '$prodi · $angkatan';
+      '$format · $halaman halaman · diperbarui $waktu';
+
+  /// Info singkat di MateriCard, contoh: "PDF · 12 halaman".
+  static String formatHalaman(String format, int halaman) =>
+      '$format · $halaman halaman';
   static const simpan = 'Simpan';
   static const tersimpan = 'Tersimpan';
   static const tooltipSimpan = 'Simpan materi';

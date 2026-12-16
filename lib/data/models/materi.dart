@@ -1,6 +1,5 @@
-import 'app_user.dart';
-
-/// Materi belajar (catatan/rangkuman) yang dibagikan di sebuah sirkel.
+/// Materi belajar (rangkuman) yang disediakan aplikasi per mata kuliah.
+/// Sejak Iterasi 6 materi tidak lagi mencantumkan pengunggah.
 class Materi {
   const Materi({
     required this.id,
@@ -10,7 +9,6 @@ class Materi {
     required this.cover,
     required this.waktu,
     required this.halaman,
-    required this.pengunggah,
     required this.isi,
     this.catatan = const [],
   });
@@ -26,7 +24,6 @@ class Materi {
   /// Waktu dibagikan dalam bentuk teks, misalnya "2 hari lalu".
   final String waktu;
   final int halaman;
-  final AppUser pengunggah;
 
   /// Daftar pokok bahasan, ditampilkan bernomor di Detail Materi.
   final List<String> isi;

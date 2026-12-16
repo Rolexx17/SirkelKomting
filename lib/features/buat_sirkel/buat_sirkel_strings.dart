@@ -17,7 +17,8 @@ class BuatSirkelStrings {
   static const judulWajib = 'Judul sirkel wajib diisi';
 
   static const deskripsi = 'Deskripsi';
-  static const deskripsiPetunjuk = 'Apa yang dibahas dan apa yang perlu dibawa peserta';
+  static const deskripsiPetunjuk =
+      'Apa yang dibahas dan apa yang perlu dibawa peserta';
   static const deskripsiWajib = 'Deskripsi wajib diisi';
   static String deskripsiMinimal(int n) => 'Deskripsi minimal $n karakter';
 
@@ -33,7 +34,15 @@ class BuatSirkelStrings {
 
   /// Kode hari pada chip dan nama lengkapnya (urutannya harus sama).
   static const kodeHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  static const namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  static String jadwalPratinjau(String hari, String jam) => '$hari, $jam';
+  static const namaHari = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+  ];
 
   static const jam = 'Jam';
   static const jamKosong = '--.--';

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../state/auth_provider.dart';
 import '../profil/widgets/pengajuan_mentor_sheet.dart';
 import 'buat_sirkel_strings.dart';
 
@@ -11,7 +12,7 @@ import 'buat_sirkel_strings.dart';
 /// mengajukan diri, dan yang pengajuannya masih ditinjau diberi tahu statusnya.
 /// Mengembalikan true bila form Buat Sirkel dibuka.
 Future<bool> bukaBuatSirkel(BuildContext context) async {
-  final status = DummyData.statusMentor;
+  final status = context.read<AuthProvider>().statusMentor;
   if (status == StatusMentor.mentor) {
     await Navigator.of(context).pushNamed(AppRoutes.buatSirkel);
     return true;
