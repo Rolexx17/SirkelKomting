@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/dummy/dummy_data.dart';
+import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
@@ -14,6 +14,9 @@ import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../state/auth_provider.dart';
+import '../../state/notifikasi_provider.dart';
+import '../../state/sirkel_provider.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
@@ -25,6 +28,8 @@ import 'widgets/hari_ini_card.dart';
 
 /// Tab Beranda: sapaan, kartu sesi berikutnya, carousel mata kuliah, jadwal
 /// terdekat (layar lebar), dan rekomendasi sirkel. Navigasi bawah dipegang MainShell.
+/// Data dibaca dari Provider (Auth, Sirkel, Notifikasi), jadi Beranda ikut
+/// berubah setelah gabung/keluar sirkel atau membaca notifikasi.
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({super.key});
 
@@ -42,7 +47,10 @@ class BerandaScreen extends StatefulWidget {
     final selisih = selisihHari(sekarang, waktu);
     if (selisih == 0) return BerandaStrings.hariIni;
     if (selisih == 1) return BerandaStrings.besok;
-    return BerandaStrings.labelTanggal(namaHariDari(waktu), tanggalSingkat(waktu));
+    return BerandaStrings.labelTanggal(
+      namaHariDari(waktu),
+      tanggalSingkat(waktu),
+    );
   }
 
   @override
@@ -65,27 +73,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
   /// (data akademik), lalu bisa disaring lewat sheet "Atur".
-  List<String> _mataKuliah = DummyData.mataKuliahKrs;
+  late List<String> _mataKuliah;
 
-  Future<void> _buka(String route, {Object? arguments}) async {
-    await Navigator.of(context).pushNamed(route, arguments: arguments);
-    // Data bisa berubah setelah kembali (misalnya gabung sirkel), jadi Beranda dibangun ulang.
-    if (mounted) setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    _mataKuliah = context.read<AuthProvider>().akademik.krs;
   }
 
-  /// Membuka sheet detail sesi, lalu membangun ulang Beranda (data bisa berubah,
-  /// misalnya keluar sirkel dari Detail Sirkel yang dibuka lewat sheet).
-  Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) async {
-    await showSesiSheet(context, sirkel: sirkel, sesi: sesi);
-    if (mounted) setState(() {});
+  void _buka(String route, {Object? arguments}) {
+    Navigator.of(context).pushNamed(route, arguments: arguments);
   }
+
+  Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
+      showSesiSheet(context, sirkel: sirkel, sesi: sesi);
 
   Future<void> _bukaNotifikasi() async {
     final hasil = await Navigator.of(context).pushNamed(AppRoutes.notifikasi);
     if (!mounted) return;
-    // Badge membaca ulang DummyData.adaNotifikasiBaru, jadi titiknya hilang
-    // setelah semua notifikasi ditandai dibaca.
-    setState(() {});
     // Notifikasi lencana menutup layar dengan hasil "profil" → pindah ke tab Profil.
     if (hasil == NotifikasiScreen.hasilBukaProfil) {
       MainShell.maybeOf(context)?.pindahTab(MainShell.tabProfil);
@@ -96,7 +101,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final hasil = await showAturMataKuliahSheet(
       context,
       // Sheet hanya berisi mata kuliah KRS, tidak bisa menambah di luar KRS.
-      semua: DummyData.mataKuliahKrs,
+      semua: context.read<AuthProvider>().akademik.krs,
       terpilih: _mataKuliah,
     );
     if (hasil == null || !mounted) return;
@@ -108,21 +113,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
       );
   }
 
-  /// Sampul mata kuliah: urutan daftarMataKuliah sama dengan AppAssets.covers.
-  String _sampul(String mataKuliah) {
-    final i = DummyData.daftarMataKuliah.indexOf(mataKuliah);
-    return i >= 0 && i < AppAssets.covers.length
-        ? AppAssets.covers[i]
-        : AppAssets.emptyState;
-  }
-
   @override
   Widget build(BuildContext context) {
     // Jadwal dihitung sekali per build dari waktu sekarang (data milik Ethan).
+    final sirkelProvider = context.watch<SirkelProvider>();
     final sekarang = DateTime.now();
-    final daftarSesi = DummyData.jadwalSesi;
+    final daftarSesi = sirkelProvider.jadwal(sekarang);
     final sesi = sesiTerdekat(daftarSesi, sekarang);
-    final sirkelSesi = sesi == null ? null : DummyData.cariSirkel(sesi.sirkelId);
+    final sirkelSesi = sesi == null ? null : sirkelProvider.cari(sesi.sirkelId);
     final sesiBerikutnya = daftarSesi
         .where((s) => !identical(s, sesi))
         .take(_maksJadwalTerdekat)
@@ -201,8 +199,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Widget _header(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final pengguna = DummyData.penggunaAktif;
+    final pengguna = context.watch<AuthProvider>().pengguna;
+    if (pengguna == null) return const SizedBox.shrink();
     final namaDepan = pengguna.nama.split(' ').first;
+    final adaBelumDibaca = context.select<NotifikasiProvider, bool>(
+      (n) => n.adaBelumDibaca,
+    );
 
     return Row(
       children: [
@@ -236,7 +238,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
           // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
           icon: TweenAnimationBuilder<double>(
-            tween: Tween(end: DummyData.adaNotifikasiBaru ? 1 : 0),
+            tween: Tween(end: adaBelumDibaca ? 1 : 0),
             duration: AppMotion.durasi(context, AppMotion.sedang),
             curve: AppMotion.kurva,
             builder: (context, t, ikon) => Badge(
@@ -260,7 +262,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final tinggiNama = MediaQuery.textScalerOf(context).scale(_tinggiNamaMk);
     final tinggiCarousel =
         _tinggiSampulMk + tinggiNama + AppSizes.s * 2 + AppSizes.xs * 2;
-    final krsKosong = DummyData.mataKuliahKrs.isEmpty;
+    final krsKosong = context.watch<AuthProvider>().akademik.krs.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -291,14 +293,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(_radiusSampulMk),
               ),
-              onTap: (i) => MainShell.maybeOf(context)
-                  ?.bukaJelajah(kataKunci: _mataKuliah[i]),
+              onTap: (i) =>
+                  MainShell.maybeOf(context)
+                      ?.bukaJelajah(kataKunci: _mataKuliah[i]),
               children: [
                 for (final mk in _mataKuliah)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: CoverImage(path: _sampul(mk), radius: 0)),
+                      Expanded(
+                        child: CoverImage(
+                          path: KurikulumData.sampul(mk),
+                          radius: 0,
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.all(AppSizes.s),
                         child: Text(
@@ -334,7 +342,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         const SizedBox(height: AppSizes.s),
         for (final sesi in daftar)
-          if (DummyData.cariSirkel(sesi.sirkelId) case final sirkel?)
+          if (Provider.of<SirkelProvider>(
+                context,
+                listen: false,
+              ).cari(sesi.sirkelId)
+              case final sirkel?)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSizes.s),
               child: SesiCard(
@@ -350,11 +362,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Widget _rekomendasi(BuildContext context, {required int kolom}) {
-    // Rekomendasi = sirkel yang belum diikuti pengguna, paling banyak 3.
-    var daftar = DummyData.semuaSirkel
-        .where((s) => !DummyData.sudahGabung(s.id))
-        .take(_maksRekomendasi)
-        .toList();
+    // Rekomendasi = sirkel mendatang yang belum diikuti dan belum penuh, mata
+    // kuliah KRS didahulukan; paling banyak 3.
+    final sirkelProvider = context.watch<SirkelProvider>();
+    final krs = context.watch<AuthProvider>().akademik.krs;
+    final calon = [
+      for (final s in sirkelProvider.mendatang())
+        if (!sirkelProvider.sudahGabung(s.id) && !s.penuh) s,
+    ];
+    var daftar = [
+      ...calon.where((s) => krs.contains(s.mataKuliah)),
+      ...calon.where((s) => !krs.contains(s.mataKuliah)),
+    ].take(_maksRekomendasi).toList();
     // Di grid 2 kolom jumlah kartu dibuat genap agar baris terakhir tidak bolong.
     if (kolom == 2 && daftar.length > 1 && daftar.length.isOdd) {
       daftar = daftar.take(daftar.length - 1).toList();
@@ -387,7 +406,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                             sirkel: daftar[j],
                             compact: kolom > 1,
                             // Sampul terbang ke header Detail (tag konteks Beranda).
-                            heroTag: SirkelCard.tagSampul('beranda', daftar[j].id),
+                            heroTag: SirkelCard.tagSampul(
+                              'beranda',
+                              daftar[j].id,
+                            ),
                             onTap: () => _buka(
                               AppRoutes.detailSirkel,
                               arguments: DetailSirkelArgumen(

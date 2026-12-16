@@ -25,9 +25,11 @@ bool hariSama(DateTime a, DateTime b) =>
 
 /// Selisih hari kalender dari [dari] ke [ke], jam diabaikan (0 = hari yang sama,
 /// 1 = besok). Dihitung di UTC agar pergantian jam musim panas tidak membuatnya meleset.
-int selisihHari(DateTime dari, DateTime ke) => DateTime.utc(ke.year, ke.month, ke.day)
-    .difference(DateTime.utc(dari.year, dari.month, dari.day))
-    .inDays;
+int selisihHari(DateTime dari, DateTime ke) => DateTime.utc(
+  ke.year,
+  ke.month,
+  ke.day,
+).difference(DateTime.utc(dari.year, dari.month, dari.day)).inDays;
 
 /// Senin pada minggu yang memuat [t]. `weekday` bernilai Senin = 1 … Minggu = 7,
 /// jadi mundur (weekday - 1) hari. DateTime otomatis menyesuaikan pergantian bulan.
@@ -46,7 +48,11 @@ List<DateTime> mingguDari(DateTime t) {
 /// Banyak minggu (dimulai Senin) yang tersentuh rentang [sekarang] sampai
 /// [sekarang] + [rentangHari]. Contoh: rentang 14 hari dari hari Rabu menyentuh 3 minggu.
 int jumlahMinggu(DateTime sekarang, int rentangHari) {
-  final akhir = DateTime(sekarang.year, sekarang.month, sekarang.day + rentangHari);
+  final akhir = DateTime(
+    sekarang.year,
+    sekarang.month,
+    sekarang.day + rentangHari,
+  );
   return selisihHari(seninDari(sekarang), seninDari(akhir)) ~/ 7 + 1;
 }
 
@@ -55,24 +61,24 @@ String namaHariDari(DateTime t) => SirkelSayaStrings.namaHari[t.weekday - 1];
 
 /// "Kamis, 9 Oktober".
 String tanggalPanjang(DateTime t) => SirkelSayaStrings.tanggal(
-      namaHariDari(t),
-      t.day,
-      SirkelSayaStrings.namaBulan[t.month - 1],
-    );
+  namaHariDari(t),
+  t.day,
+  SirkelSayaStrings.namaBulan[t.month - 1],
+);
 
 /// "5 Nov".
 String tanggalSingkat(DateTime t) => SirkelSayaStrings.tanggalBulan(
-      t.day,
-      SirkelSayaStrings.namaBulanSingkat[t.month - 1],
-    );
+  t.day,
+  SirkelSayaStrings.namaBulanSingkat[t.month - 1],
+);
 
 /// "19.00" (format jam Indonesia memakai titik).
 String jamDari(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 
-/// Lama satu sesi. Diambil dari model [Sesi] (milik data) agar hanya ada satu
+/// Lama sesi bawaan. Diambil dari model [Sesi] (milik data) agar hanya ada satu
 /// sumber: jadwal di DummyData dan tampilan di sini selalu memakai angka yang sama.
-const durasiSesi = Sesi.durasi;
+const durasiSesi = Sesi.durasiBawaan;
 
 /// Pengguna boleh masuk mulai 15 menit sebelum sesi dimulai.
 const batasMasukAwal = Duration(minutes: 15);

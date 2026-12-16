@@ -82,7 +82,15 @@ class SirkelSayaStrings {
     'Sabtu',
     'Minggu',
   ];
-  static const namaHariSingkat = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const namaHariSingkat = [
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min',
+  ];
   static const namaBulan = [
     'Januari',
     'Februari',

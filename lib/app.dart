@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'routes/app_routes.dart';
+import 'state/pengaturan_provider.dart';
+import 'state/provider_aplikasi.dart';
 
-/// Akar aplikasi Sirkel: MaterialApp dengan tema Material 3 dan named routes.
+/// Akar aplikasi Sirkel: semua provider global (lihat [ProviderAplikasi]) di
+/// atas MaterialApp dengan tema Material 3 dan named routes. Aplikasi dibuka
+/// dalam keadaan belum masuk: Splash → Onboarding → Masuk.
 class SirkelApp extends StatelessWidget {
   const SirkelApp({super.key});
 
@@ -22,13 +27,29 @@ class SirkelApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return const ProviderAplikasi(child: _AplikasiBertema());
+  }
+}
+
+/// MaterialApp yang dibangun ulang hanya bila mode tema di PengaturanProvider berubah.
+class _AplikasiBertema extends StatelessWidget {
+  const _AplikasiBertema();
+
+  @override
+  Widget build(BuildContext context) {
+    final modeTema = context.select<PengaturanProvider, ThemeMode>(
+      (p) => p.modeTema,
+    );
     return MaterialApp(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      locale: locale,
-      supportedLocales: const [locale],
-      localizationsDelegates: localizationsDelegates,
+      // Tema gelap disiapkan di Prompt 6.2; sementara sama dengan tema terang.
+      darkTheme: AppTheme.light(),
+      themeMode: modeTema,
+      locale: SirkelApp.locale,
+      supportedLocales: const [SirkelApp.locale],
+      localizationsDelegates: SirkelApp.localizationsDelegates,
       initialRoute: AppRoutes.splash,
       routes: AppRoutes.routes,
     );

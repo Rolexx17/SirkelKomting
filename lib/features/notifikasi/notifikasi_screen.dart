@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/notifikasi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../state/notifikasi_provider.dart';
 import 'notifikasi_strings.dart';
 
 /// Kategori filter di layar Notifikasi. Satu kategori mencakup beberapa jenis.
@@ -16,14 +17,11 @@ enum KategoriNotifikasi { semua, sesi, sirkel, akun }
 /// Kategori sebuah jenis notifikasi: sesi & jadwal → Sesi, diterima & materi
 /// → Sirkel, lencana & mentor → Akun.
 KategoriNotifikasi kategoriDari(JenisNotifikasi jenis) => switch (jenis) {
-      JenisNotifikasi.sesi || JenisNotifikasi.jadwal => KategoriNotifikasi.sesi,
-      JenisNotifikasi.diterima ||
-      JenisNotifikasi.materi =>
-        KategoriNotifikasi.sirkel,
-      JenisNotifikasi.lencana ||
-      JenisNotifikasi.mentor =>
-        KategoriNotifikasi.akun,
-    };
+  JenisNotifikasi.sesi || JenisNotifikasi.jadwal => KategoriNotifikasi.sesi,
+  JenisNotifikasi.diterima ||
+  JenisNotifikasi.materi => KategoriNotifikasi.sirkel,
+  JenisNotifikasi.lencana || JenisNotifikasi.mentor => KategoriNotifikasi.akun,
+};
 
 /// Notifikasi yang termasuk [kategori]; "Semua" mengembalikan seluruh daftar.
 List<Notifikasi> saringNotifikasi(
@@ -39,7 +37,7 @@ int jumlahBelumDibaca(List<Notifikasi> daftar, KategoriNotifikasi kategori) =>
     saringNotifikasi(daftar, kategori).where((n) => n.belumDibaca).length;
 
 /// Layar Notifikasi: daftar kabar per grup ("Hari ini", "Minggu ini")
-/// dengan status belum dibaca yang disimpan di DummyData.
+/// dengan status belum dibaca dari NotifikasiProvider (badge ikut berubah).
 class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
 
@@ -73,22 +71,23 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   /// Geser ke kanan pada notifikasi belum dibaca = tandai dibaca. Item tidak
   /// dihapus (confirmDismiss mengembalikan false), hanya status bacanya berubah.
   Future<bool> _geserTandaiDibaca(Notifikasi n) async {
-    setState(() => DummyData.tandaiNotifikasiDibaca(n.id));
+    context.read<NotifikasiProvider>().tandaiDibaca(n.id);
     return false;
   }
 
   void _tandaiSemuaDibaca() {
-    // Status disimpan di DummyData (bukan salinan lokal), sehingga Badge lonceng
-    // di Beranda ikut hilang setelah kembali.
-    setState(() => DummyData.tandaiSemuaNotifikasiDibaca());
+    // Status global di NotifikasiProvider, sehingga Badge lonceng di Beranda
+    // ikut hilang tanpa perlu dibangun ulang manual.
+    context.read<NotifikasiProvider>().tandaiSemuaDibaca();
   }
 
   void _ketuk(Notifikasi n) {
-    setState(() => DummyData.tandaiNotifikasiDibaca(n.id));
+    context.read<NotifikasiProvider>().tandaiDibaca(n.id);
 
     final sirkelId = n.sirkelId;
     if (sirkelId != null) {
-      Navigator.of(context).pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
+      Navigator.of(context)
+          .pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
     } else if (n.jenis == JenisNotifikasi.lencana ||
         n.jenis == JenisNotifikasi.mentor) {
       // Lencana dan status mentor tampil di Profil: tutup Notifikasi dan minta
@@ -101,8 +100,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final semua = DummyData.notifikasi;
-    final adaBelumDibaca = DummyData.adaNotifikasiBaru;
+    final notifikasi = context.watch<NotifikasiProvider>();
+    final semua = notifikasi.daftar;
+    final adaBelumDibaca = notifikasi.adaBelumDibaca;
     final daftar = saringNotifikasi(semua, _kategori);
 
     // Urutan grup mengikuti urutan kemunculan di data ("Hari ini" lalu "Minggu ini").
@@ -142,7 +142,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                   )
                 // P6: ListView vertikal berisi judul grup dan item notifikasi.
                 : ListView(
-                    padding: const EdgeInsets.only(bottom: AppSizes.pagePadding),
+                    padding: const EdgeInsets.only(
+                      bottom: AppSizes.pagePadding,
+                    ),
                     children: [
                       _filterKategori(semua),
                       if (daftar.isEmpty)
@@ -163,8 +165,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                           ),
                           child: Text(
                             g,
-                            style: text.titleSmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: text.titleSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                         for (final n in daftar.where((x) => x.grup == g))
@@ -251,7 +254,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
             const SizedBox(width: AppSizes.s),
             Text(
               NotifikasiStrings.geserDibaca,
-              style: text.labelLarge?.copyWith(color: scheme.onPrimaryContainer),
+              style: text.labelLarge?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
             ),
           ],
         ),
@@ -292,7 +297,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                   const SizedBox(height: AppSizes.xs),
                   Text(
                     n.waktu,
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

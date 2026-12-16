@@ -40,13 +40,19 @@ class MainShellState extends State<MainShell> {
   final _kunciIsi = GlobalKey();
 
   // Setiap kali nilainya naik, key Jelajah berubah sehingga JelajahScreen dibuat
-  // ulang: dipakai bukaJelajah (kata kunci baru) dan setelah Buat Sirkel lewat rail.
+  // ulang dengan kata kunci baru (bukaJelajah). Data sirkel sendiri sudah
+  // diperbarui lewat SirkelProvider.
   int _versiJelajah = 0;
 
   /// Kata kunci awal SearchBar Jelajah saat Jelajah dibuat ulang.
   String _kataKunciJelajah = '';
 
-  static const _ikon = [Icons.home, Icons.search, Icons.menu_book, Icons.person];
+  static const _ikon = [
+    Icons.home,
+    Icons.search,
+    Icons.menu_book,
+    Icons.person,
+  ];
   static const _label = [
     ShellStrings.beranda,
     ShellStrings.jelajah,
@@ -92,19 +98,15 @@ class MainShellState extends State<MainShell> {
       key: _kunciIsi,
       index: _index,
       children: [
-        // Sengaja TANPA const. Widget const yang identik dilewati Flutter saat
-        // rebuild, sehingga Beranda & Profil tidak membaca ulang DummyData ketika
-        // pindah tab (bug "tab basi": nama/lonceng/rekomendasi tidak berubah).
-        // Instance baru di setiap build membuat keduanya ikut di-build ulang.
-        // ignore: prefer_const_constructors
-        BerandaScreen(),
+        // Semua tab boleh const: datanya dibaca dari Provider (context.watch),
+        // jadi tab ikut diperbarui saat data berubah tanpa perlu dibuat ulang.
+        const BerandaScreen(),
         KeyedSubtree(
           key: ValueKey(_versiJelajah),
           child: JelajahScreen(kataKunciAwal: _kataKunciJelajah),
         ),
         const RuangMateriScreen(),
-        // ignore: prefer_const_constructors
-        ProfilScreen(),
+        const ProfilScreen(),
       ],
     );
 

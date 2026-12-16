@@ -14,7 +14,8 @@ Future<List<String>?> showAturMataKuliahSheet(
     context: context,
     // Tinggi sheet mengikuti isi dan boleh digulir (aman di landscape 800×360).
     isScrollControlled: true,
-    builder: (context) => _AturMataKuliahSheet(semua: semua, terpilih: terpilih),
+    builder: (context) =>
+        _AturMataKuliahSheet(semua: semua, terpilih: terpilih),
   );
 }
 
@@ -83,9 +84,9 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
               onPressed: _pilihan.isEmpty
                   ? null
                   : () => Navigator.of(context).pop([
-                        for (final mk in widget.semua)
-                          if (_pilihan.contains(mk)) mk,
-                      ]),
+                      for (final mk in widget.semua)
+                        if (_pilihan.contains(mk)) mk,
+                    ]),
               child: const Text(BerandaStrings.simpan),
             ),
           ],

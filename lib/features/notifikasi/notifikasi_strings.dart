@@ -17,11 +17,11 @@ class NotifikasiStrings {
 
   /// Nama chip kategori; jumlah belum dibaca tampil sebagai Badge terpisah.
   static String labelKategori(KategoriNotifikasi k) => switch (k) {
-        KategoriNotifikasi.semua => 'Semua',
-        KategoriNotifikasi.sesi => 'Sesi',
-        KategoriNotifikasi.sirkel => 'Sirkel',
-        KategoriNotifikasi.akun => 'Akun',
-      };
+    KategoriNotifikasi.semua => 'Semua',
+    KategoriNotifikasi.sesi => 'Sesi',
+    KategoriNotifikasi.sirkel => 'Sirkel',
+    KategoriNotifikasi.akun => 'Akun',
+  };
 
   /// Penanda bagian tebal di teks data notifikasi, misalnya "**Sinta** membagikan ...".
   static const penandaTebal = '**';

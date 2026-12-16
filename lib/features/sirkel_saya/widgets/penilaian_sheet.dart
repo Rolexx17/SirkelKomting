@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../data/dummy/dummy_data.dart';
 import '../../../data/models/sesi.dart';
+import '../../../state/sirkel_provider.dart';
 import '../sirkel_saya_strings.dart';
 
 /// Membuka sheet penilaian mentor untuk [sesi] yang sudah selesai:
@@ -53,7 +54,7 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   }
 
   void _kirim() {
-    DummyData.beriPenilaian(
+    context.read<SirkelProvider>().beriPenilaian(
       sesi: widget.sesi,
       bintang: _bintang,
       komentar: _komentar.text,
@@ -71,7 +72,7 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final sirkel = DummyData.cariSirkel(widget.sesi.sirkelId);
+    final sirkel = context.watch<SirkelProvider>().cari(widget.sesi.sirkelId);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

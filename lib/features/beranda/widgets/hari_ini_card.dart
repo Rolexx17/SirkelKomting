@@ -51,8 +51,10 @@ class HariIniCard extends StatelessWidget {
     final mode = sirkel.mode == ModeBelajar.online
         ? BerandaStrings.online
         : BerandaStrings.offline;
-    final avatar =
-        sirkel.anggota.take(_maksAvatar).map((a) => a.avatar).toList();
+    final avatar = sirkel.anggota
+        .take(_maksAvatar)
+        .map((a) => a.avatar)
+        .toList();
     // Anggota yang tidak tampil fotonya ditulis sebagai "+N".
     final sisaAnggota = sirkel.anggota.length - avatar.length;
 
@@ -71,7 +73,9 @@ class HariIniCard extends StatelessWidget {
             children: [
               // Ruang kanan dikosongkan selebar sampul agar teks tidak tertimpa.
               Padding(
-                padding: const EdgeInsets.only(right: _ukuranSampul + AppSizes.sm),
+                padding: const EdgeInsets.only(
+                  right: _ukuranSampul + AppSizes.sm,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: _ukuranSampul),
                   child: Column(
@@ -90,14 +94,18 @@ class HariIniCard extends StatelessWidget {
                         sirkel.mataKuliah.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.labelMedium?.copyWith(color: scheme.onPrimary),
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onPrimary,
+                        ),
                       ),
                       const SizedBox(height: AppSizes.xs),
                       Text(
                         sirkel.judul,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.titleLarge?.copyWith(color: scheme.onPrimary),
+                        style: text.titleLarge?.copyWith(
+                          color: scheme.onPrimary,
+                        ),
                       ),
                       const SizedBox(height: AppSizes.s),
                       Row(
@@ -113,8 +121,9 @@ class HariIniCard extends StatelessWidget {
                               sirkel.mentor.nama,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:
-                                  text.bodyMedium?.copyWith(color: teksLembut),
+                              style: text.bodyMedium?.copyWith(
+                                color: teksLembut,
+                              ),
                             ),
                           ),
                         ],
@@ -131,8 +140,9 @@ class HariIniCard extends StatelessWidget {
                           Flexible(
                             child: Text(
                               BerandaStrings.jamMode(jamDari(sesi.waktu), mode),
-                              style: text.titleSmall
-                                  ?.copyWith(color: scheme.onPrimary),
+                              style: text.titleSmall?.copyWith(
+                                color: scheme.onPrimary,
+                              ),
                             ),
                           ),
                         ],
@@ -165,8 +175,9 @@ class HariIniCard extends StatelessWidget {
                               BerandaStrings.jumlahAnggota(
                                 sirkel.anggota.length,
                               ),
-                              style: text.labelMedium
-                                  ?.copyWith(color: teksLembut),
+                              style: text.labelMedium?.copyWith(
+                                color: teksLembut,
+                              ),
                             ),
                           ],
                         ),

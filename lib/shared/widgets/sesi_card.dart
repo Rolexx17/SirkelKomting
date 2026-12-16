@@ -49,7 +49,7 @@ class SesiCard extends StatelessWidget {
 
     final rentang = SirkelSayaStrings.rentangJam(
       jamDari(sesi.waktu),
-      jamDari(sesi.waktu.add(Sesi.durasi)),
+      jamDari(sesi.waktuSelesai),
     );
     final waktu = tampilkanTanggal
         ? SirkelSayaStrings.waktuSesi(
@@ -87,7 +87,9 @@ class SesiCard extends StatelessWidget {
                           sirkel.mataKuliah.toUpperCase(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(color: scheme.primary),
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.primary,
+                          ),
                         ),
                         Text(
                           sirkel.judul,
@@ -109,8 +111,9 @@ class SesiCard extends StatelessWidget {
                                 sirkel.mentor.nama,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                style: text.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -171,9 +174,7 @@ class _IkonTeks extends StatelessWidget {
             teks,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
+            style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
@@ -203,8 +204,8 @@ class _BarisAksi extends StatelessWidget {
     final (label, ikon) = online && bisaMasukSesi(sesi.waktu, sekarang)
         ? (SirkelSayaStrings.masukSesi, Icons.videocam)
         : !online
-            ? (SirkelSayaStrings.lihatLokasi, Icons.place)
-            : (SirkelSayaStrings.detailSesi, Icons.info_outline);
+        ? (SirkelSayaStrings.lihatLokasi, Icons.place)
+        : (SirkelSayaStrings.detailSesi, Icons.info_outline);
 
     return Row(
       children: [

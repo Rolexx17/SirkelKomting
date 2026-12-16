@@ -117,7 +117,9 @@ class _SesiSheetState extends State<_SesiSheet> {
                     children: [
                       Text(
                         sirkel.mataKuliah.toUpperCase(),
-                        style: text.labelMedium?.copyWith(color: scheme.primary),
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.primary,
+                        ),
                       ),
                       Text(
                         sirkel.judul,
@@ -160,7 +162,7 @@ class _SesiSheetState extends State<_SesiSheet> {
                 tanggalPanjang(mulai),
                 SirkelSayaStrings.rentangJam(
                   jamDari(mulai),
-                  jamDari(mulai.add(durasiSesi)),
+                  jamDari(widget.sesi.waktuSelesai),
                 ),
               ),
               subtitle: teksMulai(mulai, sekarang),
@@ -205,7 +207,9 @@ class _SesiSheetState extends State<_SesiSheet> {
                 child: Text(
                   SirkelSayaStrings.bantuanMasuk(batasMasukAwal.inMinutes),
                   textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             const SizedBox(height: AppSizes.s),
