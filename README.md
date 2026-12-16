@@ -140,7 +140,9 @@ Setiap kali pengguna mengubah pilihan, tampilan memberi umpan balik gerak yang h
 
 | Aksi | Yang terjadi di aplikasi |
 |---|---|
-| Data akademik (SIAKAD) | Data contoh di memori. NIM baru yang valid (9 digit, kode prodi 11/12/21/22) dibentuk otomatis: angkatan dari 2 digit awal, prodi dari 2 digit berikutnya, KRS & transkrip contoh sesuai angkatan |
+| Data akademik (SIAKAD) | Semua NIM 9 digit valid: digit 1–2 = angkatan (20xx), digit 3–4 = prodi (11 TI, 12 SI, 13 Bisnis Digital, 14 Teknik Elektro, 21 Manajemen, 22 Akuntansi; kode lain dipetakan ke `kode % 6`). Semester dihitung dari angkatan & tanggal (Ganjil Sep–Feb, Genap Mar–Agu). KRS = kurikulum prodi semester berjalan; transkrip semester sebelumnya dengan nilai deterministik + IPK. Ditolak bila angkatan belum dimulai atau semester > 14 |
+| Akun | Hanya akun terdaftar yang bisa masuk (email kampus `.ac.id`, NIM & email unik). Masuk/daftar disimulasikan ±800 ms |
+| Sirkel | Satu sirkel = satu sesi pada tanggal & jam tertentu (90 menit). Tanggal contoh relatif terhadap saat aplikasi dibuka (3 hari lalu–21 hari ke depan) |
 | Verifikasi mentor | Syarat nilai & semester dicek di aplikasi; pengajuan disetujui otomatis **30 detik** kemudian (simulasi verifikasi tim akademik), lalu muncul notifikasi |
 | Sertifikat Mentor Sebaya | Tersedia setelah 10 jam membimbing; "Unduh" hanya menampilkan SnackBar "Sertifikat diunduh (simulasi)" |
 | Penilaian & laporan | Ulasan dan laporan disimpan di memori; laporan memunculkan notifikasi "sudah diterima" |
@@ -193,12 +195,15 @@ flutter run
 
 Pilih device saat diminta: emulator Android, HP lewat USB, Chrome, atau Windows. Di Chrome, gunakan **mode perangkat** (F12 → Ctrl+Shift+M) agar tampilan HP terlihat.
 
-**Akun demo:** aplikasi dibuka sebagai *Nadia Putri* (mahasiswa baru Sistem Informasi, semester 1, kata sandi `sirkel123`). Untuk mencoba alur lain, daftar akun baru:
+**Akun demo:** aplikasi dibuka dalam keadaan belum masuk (Splash → Onboarding → Masuk). Semua akun demo memakai kata sandi `sirkel123`.
 
-| NIM contoh | Hasil |
-|---|---|
-| `261200123` | Mahasiswa baru Sistem Informasi 2026: KRS semester 1, belum memenuhi syarat mentor |
-| `231100001` | Kakak tingkat Teknik Informatika 2023: transkrip berisi nilai A, A-, dan B, bisa mengajukan diri sebagai mentor untuk Kalkulus I dan B. Inggris Akademik |
+| Peran | Email | NIM | Keterangan |
+|---|---|---|---|
+| Peserta (mahasiswa baru) | `nadia.putri@kampus.ac.id` | `261200017` | Sistem Informasi 2026, semester 1; mengikuti 3 sirkel mendatang + 1 sirkel selesai yang belum dinilai |
+| Kakak tingkat (calon mentor) | `andi.wijaya@kampus.ac.id` | `231100001` | Teknik Informatika 2023; Kalkulus I A, B. Inggris Akademik A-, Basis Data B → bisa mengajukan diri sebagai mentor |
+| Mentor | `raka.pratama@kampus.ac.id` | `231100045` | Mentor Teknik Informatika (Kalkulus I dkk.). Mentor lain: `sinta.maharani@…`, `dimas.saputra@…`, `kevin.halim@…`, `lia.angelina@…`, `maya.lestari@…`, `fajar.nugroho@…`, `citra.ayuningtyas@…` (semua `@kampus.ac.id`) |
+
+Untuk akun baru, daftar dengan NIM yang belum terdaftar, misalnya `261200123` (Sistem Informasi 2026).
 
 > Data disimpan di variabel `static`. Setelah mengubah kode di `lib/data/`, hentikan aplikasi lalu jalankan ulang (bukan *hot reload*). Bila tampilan terlihat versi lama, jalankan `flutter clean` lalu `flutter pub get`.
 
@@ -211,14 +216,14 @@ flutter test
 
 | File test | Pemilik | Jumlah | Yang diuji |
 |---|---|---|---|
-| `test/auth_test.dart` | Richie | 54 | Onboarding & parallax, validasi Masuk/Daftar, Daftar dengan NIM, kekuatan sandi beranimasi, Lupa sandi, dua panel, ubah profil & kata sandi, label peran statis, status & manfaat mentor, pengajuan mentor per mata kuliah, lencana fleksibel, Simpanan |
-| `test/shell_test.dart` | Cherish | 49 | Navigasi adaptif, bahasa Indonesia, badge notifikasi, carousel KRS, kartu sesi seragam, jadwal per hari & pil tanggal, sheet sesi offline, penilaian mentor, filter & tandai dibaca Notifikasi |
-| `test/jelajah_test.dart` | Justin | 65 | Pencarian & filter, urutan hasil, riwayat, "Minggu ini", jadwal bentrok, `SirkelCard`, Detail Sirkel (mentor terverifikasi, profil mentor, laporkan), dialog Gabung per orientasi, Hero, animasi gabung/keluar, `AppMotion` |
-| `test/buat_sirkel_test.dart` | Ethan | 74 | Data akademik & syarat mentor, ulasan & penilaian, laporan, jam belajar, jadwal & notifikasi otomatis, Buat Sirkel (deskripsi, lokasi, Sabtu, pratinjau langsung), Materi & Pembaca materi |
+| `test/auth_test.dart` | Richie | 60 | Masuk hanya akun terdaftar (pesan per kolom, spinner), Onboarding & parallax, validasi Masuk/Daftar, NIM/email terdaftar ditolak, Daftar dengan NIM, kekuatan sandi beranimasi, Lupa sandi, dua panel, ubah profil & kata sandi, label peran statis, status & manfaat mentor, pengajuan mentor per mata kuliah, lencana fleksibel, Simpanan |
+| `test/shell_test.dart` | Cherish | 55 | MultiProvider (badge lewat NotifikasiProvider, themeMode & pengingat di PengaturanProvider, aplikasi mulai belum masuk), navigasi adaptif, bahasa Indonesia, badge notifikasi, carousel KRS, kartu sesi seragam, jadwal per hari & pil tanggal, sheet sesi offline, penilaian mentor, filter & tandai dibaca Notifikasi |
+| `test/jelajah_test.dart` | Justin | 69 | SirkelProvider (gabung/keluar memperbarui Jelajah & Detail, sirkel selesai tersembunyi, gabung ditolak bila penuh/bentrok/lewat), pencarian & filter, urutan hasil, riwayat, "Minggu ini", jadwal bentrok, `SirkelCard`, Detail Sirkel (mentor terverifikasi, profil mentor dengan chip "+N lainnya", laporkan), dialog Gabung per orientasi, Hero, animasi gabung/keluar, `AppMotion` |
+| `test/buat_sirkel_test.dart` | Ethan | 84 | Kurikulum 6 prodi & pemetaan NIM, KRS/transkrip/IPK, akun terdaftar & masuk, sirkel per tanggal (penuh/selesai per prodi, jadwal & riwayat, bentrok tumpang tindih), MateriProvider, data akademik & syarat mentor, ulasan & penilaian, laporan, jam belajar, jadwal & notifikasi otomatis, Buat Sirkel (deskripsi, lokasi, Sabtu, pratinjau langsung), Materi & Pembaca materi |
 
-Total **242 test** (jumlah per file dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan ukuran layar).
+Total **268 test** (jumlah per file dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan ukuran layar).
 
-Setiap test memanggil `DummyData.resetUntukTes()` di `setUp`, jadi data selalu mulai dari kondisi awal. Fungsi yang bergantung pada waktu menerima tanggal sebagai parameter (misalnya `jadwalSesiSejak`, `notifikasiSejak`, `statusMentorSejak`), sehingga hasil test tidak bergantung pada jam saat test dijalankan.
+Setiap test memanggil `DummyData.resetUntukTes()` di `setUp`, jadi data selalu mulai dari kondisi awal. Fungsi yang bergantung pada waktu menerima tanggal sebagai parameter (misalnya `jadwalPengguna`, `notifikasiSejak`, `statusMentorSejak`); tanggal sirkel contoh dibuat relatif terhadap waktu `resetUntukTes()`, sehingga hasil test tidak bergantung pada tanggal saat test dijalankan. Test layar dipasang lewat helper `pasangDenganProvider` (semua provider aplikasi, Nadia sudah masuk).
 
 ## 📁 Struktur Folder
 
