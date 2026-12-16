@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
@@ -13,13 +15,14 @@ import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../state/auth_provider.dart';
+import '../../state/sirkel_provider.dart';
 import 'anggota_sheet.dart';
 import 'gabung_dialog.dart';
 import 'laporan_sheet.dart';
 import 'profil_mentor_sheet.dart';
 import 'sirkel_layout.dart';
 import 'sirkel_strings.dart';
-import 'sirkel_waktu.dart';
 
 /// Argumen route Detail Sirkel bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -34,7 +37,7 @@ class DetailSirkelArgumen {
 
 /// Layar Detail Sirkel. Id sirkel dikirim lewat argumen route `/detail-sirkel`
 /// (String atau [DetailSirkelArgumen]), atau lewat [sirkelId], lalu datanya
-/// diambil dengan `DummyData.cariSirkel`.
+/// dibaca dari SirkelProvider (ikut berubah saat gabung/keluar).
 class DetailSirkelScreen extends StatefulWidget {
   const DetailSirkelScreen({super.key, this.sirkelId});
 
@@ -82,30 +85,44 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   }
 
   Future<void> _gabung(Sirkel sirkel) async {
-    // Cek bentrok dengan jadwal sirkel yang sudah diikuti. Bila bentrok, pengguna
-    // diberi tahu dulu dan boleh tetap gabung (misalnya hanya ikut sebagian sesi).
-    final bentrok = cariBentrok(sirkel, DummyData.sirkelDiikuti);
+    final sirkelProvider = context.read<SirkelProvider>();
+    // Gabung ditolak bila waktunya tumpang tindih dengan sirkel yang sudah diikuti.
+    final bentrok = sirkelProvider.cariBentrok(sirkel);
     if (bentrok != null) {
-      final tetapGabung = await _konfirmasiBentrok(context, sirkel, bentrok);
-      if (tetapGabung != true) return;
+      await _infoBentrok(context, sirkel, bentrok);
+      return;
     }
-    if (!mounted) return;
-    // Gabung mengubah data di memori: Nadia masuk anggota & sirkelDiikuti, kursi berkurang.
-    DummyData.gabung(sirkel.id);
-    setState(() {
-      _baruGabung = true;
-      _avatarKeluar = null;
-    });
-    await showGabungDialog(context, DummyData.cariSirkel(sirkel.id) ?? sirkel);
+    // Gabung lewat provider: pengguna masuk anggota & jadwal, kursi berkurang,
+    // dan semua layar yang memakai SirkelProvider ikut diperbarui.
+    final hasil = sirkelProvider.gabung(sirkel.id);
+    switch (hasil) {
+      case HasilGabung.berhasil:
+        setState(() {
+          _baruGabung = true;
+          _avatarKeluar = null;
+        });
+        await showGabungDialog(
+          context,
+          sirkelProvider.cari(sirkel.id) ?? sirkel,
+        );
+      case HasilGabung.penuh:
+        _snack(SirkelStrings.gabungPenuh);
+      case HasilGabung.sudahLewat:
+        _snack(SirkelStrings.gabungLewat);
+      case HasilGabung.bentrok:
+      case HasilGabung.sudahGabung:
+      case HasilGabung.tidakDitemukan:
+        break;
+    }
   }
 
   // Keluar sirkel lewat konfirmasi lebih dulu, karena jadwalnya ikut terhapus.
   Future<void> _keluar(Sirkel sirkel) async {
     final yakin = await _konfirmasiKeluar(context, sirkel);
     if (yakin != true || !mounted) return;
-    // Pengguna dihapus dari anggota & sirkelDiikuti → sesinya hilang dari jadwal.
-    final pengguna = DummyData.penggunaAktif;
-    DummyData.keluarSirkel(sirkel.id);
+    // Pengguna dihapus dari anggota & sirkel diikuti → sesinya hilang dari jadwal.
+    final pengguna = context.read<AuthProvider>().pengguna;
+    context.read<SirkelProvider>().keluar(sirkel.id);
     // Avatar hanya ditahan bila animasi aktif (bila "kurangi gerak" aktif,
     // avatar langsung hilang).
     final animasiAktif =
@@ -117,12 +134,11 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     _snack(SirkelStrings.keluarBerhasil);
   }
 
-  // Status simpan disimpan di DummyData, jadi tetap sama saat Detail dibuka lagi.
+  // Status simpan disimpan di SirkelProvider, jadi tetap sama saat Detail dibuka lagi.
   void _toggleSimpan(String id) {
-    DummyData.toggleSimpanSirkel(id);
-    setState(() {});
+    final sirkelProvider = context.read<SirkelProvider>()..toggleSimpan(id);
     _snack(
-      DummyData.sirkelDisimpan(id)
+      sirkelProvider.disimpan(id)
           ? SirkelStrings.disimpan
           : SirkelStrings.dihapusDariSimpanan,
     );
@@ -130,12 +146,13 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sirkelProvider = context.watch<SirkelProvider>();
     final id = _id;
-    final sirkel = id == null ? null : DummyData.cariSirkel(id);
+    final sirkel = id == null ? null : sirkelProvider.cari(id);
     if (sirkel == null) return const _TidakDitemukan();
 
-    final sudahGabung = DummyData.sudahGabung(sirkel.id);
-    final mentorSendiri = DummyData.adalahMentorSirkel(sirkel.id);
+    final sudahGabung = sirkelProvider.sudahGabung(sirkel.id);
+    final mentorSendiri = sirkelProvider.adalahMentor(sirkel.id);
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -145,7 +162,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
             _Header(
               sirkel: sirkel,
               heroTag: _heroTag(sirkel.id),
-              disimpan: DummyData.sirkelDisimpan(sirkel.id),
+              disimpan: sirkelProvider.disimpan(sirkel.id),
               onSimpan: () => _toggleSimpan(sirkel.id),
               onLaporkan: () => showLaporanSheet(context, sirkel.id),
             ),
@@ -188,13 +205,17 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   }
 }
 
-/// Dialog peringatan jadwal bentrok. Mengembalikan true bila "Tetap gabung" ditekan.
-Future<bool?> _konfirmasiBentrok(
-  BuildContext context,
-  Sirkel sirkel,
-  Sirkel bentrok,
-) {
-  return showDialog<bool>(
+/// "Kamis, 24 Des, 19.00–20.30" untuk [sirkel].
+String _jadwalLengkap(Sirkel sirkel) => SirkelStrings.jadwalLengkap(
+  formatTanggal(sirkel.waktuMulai),
+  formatJamMenit(sirkel.waktuMulai),
+  formatJamMenit(sirkel.waktuSelesai),
+);
+
+/// Dialog jadwal bentrok: gabung ditolak karena waktunya tumpang tindih dengan
+/// sirkel yang sudah diikuti.
+Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
+  return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       icon: const Icon(Icons.event_busy),
@@ -202,27 +223,15 @@ Future<bool?> _konfirmasiBentrok(
       content: Text(
         SirkelStrings.bentrokPesan(
           judul: sirkel.judul,
-          jadwal: SirkelStrings.jadwalLengkap(
-            sirkel.hari,
-            sirkel.jam,
-            jamSelesai(sirkel.jam),
-          ),
+          jadwal: _jadwalLengkap(sirkel),
           judulBentrok: '${bentrok.mataKuliah} · ${bentrok.judul}',
-          jadwalBentrok: SirkelStrings.jadwalLengkap(
-            bentrok.hari,
-            bentrok.jam,
-            jamSelesai(bentrok.jam),
-          ),
+          jadwalBentrok: _jadwalLengkap(bentrok),
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text(SirkelStrings.batal),
-        ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text(SirkelStrings.tetapGabung),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(SirkelStrings.mengerti),
         ),
       ],
     ),
@@ -449,6 +458,7 @@ class _Konten extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final online = sirkel.mode == ModeBelajar.online;
+    final idPengguna = context.watch<AuthProvider>().pengguna?.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,11 +507,7 @@ class _Konten extends StatelessWidget {
                 InfoRow(
                   icon: Icons.calendar_today_outlined,
                   label: SirkelStrings.jadwal,
-                  value: SirkelStrings.jadwalLengkap(
-                    sirkel.hari,
-                    sirkel.jam,
-                    jamSelesai(sirkel.jam),
-                  ),
+                  value: _jadwalLengkap(sirkel),
                 ),
                 const SizedBox(height: AppSizes.m),
                 InfoRow(
@@ -539,7 +545,7 @@ class _Konten extends StatelessWidget {
               for (final a in sirkel.anggota)
                 _munculBila(
                   context,
-                  aktif: baruGabung && a.id == DummyData.penggunaAktif.id,
+                  aktif: baruGabung && a.id == idPengguna,
                   child: _itemAnggota(text, a),
                 ),
               // Umpan balik: avatar pengguna yang keluar memudar + mengecil
@@ -633,8 +639,8 @@ class _KartuMentor extends StatelessWidget {
     final mentor = sirkel.mentor;
     // Rating = rata-rata ulasan, sama dengan urutan "Rating mentor" di Jelajah.
     final rating = DummyData.ratingMentor(mentor.id);
-    final terverifikasi =
-        DummyData.mataKuliahTerverifikasi(mentor.id).contains(sirkel.mataKuliah);
+    final terverifikasi = DummyData.mataKuliahTerverifikasi(mentor.id)
+        .contains(sirkel.mataKuliah);
     final nilai = DummyData.nilaiMataKuliah(mentor.id, sirkel.mataKuliah);
     final kecil = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
@@ -658,7 +664,10 @@ class _KartuMentor extends StatelessWidget {
                   children: [
                     Text(mentor.nama, style: text.titleSmall),
                     Text(
-                      SirkelStrings.prodiAngkatan(mentor.prodi, mentor.angkatan),
+                      SirkelStrings.prodiAngkatan(
+                        mentor.prodi,
+                        mentor.angkatan,
+                      ),
                       style: kecil,
                     ),
                     if (terverifikasi && nilai != null) ...[
@@ -756,13 +765,15 @@ class _BarBawah extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    // Gabung hanya aktif bila masih ada kursi.
+    // Gabung hanya aktif bila masih ada kursi; sirkel yang sudah selesai tidak
+    // bisa digabung lagi.
     final bisaGabung = !sirkel.penuh;
+    final selesai = sirkel.sudahSelesai(DateTime.now());
     final label = mentorSendiri
         ? SirkelStrings.kamuMentor
         : sudahGabung
-            ? SirkelStrings.kamuAnggota
-            : SirkelStrings.kuota;
+        ? SirkelStrings.kamuAnggota
+        : SirkelStrings.kuota;
 
     return Container(
       color: scheme.surfaceContainer,
@@ -789,8 +800,9 @@ class _BarBawah extends StatelessWidget {
                       children: [
                         Text(
                           label,
-                          style: text.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                         // Umpan balik: sisa kursi berhitung turun saat bergabung
                         // (dan naik saat keluar). Tween awal begin = end, jadi
@@ -800,7 +812,10 @@ class _BarBawah extends StatelessWidget {
                             begin: sirkel.sisaKursi,
                             end: sirkel.sisaKursi,
                           ),
-                          duration: AppMotion.durasi(context, AppMotion.panjang),
+                          duration: AppMotion.durasi(
+                            context,
+                            AppMotion.panjang,
+                          ),
                           curve: AppMotion.kurva,
                           builder: (context, sisa, _) => Text(
                             sisa == 0
@@ -820,21 +835,28 @@ class _BarBawah extends StatelessWidget {
                     child: mentorSendiri
                         ? OutlinedButton(
                             key: const ValueKey('mentor'),
-                            onPressed: () => Navigator.of(context)
-                                .pushNamed(AppRoutes.sirkelSaya),
+                            onPressed: () =>
+                                Navigator.of(context)
+                                    .pushNamed(AppRoutes.sirkelSaya),
                             child: const Text(SirkelStrings.lihatJadwal),
                           )
+                        : selesai
+                        ? const FilledButton(
+                            key: ValueKey('selesai'),
+                            onPressed: null,
+                            child: Text(SirkelStrings.sudahSelesai),
+                          )
                         : sudahGabung
-                            ? OutlinedButton(
-                                key: const ValueKey('anggota'),
-                                onPressed: onKeluar,
-                                child: const Text(SirkelStrings.keluarSirkel),
-                              )
-                            : FilledButton(
-                                key: const ValueKey('gabung'),
-                                onPressed: bisaGabung ? onGabung : null,
-                                child: const Text(SirkelStrings.gabung),
-                              ),
+                        ? OutlinedButton(
+                            key: const ValueKey('anggota'),
+                            onPressed: onKeluar,
+                            child: const Text(SirkelStrings.keluarSirkel),
+                          )
+                        : FilledButton(
+                            key: const ValueKey('gabung'),
+                            onPressed: bisaGabung ? onGabung : null,
+                            child: const Text(SirkelStrings.gabung),
+                          ),
                   ),
                 ],
               ),

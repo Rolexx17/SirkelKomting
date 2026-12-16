@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
@@ -8,7 +9,8 @@ import '../../shared/widgets/user_avatar.dart';
 import 'sirkel_strings.dart';
 
 /// Membuka sheet profil mentor (dari kartu mentor di Detail Sirkel): identitas,
-/// mata kuliah terverifikasi + nilai, sesi dipandu, rating, dan ulasan peserta.
+/// mata kuliah terverifikasi + nilai (chip ringkas), sesi dipandu, rating, dan
+/// ulasan peserta.
 Future<void> showProfilMentorSheet(BuildContext context, AppUser mentor) {
   return showModalBottomSheet<void>(
     context: context,
@@ -20,10 +22,23 @@ Future<void> showProfilMentorSheet(BuildContext context, AppUser mentor) {
   );
 }
 
-class _ProfilMentorSheet extends StatelessWidget {
+class _ProfilMentorSheet extends StatefulWidget {
   const _ProfilMentorSheet({required this.mentor});
 
   final AppUser mentor;
+
+  @override
+  State<_ProfilMentorSheet> createState() => _ProfilMentorSheetState();
+}
+
+class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
+  /// Chip mata kuliah yang tampil sebelum "+N lainnya" diketuk.
+  static const maksChipAwal = 4;
+
+  /// true setelah chip "+N lainnya" diketuk (semua mata kuliah tampil).
+  bool _semuaMataKuliah = false;
+
+  AppUser get mentor => widget.mentor;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +70,11 @@ class _ProfilMentorSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSizes.sm),
-          Text(mentor.nama, textAlign: TextAlign.center, style: text.titleLarge),
+          Text(
+            mentor.nama,
+            textAlign: TextAlign.center,
+            style: text.titleLarge,
+          ),
           Text(
             SirkelStrings.prodiAngkatan(mentor.prodi, mentor.angkatan),
             textAlign: TextAlign.center,
@@ -78,22 +97,16 @@ class _ProfilMentorSheet extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.l),
           Text(SirkelStrings.mataKuliahTerverifikasi, style: text.titleMedium),
-          const SizedBox(height: AppSizes.xs),
-          for (final mk in mataKuliah)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: Icon(Icons.verified, color: scheme.primary),
-              title: Text(mk, style: text.bodyLarge),
-              trailing: Text(
-                SirkelStrings.nilai(
-                  DummyData.nilaiMataKuliah(mentor.id, mk) ??
-                      SirkelStrings.tandaKosong,
-                ),
-                style: text.labelLarge,
-              ),
-            ),
-          const SizedBox(height: AppSizes.m),
+          const SizedBox(height: AppSizes.s),
+          // Chip ringkas agar bagian Ulasan sudah terlihat di tinggi awal sheet.
+          // Umpan balik: mengetuk "+N lainnya" memanjangkan daftar dengan halus.
+          AnimatedSize(
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            curve: AppMotion.kurva,
+            alignment: Alignment.topCenter,
+            child: _chipMataKuliah(mataKuliah, scheme),
+          ),
+          const SizedBox(height: AppSizes.l),
           Text(SirkelStrings.ulasan, style: text.titleMedium),
           const SizedBox(height: AppSizes.s),
           if (ulasan.isEmpty)
@@ -108,6 +121,42 @@ class _ProfilMentorSheet extends StatelessWidget {
             ],
         ],
       ),
+    );
+  }
+
+  /// Chip "Nama MK · A". Bila lebih dari [maksChipAwal], hanya 4 pertama +
+  /// chip "+N lainnya" sampai chip itu diketuk.
+  Widget _chipMataKuliah(List<String> mataKuliah, ColorScheme scheme) {
+    final tampil = _semuaMataKuliah
+        ? mataKuliah
+        : mataKuliah.take(maksChipAwal).toList();
+    final sisa = mataKuliah.length - tampil.length;
+
+    return Wrap(
+      spacing: AppSizes.s,
+      runSpacing: AppSizes.s,
+      children: [
+        for (final mk in tampil)
+          Chip(
+            avatar: Icon(
+              Icons.verified,
+              size: AppSizes.iconS,
+              color: scheme.primary,
+            ),
+            label: Text(
+              SirkelStrings.mataKuliahNilai(
+                mk,
+                DummyData.nilaiMataKuliah(mentor.id, mk) ??
+                    SirkelStrings.tandaKosong,
+              ),
+            ),
+          ),
+        if (sisa > 0)
+          ActionChip(
+            label: Text(SirkelStrings.chipLainnya(sisa)),
+            onPressed: () => setState(() => _semuaMataKuliah = true),
+          ),
+      ],
     );
   }
 

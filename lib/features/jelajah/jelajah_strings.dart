@@ -23,17 +23,17 @@ class JelajahStrings {
   static const filterJudul = 'Filter sirkel';
   static const urutkan = 'Urutkan';
   static String labelUrutan(UrutanSirkel u) => switch (u) {
-        UrutanSirkel.relevan => 'Paling sesuai',
-        UrutanSirkel.terdekat => 'Jadwal terdekat',
-        UrutanSirkel.kursiTerbanyak => 'Kursi terbanyak',
-        UrutanSirkel.ratingMentor => 'Rating mentor',
-      };
+    UrutanSirkel.relevan => 'Paling sesuai',
+    UrutanSirkel.terdekat => 'Jadwal terdekat',
+    UrutanSirkel.kursiTerbanyak => 'Kursi terbanyak',
+    UrutanSirkel.ratingMentor => 'Rating mentor',
+  };
   static const mataKuliah = 'Mata kuliah';
   static const modeBelajar = 'Mode belajar';
   static const modeSemua = 'Semua';
   static const hari = 'Hari';
 
-  /// Kode hari pada chip filter. Dicocokkan dengan 3 huruf pertama `Sirkel.hari`.
+  /// Kode hari pada chip filter. Dicocokkan dengan hari dari tanggal sesi sirkel.
   static const daftarHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   static const hanyaAdaKursi = 'Hanya yang masih ada kursi';
   static const hanyaAdaKursiSub = 'Sembunyikan sirkel yang penuh';

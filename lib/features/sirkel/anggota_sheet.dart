@@ -37,7 +37,9 @@ class _AnggotaSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.pagePadding,
+            ),
             child: Text(
               SirkelStrings.anggota(sirkel.anggota.length, sirkel.kuota),
               style: text.titleLarge,
@@ -54,8 +56,10 @@ class _AnggotaSheet extends StatelessWidget {
                 _BarisOrang(
                   avatar: mentor.avatar,
                   nama: mentor.nama,
-                  keterangan:
-                      SirkelStrings.prodiAngkatan(mentor.prodi, mentor.angkatan),
+                  keterangan: SirkelStrings.prodiAngkatan(
+                    mentor.prodi,
+                    mentor.angkatan,
+                  ),
                   trailing: const Chip(label: Text(SirkelStrings.labelMentor)),
                 ),
                 if (sirkel.anggota.isEmpty)
@@ -71,7 +75,10 @@ class _AnggotaSheet extends StatelessWidget {
                     _BarisOrang(
                       avatar: a.avatar,
                       nama: a.nama,
-                      keterangan: SirkelStrings.prodiAngkatan(a.prodi, a.angkatan),
+                      keterangan: SirkelStrings.prodiAngkatan(
+                        a.prodi,
+                        a.angkatan,
+                      ),
                     ),
               ],
             ),
@@ -98,9 +105,15 @@ class _BarisOrang extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSizes.pagePadding,
+      ),
       // Nama ikut dikirim: akun baru tanpa foto tampil sebagai inisial.
-      leading: UserAvatar(imagePath: avatar, nama: nama, size: AppSizes.avatarM),
+      leading: UserAvatar(
+        imagePath: avatar,
+        nama: nama,
+        size: AppSizes.avatarM,
+      ),
       title: Text(nama),
       subtitle: Text(keterangan),
       trailing: trailing,

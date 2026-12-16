@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../sirkel/sirkel_strings.dart';
 import '../sirkel/sirkel_waktu.dart';
@@ -13,8 +12,8 @@ import 'jelajah_strings.dart';
 List<String> urutAbjad(Iterable<String> daftar) =>
     [...daftar]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
-/// Pilihan urutan hasil Jelajah. [relevan] = urutan bawaan data (sirkel yang baru
-/// diterbitkan di atas), kecuali chip "Minggu ini" aktif yang mengurutkan dari sesi terdekat.
+/// Pilihan urutan hasil Jelajah. [relevan] = urutan bawaan sumber (sirkel
+/// mendatang, sesi terdekat di atas); chip "Minggu ini" juga mengurutkan dari sesi terdekat.
 enum UrutanSirkel { relevan, terdekat, kursiTerbanyak, ratingMentor }
 
 /// Pilihan filter sirkel. Kosong/null berarti "tidak menyaring" untuk bagian itu.
@@ -42,20 +41,22 @@ class FilterSirkel {
 
   /// Salinan dengan mode baru (null = semua mode). Dipakai chip Online/Offline di Jelajah.
   FilterSirkel denganMode(ModeBelajar? modeBaru) => FilterSirkel(
-        mataKuliah: mataKuliah,
-        mode: modeBaru,
-        hari: hari,
-        hanyaAdaKursi: hanyaAdaKursi,
-        urutan: urutan,
-      );
+    mataKuliah: mataKuliah,
+    mode: modeBaru,
+    hari: hari,
+    hanyaAdaKursi: hanyaAdaKursi,
+    urutan: urutan,
+  );
 
   /// true bila [s] lolos semua syarat filter. Syarat yang kosong dilewati.
   bool cocok(Sirkel s) {
-    if (mataKuliah.isNotEmpty && !mataKuliah.contains(s.mataKuliah)) return false;
+    if (mataKuliah.isNotEmpty && !mataKuliah.contains(s.mataKuliah)) {
+      return false;
+    }
     if (mode != null && s.mode != mode) return false;
-    // Semua hari sirkel ikut dicocokkan, jadi "Senin & Rabu" lolos filter Sen maupun Rab.
+    // Sementara (sampai filter tanggal di Prompt 6.3): hari dari tanggal sesi.
     if (hari.isNotEmpty &&
-        !hari.any((h) => s.daftarNomorHari.contains(nomorHari(h)))) {
+        !hari.any((h) => nomorHari(h) == s.waktuMulai.weekday)) {
       return false;
     }
     if (hanyaAdaKursi && s.penuh) return false;
@@ -116,16 +117,16 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   FilterSirkel get _filter => FilterSirkel(
-        mataKuliah: _mataKuliah,
-        mode: switch (_mode) {
-          _PilihanMode.online => ModeBelajar.online,
-          _PilihanMode.offline => ModeBelajar.offline,
-          _PilihanMode.semua => null,
-        },
-        hari: _hari,
-        hanyaAdaKursi: _hanyaAdaKursi,
-        urutan: _urutan,
-      );
+    mataKuliah: _mataKuliah,
+    mode: switch (_mode) {
+      _PilihanMode.online => ModeBelajar.online,
+      _PilihanMode.offline => ModeBelajar.offline,
+      _PilihanMode.semua => null,
+    },
+    hari: _hari,
+    hanyaAdaKursi: _hanyaAdaKursi,
+    urutan: _urutan,
+  );
 
   void _reset() {
     setState(() {
@@ -151,7 +152,9 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final labelStyle = text.titleSmall?.copyWith(color: scheme.onSurfaceVariant);
+    final labelStyle = text.titleSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
 
     // N dihitung ulang setiap setState, jadi angka di tombol selalu terbaru.
     final jumlah = widget.sumber.where(_filter.cocok).length;
@@ -199,8 +202,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                     spacing: AppSizes.s,
                     runSpacing: AppSizes.s,
                     children: [
-                      // Diurutkan abjad agar mata kuliah mudah ditemukan.
-                      for (final mk in urutAbjad(DummyData.daftarMataKuliah))
+                      // Hanya mata kuliah yang punya sirkel di hasil saat ini
+                      // (plus yang sudah dipilih), diurutkan abjad.
+                      for (final mk in urutAbjad({
+                        for (final s in widget.sumber) s.mataKuliah,
+                        ..._mataKuliah,
+                      }))
                         FilterChip(
                           label: Text(mk),
                           selected: _mataKuliah.contains(mk),
@@ -259,8 +266,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                             ),
                             Text(
                               JelajahStrings.hanyaAdaKursiSub,
-                              style: text.bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),

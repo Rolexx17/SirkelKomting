@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
 
 /// Membuka sheet "Laporkan sirkel": pilih alasan, keterangan opsional, lalu kirim.
@@ -39,7 +41,8 @@ class _LaporanSheetState extends State<_LaporanSheet> {
   }
 
   void _kirim() {
-    DummyData.laporkanSirkel(
+    // Lewat provider: laporan disimpan dan notifikasi "laporan diterima" ditambah.
+    context.read<SirkelProvider>().laporkan(
       sirkelId: widget.sirkelId,
       alasan: _alasan!,
       komentar: _komentar.text,
