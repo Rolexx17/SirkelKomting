@@ -47,8 +47,8 @@ class OnboardingPage extends StatelessWidget {
         // Column: lebarnya ≥ 600, tetapi layarnya tinggi sehingga Column lebih lega.
         final landscape =
             MediaQuery.orientationOf(context) == Orientation.landscape;
-        final pakaiRow = landscape ||
-            constraints.maxWidth >= Responsive.expandedBreakpoint;
+        final pakaiRow =
+            landscape || constraints.maxWidth >= Responsive.expandedBreakpoint;
 
         if (pakaiRow) {
           return Padding(

@@ -32,13 +32,17 @@ class InfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: text.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               Text(value, style: text.bodyLarge),
               if (subtitle != null)
                 Text(
                   subtitle!,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),

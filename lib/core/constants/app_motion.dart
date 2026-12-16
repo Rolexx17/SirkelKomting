@@ -24,6 +24,6 @@ class AppMotion {
   /// "kurangi gerak" (MediaQuery.disableAnimations) — aksesibilitas.
   static Duration durasi(BuildContext context, Duration durasi) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false
-          ? Duration.zero
-          : durasi;
+      ? Duration.zero
+      : durasi;
 }

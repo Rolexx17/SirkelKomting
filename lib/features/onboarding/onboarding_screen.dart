@@ -64,7 +64,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   double _posisiRelatif(BuildContext context, int i) {
     if (MediaQuery.disableAnimationsOf(context)) return 0;
     final siap = _controller.hasClients && _controller.position.haveDimensions;
-    final halaman = siap ? _controller.page ?? _indeks.toDouble() : _indeks.toDouble();
+    final halaman = siap
+        ? _controller.page ?? _indeks.toDouble()
+        : _indeks.toDouble();
     return (i - halaman).clamp(-1.0, 1.0);
   }
 
