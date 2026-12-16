@@ -9,6 +9,7 @@ class DataAkademik {
     required this.nama,
     required this.prodi,
     required this.angkatan,
+    required this.semester,
     required this.krs,
     required this.transkrip,
     required this.ipk,
@@ -22,6 +23,9 @@ class DataAkademik {
 
   /// Tahun masuk, misalnya 2025.
   final int angkatan;
+
+  /// Semester berjalan pada saat data dibaca (1 = mahasiswa baru).
+  final int semester;
 
   /// Mata kuliah yang diambil semester ini (Kartu Rencana Studi).
   final List<String> krs;
