@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
-import '../../../data/dummy/dummy_data.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../../auth/widgets/indikator_sandi.dart';
@@ -44,7 +45,10 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
 
   void _simpan() {
     if (!_formKey.currentState!.validate()) return;
-    DummyData.ubahKataSandi(lama: _lama.text, baru: _baru.text);
+    context.read<AuthProvider>().ubahKataSandi(
+      lama: _lama.text,
+      baru: _baru.text,
+    );
 
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
@@ -81,7 +85,7 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
               obscure: true,
               validator: (v) {
                 if ((v ?? '').isEmpty) return AuthStrings.sandiWajib;
-                return DummyData.cocokKataSandi(v!)
+                return context.read<AuthProvider>().cocokKataSandi(v!)
                     ? null
                     : ProfilStrings.sandiLamaSalah;
               },

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
@@ -11,6 +12,9 @@ import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
+import '../../state/sirkel_provider.dart';
 import 'lencana_progres.dart';
 import 'profil_strings.dart';
 import 'simpanan_screen.dart';
@@ -20,7 +24,8 @@ import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
 
 /// Tab Profil: identitas & status mentor, statistik belajar, lencana, manfaat
-/// mentor (khusus mentor), dan menu akun.
+/// mentor (khusus mentor), dan menu akun. Pengguna aktif dibaca dari
+/// AuthProvider; statistik ikut berubah lewat SirkelProvider dan MateriProvider.
 /// Navigasi bawah tidak dibuat di sini karena dipegang MainShell.
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
@@ -36,6 +41,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   static const _bentukKartu = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusL)),
   );
+
+  AppUser? _penggunaTerakhir;
 
   void _info(String pesan) {
     ScaffoldMessenger.of(context)
@@ -78,27 +85,22 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Future<void> _ubahProfil() async {
     final disimpan = await showUbahProfilSheet(context);
+    // Nama baru sudah tampil lewat AuthProvider; di sini cukup SnackBar.
     if (disimpan != true || !mounted) return;
-    // DummyData sudah berubah; setState membangun ulang layar dengan data baru.
-    setState(() {});
     _info(ProfilStrings.profilDiperbarui);
   }
 
-  Future<void> _bukaSirkelSaya() async {
-    await Navigator.of(context).pushNamed(AppRoutes.sirkelSaya);
-    // Jumlah sirkel bisa berubah selama di Sirkel Saya, jadi statistik dibaca ulang.
-    if (mounted) setState(() {});
+  void _bukaSirkelSaya() {
+    Navigator.of(context).pushNamed(AppRoutes.sirkelSaya);
   }
 
-  Future<void> _jadiMentor() async {
-    final dikirim = await showPengajuanMentorSheet(context);
-    // Status berubah menjadi "Sedang diverifikasi"; SnackBar dari sheet.
-    if (dikirim == true && mounted) setState(() {});
-  }
+  // Status berubah menjadi "Sedang diverifikasi" lewat AuthProvider; SnackBar dari sheet.
+  Future<void> _jadiMentor() => showPengajuanMentorSheet(context);
 
   /// Dialog sertifikat (simulasi) dengan tombol Unduh.
   Future<void> _lihatSertifikat() async {
-    final pengguna = DummyData.penggunaAktif;
+    final pengguna = context.read<AuthProvider>().pengguna;
+    if (pengguna == null) return;
     final unduh = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -126,13 +128,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (unduh == true && mounted) _info(ProfilStrings.sertifikatDiunduh);
   }
 
-  Future<void> _bukaSimpanan() async {
+  void _bukaSimpanan() {
     // SimpananScreen tidak punya route di AppRoutes, jadi dibuka lewat MaterialPageRoute.
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SimpananScreen()),
-    );
-    // Jumlah di Badge bisa berubah bila ada item yang batal disimpan.
-    if (mounted) setState(() {});
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SimpananScreen()));
   }
 
   Future<void> _keluar() async {
@@ -145,14 +144,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (!ya || !mounted) return;
     // pushNamedAndRemoveUntil menghapus seluruh riwayat, jadi tombol kembali di
     // Masuk tidak bisa membuka Profil lagi setelah keluar.
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.masuk,
-      (route) => false,
-    );
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.masuk, (route) => false);
+    context.read<AuthProvider>().keluar();
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    // Didengarkan agar statistik (sirkel, jam belajar) dan jumlah simpanan ikut berubah.
+    context.watch<SirkelProvider>();
+    context.watch<MateriProvider>();
+    // Selama transisi ke Masuk setelah keluar akun, pengguna sudah null; data
+    // terakhir tetap ditampilkan agar layar tidak berkedip kosong.
+    final pengguna = auth.pengguna ?? _penggunaTerakhir;
+    if (pengguna == null) return const Scaffold();
+    _penggunaTerakhir = pengguna;
+    final statusMentor = auth.statusMentor;
+
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -162,7 +171,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // berdampingan daripada ditumpuk.
             final landscape =
                 MediaQuery.orientationOf(context) == Orientation.landscape;
-            final berdampingan = landscape ||
+            final berdampingan =
+                landscape ||
                 constraints.maxWidth >= Responsive.mediumBreakpoint;
             // Lencana dihitung sekali per build dari data terbaru (gabung, simpan,
             // status mentor), lalu dipakai kartu statistik dan bagian lencana.
@@ -181,7 +191,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               progres,
               lebarKartu - _paddingKartu * 2,
             );
-            final mentor = DummyData.statusMentor == StatusMentor.mentor;
+            final mentor = statusMentor == StatusMentor.mentor;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(AppSizes.pagePadding),
@@ -195,11 +205,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _kepala(),
+                      _kepala(pengguna, statusMentor),
                       // Manfaat mentor tepat di bawah kepala profil.
                       if (mentor) ...[
                         const SizedBox(height: AppSizes.xl),
-                        _kartuManfaatMentor(),
+                        _kartuManfaatMentor(pengguna.id),
                       ],
                       const SizedBox(height: AppSizes.xl),
                       if (berdampingan)
@@ -232,29 +242,28 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  Widget _kepala() {
+  /// [pengguna] dan [statusMentor] dibaca dari AuthProvider di build, jadi
+  /// perubahan dari Ubah profil atau pengajuan mentor langsung tampil.
+  Widget _kepala(AppUser pengguna, StatusMentor statusMentor) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Dibaca ulang setiap build, jadi perubahan dari Daftar/Ubah profil langsung tampil.
-    final pengguna = DummyData.penggunaAktif;
-    final statusMentor = DummyData.statusMentor;
     // switch expression: satu status → label, ikon, dan warna.
     final (labelPeran, ikonPeran, warnaPeran) = switch (statusMentor) {
       StatusMentor.peserta => (
-          ProfilStrings.peranPeserta,
-          Icons.person_outline,
-          scheme.onSurfaceVariant,
-        ),
+        ProfilStrings.peranPeserta,
+        Icons.person_outline,
+        scheme.onSurfaceVariant,
+      ),
       StatusMentor.menunggu => (
-          ProfilStrings.peranMenunggu,
-          Icons.hourglass_top,
-          scheme.tertiary,
-        ),
+        ProfilStrings.peranMenunggu,
+        Icons.hourglass_top,
+        scheme.tertiary,
+      ),
       StatusMentor.mentor => (
-          ProfilStrings.peranMentor,
-          Icons.verified,
-          scheme.primary,
-        ),
+        ProfilStrings.peranMentor,
+        Icons.verified,
+        scheme.primary,
+      ),
     };
 
     return Column(
@@ -332,7 +341,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return Text(
       status == StatusMentor.menunggu
           ? ProfilStrings.sedangDiverifikasi
-          : ProfilStrings.membimbing(DummyData.mataKuliahMentorAktif),
+          : ProfilStrings.membimbing(
+              Provider.of<AuthProvider>(
+                context,
+                listen: false,
+              ).mataKuliahTerverifikasi,
+            ),
       textAlign: TextAlign.center,
       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
     );
@@ -373,10 +387,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   /// Khusus mentor: sesi dipandu, jam membimbing, rating, dan progres sertifikat.
-  Widget _kartuManfaatMentor() {
+  Widget _kartuManfaatMentor(String id) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final id = DummyData.penggunaAktif.id;
     final jam = DummyData.jamMembimbing(id);
     final rating = DummyData.ratingMentor(id);
     const target = DummyData.jamMinimalSertifikat;

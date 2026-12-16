@@ -85,9 +85,11 @@ class ProfilStrings {
 
   // Sheet pengajuan mentor
   static const ajukanJudul = 'Ajukan jadi mentor';
-  static const syaratMentor = 'Syarat: nilai minimal A- dan minimal semester 3.';
+  static const syaratMentor =
+      'Syarat: nilai minimal A- dan minimal semester 3.';
   static const belumMemenuhiJudul = 'Belum memenuhi syarat';
   static const tanpaNilaiCukup = 'Belum ada mata kuliah bernilai minimal A-.';
+  static String minimalSemester(int n) => 'Minimal semester $n';
   static const manfaatSertifikat = 'Sertifikat kegiatan untuk poin keaktifan';
   static const manfaatJam = 'Jam membimbing tercatat otomatis';
   static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
@@ -114,7 +116,8 @@ class ProfilStrings {
   static const sirkelKosongPesan = 'Ketuk ikon simpan di Detail Sirkel.';
   static const materiKosongJudul = 'Belum ada materi tersimpan';
   static const materiKosongPesan = 'Ketuk Simpan di Detail Materi.';
-  static const petunjukGeser = 'Geser kartu ke kiri untuk menghapus dari simpanan.';
+  static const petunjukGeser =
+      'Geser kartu ke kiri untuk menghapus dari simpanan.';
   static const sirkelDihapus = 'Sirkel dihapus dari simpanan';
   static const materiDihapus = 'Materi dihapus dari simpanan';
   static const urungkan = 'Urungkan';

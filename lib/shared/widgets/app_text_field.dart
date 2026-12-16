@@ -14,6 +14,8 @@ class AppTextField extends StatefulWidget {
     this.obscure = false,
     this.validator,
     this.keyboardType,
+    this.errorText,
+    this.onChanged,
   });
 
   final String label;
@@ -22,6 +24,11 @@ class AppTextField extends StatefulWidget {
   final bool obscure;
   final FormFieldValidator<String>? validator;
   final TextInputType? keyboardType;
+
+  /// Pesan error dari luar validator (misalnya "Kata sandi salah" dari hasil
+  /// masuk). Selama tidak null, kolom tampil error dan form tidak valid.
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -42,6 +49,8 @@ class _AppTextFieldState extends State<AppTextField> {
       controller: widget.controller,
       keyboardType: widget.keyboardType,
       validator: widget.validator,
+      forceErrorText: widget.errorText,
+      onChanged: widget.onChanged,
       obscureText: _tersembunyi,
       autocorrect: !widget.obscure,
       enableSuggestions: !widget.obscure,

@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/dummy/dummy_data.dart';
-import '../../../data/util/waktu_data.dart';
+import '../../../data/models/data_akademik.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../state/auth_provider.dart';
 import '../profil_strings.dart';
 
-/// Membuka sheet "Ajukan jadi mentor": daftar mata kuliah beserta hasil
+/// Membuka sheet "Ajukan jadi mentor": daftar mata kuliah di transkrip beserta hasil
 /// pemeriksaan syarat (nilai minimal A- dan minimal semester 3). Dipakai dari
 /// Profil dan dari dialog "Khusus mentor" di Buat Sirkel.
 /// Mengembalikan true bila pengajuan dikirim.
@@ -33,7 +35,7 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
   final Set<String> _dipilih = {};
 
   void _ajukan() {
-    DummyData.ajukanMentor(mataKuliah: _dipilih.toList());
+    context.read<AuthProvider>().ajukanMentor(_dipilih.toList());
     // Messenger diambil sebelum sheet ditutup agar SnackBar tampil di layar asal.
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
@@ -49,11 +51,19 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    // Setiap mata kuliah diperiksa dengan aturan yang sama di DummyData,
-    // jadi alasan di layar selalu sama dengan keputusan pengajuan.
-    final syarat = {
-      for (final mk in DummyData.daftarMataKuliah)
+    // Setiap mata kuliah di transkrip diperiksa dengan aturan yang sama di
+    // DummyData, jadi alasan di layar selalu sama dengan keputusan pengajuan.
+    // Yang lolos ditaruh di atas.
+    final akademik = context.watch<AuthProvider>().akademik;
+    final semua = {
+      for (final mk in akademik.transkrip.keys)
         mk: DummyData.cekSyaratMentor(mk),
+    };
+    final syarat = {
+      for (final e in semua.entries)
+        if (e.value.lolos) e.key: e.value,
+      for (final e in semua.entries)
+        if (!e.value.lolos) e.key: e.value,
     };
     final adaYangLolos = syarat.values.any((s) => s.lolos);
 
@@ -78,7 +88,7 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
           if (!adaYangLolos)
             EmptyState(
               title: ProfilStrings.belumMemenuhiJudul,
-              message: _alasanUtama(),
+              message: _alasanUtama(akademik),
             )
           else ...[
             // P3/P4: CheckboxListTile; yang tidak lolos syarat dinonaktifkan
@@ -107,12 +117,12 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
                     subtitle: Text(s.alasan),
                     onChanged: s.lolos
                         ? (pilih) => setState(() {
-                              if (pilih ?? false) {
-                                _dipilih.add(mk);
-                              } else {
-                                _dipilih.remove(mk);
-                              }
-                            })
+                            if (pilih ?? false) {
+                              _dipilih.add(mk);
+                            } else {
+                              _dipilih.remove(mk);
+                            }
+                          })
                         : null,
                   ),
                 ),
@@ -163,15 +173,10 @@ class _PengajuanMentorSheetState extends State<_PengajuanMentorSheet> {
   }
 
   /// Alasan utama bila tidak ada mata kuliah yang lolos: semester dulu, lalu nilai.
-  String _alasanUtama() {
-    final semester = semesterSaatIni(
-      DummyData.akademikAktif.angkatan,
-      DateTime.now(),
-    );
-    return semester < DummyData.semesterMinimalMentor
-        ? DummyData.cekSyaratMentor(DummyData.daftarMataKuliah.first).alasan
-        : ProfilStrings.tanpaNilaiCukup;
-  }
+  String _alasanUtama(DataAkademik akademik) =>
+      akademik.semester < DummyData.semesterMinimalMentor
+      ? ProfilStrings.minimalSemester(DummyData.semesterMinimalMentor)
+      : ProfilStrings.tanpaNilaiCukup;
 }
 
 /// Satu poin manfaat: ikon kecil + teks pendek.

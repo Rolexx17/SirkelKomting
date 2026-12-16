@@ -19,7 +19,9 @@ class IndikatorSandi extends StatelessWidget {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       curve: AppMotion.kurva,
       alignment: Alignment.topCenter,
-      child: sandi.isEmpty ? const SizedBox(width: double.infinity) : _isi(context),
+      child: sandi.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : _isi(context),
     );
   }
 
@@ -67,10 +69,7 @@ class IndikatorSandi extends StatelessWidget {
             duration: AppMotion.durasi(context, AppMotion.pendek),
             layoutBuilder: (sekarang, sebelumnya) => Stack(
               alignment: Alignment.centerLeft,
-              children: [
-                ...sebelumnya,
-                ?sekarang,
-              ],
+              children: [...sebelumnya, ?sekarang],
             ),
             child: Text(
               label,

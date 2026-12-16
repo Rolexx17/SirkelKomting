@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
-import '../../../data/dummy/dummy_data.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../profil_strings.dart';
@@ -31,8 +32,15 @@ class _UbahProfilSheet extends StatefulWidget {
 
 class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _namaController =
-      TextEditingController(text: DummyData.penggunaAktif.nama);
+  late final TextEditingController _namaController;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaController = TextEditingController(
+      text: context.read<AuthProvider>().pengguna?.nama ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -43,15 +51,17 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   void _simpan() {
     if (!_formKey.currentState!.validate()) return;
 
-    DummyData.ubahProfil(nama: _namaController.text.trim());
+    context.read<AuthProvider>().ubahNama(_namaController.text.trim());
     Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final pengguna = DummyData.penggunaAktif;
-    final akademik = DummyData.akademikAktif;
+    final auth = context.watch<AuthProvider>();
+    final pengguna = auth.pengguna;
+    if (pengguna == null) return const SizedBox.shrink();
+    final akademik = auth.akademik;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

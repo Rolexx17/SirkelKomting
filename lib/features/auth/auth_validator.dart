@@ -47,14 +47,15 @@ class AuthValidator {
     return skor == 4 ? KekuatanSandi.kuat : KekuatanSandi.sedang;
   }
 
-  /// NIM: wajib, 9 angka, dan harus ada di data akademik (simulasi SIAKAD).
+  /// NIM: wajib, 9 angka, angkatannya sudah dimulai dan masih aktif (pesan dari
+  /// data akademik), dan belum terdaftar.
   static String? nim(String? nilai) {
     final teks = nilai?.trim() ?? '';
     if (teks.isEmpty) return AuthStrings.nimWajib;
     if (!_polaNim.hasMatch(teks)) return AuthStrings.nimFormat;
-    if (DummyData.cariDataAkademik(teks) == null) {
-      return AuthStrings.nimTidakDitemukan;
-    }
+    final alasan = DummyData.alasanNimDitolak(teks);
+    if (alasan != null) return alasan;
+    if (DummyData.nimTerdaftar(teks)) return AuthStrings.nimTerdaftar;
     return null;
   }
 

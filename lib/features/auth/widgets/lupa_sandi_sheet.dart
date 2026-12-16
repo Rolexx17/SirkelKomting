@@ -7,7 +7,10 @@ import '../auth_validator.dart';
 
 /// Membuka bottom sheet "Atur ulang kata sandi". Mengembalikan email yang valid
 /// bila tombol Kirim tautan ditekan, atau null bila sheet ditutup.
-Future<String?> showLupaSandiSheet(BuildContext context, {String emailAwal = ''}) {
+Future<String?> showLupaSandiSheet(
+  BuildContext context, {
+  String emailAwal = '',
+}) {
   return showModalBottomSheet<String>(
     context: context,
     // isScrollControlled: sheet boleh naik lebih tinggi agar tidak tertutup keyboard.
