@@ -4,29 +4,49 @@ class MateriStrings {
 
   // Ruang Materi
   static const judul = 'Ruang materi';
-  static const subjudul = 'Catatan & rangkuman dari sirkel yang kamu ikuti.';
+  static const subjudul = 'Rangkuman materi per mata kuliah.';
   static const semua = 'Semua';
+  static const krsSaya = 'KRS saya';
+
+  /// Chip ringkas, contoh: "+41 lainnya".
+  static String chipLainnya(int n) => '+$n lainnya';
+  static const lebihSedikit = 'Tampilkan lebih sedikit';
   static const kosongJudul = 'Belum ada materi';
-  static const kosongPesan = 'Materi untuk mata kuliah ini belum dibagikan.';
+  static const kosongPesan = 'Materi untuk mata kuliah ini belum tersedia.';
+  static const kosongKrsPesan = 'Belum ada materi untuk mata kuliah KRS-mu.';
 
   // Detail Materi
   static const judulDetail = 'Detail materi';
 
-  /// Satu baris info sekunder, contoh: "PDF · 12 halaman · diperbarui 2 hari lalu".
-  static String infoMateri(String format, int halaman, String waktu) =>
-      '$format · $halaman halaman · diperbarui $waktu';
+  /// Satu baris info sekunder, contoh: "Semester 1 · PDF · 12 halaman · 9 menit baca".
+  /// [semester] null (mata kuliah tidak ada di kurikulum) → tanpa semester.
+  static String infoMateri(
+    int? semester,
+    String format,
+    int halaman,
+    int menit,
+  ) =>
+      '${semester == null ? '' : 'Semester $semester · '}'
+      '$format · $halaman halaman · $menit menit baca';
 
-  /// Info singkat di MateriCard, contoh: "PDF · 12 halaman".
-  static String formatHalaman(String format, int halaman) =>
-      '$format · $halaman halaman';
-  static const simpan = 'Simpan';
+  /// Info singkat di MateriCard, contoh: "PDF · 12 hlm · 9 mnt".
+  static String infoKartu(String format, int halaman, int menit) =>
+      '$format · $halaman hlm · $menit mnt';
   static const tersimpan = 'Tersimpan';
   static const tooltipSimpan = 'Simpan materi';
   static const tooltipBatalSimpan = 'Hapus dari simpanan';
   static const disimpan = 'Materi disimpan';
   static const dihapusDariSimpanan = 'Materi dihapus dari simpanan';
-  static const bukaMateri = 'Buka materi';
-  static const isiMateri = 'Isi materi';
+  static const mulaiBaca = 'Mulai baca';
+
+  /// Tombol utama setelah materi pernah dibuka, contoh: "Lanjut baca (Bagian 2)".
+  static String lanjutBaca(int bagian) => 'Lanjut baca (Bagian $bagian)';
+  static const daftarIsi = 'Daftar isi';
+  static const terakhirDibaca = 'Terakhir dibaca';
+
+  /// Contoh: "hlm 1–3" (atau "hlm 1" bila satu halaman).
+  static String rentang(int awal, int akhir) =>
+      'hlm ${awal == akhir ? '$awal' : '$awal–$akhir'}';
   static const tidakDitemukan = 'Materi tidak ditemukan';
   static const tidakDitemukanPesan =
       'Materi ini mungkin sudah dihapus. Silakan kembali dan pilih materi lain.';
@@ -34,8 +54,12 @@ class MateriStrings {
   // Pembaca Materi
   /// Contoh: "Bagian 1 dari 4 · hlm 1–3" (atau "hlm 1" bila satu halaman).
   static String subjudulPembaca(int ke, int total, int awal, int akhir) =>
-      'Bagian $ke dari $total · hlm ${awal == akhir ? '$awal' : '$awal–$akhir'}';
+      'Bagian $ke dari $total · ${rentang(awal, akhir)}';
   static String labelBagian(int ke) => 'Bagian $ke';
+  static const rumus = 'Rumus';
+  static const contohSoal = 'Contoh soal';
+  static const pembahasan = 'Pembahasan';
+  static const ringkasan = 'Ringkasan';
   static const sebelumnya = 'Sebelumnya';
   static const berikutnya = 'Berikutnya';
   static const selesai = 'Selesai';

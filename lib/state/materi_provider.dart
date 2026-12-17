@@ -3,29 +3,68 @@ import 'package:flutter/foundation.dart';
 import '../data/dummy/dummy_data.dart';
 import '../data/models/materi.dart';
 
-/// State global materi: daftar, filter mata kuliah, simpanan, dan progres baca.
+/// State global materi: daftar, filter (mata kuliah atau "KRS saya"), simpanan,
+/// dan progres baca.
 class MateriProvider extends ChangeNotifier {
   String? _filter;
+  bool _hanyaKrs = false;
 
   List<Materi> get semua => DummyData.semuaMateri;
 
-  /// Mata kuliah yang sedang disaring; null = semua.
+  /// Mata kuliah yang punya materi, urut abjad tanpa peka huruf besar/kecil
+  /// (isi chip filter Ruang Materi).
+  List<String> get daftarMataKuliah =>
+      {for (final m in semua) m.mataKuliah}.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  /// Mata kuliah yang sedang disaring; null = tidak menyaring per mata kuliah.
   String? get filterMataKuliah => _filter;
 
-  List<Materi> get terfilter => _filter == null
-      ? semua
-      : [
-          for (final m in semua)
-            if (m.mataKuliah == _filter) m,
-        ];
+  /// true bila chip "KRS saya" aktif: hanya materi mata kuliah KRS pengguna.
+  bool get hanyaKrs => _hanyaKrs;
 
+  /// true bila tidak ada filter sama sekali (chip "Semua" aktif).
+  bool get tanpaFilter => _filter == null && !_hanyaKrs;
+
+  /// Materi sesuai filter. Filter mata kuliah dan "KRS saya" saling
+  /// menggantikan (hanya satu yang aktif), jadi cukup diperiksa salah satunya.
+  List<Materi> get terfilter {
+    if (_hanyaKrs) {
+      // KRS dibaca saat dibutuhkan, jadi selalu milik pengguna yang sedang masuk.
+      final krs = DummyData.mataKuliahKrs;
+      return [
+        for (final m in semua)
+          if (krs.contains(m.mataKuliah)) m,
+      ];
+    }
+    final filter = _filter;
+    if (filter == null) return semua;
+    return [
+      for (final m in semua)
+        if (m.mataKuliah == filter) m,
+    ];
+  }
+
+  /// Menyaring per mata kuliah (null = semua); mematikan "KRS saya".
   void aturFilter(String? mataKuliah) {
-    if (mataKuliah == _filter) return;
+    if (mataKuliah == _filter && !_hanyaKrs) return;
     _filter = mataKuliah;
+    _hanyaKrs = false;
+    notifyListeners();
+  }
+
+  /// Menyalakan/mematikan chip "KRS saya"; menghapus filter mata kuliah.
+  void aturHanyaKrs(bool aktif) {
+    if (aktif == _hanyaKrs && _filter == null) return;
+    _hanyaKrs = aktif;
+    _filter = null;
     notifyListeners();
   }
 
   Materi? cari(String id) => DummyData.cariMateri(id);
+
+  /// Semester mata kuliah materi menurut prodi pengguna (null bila tidak ada).
+  int? semester(Materi materi) => DummyData.semesterMateri(materi);
 
   bool disimpan(String id) => DummyData.materiDisimpan(id);
 
@@ -47,8 +86,13 @@ class MateriProvider extends ChangeNotifier {
   /// Bagian terakhir yang dibuka (indeks mulai 0).
   int bagianTerakhir(String id) => DummyData.bagianTerakhirMateri(id);
 
+  /// true bila materi pernah dibuka di Pembaca ("Lanjut baca" di Detail Materi).
+  bool pernahDibuka(String id) => DummyData.materiPernahDibuka(id);
+
   void catatBagian(String id, int bagian) {
-    if (bagianTerakhir(id) == bagian) return;
+    // Pembukaan pertama di bagian 0 tetap dicatat agar tombol berganti
+    // dari "Mulai baca" ke "Lanjut baca".
+    if (pernahDibuka(id) && bagianTerakhir(id) == bagian) return;
     DummyData.catatBagianMateri(id, bagian);
     notifyListeners();
   }

@@ -9,7 +9,7 @@ import 'cover_image.dart';
 import 'ikon_simpan.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
-/// SirkelCard: sampul → MATA KULIAH → judul → format & jumlah halaman.
+/// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
 /// Materi disediakan aplikasi, jadi tidak ada nama pengunggah.
 class MateriCard extends StatelessWidget {
   const MateriCard({super.key, required this.materi, this.onTap, this.heroTag});
@@ -122,9 +122,10 @@ class MateriCard extends StatelessWidget {
                       const SizedBox(width: AppSizes.s),
                       Expanded(
                         child: Text(
-                          MateriStrings.formatHalaman(
+                          MateriStrings.infoKartu(
                             materi.format,
                             materi.halaman,
+                            materi.menitBaca,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

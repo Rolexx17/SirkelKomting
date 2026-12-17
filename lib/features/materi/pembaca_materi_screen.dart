@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,14 +6,19 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
+import 'widgets/isi_bagian_materi.dart';
 
-/// Pembaca materi (simulasi): satu "kertas" per poin isi materi yang digeser dengan
-/// PageView, plus deretan thumbnail bagian memakai CarouselView Material 3.
-/// Dibuka di bagian terakhir yang dibaca (progres baca di MateriProvider).
+/// Pembaca materi: satu "kertas" berisi konten asli per bagian yang digeser
+/// dengan PageView, plus deretan thumbnail bagian memakai CarouselView
+/// Material 3. Dibuka di bagian terakhir yang dibaca (progres baca di
+/// MateriProvider) atau di [bagianAwal] bila diisi (dari Daftar isi).
 class PembacaMateriScreen extends StatefulWidget {
-  const PembacaMateriScreen({super.key, required this.materi});
+  const PembacaMateriScreen({super.key, required this.materi, this.bagianAwal});
 
   final Materi materi;
+
+  /// Indeks bagian yang langsung dibuka; null = bagian terakhir dibaca.
+  final int? bagianAwal;
 
   @override
   State<PembacaMateriScreen> createState() => _PembacaMateriScreenState();
@@ -36,17 +39,27 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   int get _jumlah => _materi.jumlahBagian;
   bool get _bagianTerakhir => _bagian == _jumlah - 1;
 
-  /// Judul bagian ke-[i] = poin isi; bila materi tanpa isi, pakai judul materi.
+  /// Judul bagian ke-[i]; bila materi tanpa bagian, pakai judul materi.
   String _judulBagian(int i) =>
-      i < _materi.isi.length ? _materi.isi[i] : _materi.judul;
+      i < _materi.bagian.length ? _materi.bagian[i].judul : _materi.judul;
 
   @override
   void initState() {
     super.initState();
-    final terakhir = context.read<MateriProvider>().bagianTerakhir(_materi.id);
-    _bagian = terakhir.clamp(0, _jumlah - 1);
+    final awal =
+        widget.bagianAwal ??
+        context.read<MateriProvider>().bagianTerakhir(_materi.id);
+    _bagian = awal.clamp(0, _jumlah - 1);
     _halamanController = PageController(initialPage: _bagian);
     _carouselController = CarouselController(initialItem: _bagian);
+    // Pembukaan dicatat setelah frame pertama (tidak boleh memicu
+    // notifyListeners saat build), sehingga Detail Materi menampilkan
+    // "Lanjut baca" walau pengguna belum menggeser bagian.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<MateriProvider>().catatBagian(_materi.id, _bagian);
+      }
+    });
   }
 
   @override
@@ -135,11 +148,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
               controller: _halamanController,
               itemCount: _jumlah,
               onPageChanged: _saatBagianBerubah,
-              itemBuilder: (context, i) => _HalamanKertas(
-                judul: _judulBagian(i),
-                catatan: i < _materi.catatan.length ? _materi.catatan[i] : null,
-                nomor: i,
-              ),
+              itemBuilder: (context, i) =>
+                  _HalamanKertas(materi: _materi, indeks: i),
             ),
           ),
           if (!landscapeHp && _jumlah > 1)
@@ -270,99 +280,44 @@ class _Thumbnail extends StatelessWidget {
   }
 }
 
-/// Satu halaman "kertas": judul poin, kalimat catatan, lalu garis abu sebagai sisa tulisan.
+/// Satu halaman "kertas": isi asli satu bagian (judul, paragraf, rumus,
+/// contoh soal, kode, tabel) yang bisa digulir; bagian terakhir ditutup
+/// ringkasan materi.
 class _HalamanKertas extends StatelessWidget {
-  const _HalamanKertas({
-    required this.judul,
-    required this.catatan,
-    required this.nomor,
-  });
+  const _HalamanKertas({required this.materi, required this.indeks});
 
-  final String judul;
-  final String? catatan;
-  final int nomor;
-
-  // Pola panjang garis; digeser per halaman agar tiap halaman tampak berbeda.
-  static const _pola = [1.0, 0.92, 0.97, 0.6, 1.0, 0.85, 0.7, 0.95, 0.5];
-  static const _tinggiBaris = AppSizes.s + AppSizes.sm;
-
-  /// Batas garis agar kertas tetap minimalis di layar yang sangat tinggi.
-  static const _maksGaris = 12;
+  final Materi materi;
+  final int indeks;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final catatan = this.catatan;
+    final bagian = materi.bagian;
+    final terakhir = indeks == materi.jumlahBagian - 1;
 
-    // P7: kertas maksimal 560 px dan selalu memenuhi tinggi yang tersedia.
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.pagePadding),
+    // P7: kertas maksimal 560 px (±65 karakter per baris, nyaman dibaca) dan
+    // isinya digulir sendiri sehingga aman di potret maupun landscape.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSizes.pagePadding),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
           child: Container(
             padding: const EdgeInsets.all(AppSizes.l),
-            clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(AppSizes.radiusS),
               border: Border.all(color: scheme.outlineVariant),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  judul,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
-                ),
-                if (catatan != null) ...[
-                  const SizedBox(height: AppSizes.s),
-                  Text(
-                    catatan,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium,
+            child: indeks < bagian.length
+                ? IsiBagianMateri(
+                    bagian: bagian[indeks],
+                    ringkasan: terakhir ? materi.ringkasan : const [],
+                  )
+                : Text(
+                    materi.judul,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                ],
-                const SizedBox(height: AppSizes.s),
-                // P7: banyaknya garis dihitung dari tinggi yang tersisa (constraints),
-                // jadi kertas tidak overflow baik di portrait maupun landscape.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final muat = (constraints.maxHeight / _tinggiBaris)
-                          .floor();
-                      final jumlah = math.max(0, math.min(muat, _maksGaris));
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var b = 0; b < jumlah; b++)
-                            Padding(
-                              padding: const EdgeInsets.only(top: AppSizes.sm),
-                              child: FractionallySizedBox(
-                                widthFactor: _pola[(b + nomor) % _pola.length],
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  height: AppSizes.s,
-                                  decoration: BoxDecoration(
-                                    color: scheme.outlineVariant,
-                                    borderRadius: BorderRadius.circular(
-                                      AppSizes.xs,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
