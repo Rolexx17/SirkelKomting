@@ -4,31 +4,47 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
+import '../../../data/util/waktu_data.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/cover_image.dart';
 import '../../../shared/widgets/info_row.dart';
+import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/user_avatar.dart';
+import '../../sirkel/denah_screen.dart';
 import '../jadwal_util.dart';
 import '../sirkel_saya_strings.dart';
 
+/// Halaman lanjutan yang dipilih dari sheet sesi.
+enum _Lanjut { detail, denah }
+
 /// Membuka bottom sheet detail satu sesi (dipakai Beranda dan Sirkel Saya).
-/// Future selesai setelah sheet ditutup, atau setelah Detail Sirkel yang dibuka
-/// dari sheet ditutup, sehingga pemanggil bisa langsung membangun ulang datanya.
+/// Future selesai setelah sheet ditutup, atau setelah Detail Sirkel / Denah
+/// yang dibuka dari sheet ditutup, sehingga pemanggil bisa langsung membangun
+/// ulang datanya.
 Future<void> showSesiSheet(
   BuildContext context, {
   required Sirkel sirkel,
   required Sesi sesi,
 }) async {
-  final bukaDetail = await showModalBottomSheet<bool>(
+  final lanjut = await showModalBottomSheet<_Lanjut>(
     context: context,
     // Tinggi mengikuti isi dan bisa digulir (aman di landscape 932×430).
     isScrollControlled: true,
+    // P7: lebar maksimum sama dengan sheet lain (6-C6).
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => _SesiSheet(sirkel: sirkel, sesi: sesi),
   );
-  // Detail Sirkel dibuka dari context pemanggil setelah sheet tertutup.
-  if (bukaDetail == true && context.mounted) {
-    await Navigator.of(context)
-        .pushNamed(AppRoutes.detailSirkel, arguments: sirkel.id);
+  if (!context.mounted) return;
+  // Halaman lanjutan dibuka dari context pemanggil setelah sheet tertutup.
+  switch (lanjut) {
+    case _Lanjut.detail:
+      await Navigator.of(context)
+          .pushNamed(AppRoutes.detailSirkel, arguments: sirkel.id);
+    case _Lanjut.denah:
+      // 6-C4: sesi offline → layar denah dengan ruang tujuan (6-J4).
+      await bukaDenah(context, sirkel);
+    case null:
+      break;
   }
 }
 
@@ -58,7 +74,12 @@ class _SesiSheetState extends State<_SesiSheet> {
     setState(() => _disalin = true);
   }
 
+  /// Online: simulasi membuka rapat. Offline: tutup sheet lalu buka denah.
   void _masuk({required bool online}) {
+    if (!online) {
+      Navigator.of(context).pop(_Lanjut.denah);
+      return;
+    }
     final lokasi = widget.sirkel.lokasi;
     // Messenger diambil sebelum sheet ditutup agar SnackBar tampil di layar asal.
     final messenger = ScaffoldMessenger.of(context);
@@ -66,13 +87,7 @@ class _SesiSheetState extends State<_SesiSheet> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            online
-                ? SirkelSayaStrings.membuka(lokasi)
-                : SirkelSayaStrings.membukaPeta(lokasi),
-          ),
-        ),
+        SnackBar(content: Text(SirkelSayaStrings.membuka(lokasi))),
       );
   }
 
@@ -117,7 +132,9 @@ class _SesiSheetState extends State<_SesiSheet> {
                     children: [
                       Text(
                         sirkel.mataKuliah.toUpperCase(),
-                        style: text.labelMedium?.copyWith(color: scheme.primary),
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.primary,
+                        ),
                       ),
                       Text(
                         sirkel.judul,
@@ -156,14 +173,16 @@ class _SesiSheetState extends State<_SesiSheet> {
             InfoRow(
               icon: Icons.schedule,
               label: SirkelSayaStrings.waktu,
+              // Format sama dengan jadwal Detail Sirkel (waktu_data.dart).
               value: SirkelSayaStrings.waktuSesi(
-                tanggalPanjang(mulai),
-                SirkelSayaStrings.rentangJam(
-                  jamDari(mulai),
-                  jamDari(mulai.add(durasiSesi)),
-                ),
+                formatTanggalPanjang(mulai),
+                formatRentangJam(mulai, widget.sesi.waktuSelesai),
               ),
               subtitle: teksMulai(mulai, sekarang),
+              // "Sedang berlangsung" berwarna label status bersama (tertiary).
+              warnaSubtitle: sesiBerlangsung(mulai, sekarang)
+                  ? gayaStatus(scheme, JenisStatus.berlangsung).warna
+                  : null,
             ),
             const SizedBox(height: AppSizes.m),
             InfoRow(
@@ -189,14 +208,14 @@ class _SesiSheetState extends State<_SesiSheet> {
                 ),
               ),
             const SizedBox(height: AppSizes.xl),
-            // Online → "Masuk sesi" (rapat); offline → "Lihat lokasi" (tempat bertemu).
+            // Online → "Masuk sesi" (rapat); offline → "Lihat denah" (6-J4).
             FilledButton.icon(
               onPressed: tombolAktif ? () => _masuk(online: online) : null,
-              icon: Icon(online ? Icons.videocam : Icons.place),
+              icon: Icon(online ? Icons.videocam : Icons.map_outlined),
               label: Text(
                 online
                     ? SirkelSayaStrings.masukSesi
-                    : SirkelSayaStrings.lihatLokasi,
+                    : SirkelSayaStrings.lihatDenah,
               ),
             ),
             if (!tombolAktif)
@@ -205,12 +224,14 @@ class _SesiSheetState extends State<_SesiSheet> {
                 child: Text(
                   SirkelSayaStrings.bantuanMasuk(batasMasukAwal.inMinutes),
                   textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             const SizedBox(height: AppSizes.s),
             OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
               child: const Text(SirkelSayaStrings.lihatDetailSirkel),
             ),
           ],

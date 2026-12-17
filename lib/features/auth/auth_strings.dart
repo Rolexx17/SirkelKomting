@@ -11,6 +11,8 @@ class AuthStrings {
   static const masukSubjudul = 'Masuk untuk lanjut belajar bareng sirkelmu.';
   static const lupaSandi = 'Lupa kata sandi?';
   static const masuk = 'Masuk';
+  static const emailBelumTerdaftar = 'Email belum terdaftar';
+  static const sandiSalah = 'Kata sandi salah';
   static const belumPunyaAkun = 'Belum punya akun? ';
   static const daftar = 'Daftar';
 
@@ -28,9 +30,16 @@ class AuthStrings {
   static const daftarSubjudul = 'Satu langkah lagi untuk menemukan sirkelmu.';
   static const labelNama = 'Nama lengkap';
   static const labelNim = 'NIM';
-  static String ringkasAkademik(String prodi, int angkatan, int jumlahKrs) =>
-      '$prodi · Angkatan $angkatan · $jumlahKrs mata kuliah di KRS';
-  static const infoMentor = 'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
+  static String ringkasAkademik(
+    String prodi,
+    int angkatan,
+    int semester,
+    int jumlahKrs,
+  ) =>
+      '$prodi · Angkatan $angkatan · Semester $semester · '
+      '$jumlahKrs mata kuliah KRS';
+  static const infoMentor =
+      'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
   static const setuju = 'Saya setuju dengan ketentuan penggunaan';
   static const buatAkun = 'Buat akun';
   static const akunDibuat = 'Akun berhasil dibuat';
@@ -44,9 +53,11 @@ class AuthStrings {
   static const sandiLemah = 'Kata sandi lemah';
   static const sandiSedang = 'Kata sandi sedang';
   static const sandiKuat = 'Kata sandi kuat';
-  static const saranSandi = 'Gunakan 8+ karakter, huruf besar & kecil, angka, dan simbol.';
+  static const saranSandi =
+      'Gunakan 8+ karakter, huruf besar & kecil, angka, dan simbol.';
   static const namaWajib = 'Nama lengkap wajib diisi';
   static const nimWajib = 'NIM wajib diisi';
   static const nimFormat = 'NIM terdiri dari 9 angka';
-  static const nimTidakDitemukan = 'NIM tidak ditemukan di data akademik';
+  static const nimTerdaftar = 'NIM sudah terdaftar';
+  static const emailTerdaftar = 'Email sudah terdaftar';
 }

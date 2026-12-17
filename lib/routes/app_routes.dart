@@ -4,9 +4,16 @@ import '../features/auth/daftar_screen.dart';
 import '../features/auth/masuk_screen.dart';
 import '../features/buat_sirkel/buat_sirkel_screen.dart';
 import '../features/materi/detail_materi_screen.dart';
+import '../features/materi/pembaca_materi_screen.dart';
 import '../features/notifikasi/notifikasi_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import '../features/pengaturan/bantuan_screen.dart';
+import '../features/pengaturan/pengaturan_screen.dart';
+import '../features/pengaturan/tentang_screen.dart';
+import '../features/profil/pengajuan_mentor_screen.dart';
+import '../features/profil/simpanan_screen.dart';
 import '../features/shell/main_shell.dart';
+import '../features/sirkel/denah_screen.dart';
 import '../features/sirkel/detail_sirkel_screen.dart';
 import '../features/sirkel_saya/sirkel_saya_screen.dart';
 import '../features/splash/splash_screen.dart';
@@ -26,6 +33,19 @@ class AppRoutes {
   static const buatSirkel = '/buat-sirkel';
   static const detailMateri = '/detail-materi';
 
+  /// Pembaca materi; argumen `PembacaMateriArgumen` (id materi + bagian awal).
+  static const pembacaMateri = '/pembaca-materi';
+  static const pengajuanMentor = '/pengajuan-mentor';
+
+  /// Denah lokasi sesi offline; argumen `DenahArgumen` (lokasi + id sirkel).
+  static const denah = '/denah';
+
+  // Drawer (6-C2) dan Simpanan (6-R5).
+  static const simpanan = '/simpanan';
+  static const pengaturan = '/pengaturan';
+  static const bantuan = '/bantuan';
+  static const tentang = '/tentang';
+
   // Navigasi dengan argumen: detailSirkel dan detailMateri dibuka dengan
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
   // lalu layar tujuan membacanya lewat `ModalRoute.of(context)?.settings.arguments`.
@@ -41,5 +61,12 @@ class AppRoutes {
     detailSirkel: (_) => const DetailSirkelScreen(),
     buatSirkel: (_) => const BuatSirkelScreen(),
     detailMateri: (_) => const DetailMateriScreen(),
+    pembacaMateri: (_) => const PembacaMateriRute(),
+    pengajuanMentor: (_) => const PengajuanMentorScreen(),
+    denah: (_) => const DenahScreen(),
+    simpanan: (_) => const SimpananScreen(),
+    pengaturan: (_) => const PengaturanScreen(),
+    bantuan: (_) => const BantuanScreen(),
+    tentang: (_) => const TentangScreen(),
   };
 }

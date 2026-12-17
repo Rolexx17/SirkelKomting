@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/models/akun.dart';
 import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/spinner_tombol.dart';
+import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
 import 'widgets/auth_form_layout.dart';
@@ -30,6 +35,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
   bool _setuju = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
+  // Pesan dari hasil daftar (NIM/email sudah terdaftar); hilang saat kolomnya diubah.
+  String? _errorNim;
+  String? _errorEmail;
+
   @override
   void dispose() {
     _namaController.dispose();
@@ -39,26 +48,41 @@ class _DaftarScreenState extends State<DaftarScreen> {
     super.dispose();
   }
 
-  void _buatAkun() {
+  Future<void> _buatAkun() async {
     setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
     if (!_formKey.currentState!.validate()) return;
 
     // Akun baru menjadi pengguna aktif dan selalu mulai sebagai peserta;
     // pengajuan mentor dilakukan dari Profil (butuh pemeriksaan nilai).
-    final berhasil = DummyData.daftarAkun(
+    final nim = _nimController.text.trim();
+    final hasil = await context.read<AuthProvider>().daftar(
       nama: _namaController.text.trim(),
-      nim: _nimController.text.trim(),
+      nim: nim,
       email: _emailController.text.trim(),
       kataSandi: _sandiController.text,
     );
-    if (!berhasil) return;
+    if (!mounted) return;
+    switch (hasil) {
+      case HasilDaftar.berhasil:
+        break;
+      case HasilDaftar.nimTidakValid:
+        setState(() => _errorNim = DummyData.alasanNimDitolak(nim));
+        return;
+      case HasilDaftar.nimTerdaftar:
+        setState(() => _errorNim = AuthStrings.nimTerdaftar);
+        return;
+      case HasilDaftar.emailTidakValid:
+        setState(() => _errorEmail = AuthStrings.emailTidakValid);
+        return;
+      case HasilDaftar.emailTerdaftar:
+        setState(() => _errorEmail = AuthStrings.emailTerdaftar);
+        return;
+    }
 
     // Messenger diambil sebelum pindah halaman; SnackBar tetap tampil di MainShell.
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.home,
-      (route) => false,
-    );
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text(AuthStrings.akunDibuat)));
@@ -68,101 +92,114 @@ class _DaftarScreenState extends State<DaftarScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final memproses = context.select<AuthProvider, bool>((a) => a.memproses);
 
     return Scaffold(
       body: AuthFormLayout(
-        isi: Form(
-          key: _formKey,
-          autovalidateMode: _modeValidasi,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Tombol kembali ada di dalam form (bukan AppBar) supaya ikut
-              // berada di panel kanan saat tampilan dua panel di layar lebar.
-              Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: AuthStrings.kembali,
-                  onPressed: () => Navigator.of(context).maybePop(),
+        isi: AbsorbPointer(
+          absorbing: memproses,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _modeValidasi,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Tombol kembali ada di dalam form (bukan AppBar) supaya ikut
+                // berada di panel kanan saat tampilan dua panel di layar lebar.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: AuthStrings.kembali,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSizes.s),
-              Text(AuthStrings.daftarJudul, style: text.headlineSmall),
-              const SizedBox(height: AppSizes.s),
-              Text(
-                AuthStrings.daftarSubjudul,
-                style: text.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(height: AppSizes.s),
+                Text(AuthStrings.daftarJudul, style: text.headlineSmall),
+                const SizedBox(height: AppSizes.s),
+                Text(
+                  AuthStrings.daftarSubjudul,
+                  style: text.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSizes.xl),
-              AppTextField(
-                label: AuthStrings.labelNama,
-                icon: Icons.person,
-                controller: _namaController,
-                keyboardType: TextInputType.name,
-                validator: AuthValidator.nama,
-              ),
-              const SizedBox(height: AppSizes.m),
-              AppTextField(
-                label: AuthStrings.labelNim,
-                icon: Icons.badge_outlined,
-                controller: _nimController,
-                keyboardType: TextInputType.number,
-                validator: AuthValidator.nim,
-              ),
-              // Ringkasan akademik muncul begitu NIM dikenali data akademik.
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _nimController,
-                builder: (context, nilai, _) =>
-                    _RingkasAkademik(nim: nilai.text),
-              ),
-              const SizedBox(height: AppSizes.m),
-              AppTextField(
-                label: AuthStrings.labelEmail,
-                icon: Icons.mail_outline,
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                validator: AuthValidator.email,
-              ),
-              const SizedBox(height: AppSizes.m),
-              AppTextField(
-                label: AuthStrings.labelSandi,
-                icon: Icons.lock_outline,
-                controller: _sandiController,
-                obscure: true,
-                validator: AuthValidator.kataSandi,
-              ),
-              // Indikator kekuatan sandi ikut berubah setiap kali sandi diketik.
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _sandiController,
-                builder: (context, nilai, _) =>
-                    IndikatorSandi(sandi: nilai.text),
-              ),
-              const SizedBox(height: AppSizes.s),
-              InkWell(
-                onTap: () => setState(() => _setuju = !_setuju),
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(AppSizes.radiusS),
+                const SizedBox(height: AppSizes.xl),
+                AppTextField(
+                  label: AuthStrings.labelNama,
+                  icon: Icons.person_outline,
+                  controller: _namaController,
+                  keyboardType: TextInputType.name,
+                  validator: AuthValidator.nama,
                 ),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _setuju,
-                      onChanged: (nilai) =>
-                          setState(() => _setuju = nilai ?? false),
-                    ),
-                    Expanded(
-                      child: Text(
-                        AuthStrings.setuju,
-                        style: text.bodyMedium,
+                const SizedBox(height: AppSizes.m),
+                // NIM: keyboard angka, hanya digit, maksimal 9 (penghitung n/9).
+                AppTextField(
+                  label: AuthStrings.labelNim,
+                  icon: Icons.badge_outlined,
+                  controller: _nimController,
+                  keyboardType: TextInputType.number,
+                  maxLength: AuthValidator.panjangNim,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  validator: AuthValidator.nim,
+                  errorText: _errorNim,
+                  onChanged: (_) {
+                    if (_errorNim != null) setState(() => _errorNim = null);
+                  },
+                ),
+                // Ringkasan akademik muncul begitu NIM dikenali data akademik.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _nimController,
+                  builder: (context, nilai, _) =>
+                      _RingkasAkademik(nim: nilai.text),
+                ),
+                const SizedBox(height: AppSizes.m),
+                AppTextField(
+                  label: AuthStrings.labelEmail,
+                  icon: Icons.mail_outline,
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  // Email baru: wajib .ac.id dan belum dipakai akun lain.
+                  validator: AuthValidator.emailBaru,
+                  errorText: _errorEmail,
+                  onChanged: (_) {
+                    if (_errorEmail != null) setState(() => _errorEmail = null);
+                  },
+                ),
+                const SizedBox(height: AppSizes.m),
+                AppTextField(
+                  label: AuthStrings.labelSandi,
+                  icon: Icons.lock_outline,
+                  controller: _sandiController,
+                  obscure: true,
+                  validator: AuthValidator.kataSandi,
+                ),
+                // Indikator kekuatan sandi ikut berubah setiap kali sandi diketik.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _sandiController,
+                  builder: (context, nilai, _) =>
+                      IndikatorSandi(sandi: nilai.text),
+                ),
+                const SizedBox(height: AppSizes.s),
+                InkWell(
+                  onTap: () => setState(() => _setuju = !_setuju),
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppSizes.radiusS),
+                  ),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: _setuju,
+                        onChanged: (nilai) =>
+                            setState(() => _setuju = nilai ?? false),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(AuthStrings.setuju, style: text.bodyMedium),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         // onPressed null = tombol nonaktif sampai checkbox persetujuan dicentang.
@@ -171,8 +208,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FilledButton(
-              onPressed: _setuju ? _buatAkun : null,
-              child: const Text(AuthStrings.buatAkun),
+              onPressed: _setuju && !memproses ? _buatAkun : null,
+              child: memproses
+                  ? const SpinnerTombol()
+                  : const Text(AuthStrings.buatAkun),
             ),
             const SizedBox(height: AppSizes.s),
             Text(
@@ -187,7 +226,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
   }
 }
 
-/// Kartu kecil "Prodi · Angkatan X · N mata kuliah di KRS"; kosong bila NIM
+/// Kartu kecil "Prodi · Angkatan X · Semester S · N mata kuliah KRS"; kosong bila NIM
 /// belum dikenali.
 class _RingkasAkademik extends StatelessWidget {
   const _RingkasAkademik({required this.nim});
@@ -236,11 +275,11 @@ class _RingkasAkademik extends StatelessWidget {
                   AuthStrings.ringkasAkademik(
                     akademik.prodi,
                     akademik.angkatan,
+                    akademik.semester,
                     akademik.krs.length,
                   ),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSecondaryContainer,
-                      ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSecondaryContainer),
                 ),
               ),
             ],

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 
-/// Baris informasi: ikon primary di kiri, lalu label, nilai, dan keterangan opsional.
+/// Baris informasi: ikon primary di kiri, lalu label, nilai, keterangan opsional,
+/// dan aksi opsional di kanan (misalnya tombol "Lihat denah").
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,
@@ -10,12 +11,19 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.subtitle,
+    this.warnaSubtitle,
+    this.trailing,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final String? subtitle;
+
+  /// Warna keterangan; null = onSurfaceVariant. Dipakai label status sesi
+  /// (misalnya "Sedang berlangsung" berwarna tertiary).
+  final Color? warnaSubtitle;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +40,22 @@ class InfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: text.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               Text(value, style: text.bodyLarge),
               if (subtitle != null)
                 Text(
                   subtitle!,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: warnaSubtitle ?? scheme.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),
         ),
+        if (trailing != null) ...[const SizedBox(width: AppSizes.s), trailing!],
       ],
     );
   }

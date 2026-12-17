@@ -78,7 +78,10 @@ class UserAvatar extends StatelessWidget {
           : Text(
               huruf,
               maxLines: 1,
-              style: TextStyle(fontSize: ukuranIsi, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: ukuranIsi,
+                fontWeight: FontWeight.w600,
+              ),
             ),
     );
   }

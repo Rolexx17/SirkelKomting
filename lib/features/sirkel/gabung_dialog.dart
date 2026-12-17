@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/bingkai_ilustrasi.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 
@@ -18,41 +18,6 @@ Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
     builder: (_) => _GabungDialog(sirkel: sirkel),
   );
 }
-
-/// Waktu sesi pertama: diambil dari `DummyData.jadwalSesi` (sudah relatif ke
-/// waktu sekarang dan terurut). Cadangan bila tidak ada: hari sesi terdekat dari
-/// `daftarNomorHari` mulai sekarang pada jam [Sirkel.jam].
-DateTime _sesiPertama(Sirkel sirkel) {
-  for (final sesi in DummyData.jadwalSesi) {
-    if (sesi.sirkelId == sirkel.id) return sesi.waktu;
-  }
-
-  final sekarang = DateTime.now();
-  final menit = bacaJam(sirkel.jam) ?? 0;
-  // Coba hari ini sampai 7 hari ke depan; ambil tanggal pertama yang harinya cocok
-  // dan jamnya belum lewat.
-  for (var i = 0; i <= DateTime.daysPerWeek; i++) {
-    final calon = DateTime(
-      sekarang.year,
-      sekarang.month,
-      sekarang.day + i,
-      menit ~/ 60,
-      menit % 60,
-    );
-    if (sirkel.daftarNomorHari.contains(calon.weekday) &&
-        !calon.isBefore(sekarang)) {
-      return calon;
-    }
-  }
-  return sekarang;
-}
-
-String _formatSesi(DateTime w) => SirkelStrings.waktuSesi(
-      SirkelStrings.namaHari[w.weekday - 1],
-      w.day,
-      SirkelStrings.bulanSingkat[w.month - 1],
-      tulisJam(w.hour * 60 + w.minute),
-    );
 
 class _GabungDialog extends StatelessWidget {
   const _GabungDialog({required this.sirkel});
@@ -82,9 +47,9 @@ class _GabungDialog extends StatelessWidget {
     final isi = Text.rich(
       TextSpan(
         children: [
-          const TextSpan(text: SirkelStrings.sesiPertama),
+          const TextSpan(text: SirkelStrings.sesiPada),
           TextSpan(
-            text: _formatSesi(_sesiPertama(sirkel)),
+            text: jadwalRingkas(sirkel),
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
@@ -207,11 +172,15 @@ class _Ilustrasi extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Image.asset(
-        AppAssets.onboarding1,
-        width: lebar,
-        height: tinggi,
-        fit: BoxFit.contain,
+      // Di tema gelap ilustrasi diberi bingkai agar tidak terlalu kontras.
+      child: BingkaiIlustrasi(
+        ringkas: true,
+        child: Image.asset(
+          AppAssets.onboarding1,
+          width: lebar,
+          height: tinggi,
+          fit: BoxFit.contain,
+        ),
       ),
     );
   }

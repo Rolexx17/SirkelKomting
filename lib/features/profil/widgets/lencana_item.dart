@@ -92,7 +92,9 @@ class LencanaItem extends StatelessWidget {
             if (!didapat)
               Text(
                 ProfilStrings.progres(progres.nilaiTampil, progres.target),
-                style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
           ],
         ),

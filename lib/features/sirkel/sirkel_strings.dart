@@ -7,13 +7,18 @@ class SirkelStrings {
   static const offline = 'Offline';
 
   // SirkelCard
-  static String jadwalSingkat(String hari, String jam) => '$hari, $jam';
   static String sisaKursi(int n) => 'Sisa $n kursi';
   static const penuh = 'Penuh';
+
+  // Label status sesi (seragam di semua layar).
+  static const selesai = 'Selesai';
+  static const sedangBerlangsung = 'Sedang berlangsung';
+  static const hariIni = 'Hari ini';
+  static const besok = 'Besok';
+  static String hariLagi(int n) => '$n hari lagi';
   static const tandaDisimpan = 'Disimpan';
 
   // Detail Sirkel
-  static const kembali = 'Kembali';
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
   static const lainnya = 'Lainnya';
@@ -29,17 +34,18 @@ class SirkelStrings {
   static const tentang = 'Tentang sirkel';
   static const jadwal = 'Jadwal';
   static const lokasi = 'Lokasi';
-  static String jadwalLengkap(String hari, String mulai, String selesai) =>
-      'Setiap $hari, $mulai–$selesai';
+  static String jadwalLengkap(String tanggal, String jam) => '$tanggal · $jam';
+  static const lihatDenah = 'Lihat denah';
   static const areaKampus = 'Di area kampus';
   static const tautanSetelahGabung = 'Tautan muncul setelah kamu bergabung';
-  static const tautanDariMentor = 'Tautan dibagikan mentor sebelum sesi dimulai';
-  static const tautanUntukMentor = 'Bagikan tautan ke anggota sebelum sesi dimulai';
+  static const tautanDariMentor =
+      'Tautan dibagikan mentor sebelum sesi dimulai';
+  static const tautanUntukMentor =
+      'Bagikan tautan ke anggota sebelum sesi dimulai';
   static String anggota(int jumlah, int kuota) => 'Anggota ($jumlah/$kuota)';
   static const lihat = 'Lihat';
 
-  // Sheet daftar anggota
-  static const labelMentor = 'Mentor';
+  // Sheet daftar anggota (hanya peserta; mentor tampil di kartu mentor)
   static String prodiAngkatan(String prodi, String angkatan) =>
       '$prodi · $angkatan';
   static const belumAdaAnggota = 'Belum ada anggota';
@@ -51,11 +57,18 @@ class SirkelStrings {
   static const kamuMentor = 'Kamu mentor sirkel ini';
   static const kamuAnggota = 'Kamu anggota sirkel ini';
   static const keluarSirkel = 'Keluar sirkel';
+  static const sudahSelesai = 'Sudah selesai';
+  static const gabungPenuh = 'Sirkel sudah penuh';
+  static const gabungLewat = 'Sesi sirkel ini sudah dimulai';
   static const keluarBerhasil = 'Kamu keluar dari sirkel';
 
   // Sheet profil mentor
   static const mataKuliahTerverifikasi = 'Mata kuliah terverifikasi';
-  static String nilai(String huruf) => 'Nilai $huruf';
+
+  /// Chip mata kuliah terverifikasi di profil mentor, contoh "Kalkulus I · A".
+  static String mataKuliahNilai(String mataKuliah, String huruf) =>
+      '$mataKuliah · $huruf';
+  static String chipLainnya(int n) => '+$n lainnya';
   static const sesiDipandu = 'Sesi dipandu';
   static const rating = 'Rating';
   static const tandaKosong = '–';
@@ -65,7 +78,8 @@ class SirkelStrings {
 
   // Laporkan sirkel
   static const laporkan = 'Laporkan sirkel';
-  static const laporkanPesan = 'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
+  static const laporkanPesan =
+      'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
   static const kirimLaporan = 'Kirim laporan';
   static const laporanTerkirim = 'Laporan terkirim';
@@ -84,17 +98,17 @@ class SirkelStrings {
     required String jadwalBentrok,
   }) =>
       '$judul ($jadwal) bertabrakan dengan $judulBentrok ($jadwalBentrok) '
-      'yang sudah kamu ikuti. Tetap gabung?';
-  static const tetapGabung = 'Tetap gabung';
+      'yang sudah kamu ikuti. Pilih sirkel lain atau keluar dari sirkel itu dulu.';
+  static const mengerti = 'Mengerti';
   static const keluar = 'Keluar';
   static const judulDetail = 'Detail sirkel';
-  static const tidakDitemukan = 'Sirkel tidak ditemukan.';
+  static const tidakDitemukan = 'Sirkel tidak ditemukan';
   static const tidakDitemukanPesan =
       'Sirkel ini mungkin sudah dihapus. Silakan kembali dan pilih sirkel lain.';
 
   // Dialog Gabung Berhasil
   static const gabungJudul = 'Kamu resmi gabung!';
-  static const sesiPertama = 'Sesi pertama ';
+  static const sesiPada = 'Sesinya ';
   static String infoOnline(String lokasi) =>
       '. Tautan $lokasi dibagikan mentor sebelum sesi, jadwalnya sudah ada di Sirkel saya.';
   static String infoOffline(String lokasi) =>
@@ -102,30 +116,19 @@ class SirkelStrings {
   static const nanti = 'Nanti';
   static const lihatJadwal = 'Lihat jadwal';
 
-  // Format tanggal sesi, misalnya "Kamis, 9 Okt · 19.00".
-  static const namaHari = [
-    'Senin',
-    'Selasa',
-    'Rabu',
-    'Kamis',
-    'Jumat',
-    'Sabtu',
-    'Minggu',
-  ];
-  static const bulanSingkat = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-  static String waktuSesi(String hari, int tanggal, String bulan, String jam) =>
-      '$hari, $tanggal $bulan · $jam';
+  // Denah lokasi (6-J4)
+  static const denahJudul = 'Denah lokasi';
+  static String lantai(int n) => 'Lt. $n';
+  static const gedungUtama = 'Gedung Utama';
+  static const areaLuar = 'Area luar Gedung Utama';
+  static String gedungLantai(String gedung, int lantai) =>
+      '$gedung · Lt. $lantai';
+  static const gedungDanLantai = 'Gedung & lantai';
+  static const petunjuk = 'Petunjuk';
+  static const jadwalSesi = 'Jadwal sesi';
+  static const kamuDiSini = 'Kamu di sini';
+  static String semantikDenah(int lantai, String? tujuan) => tujuan == null
+      ? 'Denah lantai $lantai'
+      : 'Denah lantai $lantai, ruang tujuan $tujuan';
+  static const ruangTidakDikenal = 'Ruang ini belum ada di denah.';
 }

@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/dummy/kurikulum_data.dart';
+import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../state/auth_provider.dart';
+import '../../state/sirkel_provider.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
 
@@ -24,7 +30,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   final _formKey = GlobalKey<FormState>();
   final _judul = TextEditingController();
   final _deskripsi = TextEditingController();
-  final _jam = TextEditingController();
+
+  /// Teks tampilan kolom Tanggal & Jam mulai (diisi dari picker, tidak diketik).
+  final _tanggalTeks = TextEditingController();
+  final _jamTeks = TextEditingController();
 
   String? _sampul;
   String? _mataKuliah;
@@ -33,14 +42,26 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// Platform (online) atau ruang kampus (offline); dikosongkan saat mode berganti.
   String? _lokasi;
 
-  /// Kode hari terpilih, misalnya {'Rab'}.
-  final Set<String> _hari = {};
+  /// Tanggal sesi (tanpa jam) dari DatePicker; null = belum dipilih.
+  DateTime? _tanggal;
+
+  /// Jam mulai dari TimePicker; null = belum dipilih.
+  TimeOfDay? _jam;
+
+  /// Lama sesi; pilihan 60 / 90 / 120 menit lewat SegmentedButton.
+  Duration _durasi = Sesi.durasiBawaan;
   int _kuota = 6;
 
   /// true setelah "Terbitkan sirkel" pernah ditekan (untuk menyegarkan pesan validasi).
   bool _sudahKirim = false;
 
   static const _jamBawaan = TimeOfDay(hour: 16, minute: 0);
+
+  /// Pilihan durasi sesi (menit).
+  static const _pilihanDurasi = [60, 90, 120];
+
+  /// Tanggal paling jauh yang bisa dipilih: 60 hari ke depan.
+  static const _rentangHari = 60;
 
   static const _deskripsiMin = 20;
   static const _deskripsiMaks = 200;
@@ -53,9 +74,6 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// Arah perubahan kuota terakhir: 1 = tambah (angka masuk dari bawah), −1 = kurang.
   int _arahKuota = 1;
-
-  // Validasi jam "HH.MM": jam 00–23, titik, menit 00–59.
-  static final _polaJam = RegExp(r'^([01]\d|2[0-3])\.[0-5]\d$');
 
   @override
   void initState() {
@@ -71,7 +89,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     _judul.removeListener(_segarkanPratinjau);
     _judul.dispose();
     _deskripsi.dispose();
-    _jam.dispose();
+    _tanggalTeks.dispose();
+    _jamTeks.dispose();
     super.dispose();
   }
 
@@ -81,12 +100,37 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     if (hasil != null && mounted) setState(() => _sampul = hasil);
   }
 
-  /// Membuka time picker Material 3 (format 24 jam) dan menulis hasilnya sebagai "HH.MM".
+  /// Besok pukul 00.00: sesi paling cepat dibuat untuk besok.
+  DateTime get _besok {
+    final s = DateTime.now();
+    return DateTime(s.year, s.month, s.day + 1);
+  }
+
+  // P13: DatePicker. Rentang besok s.d. 60 hari ke depan; bahasa mengikuti
+  // locale aplikasi (id), jadi nama hari & bulan tampil dalam Bahasa Indonesia.
+  Future<void> _pilihTanggal() async {
+    final besok = _besok;
+    final hasil = await showDatePicker(
+      context: context,
+      initialDate: _tanggal ?? besok,
+      firstDate: besok,
+      lastDate: besok.add(const Duration(days: _rentangHari - 1)),
+      helpText: BuatSirkelStrings.pilihTanggal,
+    );
+    if (hasil == null || !mounted) return;
+    setState(() {
+      _tanggal = hasil;
+      _tanggalTeks.text = formatTanggalSingkat(hasil);
+    });
+    // Bila tombol Terbitkan sudah pernah ditekan, segarkan pesan validasi.
+    if (_sudahKirim) _formKey.currentState?.validate();
+  }
+
+  /// P13: TimePicker Material 3 (format 24 jam), hasilnya ditulis "HH.MM".
   Future<void> _pilihJam() async {
-    final awal = _jamDariTeks(_jam.text) ?? _jamBawaan;
     final hasil = await showTimePicker(
       context: context,
-      initialTime: awal,
+      initialTime: _jam ?? _jamBawaan,
       helpText: BuatSirkelStrings.pilihJam,
       // Paksa tampilan 24 jam walaupun pengaturan perangkat memakai AM/PM.
       builder: (context, child) => MediaQuery(
@@ -95,32 +139,51 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       ),
     );
     if (hasil == null || !mounted) return;
-
-    final jj = hasil.hour.toString().padLeft(2, '0');
-    final mm = hasil.minute.toString().padLeft(2, '0');
-    setState(() => _jam.text = '$jj.$mm');
-    // Bila tombol Terbitkan sudah pernah ditekan, segarkan pesan validasi.
+    setState(() {
+      _jam = hasil;
+      _jamTeks.text = _teksJam(hasil);
+    });
     if (_sudahKirim) _formKey.currentState?.validate();
   }
 
-  /// Teks "HH.MM" di kolom Jam menjadi TimeOfDay; null bila kosong atau formatnya salah.
-  TimeOfDay? _jamDariTeks(String teks) {
-    if (!_polaJam.hasMatch(teks.trim())) return null;
-    final bagian = teks.trim().split('.');
-    return TimeOfDay(hour: int.parse(bagian[0]), minute: int.parse(bagian[1]));
+  /// "HH.MM" dari TimeOfDay, misalnya 16.00 (format jam bersama waktu_data).
+  static String _teksJam(TimeOfDay jam) =>
+      formatJamMenitDari(jam.hour, jam.minute);
+
+  /// Sampul bawaan mata kuliah, dari rumpunnya di kurikulum.
+  String _sampulBawaan(String mataKuliah) => KurikulumData.sampul(mataKuliah);
+
+  /// Tanggal & jam mulai sesi dari kedua picker; null bila salah satu belum dipilih.
+  DateTime? _waktuMulai() {
+    final tanggal = _tanggal;
+    final jam = _jam;
+    if (tanggal == null || jam == null) return null;
+    return DateTime(
+      tanggal.year,
+      tanggal.month,
+      tanggal.day,
+      jam.hour,
+      jam.minute,
+    );
   }
 
-  /// Sampul bawaan mata kuliah (urutan daftarMataKuliah sama dengan AppAssets.covers).
-  String _sampulBawaan(String? mataKuliah) {
-    final indeks =
-        mataKuliah == null ? -1 : DummyData.daftarMataKuliah.indexOf(mataKuliah);
-    return indeks < 0 ? AppAssets.covers.first : AppAssets.covers[indeks];
+  /// Sesi lain milik pengguna (yang ia pandu atau ikuti) yang waktunya tumpang
+  /// tindih dengan isian form; null bila aman atau waktu belum lengkap.
+  Sirkel? _sesiBentrok() {
+    final waktu = _waktuMulai();
+    if (waktu == null) return null;
+    return context.read<SirkelProvider>().cariBentrok(
+      _sirkelPratinjau().copyWith(waktuMulai: waktu, durasi: _durasi),
+    );
   }
 
   /// Sirkel sementara dari isian form, untuk pratinjau kartu. Bagian yang belum
   /// diisi memakai teks penanda.
   Sirkel _sirkelPratinjau() {
     final judul = _judul.text.trim();
+    final pengguna =
+        Provider.of<AuthProvider>(context, listen: false).pengguna ??
+        DummyData.penggunaAktif;
     return Sirkel(
       id: kunciPratinjau,
       mataKuliah: _mataKuliah ?? BuatSirkelStrings.mataKuliah,
@@ -128,12 +191,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       deskripsi: _deskripsi.text.trim(),
       // Sebelum sampul & mata kuliah dipilih: sampul netral (cover kosong),
       // bukan sampul Kalkulus, agar tidak terkesan sudah memilih.
-      cover: _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah)),
-      hari: _hari.isEmpty ? BuatSirkelStrings.hari : _hariTeks(),
-      jam: _jam.text.isEmpty ? BuatSirkelStrings.jamKosong : _jam.text,
+      cover:
+          _sampul ?? (_mataKuliah == null ? '' : _sampulBawaan(_mataKuliah!)),
+      waktuMulai: _waktuMulai() ?? DateTime.now(),
+      durasi: _durasi,
       lokasi: _lokasi ?? '',
       level: DummyData.levelBawaan,
-      mentor: DummyData.penggunaAktif,
+      mentor: pengguna,
       anggota: const [],
       mode: _mode,
       kuota: _kuota,
@@ -143,36 +207,41 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// Id sirkel pratinjau (bukan sirkel sungguhan, tidak pernah disimpan).
   static const kunciPratinjau = 'pratinjau';
 
-  /// Gabungan nama hari terpilih sesuai urutan minggu, misalnya "Senin & Rabu".
-  /// Kata pertama tetap nama hari agar fungsi `nomorHari` di fitur Jelajah bisa membacanya.
-  String _hariTeks() {
-    final nama = [
-      for (var i = 0; i < BuatSirkelStrings.kodeHari.length; i++)
-        if (_hari.contains(BuatSirkelStrings.kodeHari[i]))
-          BuatSirkelStrings.namaHari[i],
-    ];
-    if (nama.length == 1) return nama.first;
-    return '${nama.sublist(0, nama.length - 1).join(', ')} & ${nama.last}';
+  /// Teks jadwal di pratinjau sebelum tanggal & jam lengkap, misalnya
+  /// "Tanggal · --.--" atau "Kam, 24 Des · --.--".
+  String? _jadwalPratinjau() {
+    if (_waktuMulai() != null) return null;
+    final tanggal = _tanggal;
+    final jam = _jam;
+    return BuatSirkelStrings.jadwalPratinjau(
+      tanggal == null
+          ? BuatSirkelStrings.tanggal
+          : formatTanggalSingkat(tanggal),
+      jam == null ? BuatSirkelStrings.jamKosong : _teksJam(jam),
+    );
   }
 
   void _terbitkan() {
     _sudahKirim = true;
     // validate() menjalankan semua validator: mata kuliah, judul, deskripsi,
-    // lokasi, hari, dan jam.
+    // lokasi, tanggal, jam, dan jadwal bentrok.
     if (!_formKey.currentState!.validate()) return;
 
     final mataKuliah = _mataKuliah!;
     // Bila sampul belum dipilih, pakai sampul bawaan mata kuliah tersebut.
     final sampul = _sampul ?? _sampulBawaan(mataKuliah);
 
-    final id = DummyData.tambahSirkel(
+    final waktu = _waktuMulai();
+    if (waktu == null) return;
+
+    final id = context.read<SirkelProvider>().tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
       deskripsi: _deskripsi.text.trim(),
       mode: _mode,
       lokasi: _lokasi!,
-      hari: _hariTeks(),
-      jam: _jam.text.trim(),
+      waktuMulai: waktu,
+      durasi: _durasi,
       kuota: _kuota,
       cover: sampul,
     );
@@ -181,7 +250,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
     // tidak membuka formulir lagi. Id dikirim sebagai argumen route.
-    Navigator.pushReplacementNamed(context, AppRoutes.detailSirkel, arguments: id);
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.detailSirkel,
+      arguments: id,
+    );
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );
@@ -234,11 +307,22 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           ),
         ),
       ),
+      // 6-E5: tombol utama di bar aksi bawah bersama (sama dengan Detail
+      // Sirkel, Detail Materi, Pengajuan mentor), lebarnya mengikuti form.
+      bottomNavigationBar: BarAksiBawah(
+        lebarMaks: lebar
+            ? AppSizes.maxContentWidth * 2
+            : AppSizes.maxContentWidth,
+        child: FilledButton(
+          onPressed: _terbitkan,
+          child: const Text(BuatSirkelStrings.terbitkan),
+        ),
+      ),
     );
   }
 
   /// Pratinjau kartu langsung: setiap pilihan di form (sampul, mata kuliah,
-  /// judul, mode, hari, jam, kuota) langsung terlihat hasilnya di kartu.
+  /// judul, mode, tanggal, jam, kuota) langsung terlihat hasilnya di kartu.
   /// Mengetuk kartu membuka pemilih sampul (pengganti kotak "Pilih sampul").
   Widget _buildPratinjau() {
     final scheme = Theme.of(context).colorScheme;
@@ -268,6 +352,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           child: SirkelCard(
             key: const ValueKey(kunciPratinjau),
             sirkel: _sirkelPratinjau(),
+            labelJadwal: _jadwalPratinjau(),
             penandaSampul: BuatSirkelStrings.pilihSampul,
             onTap: _pilihSampul,
           ),
@@ -297,7 +382,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             initialSelection: _mataKuliah,
             dropdownMenuEntries: [
               // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
-              for (final mk in DummyData.mataKuliahMentorAktif)
+              for (final mk in Provider.of<AuthProvider>(
+                context,
+                listen: false,
+              ).mataKuliahTerverifikasi)
                 DropdownMenuEntry(value: mk, label: mk),
             ],
             onSelected: (mk) {
@@ -323,10 +411,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           maxLines: _barisDeskripsiMaks,
           maxLength: _deskripsiMaks,
           keyboardType: TextInputType.multiline,
+          // 6-E5: ikon awalan seperti kolom lain (hint tetap, jadi bukan
+          // AppTextField yang tidak punya hint).
           decoration: const InputDecoration(
             labelText: BuatSirkelStrings.deskripsi,
             hintText: BuatSirkelStrings.deskripsiPetunjuk,
             alignLabelWithHint: true,
+            prefixIcon: Icon(Icons.notes),
           ),
           // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
           validator: (v) {
@@ -371,47 +462,53 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             duration: AppMotion.durasi(context, AppMotion.sedang),
             layoutBuilder: (sekarang, sebelumnya) => Stack(
               alignment: Alignment.topCenter,
-              children: [
-                ...sebelumnya,
-                ?sekarang,
-              ],
+              children: [...sebelumnya, ?sekarang],
             ),
             child: _buildLokasi(),
           ),
         ),
         const SizedBox(height: AppSizes.l),
-        Text(BuatSirkelStrings.hari, style: text.titleSmall),
-        const SizedBox(height: AppSizes.s),
-        // Hari dibungkus FormField agar aturan "minimal satu hari" ikut validate().
-        FormField<Set<String>>(
-          validator: (_) => _hari.isEmpty ? BuatSirkelStrings.hariWajib : null,
-          builder: (field) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // P6: Wrap memindahkan chip ke baris berikutnya bila tidak muat.
-              Wrap(
-                spacing: AppSizes.s,
-                runSpacing: AppSizes.s,
-                children: [
-                  for (final kode in BuatSirkelStrings.kodeHari)
-                    FilterChip(
-                      label: Text(kode),
-                      selected: _hari.contains(kode),
-                      onSelected: (pilih) {
-                        setState(() {
-                          if (pilih) {
-                            _hari.add(kode);
-                          } else {
-                            _hari.remove(kode);
-                          }
-                        });
-                        field.didChange(_hari);
-                      },
-                    ),
-                ],
+        // P13: Tanggal (DatePicker) & Jam mulai (TimePicker) berdampingan.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _KolomPicker(
+                label: BuatSirkelStrings.tanggal,
+                icon: Icons.event,
+                controller: _tanggalTeks,
+                onTap: _pilihTanggal,
+                validator: (_) =>
+                    _tanggal == null ? BuatSirkelStrings.tanggalWajib : null,
               ),
-              if (field.hasError)
-                Padding(
+            ),
+            const SizedBox(width: AppSizes.sm),
+            Expanded(
+              child: _KolomPicker(
+                label: BuatSirkelStrings.jam,
+                icon: Icons.schedule,
+                controller: _jamTeks,
+                onTap: _pilihJam,
+                validator: (_) =>
+                    _jam == null ? BuatSirkelStrings.jamWajib : null,
+              ),
+            ),
+          ],
+        ),
+        // Jadwal tidak boleh bertabrakan dengan sesi lain milik mentor. Dibungkus
+        // FormField agar ikut validate(); pesannya selebar form.
+        FormField<void>(
+          validator: (_) {
+            final bentrok = _sesiBentrok();
+            if (bentrok == null) return null;
+            return BuatSirkelStrings.bentrok(
+              '${bentrok.mataKuliah} · ${bentrok.judul}',
+              '${formatTanggalSingkat(bentrok.waktuMulai)} · '
+                  '${formatRentangJam(bentrok.waktuMulai, bentrok.waktuSelesai)}',
+            );
+          },
+          builder: (field) => field.hasError
+              ? Padding(
                   padding: const EdgeInsets.only(
                     top: AppSizes.xs,
                     left: AppSizes.m,
@@ -420,45 +517,41 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                     field.errorText!,
                     style: text.bodySmall?.copyWith(color: scheme.error),
                   ),
-                ),
-            ],
-          ),
+                )
+              : const SizedBox.shrink(),
         ),
         const SizedBox(height: AppSizes.l),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              // AppTextField (milik Richie) tidak diubah: dibungkus dari luar.
-              // AbsorbPointer menahan ketukan agar keyboard tidak muncul, lalu
-              // GestureDetector di luarnya membuka time picker.
-              child: GestureDetector(
-                onTap: _pilihJam,
-                child: AbsorbPointer(
-                  child: AppTextField(
-                    label: BuatSirkelStrings.jam,
-                    icon: Icons.schedule,
-                    controller: _jam,
-                    validator: (v) {
-                      final isi = v?.trim() ?? '';
-                      if (isi.isEmpty) return BuatSirkelStrings.jamWajib;
-                      if (!_polaJam.hasMatch(isi)) {
-                        return BuatSirkelStrings.jamFormat;
-                      }
-                      return null;
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(BuatSirkelStrings.durasi, style: text.titleSmall),
+                  const SizedBox(height: AppSizes.s),
+                  // P12: SegmentedButton durasi 60 / 90 / 120 menit.
+                  SegmentedButton<int>(
+                    expandedInsets: EdgeInsets.zero,
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final menit in _pilihanDurasi)
+                        ButtonSegment(value: menit, label: Text('$menit')),
+                    ],
+                    selected: {_durasi.inMinutes},
+                    onSelectionChanged: (pilihan) {
+                      setState(
+                        () => _durasi = Duration(minutes: pilihan.first),
+                      );
+                      if (_sudahKirim) _formKey.currentState?.validate();
                     },
                   ),
-                ),
+                ],
               ),
             ),
             const SizedBox(width: AppSizes.sm),
             SizedBox(width: _lebarKuota, child: _buildKuota()),
           ],
-        ),
-        const SizedBox(height: AppSizes.xl),
-        FilledButton(
-          onPressed: _terbitkan,
-          child: const Text(BuatSirkelStrings.terbitkan),
         ),
       ],
     );
@@ -509,9 +602,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             icon: const Icon(Icons.remove),
             onPressed: _kuota > _kuotaMin
                 ? () => setState(() {
-                      _arahKuota = -1;
-                      _kuota--;
-                    })
+                    _arahKuota = -1;
+                    _kuota--;
+                  })
                 : null,
           ),
           Expanded(
@@ -522,10 +615,15 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                 duration: AppMotion.durasi(context, AppMotion.pendek),
                 transitionBuilder: (child, animasi) {
                   final masuk = child.key == ValueKey(_kuota);
-                  final dari = Offset(0, (masuk ? _arahKuota : -_arahKuota) * 0.8);
+                  final dari = Offset(
+                    0,
+                    (masuk ? _arahKuota : -_arahKuota) * 0.8,
+                  );
                   return SlideTransition(
-                    position: Tween(begin: dari, end: Offset.zero)
-                        .animate(animasi),
+                    position: Tween(
+                      begin: dari,
+                      end: Offset.zero,
+                    ).animate(animasi),
                     child: FadeTransition(opacity: animasi, child: child),
                   );
                 },
@@ -544,12 +642,47 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             icon: const Icon(Icons.add),
             onPressed: _kuota < _kuotaMaks
                 ? () => setState(() {
-                      _arahKuota = 1;
-                      _kuota++;
-                    })
+                    _arahKuota = 1;
+                    _kuota++;
+                  })
                 : null,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Kolom baca-saja yang membuka picker saat diketuk (Tanggal, Jam mulai).
+/// AppTextField (milik Richie) tidak diubah: dibungkus dari luar. AbsorbPointer
+/// menahan ketukan agar keyboard tidak muncul, lalu GestureDetector di luarnya
+/// membuka picker.
+class _KolomPicker extends StatelessWidget {
+  const _KolomPicker({
+    required this.label,
+    required this.icon,
+    required this.controller,
+    required this.onTap,
+    required this.validator,
+  });
+
+  final String label;
+  final IconData icon;
+  final TextEditingController controller;
+  final VoidCallback onTap;
+  final FormFieldValidator<String> validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AbsorbPointer(
+        child: AppTextField(
+          label: label,
+          icon: icon,
+          controller: controller,
+          validator: validator,
+        ),
       ),
     );
   }

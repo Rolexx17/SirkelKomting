@@ -34,7 +34,9 @@ class AuthFormLayout extends StatelessWidget {
             ],
           );
         }
-        return SafeArea(child: _AreaForm(isi: isi, bawah: bawah));
+        return SafeArea(
+          child: _AreaForm(isi: isi, bawah: bawah),
+        );
       },
     );
   }

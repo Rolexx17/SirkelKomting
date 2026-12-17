@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
+import '../../shared/widgets/bingkai_ilustrasi.dart';
 
 /// Data satu slide Onboarding: path ilustrasi, judul, dan deskripsi.
 class OnboardingItem {
@@ -29,6 +30,9 @@ class OnboardingPage extends StatelessWidget {
   /// Ilustrasi tertinggal 30% dari teks, jadi terlihat bergerak lebih lambat.
   static const _porsiParallax = 0.3;
 
+  /// Rasio lebar : tinggi aset ilustrasi onboarding (960 × 780 px).
+  static const _rasioIlustrasi = 960 / 780;
+
   @override
   Widget build(BuildContext context) {
     // P7: LayoutBuilder membaca lebar yang benar-benar tersedia untuk slide ini.
@@ -36,9 +40,18 @@ class OnboardingPage extends StatelessWidget {
       builder: (context, constraints) {
         // Umpan balik: saat slide digeser, ilustrasi bergeser sedikit lebih
         // lambat dari teks (parallax ringan). Diam (geser 0) saat tidak digeser.
+        // AspectRatio membuat kotak ilustrasi pas dengan gambarnya, sehingga
+        // bingkai tema gelap (BingkaiIlustrasi, 6-R6) memeluk gambar.
         final gambar = FractionalTranslation(
           translation: Offset(geser * _porsiParallax, 0),
-          child: Image.asset(item.gambar, fit: BoxFit.contain),
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: _rasioIlustrasi,
+              child: BingkaiIlustrasi(
+                child: Image.asset(item.gambar, fit: BoxFit.contain),
+              ),
+            ),
+          ),
         );
 
         // P7: orientasi dibaca langsung dari layar. Row (ilustrasi kiri, teks kanan)
@@ -47,8 +60,8 @@ class OnboardingPage extends StatelessWidget {
         // Column: lebarnya ≥ 600, tetapi layarnya tinggi sehingga Column lebih lega.
         final landscape =
             MediaQuery.orientationOf(context) == Orientation.landscape;
-        final pakaiRow = landscape ||
-            constraints.maxWidth >= Responsive.expandedBreakpoint;
+        final pakaiRow =
+            landscape || constraints.maxWidth >= Responsive.expandedBreakpoint;
 
         if (pakaiRow) {
           return Padding(

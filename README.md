@@ -5,14 +5,15 @@
 <h1 align="center">Sirkel</h1>
 
 <p align="center">
-  Aplikasi mobile untuk belajar bareng mentor sebaya. Proyek ini mendukung <b>SDG 4: Pendidikan Berkualitas</b>.
+  Aplikasi mobile untuk belajar bareng mentor sebaya. Proyek ini mendukung <b>SDG 4: Pendidikan Berkualitas</b> (target 4.3).
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter" alt="Flutter">
   <img src="https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart" alt="Dart">
   <img src="https://img.shields.io/badge/Material-3-757575?logo=materialdesign" alt="Material 3">
-  <img src="https://img.shields.io/badge/tests-242-brightgreen" alt="242 test">
+  <img src="https://img.shields.io/badge/state-Provider-6E56CF" alt="Provider">
+  <img src="https://img.shields.io/badge/tests-379-brightgreen" alt="379 test">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
 </p>
 
@@ -20,49 +21,53 @@
 
 ## 📖 Tentang Sirkel
 
-Banyak mahasiswa kesulitan di mata kuliah tertentu tapi sungkan bertanya ke dosen. **Sirkel** mempertemukan mereka dengan **kakak tingkat (mentor sebaya)** dalam kelompok belajar kecil yang disebut *sirkel*. Pengguna bisa:
+*"Belajar bareng, nggak ada yang ketinggalan."*
 
-- 🎓 **Mendaftar dengan NIM**: program studi, angkatan, dan KRS diambil dari data akademik kampus (simulasi SIAKAD), bukan diinput manual
-- 🔍 **Menemukan sirkel** sesuai mata kuliah, jadwal, dan mode belajar (online/offline)
-- ✅ **Belajar dengan mentor terverifikasi**: mentor hanya bisa membuka sirkel untuk mata kuliah yang nilainya minimal A- dan sudah semester 3 ke atas
-- ⭐ **Mengenal mentor sebelum bergabung** lewat profil mentor, nilai, jumlah sesi, rating, dan ulasan peserta
-- 📅 **Mengatur jadwal** per hari seperti kalender, lalu menilai mentor setelah sesi
-- 📚 **Membaca dan menyimpan materi** yang dibagikan mentor
-- 🏅 **Memantau progres** lewat statistik dan lencana yang terbuka sesuai aktivitas
-- 🏆 **Mendapat manfaat sebagai mentor**: jam membimbing tercatat, rating, dan Sertifikat Mentor Sebaya
+Banyak mahasiswa kesulitan di mata kuliah tertentu tetapi sungkan bertanya ke dosen. **Sirkel** mempertemukan mereka dengan **kakak tingkat (mentor sebaya)** dalam kelompok belajar kecil per mata kuliah yang disebut *sirkel*, online atau offline, gratis. Pengguna bisa:
 
-> Aplikasi ini berfokus pada **front-end**. Semua data berupa *dummy data* di memori (`lib/data/dummy/`) dan belum terhubung ke backend. Aksi yang membutuhkan server disimulasikan (lihat [Simulasi tanpa backend](#-simulasi-tanpa-backend)).
+- 🎓 **Mendaftar dengan NIM**: program studi, angkatan, semester, KRS, dan transkrip diambil dari data akademik kampus (simulasi SIAKAD)
+- 🔍 **Menemukan sirkel per tanggal**: cari, chip cepat (Online, Offline, Hari ini, Minggu ini), filter mata kuliah, mode, tanggal, jam mulai, dan kursi tersisa
+- ✅ **Belajar dengan mentor terverifikasi**: mentor hanya bisa membuka sirkel untuk mata kuliah bernilai minimal A- dan sudah semester 3 ke atas
+- 🗺️ **Menemukan ruang belajar** lewat denah gedung per lantai untuk sesi offline
+- 📅 **Mengatur jadwal** di Sirkel Saya (Jadwal, Diikuti, Riwayat), lalu menilai mentor setelah sesi
+- 📚 **Membaca materi asli** untuk 49 mata kuliah, dengan progres baca dan filter "KRS saya"
+- 🏅 **Memantau progres** lewat statistik dan lencana, serta manfaat & Sertifikat Mentor Sebaya untuk mentor
+
+> Aplikasi ini berfokus pada **front-end**. Semua data berupa *dummy data* di memori (`lib/data/`) dan tidak terhubung ke server, database, maupun Firebase. Aksi yang membutuhkan server disimulasikan (lihat [Simulasi tanpa backend](#-simulasi-tanpa-backend)).
 
 ## 👥 Tim Pengembang
 
-Tim **SirkelKomting**, mata kuliah Mobile Front-End.
+Tim **SirkelKomting**, mata kuliah Mobile Front-End (Flutter).
 
-| Nama | NIM | Bagian |
-|---|---|---|
-| Richie Sanjiro | 241110236 | Aset, Splash & Onboarding, Masuk & Daftar, Profil, Lencana, Simpanan |
-| Cherish Evangeline | 241110597 | Navigasi adaptif, Beranda, Notifikasi, Sirkel Saya & detail sesi |
-| Justin Wisely | 241110868 | Tema Material 3, Jelajah & Filter, Detail Sirkel, Gabung & Keluar sirkel |
-| Ethan Wilbert | 241110939 | Lapisan data, Ruang & Detail Materi, Pembaca materi, Buat Sirkel |
+| Nama | NIM | Bagian | File test |
+|---|---|---|---|
+| Richie Sanjiro | 241110236 | Aset, Splash & Onboarding, Masuk & Daftar, Profil, Lencana, Simpanan, pengajuan mentor, tur pengenalan | `test/auth_test.dart` |
+| Cherish Evangeline | 241110597 | App & routes, navigasi adaptif (shell), Drawer, Beranda, Notifikasi, Sirkel Saya & sesi, Pengaturan, provider aplikasi/notifikasi/pengaturan | `test/shell_test.dart` |
+| Justin Wisely | 241110868 | Tema, ukuran & gerak, Jelajah & Filter, Detail Sirkel, Gabung/Keluar, profil mentor, laporan, denah, SirkelProvider | `test/jelajah_test.dart` |
+| Ethan Wilbert | 241110939 | Lapisan data (model, dummy, akademik, kurikulum, akun, sirkel), Materi, Buat Sirkel, MateriProvider | `test/buat_sirkel_test.dart` |
 
 ### Pembagian task
 
-**Iterasi 5 (UAS, perbaikan dari masukan dosen)**
+**UAS (Iterasi 5–6)**
 
-| Anggota | Butir | Test |
+| Anggota | Butir | File test |
 |---|---|---|
-| Richie | 5-R1 Lencana fleksibel · 5-R2 Ubah profil lengkap & ubah kata sandi · 5-R3 Status & manfaat mentor di kepala Profil · 5-R4 Daftar dengan NIM · 5-R5 Pengajuan mentor per mata kuliah · 5-R6 Detail interaksi akun & profil | `auth_test.dart` |
-| Cherish | 5-C1 Hierarki kartu sesi Beranda · 5-C2 `SesiCard` seragam · 5-C3 Jadwal per hari · 5-C4 Mata kuliah dari KRS & chip Notifikasi · 5-C5 Sheet sesi offline & penilaian mentor · 5-C6 Bahasa Indonesia widget bawaan · 5-C7 Detail interaksi Beranda, jadwal, notifikasi | `shell_test.dart` |
-| Justin | 5-J1 Hierarki `SirkelCard`, anggota & sisa kursi · 5-J2 Urutan filter & chip Jelajah · 5-J3 Dialog Gabung landscape · 5-J4 Detail Sirkel: label statis, mentor terverifikasi, profil mentor · 5-J5 Laporkan sirkel · 5-J6 Pola gerak bersama (`AppMotion`) & detail interaksi Jelajah/Detail Sirkel | `jelajah_test.dart` |
-| Ethan | 5-E1 Lapisan data akademik, mentor, ulasan, jam belajar · 5-E2 `MateriCard` & Detail Materi · 5-E3 Buat Sirkel lengkap · 5-E4 Pratinjau langsung Buat Sirkel & detail interaksi materi | `buat_sirkel_test.dart` |
+| Richie | 5-R1 Lencana fleksibel · 5-R2 Ubah profil & kata sandi · 5-R3 Status & manfaat mentor · 5-R4 Daftar dengan NIM · 5-R5 Pengajuan mentor per mata kuliah · 5-R6 Detail interaksi akun & profil<br>6-R1 AuthProvider, masuk hanya akun terdaftar · 6-R2 NIM/email unik di Daftar, layar akun aman keyboard & landscape · 6-R3 Pengajuan mentor 2 tahap (data → verifikasi → pilih mata kuliah) · 6-R4 Tur pengenalan akun baru · 6-R5 Simpanan TabBar & dialog Keluar bersama · 6-R6 Konsistensi tampilan akun & profil | `auth_test.dart` |
+| Cherish | 5-C1 Hierarki kartu sesi · 5-C2 `SesiCard` seragam · 5-C3 Jadwal per hari · 5-C4 KRS & chip Notifikasi · 5-C5 Sesi offline & penilaian · 5-C6 Bahasa Indonesia widget bawaan · 5-C7 Detail interaksi<br>6-C1 MultiProvider, NotifikasiProvider & PengaturanProvider · 6-C2 Drawer, Pengaturan, Bantuan & FAQ, Tentang · 6-C3 Sirkel Saya dengan TabBar · 6-C4 Beranda: menu Drawer, rekomendasi KRS, rail khusus mentor, sheet sesi → denah · 6-C5 Sheet penilaian aman keyboard · 6-C6 Konsistensi tampilan shell, Beranda, Sirkel Saya | `shell_test.dart` |
+| Justin | 5-J1 Hierarki `SirkelCard` · 5-J2 Urutan filter · 5-J3 Dialog Gabung landscape · 5-J4 Detail Sirkel tepercaya · 5-J5 Laporkan sirkel · 5-J6 Pola gerak `AppMotion`<br>6-J1 SirkelProvider, sirkel per tanggal di Jelajah · 6-J2 SheetForm aman keyboard, ketuk luar menutup keyboard, tema gelap · 6-J3 Detail & Jelajah per tanggal, filter tanggal & jam, FAB khusus mentor · 6-J4 Denah lokasi (CustomPainter, TabBar lantai) · 6-J5 Konsistensi tampilan sirkel (LabelStatus, BarAksiBawah, SliverAppBar Detail) | `jelajah_test.dart` |
+| Ethan | 5-E1 Data akademik, mentor, ulasan · 5-E2 `MateriCard` & Detail Materi · 5-E3 Buat Sirkel lengkap · 5-E4 Pratinjau langsung<br>6-E1 Kurikulum 6 prodi, pemetaan NIM 9 digit, akun terdaftar · 6-E2 Sirkel per tanggal, data per prodi, MateriProvider · 6-E3 Buat Sirkel per tanggal (DatePicker, TimePicker, durasi, validasi bentrok) · 6-E4 Materi berkonten asli 49 mata kuliah · 6-E5 Konsistensi tampilan materi & Buat Sirkel · 6-E6 README & dokumentasi komponen | `buat_sirkel_test.dart` |
 
-**Iterasi sebelumnya**
+<details>
+<summary>Iterasi 1–4</summary>
 
-| Anggota | Task 1 | Task 2 | Task 3 |
-|---|---|---|---|
-| Richie | Responsif & orientasi autentikasi (dua panel, RichText), validasi & kekuatan sandi | Profil interaktif: lencana dinamis, status mentor, Simpanan (geser hapus & Urungkan) | Pengujian & perbaikan (`auth_test.dart`) |
-| Cherish | Navigasi adaptif & Beranda (carousel, kartu sesi, sheet detail sesi) | Notifikasi (filter kategori, geser tandai dibaca) & jadwal Sirkel Saya dinamis | Pengujian & perbaikan (`shell_test.dart`) |
-| Justin | Responsif & orientasi Jelajah dan Detail Sirkel, tema Material 3 | Pencarian, filter, urutan & riwayat; gabung (deteksi jadwal bentrok) & keluar sirkel | Pengujian & perbaikan (`jelajah_test.dart`) |
-| Ethan | Lapisan data dinamis: jadwal, notifikasi otomatis, persetujuan mentor | Pembaca materi, Detail Materi responsif, Buat Sirkel khusus mentor | Pengujian & perbaikan (`buat_sirkel_test.dart`) |
+| Anggota | Task |
+|---|---|
+| Richie | Autentikasi responsif, validasi & kekuatan sandi, profil interaktif, lencana dinamis, Simpanan |
+| Cherish | Navigasi adaptif, Beranda, Notifikasi, jadwal Sirkel Saya |
+| Justin | Tema Material 3, Jelajah responsif, pencarian & filter, gabung & keluar sirkel |
+| Ethan | Lapisan data dinamis, pembaca materi, Buat Sirkel khusus mentor |
+
+</details>
 
 ## 📱 Tampilan
 
@@ -80,50 +85,93 @@ Tim **SirkelKomting**, mata kuliah Mobile Front-End.
 | Fitur | Keterangan |
 |---|---|
 | **Splash & Onboarding** | Tiga halaman pengenalan bergambar, ilustrasi bergeser sedikit lebih lambat dari teks (parallax ringan), tombol Lewati, tata letak landscape |
-| **Masuk** | Validasi email kampus (`.ac.id`) dan kata sandi, sheet **Lupa kata sandi**, teks "Daftar" yang bisa diketuk (RichText) |
-| **Daftar dengan NIM** | Nama, **NIM** (9 digit, dicek ke data akademik), email kampus, kata sandi dengan **indikator kekuatan**, persetujuan ketentuan. Begitu NIM dikenali, muncul kartu "Prodi · Angkatan · N mata kuliah di KRS". Semua akun mulai sebagai peserta |
-| **Ubah profil** | Nama bisa diubah; email kampus, NIM, prodi, dan angkatan hanya-baca (dari akun kampus & data akademik); **Ubah kata sandi** (sandi lama, sandi baru + indikator, konfirmasi) |
-| **Dua panel** | Di layar lebar (≥ 840 px), Masuk dan Daftar tampil berdampingan dengan panel identitas aplikasi |
+| **Masuk** | Hanya akun terdaftar yang bisa masuk; pesan "Email belum terdaftar"/"Kata sandi salah" tampil di kolomnya, spinner di tombol selama proses, sheet **Lupa kata sandi**, teks "Daftar" yang bisa diketuk (RichText) |
+| **Daftar dengan NIM** | Nama, **NIM 9 digit** (dicek ke data akademik, hanya angka), email kampus `.ac.id`, kata sandi dengan **indikator kekuatan**, persetujuan ketentuan. NIM dan email yang sudah terdaftar ditolak. Begitu NIM dikenali muncul kartu "Prodi · Angkatan · Semester · N mata kuliah KRS". Semua akun mulai sebagai peserta |
+| **Tur pengenalan** | Akun baru langsung mendapat tur 6 langkah yang menyorot elemen penting (ketuk sorotan untuk maju); bisa diputar lagi dari Drawer → Panduan aplikasi |
+| **Ubah profil** | Nama bisa diubah; email, NIM, prodi, dan angkatan hanya-baca; **Ubah kata sandi** (sandi lama, sandi baru + indikator, konfirmasi) |
+| **Dua panel** | Di layar lebar (≥ 840 px) Masuk dan Daftar tampil berdampingan dengan panel identitas aplikasi |
 
-### Belajar
+### Jelajah & sirkel per tanggal
 | Fitur | Keterangan |
 |---|---|
-| **Beranda** | Sapaan, kartu sesi terdekat, carousel **Mata kuliahmu dari KRS** (keterangan "KRS 2026/2027 Ganjil", bisa dipilih yang tampil), rekomendasi sirkel, lonceng dengan badge belum dibaca |
-| **Kartu seragam** | `SirkelCard`, `SesiCard`, kartu Hari ini, dan `MateriCard` memakai hierarki yang sama: MATA KULIAH → judul → avatar + nama mentor → waktu/lokasi. Anggota tampil maksimal 3 avatar + "+N", kursi ditulis "Sisa N kursi" atau "Penuh" |
-| **Jelajah** | Pencarian langsung, chip cepat (Online, Offline, Minggu ini), jumlah hasil, sheet Filter (mata kuliah urut abjad, mode, hari, kursi tersisa), **urutkan** (paling sesuai, jadwal terdekat, kursi terbanyak, rating mentor), dan **riwayat 5 pencarian terakhir** |
-| **Detail Sirkel** | Label mode & level statis, kartu mentor dengan **"Terverifikasi · Nilai A Kalkulus I"** dan rating dari ulasan, **profil mentor** (mata kuliah terverifikasi + nilai, sesi dipandu, ulasan), jadwal & lokasi ("Di area kampus" untuk offline), anggota, simpan, gabung dengan **peringatan jadwal bentrok**, keluar sirkel, menu ⋮ **Laporkan sirkel** |
-| **Sirkel Saya** | Jadwal **per hari** seperti kalender (selalu satu tanggal terpilih, tombol "Sesi berikutnya" bila kosong), sesi 14 hari ke depan dari sirkel yang diikuti; kartu **"Bagaimana sesi … kemarin?"** untuk memberi nilai mentor; tab daftar sirkel |
-| **Detail sesi** | Waktu, lokasi, mentor, salin tautan; "Masuk sesi" (online) aktif 15 menit sebelum mulai sampai sesi selesai; "Lihat lokasi" (offline) bisa kapan saja |
+| **Sirkel per tanggal** | Satu sirkel = satu sesi pada tanggal & jam tertentu (60/90/120 menit), online atau offline (ruang kampus) |
+| **Jelajah** | Pencarian langsung, chip cepat **Online, Offline, Hari ini, Minggu ini**, jumlah hasil, **riwayat 5 pencarian terakhir**; sirkel yang sudah selesai tidak tampil |
+| **Filter** | Urutkan (paling sesuai, jadwal terdekat, kursi terbanyak, rating mentor), mata kuliah ringkas ("+N lainnya"), mode belajar, tanggal (DatePicker), jam mulai 07.00–21.00 (RangeSlider), hanya yang masih ada kursi (Switch); tombol menampilkan jumlah hasil |
+| **Kartu seragam** | `SirkelCard`, `SesiCard`, kartu sesi Beranda, dan `MateriCard` memakai hierarki yang sama: MATA KULIAH → judul → avatar + nama mentor → waktu/lokasi. Anggota tampil maksimal 3 avatar + "+N", kursi ditulis "Sisa N kursi" atau label **Penuh** |
+| **Gabung & keluar** | Gabung ditolak bila penuh, sesi sudah dimulai, atau waktunya **bentrok** dengan sirkel yang diikuti (dialog "Jadwal bentrok"); dialog "Kamu resmi gabung!"; keluar sirkel dengan konfirmasi |
+
+### Detail Sirkel & denah
+| Fitur | Keterangan |
+|---|---|
+| **Detail Sirkel** | AppBar yang menciut: sampul besar saat dibuka, judul sirkel tampil di AppBar saat digulir. Label mode & level, kartu mentor **"Terverifikasi · Nilai A Kalkulus I"** dan rating dari ulasan, jadwal lengkap + keterangan relatif ("3 hari lagi", "Sedang berlangsung"), lokasi, anggota (tanpa mentor), simpan, menu ⋮ **Laporkan sirkel** |
+| **Profil mentor** | Mata kuliah terverifikasi + nilai (chip ringkas "+N lainnya"), sesi dipandu, rating, dan ulasan peserta |
+| **Denah lokasi** | Untuk sesi offline: denah Gedung Utama per lantai (TabBar), ruang tujuan disorot, titik "Kamu di sini", rute putus-putus, petunjuk singkat, bisa di-zoom dan digeser |
+
+### Jadwal & Sirkel Saya
+| Fitur | Keterangan |
+|---|---|
+| **Beranda** | Sapaan, kartu sesi terdekat, carousel **Mata kuliahmu dari KRS** (keterangan "KRS 2026/2027 Ganjil", bisa dipilih yang tampil), rekomendasi sirkel sesuai KRS, lonceng dengan badge belum dibaca |
+| **Sirkel Saya** | TabBar **Jadwal** (strip tanggal per minggu, selalu satu tanggal terpilih, tombol "Sesi berikutnya" bila kosong), **Diikuti** (termasuk "Kamu mentor"), dan **Riwayat** (sesi selesai dengan Beri nilai atau nilai yang diberikan) |
+| **Aksi sesi** | Sesi online: "Masuk sesi" aktif 15 menit sebelum mulai sampai selesai, selain itu "Detail sesi"; sesi offline: **Lihat denah**. Aksi sama di kartu Beranda, Sirkel Saya, dan sheet detail sesi |
+| **Detail sesi** | Waktu, lokasi, mentor, salin tautan rapat (online), tombol ke Detail Sirkel |
 | **Penilaian mentor** | 5 bintang (wajib) dan komentar opsional; ulasan langsung masuk ke profil mentor |
-| **Materi** | Ruang materi berfilter mata kuliah, Detail Materi (MATA KULIAH → judul → format/halaman/waktu → pengunggah), **pembaca materi** dengan bilah progres, penanda tersimpan di kartu |
-| **Buat Sirkel** | **Khusus mentor terverifikasi.** **Pratinjau kartu langsung** (ketuk untuk memilih sampul), mata kuliah hanya yang sudah diverifikasi, judul, deskripsi (20–200 karakter), mode, lokasi (platform online atau ruang kampus), hari Sen–Sab, jam (time picker 24 jam), kuota |
 
-### Progres & kabar
+### Mentor
 | Fitur | Keterangan |
 |---|---|
-| **Notifikasi otomatis** | Pengingat sesi terdekat, kabar gabung, sirkel diterbitkan, pengajuan dan persetujuan mentor, laporan diterima; **filter kategori** (Semua, Sesi, Sirkel, Akun) dengan **badge angka** belum dibaca, **Tandai semua dibaca**, dan **geser untuk tandai dibaca** |
-| **Profil** | Avatar (inisial untuk akun baru), statistik (jam belajar dihitung dari sesi yang diikuti), ubah profil, status mentor tampil sekali di kepala profil, tombol **Jadi mentor** untuk peserta, keluar akun |
-| **Manfaat mentor** | Kartu khusus mentor: sesi dipandu, jam membimbing, rating, dan progres **Sertifikat Mentor Sebaya** (minimal 10 jam) dengan pratinjau & unduh (simulasi) |
-| **Lencana dinamis** | 6 lencana dengan syarat yang dihitung dari aktivitas, progres "3/4", urutan otomatis, sheet detail; jumlah kolom mengikuti lebar layar (3–6) |
-| **Simpanan** | Sirkel dan materi yang disimpan (terakhir disimpan di atas); **geser untuk hapus** dengan **Urungkan** ke posisi semula |
-
-### Validasi mentor per mata kuliah
+| **Pengajuan mentor** | Halaman 2 tahap. Tahap 1: ringkasan akademik (hanya-baca), hari & jam ketersediaan, mode, alasan (30–300 karakter), unggah transkrip, persetujuan → verifikasi data. Tahap 2: pilih mata kuliah bernilai minimal A-, syarat & ketentuan, manfaat mentor → "Ajukan N mata kuliah" |
+| **Buat Sirkel** | **Khusus mentor terverifikasi.** Pratinjau kartu langsung (ketuk untuk memilih sampul), mata kuliah terverifikasi, judul, deskripsi (20–200 karakter), mode, lokasi (platform online atau ruang kampus), tanggal (besok s.d. 60 hari), jam mulai 24 jam, durasi, kuota, validasi bentrok dengan jadwal mentor |
+| **Manfaat mentor** | Kartu khusus mentor di Profil: sesi dipandu, jam membimbing, rating, dan progres **Sertifikat Mentor Sebaya** (minimal 10 jam) dengan pratinjau & unduh (simulasi) |
 
 ```mermaid
 flowchart LR
-    P[Peserta] -->|Jadi mentor di Profil<br/>atau ketuk Buat sirkel| F[Form pengajuan:<br/>pilih mata kuliah<br/>yang lolos syarat]
-    F -->|Ajukan| M[Sedang diverifikasi]
+    P[Peserta] -->|Jadi mentor di Profil<br/>atau ketuk Buat sirkel| D[Tahap 1: data &<br/>verifikasi akademik]
+    D -->|semester ≥ 3,<br/>IPK ≥ 3,00| F[Tahap 2: pilih mata kuliah<br/>bernilai minimal A-]
+    F -->|Ajukan| M[Menunggu tinjauan]
     M -->|disetujui otomatis<br/>setelah 30 detik| T[Mentor terverifikasi]
-    T -->|hanya untuk mata kuliah<br/>yang diverifikasi| B[Buat Sirkel]
+    T -->|hanya mata kuliah<br/>yang diverifikasi| B[Buat Sirkel]
 ```
-
-Syarat setiap mata kuliah: **nilai minimal A-** di transkrip dan **minimal semester 3**. Di form pengajuan, mata kuliah yang belum lolos tetap tampil tetapi nonaktif dengan alasannya ("Nilai B (minimal A-)", "Belum menempuh mata kuliah ini", "Minimal semester 3").
 
 | Status | Saat mengetuk "Buat sirkel" |
 |---|---|
-| Peserta | Dialog "Khusus mentor" dengan tombol **Ajukan jadi mentor** yang membuka form pengajuan |
-| Sedang diverifikasi | Dialog "Pengajuan sedang ditinjau"; form tidak terbuka |
-| Mentor | Form Buat Sirkel terbuka, dropdown hanya berisi mata kuliah terverifikasi |
+| Peserta | Dialog "Khusus mentor" dengan tombol **Ajukan jadi mentor** yang membuka halaman pengajuan |
+| Menunggu tinjauan | Dialog "Pengajuan sedang ditinjau"; form tidak terbuka |
+| Mentor | Form Buat Sirkel terbuka, pilihan mata kuliah hanya yang terverifikasi |
+
+### Materi
+| Fitur | Keterangan |
+|---|---|
+| **Ruang Materi** | Materi asli untuk 49 mata kuliah; chip **Semua**, **KRS saya**, dan mata kuliah ringkas ("+N lainnya"); penanda tersimpan di kartu |
+| **Detail Materi** | MATA KULIAH → judul → semester, format, halaman, waktu baca → daftar isi dari bagian materi (centang untuk bagian yang sudah dibaca); simpan di AppBar; tombol **Mulai baca** / **Lanjut baca (Bagian N)** |
+| **Pembaca materi** | Isi per bagian (paragraf, rumus, contoh soal, kode, tabel) yang digeser, thumbnail bagian (CarouselView), bilah progres, ringkasan di bagian terakhir |
+
+### Profil & progres
+| Fitur | Keterangan |
+|---|---|
+| **Profil** | Avatar (inisial untuk akun baru), label peran (Peserta, Menunggu tinjauan, Mentor), statistik (sirkel, jam belajar, lencana), ubah profil, tombol **Jadi mentor** untuk peserta, keluar akun |
+| **Lencana dinamis** | 6 lencana dengan syarat yang dihitung dari aktivitas, progres "3/4", urutan otomatis, sheet detail; jumlah kolom mengikuti lebar layar (3–6) |
+| **Simpanan** | TabBar Sirkel & Materi (terakhir disimpan di atas); **geser untuk hapus** dengan **Urungkan** ke posisi semula |
+
+### Notifikasi & pengaturan
+| Fitur | Keterangan |
+|---|---|
+| **Notifikasi otomatis** | Pengingat sesi terdekat, kabar gabung, sirkel diterbitkan, pengajuan dan persetujuan mentor, laporan diterima; **filter kategori** (Semua, Sesi, Sirkel, Akun) dengan badge angka, **Tandai semua dibaca**, dan **geser untuk tandai dibaca** |
+| **Pengaturan** | Tema terang/gelap/ikuti sistem, pengingat sesi (aktif/nonaktif dan 5–60 menit sebelum sesi) |
+| **Bantuan & Tentang** | Pertanyaan umum yang bisa dibuka satu per satu; informasi aplikasi, SDG 4, dan tim |
+
+### Navigasi
+| Fitur | Keterangan |
+|---|---|
+| **Navigasi adaptif** | `NavigationBar` di HP, `NavigationRail` di tablet & desktop; tombol Buat sirkel hanya untuk mentor |
+| **Drawer** | Kepala akun dengan label peran, Sirkel saya, Simpanan, Pengaturan, Panduan aplikasi, Bantuan & FAQ, Tentang, Keluar |
+| **TabBar** | Sirkel Saya (Jadwal · Diikuti · Riwayat), Simpanan (Sirkel · Materi), Denah (per lantai) |
+
+### Tampilan, keyboard & tema gelap
+| Fitur | Keterangan |
+|---|---|
+| **Tampilan seragam** | Widget bersama untuk label status (`LabelStatus`: Penuh, Selesai, Sedang berlangsung, Terverifikasi, Menunggu tinjauan), bar aksi bawah (`BarAksiBawah`), tombol aksi sesi (`TombolAksiSesi`), kolom isian berikon (`AppTextField`), dan keadaan kosong (`EmptyState`); format tanggal & jam dari satu sumber (`waktu_data.dart`); halaman ber-AppBar berjudul |
+| **Aman keyboard** | Sheet berisi kolom memakai `showSheetForm`/`SheetFormBody`, sehingga kolom yang difokuskan tetap terlihat di atas keyboard, juga di HP landscape; ketuk area kosong menutup keyboard |
+| **Tema gelap** | `AppTheme.dark()` dengan seed yang sama; ilustrasi diberi bingkai dari colorScheme (`BingkaiIlustrasi`) agar tidak terlalu kontras |
 
 ### Detail interaksi & animasi
 
@@ -131,54 +179,128 @@ Setiap kali pengguna mengubah pilihan, tampilan memberi umpan balik gerak yang h
 
 | Layar | Umpan balik |
 |---|---|
-| Jelajah & Detail Sirkel | Sampul kartu terbang ke header Detail (Hero), "Sisa N kursi" berhitung turun saat gabung, avatar muncul/menghilang di baris anggota, ikon simpan berganti dan berdenyut, hasil pencarian memudar masuk |
+| Jelajah & Detail Sirkel | Sampul kartu terbang ke header Detail (Hero), judul memudar masuk ke AppBar saat digulir, "Sisa N kursi" berhitung turun saat gabung, avatar muncul/menghilang di baris anggota, ikon simpan berganti dan berdenyut, hasil pencarian memudar masuk |
 | Sirkel Saya & Notifikasi | Pil tanggal bergeser ke tanggal terpilih, daftar sesi dan strip minggu bergeser sesuai arah, bintang penilaian terisi berurutan, notifikasi yang dibaca memudar |
-| Akun & Profil | Bilah kekuatan sandi memanjang dan berganti warna saat mengetik, kartu data akademik muncul saat NIM dikenali, angka statistik berhitung naik, tombol "Ajukan N mata kuliah" |
-| Buat Sirkel & Materi | Pratinjau kartu langsung berubah sesuai isian (sampul, mata kuliah, judul, mode, hari, jam, kuota), kolom lokasi berganti sesuai mode, angka kuota bergeser, sampul materi terbang ke Detail Materi |
+| Akun & Profil | Bilah kekuatan sandi memanjang dan berganti warna, kartu data akademik muncul saat NIM dikenali, angka statistik berhitung naik, label tombol "Ajukan N mata kuliah" berganti |
+| Buat Sirkel & Materi | Pratinjau kartu berubah sesuai isian (sampul, mata kuliah, judul, mode, tanggal, jam, kuota), angka kuota bergeser, sampul materi terbang ke Detail Materi, nomor daftar isi berganti centang |
+
+## 🧩 Komponen Flutter yang dipakai
+
+Ringkasan komponen Flutter yang dipakai dan letaknya di kode, sebagai panduan membaca proyek ini.
+
+### Navigasi & routing
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `AppBar` | Judul halaman dan aksi kanan (IconButton bertooltip) | Sirkel Saya, Notifikasi, Pengaturan, Bantuan, Tentang (`sirkel_saya_screen.dart`, `notifikasi_screen.dart`, `pengaturan/*`) | Cherish |
+| `SliverAppBar` | Header sampul yang menciut menjadi AppBar berjudul | Detail Sirkel (`sirkel/detail_sirkel_screen.dart`) | Justin |
+| `AppBar` | Judul halaman | Denah (`sirkel/denah_screen.dart`); Simpanan, Pengajuan mentor (`profil/*`); Detail Materi, Pembaca, Buat Sirkel (`materi/*`, `buat_sirkel/*`) | Justin, Richie, Ethan |
+| `NavigationBar` | Navigasi utama 4 tab di HP (< 600 px) | Shell (`shell/main_shell.dart`) | Cherish |
+| `NavigationRail` | Navigasi utama di tablet & desktop, FAB Buat sirkel untuk mentor | Shell (`shell/main_shell.dart`) | Cherish |
+| `NavigationDrawer` | Menu akun dan halaman tambahan | Drawer (`shell/app_drawer.dart`) | Cherish |
+| `TabBar` + `TabBarView` | Membagi isi satu halaman | Sirkel Saya (Cherish), Simpanan (Richie), Denah per lantai (Justin) | Cherish, Richie, Justin |
+| Named routes + argumen | 17 route terpusat; Detail Sirkel, Detail Materi, Denah, dan Pembaca menerima argumen lewat `RouteSettings.arguments` | `routes/app_routes.dart` | Cherish (route Pembaca: Ethan) |
+
+### Pengelolaan state (setState & Provider)
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `setState` | State lokal: pilihan Filter, mode/tanggal/jam di Buat Sirkel, isian Daftar & tahap pengajuan, tanggal terpilih di Sirkel Saya | `jelajah/filter_sheet.dart`, `buat_sirkel/buat_sirkel_screen.dart`, `auth/daftar_screen.dart`, `profil/pengajuan_mentor_screen.dart`, `sirkel_saya/sirkel_saya_screen.dart` | Justin, Ethan, Richie, Cherish |
+| `MultiProvider` | Memasang semua provider di atas `MaterialApp` (`ChangeNotifierProvider` & `ChangeNotifierProxyProvider`) | `state/provider_aplikasi.dart` | Cherish |
+| `AuthProvider` | Pengguna aktif, masuk/daftar/keluar, status mentor, pengajuan | `state/auth_provider.dart` | Richie |
+| `SirkelProvider` | Gabung/keluar, simpan, laporan, penilaian, sirkel baru | `state/sirkel_provider.dart` | Justin |
+| `MateriProvider` | Filter materi, simpan, progres baca | `state/materi_provider.dart` | Ethan |
+| `NotifikasiProvider`, `PengaturanProvider` | Notifikasi & badge; tema dan pengingat sesi | `state/notifikasi_provider.dart`, `state/pengaturan_provider.dart` | Cherish |
+
+Layar membaca state dengan `context.watch`/`context.select` dan mengubahnya lewat `context.read`.
+
+### Pilihan & kontrol
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `Checkbox` / `CheckboxListTile` | Persetujuan ketentuan; mata kuliah dan S&K pengajuan mentor | `auth/daftar_screen.dart`, `profil/pengajuan_mentor_screen.dart` | Richie |
+| `FilterChip` | Pilihan bisa banyak/beralih: chip cepat Jelajah & mata kuliah Filter; chip Ruang Materi; Atur mata kuliah Beranda; hari ketersediaan mentor | `jelajah/*`, `materi/ruang_materi_screen.dart`, `beranda/widgets/atur_mata_kuliah_sheet.dart`, `profil/pengajuan_mentor_screen.dart` | Justin, Ethan, Cherish, Richie |
+| `ChoiceChip` | Satu pilihan: urutan & tanggal di Filter; kategori Notifikasi | `jelajah/filter_sheet.dart`, `notifikasi/notifikasi_screen.dart` | Justin, Cherish |
+| `InputChip` | Riwayat pencarian dan tanggal terpilih yang bisa dihapus | `jelajah/jelajah_screen.dart`, `jelajah/filter_sheet.dart` | Justin |
+| `ActionChip` | "+N lainnya" untuk membuka daftar chip lengkap | `jelajah/filter_sheet.dart`, `sirkel/profil_mentor_sheet.dart`, `materi/ruang_materi_screen.dart` | Justin, Ethan |
+| `RadioGroup` + `RadioListTile` | Tema aplikasi; alasan laporan | `pengaturan/pengaturan_screen.dart`, `sirkel/laporan_sheet.dart` | Cherish, Justin |
+| `Slider` / `RangeSlider` | Waktu pengingat 5–60 menit; rentang jam mulai 07.00–21.00 | `pengaturan/pengaturan_screen.dart`, `jelajah/filter_sheet.dart` | Cherish, Justin |
+| `Switch` / `SwitchListTile` | Pengingat sesi; "Hanya yang masih ada kursi" | `pengaturan/pengaturan_screen.dart`, `jelajah/filter_sheet.dart` | Cherish, Justin |
+| `PopupMenuButton` | Menu ⋮ Lainnya → Laporkan sirkel | `sirkel/detail_sirkel_screen.dart` | Justin |
+| `DropdownMenu` | Mata kuliah dan lokasi sirkel baru | `buat_sirkel/buat_sirkel_screen.dart` | Ethan |
+
+### Tombol & aksi
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `FilledButton` / `OutlinedButton` / `TextButton` | Aksi utama satu per layar dan aksi sekunder; aksi merusak (Keluar, Keluar sirkel) berwarna error. Bar aksi bawah memakai `BarAksiBawah` | Detail Sirkel; Masuk, Daftar, Pengajuan; aksi sesi (`TombolAksiSesi`); Detail Materi, Buat Sirkel | Justin, Richie, Cherish, Ethan |
+| `FloatingActionButton` | Buat sirkel (khusus mentor) | Jelajah di HP (`jelajah/jelajah_screen.dart`), NavigationRail (`shell/main_shell.dart`) | Justin, Cherish |
+| `IconButton` (bertooltip) | Filter, simpan, menu ⋮; lonceng, menu, bintang penilaian, panah minggu; mata kata sandi; stepper kuota | `jelajah/*`, `sirkel/*`, `beranda/*`, `sirkel_saya/*`, `shared/widgets/app_text_field.dart`, `buat_sirkel/*`, `materi/*` | Semua |
+| `SegmentedButton` | Mode belajar di Filter; mode & durasi Buat Sirkel; mode mengajar | `jelajah/filter_sheet.dart`, `buat_sirkel/buat_sirkel_screen.dart`, `profil/pengajuan_mentor_screen.dart` | Justin, Ethan, Richie |
+
+### Isian & pemilih
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `TextFormField` + `Form` (`AppTextField`) | Isian dengan validasi: email, NIM 9 digit, kata sandi, alasan pengajuan, judul/deskripsi/lokasi sirkel, keterangan laporan, komentar penilaian | `auth/*`, `profil/*`, `buat_sirkel/*`, `sirkel/laporan_sheet.dart`, `sirkel_saya/widgets/penilaian_sheet.dart`, `shared/widgets/app_text_field.dart` | Richie, Ethan, Justin, Cherish |
+| `SearchBar` | Pencarian langsung | `jelajah/jelajah_screen.dart` | Justin |
+| `showDatePicker` | Tanggal sesi baru; tanggal di Filter | `buat_sirkel/buat_sirkel_screen.dart`, `jelajah/filter_sheet.dart` | Ethan, Justin |
+| `showTimePicker` | Jam mulai sesi (24 jam); jam ketersediaan mentor | `buat_sirkel/buat_sirkel_screen.dart`, `profil/pengajuan_mentor_screen.dart` | Ethan, Richie |
+
+### Umpan balik
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `Badge` / `Badge.count` | Lonceng & jumlah belum dibaca per kategori; jumlah Simpanan | `beranda/beranda_screen.dart`, `notifikasi/notifikasi_screen.dart`, `profil/profil_screen.dart` | Cherish, Richie |
+| `LinearProgressIndicator` / `CircularProgressIndicator` | Progres baca; unggah transkrip, progres lencana, spinner tombol, dialog verifikasi | `materi/pembaca_materi_screen.dart`, `profil/*`, `shared/widgets/spinner_tombol.dart` | Ethan, Richie |
+| `SnackBar` | Konfirmasi aksi: gabung/keluar/simpan/laporan, penilaian, hapus Simpanan (+ Urungkan), sirkel diterbitkan | `sirkel/*`, `sirkel_saya/widgets/*`, `profil/*`, `buat_sirkel/*`, `materi/*` | Semua |
+| `AlertDialog` | Konfirmasi dan informasi: keluar sirkel, jadwal bentrok; keluar akun, sertifikat, verifikasi data; khusus mentor | `sirkel/detail_sirkel_screen.dart`, `profil/*`, `buat_sirkel/buka_buat_sirkel.dart` | Justin, Richie, Ethan |
+| Bottom sheet (`showModalBottomSheet`, `showSheetForm`) | Filter, anggota, profil mentor, laporan, sesi, penilaian, lencana, ubah profil/sandi, lupa sandi, sampul | `jelajah/*`, `sirkel/*`, `sirkel_saya/*`, `profil/*`, `auth/*`, `buat_sirkel/*`, `shared/widgets/sheet_form.dart` | Semua |
+
+### Tata letak responsif & tema
+
+| Komponen | Dipakai untuk | Layar / file | Pemilik |
+|---|---|---|---|
+| `LayoutBuilder` / `MediaQuery` | Breakpoint 600/840, HP landscape, jumlah kolom grid & lencana | `core/utils/responsive.dart`, `shell/main_shell.dart`, `jelajah/*`, `profil/*`, `materi/*` | Ethan, Cherish, Justin, Richie |
+| `ColorScheme.fromSeed` | Tema terang & gelap dari satu warna dasar | `core/theme/app_theme.dart` | Justin |
+| `Hero`, animasi implisit (`AnimatedSwitcher`, `AnimatedSize`, `TweenAnimationBuilder`, dll.) | Umpan balik gerak dengan durasi dari `AppMotion` | `core/constants/app_motion.dart`, layar terkait | Justin (pola bersama), semua |
+| `CustomPainter` + `InteractiveViewer` | Denah gedung yang bisa di-zoom | `sirkel/denah_painter.dart`, `sirkel/denah_screen.dart` | Justin |
+| `CarouselView` | Carousel mata kuliah Beranda; thumbnail bagian Pembaca | `beranda/beranda_screen.dart`, `materi/pembaca_materi_screen.dart` | Cherish, Ethan |
+| `Dismissible` | Geser untuk tandai dibaca / hapus dari Simpanan | `notifikasi/notifikasi_screen.dart`, `profil/simpanan_screen.dart` | Cherish, Richie |
 
 ## 🧪 Simulasi tanpa backend
 
 | Aksi | Yang terjadi di aplikasi |
 |---|---|
-| Data akademik (SIAKAD) | Data contoh di memori. NIM baru yang valid (9 digit, kode prodi 11/12/21/22) dibentuk otomatis: angkatan dari 2 digit awal, prodi dari 2 digit berikutnya, KRS & transkrip contoh sesuai angkatan |
-| Verifikasi mentor | Syarat nilai & semester dicek di aplikasi; pengajuan disetujui otomatis **30 detik** kemudian (simulasi verifikasi tim akademik), lalu muncul notifikasi |
-| Sertifikat Mentor Sebaya | Tersedia setelah 10 jam membimbing; "Unduh" hanya menampilkan SnackBar "Sertifikat diunduh (simulasi)" |
-| Penilaian & laporan | Ulasan dan laporan disimpan di memori; laporan memunculkan notifikasi "sudah diterima" |
-| Kata sandi | Disimpan di memori (akun demo: `sirkel123`); Ubah kata sandi mengecek sandi lama |
-| Kirim tautan Lupa kata sandi | Email divalidasi, lalu SnackBar "tautan terkirim" |
-| Masuk sesi / Lihat lokasi | SnackBar "Membuka …" (tanpa membuka aplikasi rapat atau peta) |
+| Data akademik (SIAKAD) | **NIM 9 digit**: digit 1–2 = angkatan (20xx), digit 3–4 = prodi (11 TI, 12 SI, 13 Bisnis Digital, 14 Teknik Elektro, 21 Manajemen, 22 Akuntansi; kode lain dipetakan ke `kode % 6`). Semester dihitung dari angkatan & tanggal (Ganjil Sep–Feb, Genap Mar–Agu). KRS = kurikulum prodi semester berjalan (≥ 8 → 8); transkrip & IPK deterministik. Ditolak bila angkatan belum dimulai ("Angkatan pada NIM belum dimulai") atau semester > 14 ("NIM sudah tidak aktif") |
+| Akun | Hanya akun terdaftar yang bisa masuk; email wajib `.ac.id`, NIM & email unik. Masuk/daftar disimulasikan ±800 ms (spinner di tombol) |
+| Verifikasi data mentor | Tahap 1 pengajuan: dialog "Memverifikasi data…" ±3 detik; lolos bila semester ≥ 3 dan IPK ≥ 3,00 |
+| Unggah transkrip | Bilah progres ±2 detik, lalu `transkrip_<NIM>.pdf` terunggah (tanpa memilih file sungguhan) |
+| Persetujuan mentor | Status "Menunggu tinjauan" otomatis menjadi mentor **30 detik** setelah diajukan (Timer di AuthProvider), lalu muncul notifikasi |
+| Sirkel | Satu sirkel = satu sesi pada tanggal & jam tertentu. ±50 sirkel bertanggal relatif (3 hari lalu–21 hari ke depan, 08.00–20.00); tiap prodi punya minimal 1 sirkel penuh dan 1 selesai |
+| Denah | Denah Gedung Utama 3 lantai digambar `CustomPainter` dari data ruang di aplikasi (bukan peta sungguhan) |
+| Sesi online | "Masuk sesi" aktif 15 menit sebelum mulai sampai selesai; hanya menampilkan SnackBar "Membuka … (simulasi)" |
+| Sertifikat, lupa sandi, laporan | SnackBar simulasi; laporan dan ulasan disimpan di memori dan memunculkan notifikasi |
 | Data (gabung, simpan, notifikasi, profil) | Tersimpan di memori selama aplikasi berjalan; kembali ke awal setelah aplikasi dijalankan ulang |
 
 ## 📐 Responsif & orientasi
 
 | Lebar layar | Navigasi | Tata letak |
 |---|---|---|
-| < 600 px (HP) | `NavigationBar` di bawah, tombol Buat sirkel di Jelajah | Grid sirkel 1 kolom, grid materi 2 kolom |
-| 600–839 px (tablet) | `NavigationRail` di kiri, tombol Buat sirkel di rail | Grid sirkel 2 kolom, materi 3 kolom |
-| ≥ 840 px (desktop) | `NavigationRail` di kiri, tombol Buat sirkel di rail | Grid sirkel 3 kolom, materi 4 kolom, Masuk/Daftar dua panel |
+| < 600 px (HP) | `NavigationBar` di bawah, FAB Buat sirkel di Jelajah (mentor) | Grid sirkel 1 kolom, grid materi 2 kolom |
+| 600–839 px (tablet) | `NavigationRail` di kiri, FAB Buat sirkel di rail (mentor) | Grid sirkel 2 kolom, materi 3 kolom |
+| ≥ 840 px (desktop) | `NavigationRail` di kiri | Grid sirkel 3 kolom, materi 4 kolom, Masuk/Daftar dua panel, Buat Sirkel form + pratinjau berdampingan |
 
-Di **HP landscape** (lebar besar tetapi tinggi < 600 px), header Detail Sirkel dipendekkan, dialog Gabung disusun berdampingan (ilustrasi di kiri, teks di kanan), statistik dan lencana Profil berdampingan dengan tinggi yang sama, dan thumbnail pembaca materi disembunyikan agar konten tetap terbaca. Di layar lebar, Buat Sirkel menampilkan form di kiri dan pratinjau kartu di kanan. Ukuran yang diuji: 360×800, 932×430, 768×1024, dan 1280×800.
-
-## 🧩 Materi pertemuan 1–7 di proyek ini
-
-| Materi | Contoh penerapan |
-|---|---|
-| Scaffold & widget dasar | Semua layar; `Text`, `Icon`, `Image.asset`, `CircleAvatar` (`UserAvatar`) |
-| RichText | Teks "Daftar" yang bisa diketuk, notifikasi dengan bagian tebal (`Text.rich`) |
-| Reusable widget | `SirkelCard`, `MateriCard`, `UserAvatar`, `InfoRow`, `EmptyState`, `CoverImage`, `SectionHeader` |
-| Material 3 | `ColorScheme.fromSeed`, `SegmentedButton`, `FilterChip`/`ChoiceChip`/`InputChip`, `Badge.count`, `SearchBar`, `CarouselView`, `NavigationBar`/`NavigationRail`, `showTimePicker`, `LinearProgressIndicator` |
-| Layout single-child | `Container`, `Padding`, `SizedBox`, `Center`, `Align`, `ConstrainedBox` |
-| Layout multi-child | `Row`, `Column`, `Stack` + `Positioned`, `Wrap`, `ListView`, `GridView`/`SliverGrid`, `PageView`, `Expanded`, `OverflowBar`, `Dismissible` |
-| Responsif | `MediaQuery`, `LayoutBuilder`, breakpoint 600/840, orientasi, konten dan sheet dengan lebar maksimum di layar lebar, jumlah kolom lencana dari lebar |
-| Animasi implisit | `AnimatedSwitcher`, `AnimatedContainer`, `AnimatedAlign`, `AnimatedSize`, `AnimatedScale`, `AnimatedOpacity`, `TweenAnimationBuilder`, `Hero` (pola bersama di `AppMotion`) |
+Di **HP landscape** (tinggi < 600 px) header Detail Sirkel dipendekkan, dialog Gabung dan Denah disusun berdampingan, dan thumbnail pembaca materi disembunyikan. Setiap layar dan sheet diuji tanpa overflow di **360×800, 932×430, 768×1024, 1280×800**, tema terang & gelap, serta 932×430 dengan keyboard terbuka untuk layar berisi kolom.
 
 ## 🛠️ Teknologi
 
 - **Flutter** 3.47 dan **Dart** 3.13
-- **Material 3** dengan tema kustom (seed `#4355B9`)
+- **Material 3** dengan tema kustom (seed `#4355B9`), tema terang & gelap
+- **Provider** `^6.1.5` untuk state global
 - Font **Plus Jakarta Sans** (lisensi OFL)
-- Tanpa package pihak ketiga, hanya `cupertino_icons` dan `flutter_localizations` (bagian Flutter SDK) agar tooltip, time picker, dan teks bawaan berbahasa Indonesia
-- Pengujian dengan `flutter_test` (unit dan widget test)
+- `flutter_localizations` (bagian Flutter SDK, locale `id`) agar teks bawaan, DatePicker, dan TimePicker berbahasa Indonesia; tanpa paket pihak ketiga lain selain `provider` dan `cupertino_icons`
+- Pengujian dengan `flutter_test` (unit & widget test)
 
 ## 🚀 Cara Menjalankan
 
@@ -193,14 +315,17 @@ flutter run
 
 Pilih device saat diminta: emulator Android, HP lewat USB, Chrome, atau Windows. Di Chrome, gunakan **mode perangkat** (F12 → Ctrl+Shift+M) agar tampilan HP terlihat.
 
-**Akun demo:** aplikasi dibuka sebagai *Nadia Putri* (mahasiswa baru Sistem Informasi, semester 1, kata sandi `sirkel123`). Untuk mencoba alur lain, daftar akun baru:
+**Akun demo:** aplikasi dibuka dalam keadaan belum masuk (Splash → Onboarding → Masuk). Semua akun demo memakai kata sandi `sirkel123`.
 
-| NIM contoh | Hasil |
-|---|---|
-| `261200123` | Mahasiswa baru Sistem Informasi 2026: KRS semester 1, belum memenuhi syarat mentor |
-| `231100001` | Kakak tingkat Teknik Informatika 2023: transkrip berisi nilai A, A-, dan B, bisa mengajukan diri sebagai mentor untuk Kalkulus I dan B. Inggris Akademik |
+| Peran | Nama | Email | NIM | Keterangan |
+|---|---|---|---|---|
+| Peserta (mahasiswa baru) | Nadia Putri | `nadia.putri@kampus.ac.id` | `261200017` | Sistem Informasi 2026, semester 1; mengikuti 3 sirkel mendatang + 1 sirkel selesai yang belum dinilai; punya rekomendasi sirkel KRS |
+| Kakak tingkat (calon mentor) | Andi Wijaya | `andi.wijaya@kampus.ac.id` | `231100001` | Teknik Informatika 2023; Kalkulus I A, B. Inggris Akademik A-, Basis Data B → bisa mengajukan diri sebagai mentor |
+| Mentor | Raka Pratama | `raka.pratama@kampus.ac.id` | `231100045` | Mentor terverifikasi. Mentor lain: Sinta Maharani, Dimas Saputra, Lia Angelina, Kevin Halim, Maya Lestari, Fajar Nugroho, Citra Ayuningtyas (`nama.belakang@kampus.ac.id`) |
 
-> Data disimpan di variabel `static`. Setelah mengubah kode di `lib/data/`, hentikan aplikasi lalu jalankan ulang (bukan *hot reload*). Bila tampilan terlihat versi lama, jalankan `flutter clean` lalu `flutter pub get`.
+Untuk akun baru, daftar dengan NIM yang belum terdaftar, misalnya **`261200123`** (Sistem Informasi 2026) dan email berakhiran `.ac.id`. Setelah daftar, tur pengenalan muncul otomatis.
+
+> Data disimpan di variabel `static`. Setelah mengubah kode di `lib/data/`, hentikan aplikasi lalu jalankan ulang (bukan *hot reload*).
 
 ## ✅ Pengujian
 
@@ -211,48 +336,51 @@ flutter test
 
 | File test | Pemilik | Jumlah | Yang diuji |
 |---|---|---|---|
-| `test/auth_test.dart` | Richie | 54 | Onboarding & parallax, validasi Masuk/Daftar, Daftar dengan NIM, kekuatan sandi beranimasi, Lupa sandi, dua panel, ubah profil & kata sandi, label peran statis, status & manfaat mentor, pengajuan mentor per mata kuliah, lencana fleksibel, Simpanan |
-| `test/shell_test.dart` | Cherish | 49 | Navigasi adaptif, bahasa Indonesia, badge notifikasi, carousel KRS, kartu sesi seragam, jadwal per hari & pil tanggal, sheet sesi offline, penilaian mentor, filter & tandai dibaca Notifikasi |
-| `test/jelajah_test.dart` | Justin | 65 | Pencarian & filter, urutan hasil, riwayat, "Minggu ini", jadwal bentrok, `SirkelCard`, Detail Sirkel (mentor terverifikasi, profil mentor, laporkan), dialog Gabung per orientasi, Hero, animasi gabung/keluar, `AppMotion` |
-| `test/buat_sirkel_test.dart` | Ethan | 74 | Data akademik & syarat mentor, ulasan & penilaian, laporan, jam belajar, jadwal & notifikasi otomatis, Buat Sirkel (deskripsi, lokasi, Sabtu, pratinjau langsung), Materi & Pembaca materi |
+| `test/auth_test.dart` | Richie | 87 | Masuk hanya akun terdaftar, Daftar (NIM/email unik, spinner), layar akun aman keyboard, pengajuan mentor 2 tahap & status berubah tepat waktu, tur pengenalan (HP & layar lebar), Onboarding, Profil (label status, manfaat mentor), lencana, Simpanan TabBar & dialog Keluar, bingkai ilustrasi tema gelap, uji render 4 ukuran × tema terang/gelap |
+| `test/shell_test.dart` | Cherish | 83 | MultiProvider & Pengaturan, Drawer/Pengaturan/Bantuan/Tentang, Beranda (rail khusus mentor, sheet → denah), Sirkel Saya TabBar & jadwal per tanggal, sheet sesi, penilaian aman keyboard, Notifikasi, aksi sesi bersama (`TombolAksiSesi`), uji render 4 ukuran × tema terang/gelap |
+| `test/jelajah_test.dart` | Justin | 102 | SirkelProvider (gabung/keluar/bentrok/penuh/lewat), Jelajah per tanggal, Filter (tanggal, jam, kursi), Detail Sirkel (SliverAppBar, mentor terverifikasi, profil mentor, laporkan), dialog Gabung, denah, sheet aman keyboard, tema gelap, `LabelStatus` (juga di lebar sempit), `BarAksiBawah`, `AppMotion`, uji render 4 ukuran × tema terang/gelap |
+| `test/buat_sirkel_test.dart` | Ethan | 107 | Kurikulum & pemetaan NIM, akun terdaftar, KRS/transkrip/IPK, syarat mentor, sirkel per tanggal & bentrok, notifikasi otomatis, Buat Sirkel (DatePicker, TimePicker, durasi, bentrok), materi konten asli, MateriProvider, Detail Materi & Pembaca (route `/pembaca-materi`), uji render 4 ukuran × tema terang/gelap |
 
-Total **242 test** (jumlah per file dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan ukuran layar).
+Total **379 test** (dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan). Uji render memasang setiap layar dan sheet di 4 ukuran (360×800, 932×430, 768×1024, 1280×800) × tema terang & gelap dan gagal bila ada *BOTTOM/RIGHT OVERFLOWED*; layar berisi kolom juga diuji di 932×430 dengan keyboard tiruan.
 
-Setiap test memanggil `DummyData.resetUntukTes()` di `setUp`, jadi data selalu mulai dari kondisi awal. Fungsi yang bergantung pada waktu menerima tanggal sebagai parameter (misalnya `jadwalSesiSejak`, `notifikasiSejak`, `statusMentorSejak`), sehingga hasil test tidak bergantung pada jam saat test dijalankan.
+Setiap test memanggil `DummyData.resetUntukTes()` di `setUp`, sehingga data selalu mulai dari kondisi awal. Tanggal sirkel contoh dibuat relatif terhadap waktu reset, jadi hasil test tidak bergantung pada tanggal test dijalankan. Test layar dipasang lewat helper `pasangDenganProvider` (semua provider aplikasi, Nadia sudah masuk).
 
 ## 📁 Struktur Folder
 
 ```
 lib/
 ├── main.dart              # Entry point
-├── app.dart               # SirkelApp: tema dan konfigurasi route
+├── app.dart               # SirkelApp: tema terang/gelap, locale id, route
 ├── core/
 │   ├── constants/         # AppAssets, AppSizes, AppStrings, AppMotion
-│   ├── theme/             # Tema Material 3
+│   ├── theme/             # Tema Material 3 (light & dark)
 │   └── utils/             # Helper responsif (breakpoint 600/840)
 ├── data/
-│   ├── models/            # AppUser, Sirkel, Materi, Notifikasi, Sesi, Lencana, DataAkademik, SyaratMentor, Ulasan
-│   ├── util/              # Parser hari & jam, label tanggal sesi, tahun akademik & semester
-│   └── dummy/             # Data contoh di memori + fungsi pengubah data
+│   ├── models/            # AppUser, Akun, Sirkel, Sesi, Materi, BagianMateri, Notifikasi, DataAkademik, ...
+│   ├── konten/            # Konten asli materi per prodi
+│   ├── util/              # waktu_data.dart: format tanggal & jam (satu sumber), tahun akademik
+│   └── dummy/             # Data contoh di memori: akademik, kurikulum, akun, sirkel, dummy_data
+├── state/                 # Provider: Auth, Sirkel, Materi, Notifikasi, Pengaturan + ProviderAplikasi
 ├── features/              # Satu folder per fitur
-│   ├── splash/  onboarding/  auth/      profil/
-│   ├── shell/   beranda/     notifikasi/ sirkel_saya/
+│   ├── splash/ onboarding/ auth/ profil/ tur/
+│   ├── shell/ beranda/ notifikasi/ sirkel_saya/ pengaturan/
 │   ├── jelajah/ sirkel/
-│   └── materi/  buat_sirkel/
+│   └── materi/ buat_sirkel/
 ├── routes/                # Named routes terpusat (AppRoutes)
-└── shared/widgets/        # Widget reusable (SirkelCard, SesiCard, MateriCard, IkonSimpan, UserAvatar, dll.)
+└── shared/widgets/        # Widget bersama: SirkelCard, SesiCard, MateriCard, LabelStatus, BarAksiBawah,
+                           # BingkaiIlustrasi, AppTextField, SheetForm, EmptyState, IkonSimpan, dll.
 
 assets/                    # Logo, ilustrasi, avatar, sampul, font
 docs/screenshots/          # Gambar untuk README
 test/                      # auth, shell, jelajah, buat_sirkel
 ```
 
-Setiap fitur menyimpan teksnya di file `*_strings.dart`, warna diambil dari `Theme.of(context).colorScheme`, dan ukuran dari `AppSizes` (atau konstanta privat bernama di file fitur), sehingga teks dan kode warna tidak ditulis langsung di widget.
+Setiap fitur menyimpan teksnya di `*_strings.dart`, warna diambil dari `Theme.of(context).colorScheme` (tanpa warna tetap di widget), ukuran dari `AppSizes`, durasi animasi dari `AppMotion`, serta format tanggal & jam dari `waktu_data.dart`.
 
 ## 🌿 Alur Git
 
-- `main`: versi stabil (yang dikumpulkan)
-- `dev`: tempat menggabungkan pekerjaan anggota
+- `main`: versi stabil
+- `dev`: tempat menggabungkan pekerjaan anggota; satu commit per butir (`jenis(lingkup): ringkasan [6-X1]`)
 - Perubahan masuk ke `main` lewat Pull Request dari `dev`, setelah `flutter analyze` dan `flutter test` bersih
 
 ## 📄 Lisensi

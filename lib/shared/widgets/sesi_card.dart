@@ -4,9 +4,12 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
+import '../../features/sirkel/denah_screen.dart';
 import '../../features/sirkel_saya/jadwal_util.dart';
 import '../../features/sirkel_saya/sirkel_saya_strings.dart';
 import 'cover_image.dart';
+import 'label_status.dart';
 import 'user_avatar.dart';
 
 /// Kartu satu sesi dengan hierarki yang sama seperti SirkelCard: sampul kecil,
@@ -35,7 +38,8 @@ class SesiCard extends StatelessWidget {
   final bool tampilkanTanggal;
 
   /// Bila diisi, bagian bawah kartu menampilkan status ("Mulai 2 hari lagi") dan
-  /// tombol aksi. Dipakai untuk sesi terdekat saja.
+  /// tombol aksi. Dipakai untuk sesi terdekat saja. Sesi offline tidak memakai
+  /// callback ini: tombolnya "Lihat denah" dan langsung membuka denah (6-C6).
   final VoidCallback? onAksi;
 
   static const _ukuranSampul = 56.0;
@@ -47,18 +51,10 @@ class SesiCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final online = sirkel.mode == ModeBelajar.online;
 
-    final rentang = SirkelSayaStrings.rentangJam(
-      jamDari(sesi.waktu),
-      jamDari(sesi.waktu.add(Sesi.durasi)),
-    );
+    // Format tanggal & jam dari waktu_data.dart, sama dengan layar lain.
+    final rentang = formatRentangJam(sesi.waktu, sesi.waktuSelesai);
     final waktu = tampilkanTanggal
-        ? SirkelSayaStrings.waktuSesi(
-            SirkelSayaStrings.hariTanggal(
-              namaHariDari(sesi.waktu),
-              tanggalSingkat(sesi.waktu),
-            ),
-            rentang,
-          )
+        ? SirkelSayaStrings.waktuSesi(formatTanggal(sesi.waktu), rentang)
         : rentang;
 
     return Card(
@@ -87,7 +83,9 @@ class SesiCard extends StatelessWidget {
                           sirkel.mataKuliah.toUpperCase(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(color: scheme.primary),
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.primary,
+                          ),
                         ),
                         Text(
                           sirkel.judul,
@@ -109,8 +107,9 @@ class SesiCard extends StatelessWidget {
                                 sirkel.mentor.nama,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                style: text.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -137,8 +136,8 @@ class SesiCard extends StatelessWidget {
               if (onAksi != null) ...[
                 const Divider(height: AppSizes.l),
                 _BarisAksi(
+                  sirkel: sirkel,
                   sesi: sesi,
-                  online: online,
                   sekarang: sekarang,
                   onAksi: onAksi!,
                 ),
@@ -171,9 +170,7 @@ class _IkonTeks extends StatelessWidget {
             teks,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
+            style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
@@ -185,48 +182,90 @@ class _IkonTeks extends StatelessWidget {
 /// Baris status + tombol untuk sesi terdekat, di dalam kartu yang sama.
 class _BarisAksi extends StatelessWidget {
   const _BarisAksi({
+    required this.sirkel,
     required this.sesi,
-    required this.online,
     required this.sekarang,
     required this.onAksi,
   });
 
+  final Sirkel sirkel;
   final Sesi sesi;
-  final bool online;
   final DateTime sekarang;
   final VoidCallback onAksi;
 
   @override
   Widget build(BuildContext context) {
-    // Online & sudah waktunya → "Masuk sesi"; offline → "Lihat lokasi" (lokasi
-    // boleh dilihat kapan saja); selain itu → "Detail sesi". Semuanya membuka sheet sesi.
-    final (label, ikon) = online && bisaMasukSesi(sesi.waktu, sekarang)
-        ? (SirkelSayaStrings.masukSesi, Icons.videocam)
-        : !online
-            ? (SirkelSayaStrings.lihatLokasi, Icons.place)
-            : (SirkelSayaStrings.detailSesi, Icons.info_outline);
+    final gaya = Theme.of(context).textTheme.labelLarge;
 
     return Row(
       children: [
         Expanded(
-          // Dihitung dari selisih waktu sesi dan sekarang.
-          child: Text(
-            teksMulai(sesi.waktu, sekarang),
-            style: Theme.of(context).textTheme.labelLarge,
+          // Dihitung dari selisih waktu sesi dan sekarang. "Sedang berlangsung"
+          // memakai label status bersama (tertiary + ikon).
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: sesiBerlangsung(sesi.waktu, sekarang)
+                ? LabelStatus(JenisStatus.berlangsung, gaya: gaya)
+                : Text(teksMulai(sesi.waktu, sekarang), style: gaya),
           ),
         ),
         const SizedBox(width: AppSizes.s),
-        FilledButton.tonalIcon(
-          onPressed: onAksi,
-          icon: Icon(ikon),
-          // Umpan balik: label berganti halus (misalnya "Detail sesi" →
-          // "Masuk sesi") saat status sesi berubah.
-          label: AnimatedSwitcher(
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            child: Text(label, key: ValueKey(label)),
-          ),
+        TombolAksiSesi(
+          sirkel: sirkel,
+          sesi: sesi,
+          sekarang: sekarang,
+          onBukaSesi: onAksi,
         ),
       ],
+    );
+  }
+}
+
+/// Tombol aksi sesi bersama SesiCard dan HariIniCard Beranda (6-C6):
+/// - online & sudah waktunya (15 menit sebelum mulai s.d. selesai) → "Masuk
+///   sesi"; online lainnya → "Detail sesi". Keduanya memanggil [onBukaSesi]
+///   (membuka sheet sesi);
+/// - offline → "Lihat denah" yang langsung membuka denah, sama dengan sheet
+///   sesi dan Detail Sirkel.
+class TombolAksiSesi extends StatelessWidget {
+  const TombolAksiSesi({
+    super.key,
+    required this.sirkel,
+    required this.sesi,
+    required this.sekarang,
+    required this.onBukaSesi,
+    this.style,
+  });
+
+  final Sirkel sirkel;
+  final Sesi sesi;
+
+  /// Waktu acuan status tombol (bisa diisi tetap saat test).
+  final DateTime sekarang;
+  final VoidCallback onBukaSesi;
+
+  /// Gaya tambahan, misalnya latar surface di atas kartu primary Beranda.
+  final ButtonStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final online = sirkel.mode == ModeBelajar.online;
+    final (label, ikon) = !online
+        ? (SirkelSayaStrings.lihatDenah, Icons.map_outlined)
+        : bisaMasukSesi(sesi.waktu, sekarang)
+        ? (SirkelSayaStrings.masukSesi, Icons.videocam)
+        : (SirkelSayaStrings.detailSesi, Icons.info_outline);
+
+    return FilledButton.tonalIcon(
+      style: style,
+      onPressed: online ? onBukaSesi : () => bukaDenah(context, sirkel),
+      icon: Icon(ikon),
+      // Umpan balik: label berganti halus (misalnya "Detail sesi" →
+      // "Masuk sesi") saat status sesi berubah.
+      label: AnimatedSwitcher(
+        duration: AppMotion.durasi(context, AppMotion.sedang),
+        child: Text(label, key: ValueKey(label)),
+      ),
     );
   }
 }

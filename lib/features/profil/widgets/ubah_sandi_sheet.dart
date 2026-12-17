@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
-import '../../../data/dummy/dummy_data.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/sheet_form.dart';
+import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../../auth/widgets/indikator_sandi.dart';
@@ -11,14 +13,8 @@ import '../profil_strings.dart';
 /// Membuka form Ubah kata sandi: sandi lama, sandi baru (+ indikator kekuatan),
 /// dan konfirmasi. Mengembalikan true bila sandi berhasil diganti.
 Future<bool?> showUbahSandiSheet(BuildContext context) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (_) => const _UbahSandiSheet(),
-  );
+  // Aman keyboard: kolom yang difokuskan tetap terlihat di atas keyboard (6-R2).
+  return showSheetForm<bool>(context, builder: (_) => const _UbahSandiSheet());
 }
 
 class _UbahSandiSheet extends StatefulWidget {
@@ -44,7 +40,10 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
 
   void _simpan() {
     if (!_formKey.currentState!.validate()) return;
-    DummyData.ubahKataSandi(lama: _lama.text, baru: _baru.text);
+    context.read<AuthProvider>().ubahKataSandi(
+      lama: _lama.text,
+      baru: _baru.text,
+    );
 
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
@@ -59,14 +58,8 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Form(
+    return SheetFormBody(
+      builder: (context, padat) => Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -81,7 +74,7 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
               obscure: true,
               validator: (v) {
                 if ((v ?? '').isEmpty) return AuthStrings.sandiWajib;
-                return DummyData.cocokKataSandi(v!)
+                return context.read<AuthProvider>().cocokKataSandi(v!)
                     ? null
                     : ProfilStrings.sandiLamaSalah;
               },
@@ -99,7 +92,9 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
             ),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _baru,
-              builder: (context, nilai, _) => IndikatorSandi(sandi: nilai.text),
+              // Saat padat, kalimat saran sandi disembunyikan (bilah & label tetap).
+              builder: (context, nilai, _) =>
+                  IndikatorSandi(sandi: nilai.text, tampilkanSaran: !padat),
             ),
             const SizedBox(height: AppSizes.m),
             AppTextField(

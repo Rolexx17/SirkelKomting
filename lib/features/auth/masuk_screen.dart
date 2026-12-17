@@ -1,17 +1,23 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
+import '../../data/models/akun.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/spinner_tombol.dart';
+import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/lupa_sandi_sheet.dart';
 
-/// Halaman Masuk: form email kampus + kata sandi dengan validasi, lalu ke MainShell.
+/// Halaman Masuk: form email kampus + kata sandi. Hanya akun terdaftar yang bisa
+/// masuk (AuthProvider); pesan "Email belum terdaftar"/"Kata sandi salah" tampil
+/// di kolomnya masing-masing. Berhasil → MainShell.
 class MasukScreen extends StatefulWidget {
   const MasukScreen({super.key});
 
@@ -30,6 +36,10 @@ class _MasukScreenState extends State<MasukScreen> {
   // Sebelum tombol Masuk ditekan, error tidak ditampilkan; sesudahnya diperbarui saat mengetik.
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
+  // Pesan dari hasil masuk (bukan dari validator); hilang saat kolomnya diubah.
+  String? _errorEmail;
+  String? _errorSandi;
+
   @override
   void initState() {
     super.initState();
@@ -47,17 +57,27 @@ class _MasukScreenState extends State<MasukScreen> {
 
   void _keDaftar() => Navigator.of(context).pushNamed(AppRoutes.daftar);
 
-  void _masuk() {
+  Future<void> _masuk() async {
     // validate() menjalankan validator setiap kolom dan menampilkan pesannya.
     if (!_formKey.currentState!.validate()) {
       setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
       return;
     }
-    // Riwayat dihapus agar tombol kembali di Beranda tidak membuka Masuk lagi.
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.home,
-      (route) => false,
+    final hasil = await context.read<AuthProvider>().masuk(
+      _emailController.text.trim(),
+      _sandiController.text,
     );
+    if (!mounted) return;
+    switch (hasil) {
+      case HasilMasuk.berhasil:
+        // Riwayat dihapus agar tombol kembali di Beranda tidak membuka Masuk lagi.
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
+      case HasilMasuk.emailTidakTerdaftar:
+        setState(() => _errorEmail = AuthStrings.emailBelumTerdaftar);
+      case HasilMasuk.sandiSalah:
+        setState(() => _errorSandi = AuthStrings.sandiSalah);
+    }
   }
 
   Future<void> _lupaSandi() async {
@@ -78,63 +98,75 @@ class _MasukScreenState extends State<MasukScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final memproses = context.select<AuthProvider, bool>((a) => a.memproses);
 
     return Scaffold(
       body: AuthFormLayout(
-        isi: Form(
-          key: _formKey,
-          autovalidateMode: _modeValidasi,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: AppSizes.l),
-              // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
-              // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
-              if (!context.isExpanded) ...const [
+        // Selama proses masuk, form tidak bisa disentuh.
+        isi: AbsorbPointer(
+          absorbing: memproses,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _modeValidasi,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSizes.l),
+                // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
+                // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
+                if (!context.isExpanded) ...const [
+                  Align(alignment: Alignment.centerLeft, child: AppLogo()),
+                  SizedBox(height: AppSizes.xxl),
+                ],
+                Text(AuthStrings.masukJudul, style: text.headlineSmall),
+                const SizedBox(height: AppSizes.s),
+                Text(
+                  AuthStrings.masukSubjudul,
+                  style: text.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.xxl),
+                AppTextField(
+                  label: AuthStrings.labelEmail,
+                  icon: Icons.mail_outline,
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: AuthValidator.email,
+                  errorText: _errorEmail,
+                  onChanged: (_) {
+                    if (_errorEmail != null) setState(() => _errorEmail = null);
+                  },
+                ),
+                const SizedBox(height: AppSizes.m),
+                AppTextField(
+                  label: AuthStrings.labelSandi,
+                  icon: Icons.lock_outline,
+                  controller: _sandiController,
+                  obscure: true,
+                  validator: AuthValidator.kataSandi,
+                  errorText: _errorSandi,
+                  onChanged: (_) {
+                    if (_errorSandi != null) setState(() => _errorSandi = null);
+                  },
+                ),
+                const SizedBox(height: AppSizes.s),
                 Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppLogo(),
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _lupaSandi,
+                    child: const Text(AuthStrings.lupaSandi),
+                  ),
                 ),
-                SizedBox(height: AppSizes.xxl),
+                const SizedBox(height: AppSizes.m),
+                FilledButton(
+                  onPressed: memproses ? null : _masuk,
+                  child: memproses
+                      ? const SpinnerTombol()
+                      : const Text(AuthStrings.masuk),
+                ),
               ],
-              Text(AuthStrings.masukJudul, style: text.headlineSmall),
-              const SizedBox(height: AppSizes.s),
-              Text(
-                AuthStrings.masukSubjudul,
-                style: text.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSizes.xxl),
-              AppTextField(
-                label: AuthStrings.labelEmail,
-                icon: Icons.mail_outline,
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                validator: AuthValidator.email,
-              ),
-              const SizedBox(height: AppSizes.m),
-              AppTextField(
-                label: AuthStrings.labelSandi,
-                icon: Icons.lock_outline,
-                controller: _sandiController,
-                obscure: true,
-                validator: AuthValidator.kataSandi,
-              ),
-              const SizedBox(height: AppSizes.s),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _lupaSandi,
-                  child: const Text(AuthStrings.lupaSandi),
-                ),
-              ),
-              const SizedBox(height: AppSizes.m),
-              FilledButton(
-                onPressed: _masuk,
-                child: const Text(AuthStrings.masuk),
-              ),
-            ],
+            ),
           ),
         ),
         bawah: Center(

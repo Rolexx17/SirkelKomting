@@ -1,41 +1,122 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
+import '../../routes/app_routes.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
+import 'widgets/isi_bagian_materi.dart';
 
-/// Pembaca materi (simulasi): satu "kertas" per poin isi materi yang digeser dengan
-/// PageView, plus deretan thumbnail bagian memakai CarouselView Material 3.
+/// Argumen route `/pembaca-materi`: id materi dan bagian yang langsung dibuka.
+class PembacaMateriArgumen {
+  const PembacaMateriArgumen(this.materiId, {this.bagianAwal});
+
+  final String materiId;
+
+  /// null = bagian terakhir yang dibaca.
+  final int? bagianAwal;
+}
+
+/// Membuka Pembaca lewat named route [AppRoutes.pembacaMateri] (6-E5), di
+/// [bagianAwal] (dari Daftar isi) atau di bagian terakhir yang dibaca.
+Future<void> bukaPembacaMateri(
+  BuildContext context,
+  String materiId, {
+  int? bagianAwal,
+}) {
+  return Navigator.of(context).pushNamed(
+    AppRoutes.pembacaMateri,
+    arguments: PembacaMateriArgumen(materiId, bagianAwal: bagianAwal),
+  );
+}
+
+/// Halaman route `/pembaca-materi`: membaca [PembacaMateriArgumen] dari
+/// `ModalRoute.settings.arguments`, mencari materinya di MateriProvider, lalu
+/// menampilkan [PembacaMateriScreen] (atau EmptyState bila tidak ditemukan).
+class PembacaMateriRute extends StatelessWidget {
+  const PembacaMateriRute({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final arg = switch (ModalRoute.of(context)?.settings.arguments) {
+      final PembacaMateriArgumen a => a,
+      _ => null,
+    };
+    final materi = context.select<MateriProvider, Materi?>(
+      (p) => arg == null ? null : p.cari(arg.materiId),
+    );
+    if (arg == null || materi == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
+        body: const Padding(
+          padding: EdgeInsets.all(AppSizes.pagePadding),
+          child: EmptyState(
+            title: MateriStrings.tidakDitemukan,
+            message: MateriStrings.tidakDitemukanPesan,
+          ),
+        ),
+      );
+    }
+    return PembacaMateriScreen(materi: materi, bagianAwal: arg.bagianAwal);
+  }
+}
+
+/// Pembaca materi: satu "kertas" berisi konten asli per bagian yang digeser
+/// dengan PageView, plus deretan thumbnail bagian memakai CarouselView
+/// Material 3. Dibuka di bagian terakhir yang dibaca (progres baca di
+/// MateriProvider) atau di [bagianAwal] bila diisi (dari Daftar isi).
 class PembacaMateriScreen extends StatefulWidget {
-  const PembacaMateriScreen({super.key, required this.materi});
+  const PembacaMateriScreen({super.key, required this.materi, this.bagianAwal});
 
   final Materi materi;
+
+  /// Indeks bagian yang langsung dibuka; null = bagian terakhir dibaca.
+  final int? bagianAwal;
 
   @override
   State<PembacaMateriScreen> createState() => _PembacaMateriScreenState();
 }
 
 class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
-  final _halamanController = PageController();
-  final _carouselController = CarouselController();
-  int _bagian = 0;
+  late final PageController _halamanController;
+  late final CarouselController _carouselController;
+  late int _bagian;
 
   static const _durasiGeser = Duration(milliseconds: 250);
   static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
-  static const _batasTinggiHp = 600.0;
   static const _tinggiBilah = 3.0;
 
   Materi get _materi => widget.materi;
   int get _jumlah => _materi.jumlahBagian;
   bool get _bagianTerakhir => _bagian == _jumlah - 1;
 
-  /// Judul bagian ke-[i] = poin isi; bila materi tanpa isi, pakai judul materi.
+  /// Judul bagian ke-[i]; bila materi tanpa bagian, pakai judul materi.
   String _judulBagian(int i) =>
-      i < _materi.isi.length ? _materi.isi[i] : _materi.judul;
+      i < _materi.bagian.length ? _materi.bagian[i].judul : _materi.judul;
+
+  @override
+  void initState() {
+    super.initState();
+    final awal =
+        widget.bagianAwal ??
+        context.read<MateriProvider>().bagianTerakhir(_materi.id);
+    _bagian = awal.clamp(0, _jumlah - 1);
+    _halamanController = PageController(initialPage: _bagian);
+    _carouselController = CarouselController(initialItem: _bagian);
+    // Pembukaan dicatat setelah frame pertama (tidak boleh memicu
+    // notifyListeners saat build), sehingga Detail Materi menampilkan
+    // "Lanjut baca" walau pengguna belum menggeser bagian.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<MateriProvider>().catatBagian(_materi.id, _bagian);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -54,6 +135,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
 
   void _saatBagianBerubah(int i) {
     setState(() => _bagian = i);
+    // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
+    context.read<MateriProvider>().catatBagian(_materi.id, i);
     // Thumbnail ikut bergeser ke bagian aktif. hasClients dicek karena carousel
     // disembunyikan di HP landscape (controller-nya tidak terpasang).
     if (_carouselController.hasClients) {
@@ -75,7 +158,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     // disembunyikan agar kertas tetap terbaca.
     final landscapeHp =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
-            MediaQuery.sizeOf(context).height < _batasTinggiHp;
+        MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
     return Scaffold(
       backgroundColor: scheme.surfaceContainer,
@@ -121,11 +204,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
               controller: _halamanController,
               itemCount: _jumlah,
               onPageChanged: _saatBagianBerubah,
-              itemBuilder: (context, i) => _HalamanKertas(
-                judul: _judulBagian(i),
-                catatan: i < _materi.catatan.length ? _materi.catatan[i] : null,
-                nomor: i,
-              ),
+              itemBuilder: (context, i) =>
+                  _HalamanKertas(materi: _materi, indeks: i),
             ),
           ),
           if (!landscapeHp && _jumlah > 1)
@@ -149,58 +229,44 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pagePadding,
-            vertical: AppSizes.sm,
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      // Tombol nonaktif (null) di bagian pertama.
-                      onPressed: _bagian > 0 ? () => _keBagian(_bagian - 1) : null,
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text(MateriStrings.sebelumnya),
-                    ),
-                  ),
-                  const SizedBox(width: AppSizes.m),
-                  Expanded(
-                    child: FilledButton(
-                      // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
-                      onPressed: _bagianTerakhir
-                          ? () => Navigator.pop(context)
-                          : () => _keBagian(_bagian + 1),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _bagianTerakhir
-                                  ? MateriStrings.selesai
-                                  : MateriStrings.berikutnya,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          Icon(
-                            _bagianTerakhir ? Icons.check : Icons.chevron_right,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      // 6-E5: bar aksi bawah bersama (latar surfaceContainer sama dengan latar
+      // pembaca).
+      bottomNavigationBar: BarAksiBawah(
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                // Tombol nonaktif (null) di bagian pertama.
+                onPressed: _bagian > 0 ? () => _keBagian(_bagian - 1) : null,
+                icon: const Icon(Icons.chevron_left),
+                label: const Text(MateriStrings.sebelumnya),
               ),
             ),
-          ),
+            const SizedBox(width: AppSizes.m),
+            Expanded(
+              child: FilledButton(
+                // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
+                onPressed: _bagianTerakhir
+                    ? () => Navigator.pop(context)
+                    : () => _keBagian(_bagian + 1),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _bagianTerakhir
+                            ? MateriStrings.selesai
+                            : MateriStrings.berikutnya,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.s),
+                    Icon(_bagianTerakhir ? Icons.check : Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -223,7 +289,9 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final warnaTeks = aktif ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    final warnaTeks = aktif
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
 
     return ColoredBox(
       color: aktif ? scheme.primaryContainer : scheme.surface,
@@ -251,97 +319,44 @@ class _Thumbnail extends StatelessWidget {
   }
 }
 
-/// Satu halaman "kertas": judul poin, kalimat catatan, lalu garis abu sebagai sisa tulisan.
+/// Satu halaman "kertas": isi asli satu bagian (judul, paragraf, rumus,
+/// contoh soal, kode, tabel) yang bisa digulir; bagian terakhir ditutup
+/// ringkasan materi.
 class _HalamanKertas extends StatelessWidget {
-  const _HalamanKertas({
-    required this.judul,
-    required this.catatan,
-    required this.nomor,
-  });
+  const _HalamanKertas({required this.materi, required this.indeks});
 
-  final String judul;
-  final String? catatan;
-  final int nomor;
-
-  // Pola panjang garis; digeser per halaman agar tiap halaman tampak berbeda.
-  static const _pola = [1.0, 0.92, 0.97, 0.6, 1.0, 0.85, 0.7, 0.95, 0.5];
-  static const _tinggiBaris = AppSizes.s + AppSizes.sm;
-
-  /// Batas garis agar kertas tetap minimalis di layar yang sangat tinggi.
-  static const _maksGaris = 12;
+  final Materi materi;
+  final int indeks;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final catatan = this.catatan;
+    final bagian = materi.bagian;
+    final terakhir = indeks == materi.jumlahBagian - 1;
 
-    // P7: kertas maksimal 560 px dan selalu memenuhi tinggi yang tersedia.
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.pagePadding),
+    // P7: kertas maksimal 560 px (±65 karakter per baris, nyaman dibaca) dan
+    // isinya digulir sendiri sehingga aman di potret maupun landscape.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSizes.pagePadding),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
           child: Container(
             padding: const EdgeInsets.all(AppSizes.l),
-            clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               color: scheme.surface,
               borderRadius: BorderRadius.circular(AppSizes.radiusS),
               border: Border.all(color: scheme.outlineVariant),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  judul,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
-                ),
-                if (catatan != null) ...[
-                  const SizedBox(height: AppSizes.s),
-                  Text(
-                    catatan,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium,
+            child: indeks < bagian.length
+                ? IsiBagianMateri(
+                    bagian: bagian[indeks],
+                    ringkasan: terakhir ? materi.ringkasan : const [],
+                  )
+                : Text(
+                    materi.judul,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                ],
-                const SizedBox(height: AppSizes.s),
-                // P7: banyaknya garis dihitung dari tinggi yang tersisa (constraints),
-                // jadi kertas tidak overflow baik di portrait maupun landscape.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final muat = (constraints.maxHeight / _tinggiBaris).floor();
-                      final jumlah = math.max(0, math.min(muat, _maksGaris));
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var b = 0; b < jumlah; b++)
-                            Padding(
-                              padding: const EdgeInsets.only(top: AppSizes.sm),
-                              child: FractionallySizedBox(
-                                widthFactor: _pola[(b + nomor) % _pola.length],
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  height: AppSizes.s,
-                                  decoration: BoxDecoration(
-                                    color: scheme.outlineVariant,
-                                    borderRadius:
-                                        BorderRadius.circular(AppSizes.xs),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

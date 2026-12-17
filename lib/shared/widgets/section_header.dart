@@ -48,8 +48,9 @@ class SectionHeader extends StatelessWidget {
                     keterangan,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],

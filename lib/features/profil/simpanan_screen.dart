@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/dummy/dummy_data.dart';
+import '../../data/models/materi.dart';
+import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../state/materi_provider.dart';
+import '../../state/sirkel_provider.dart';
 import '../materi/detail_materi_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import 'profil_strings.dart';
-
-enum _Tab { sirkel, materi }
 
 /// Menghapus [id] dari [daftar]. Mengembalikan daftar baru dan posisi asal [id]
 /// (-1 bila tidak ada). Posisi disimpan supaya "Urungkan" bisa mengembalikan item
@@ -33,12 +35,14 @@ List<String> sisipkanKembali(List<String> daftar, String id, int posisi) {
   final aman = posisi < 0
       ? 0
       : posisi > daftar.length
-          ? daftar.length
-          : posisi;
+      ? daftar.length
+      : posisi;
   return [...daftar]..insert(aman, id);
 }
 
-/// Halaman Simpanan: sirkel dan materi yang disimpan pengguna, dibuka dari menu Profil.
+/// Halaman Simpanan: sirkel dan materi yang disimpan pengguna, dibuka dari menu
+/// Profil dan Drawer. P9: TabBar Sirkel / Materi; daftar dibaca dari
+/// SirkelProvider dan MateriProvider.
 class SimpananScreen extends StatefulWidget {
   const SimpananScreen({super.key});
 
@@ -47,23 +51,20 @@ class SimpananScreen extends StatefulWidget {
 }
 
 class _SimpananScreenState extends State<SimpananScreen> {
-  _Tab _tab = _Tab.sirkel;
-
-  // Setelah kembali dari Detail, daftar dibaca ulang: item yang batal disimpan
-  // di Detail langsung hilang dari sini.
-  Future<void> _buka(String route, Object argumen) async {
-    await Navigator.of(context).pushNamed(route, arguments: argumen);
-    if (mounted) setState(() {});
+  // Item yang batal disimpan di Detail langsung hilang dari sini lewat provider.
+  void _buka(String route, Object argumen) {
+    Navigator.of(context).pushNamed(route, arguments: argumen);
   }
 
-  List<String> _idTersimpan({required bool sirkel}) =>
-      sirkel ? DummyData.idSirkelDisimpan : DummyData.idMateriDisimpan;
+  List<String> _idTersimpan({required bool sirkel}) => sirkel
+      ? context.read<SirkelProvider>().idTersimpan
+      : context.read<MateriProvider>().idTersimpan;
 
   void _aturTersimpan(List<String> ids, {required bool sirkel}) {
     if (sirkel) {
-      DummyData.aturSirkelDisimpan(ids);
+      context.read<SirkelProvider>().aturTersimpan(ids);
     } else {
-      DummyData.aturMateriDisimpan(ids);
+      context.read<MateriProvider>().aturTersimpan(ids);
     }
   }
 
@@ -72,7 +73,6 @@ class _SimpananScreenState extends State<SimpananScreen> {
     final hasil = hapusDariDaftar(_idTersimpan(sirkel: sirkel), id);
     if (hasil.posisi == -1) return;
     _aturTersimpan(hasil.daftar, sirkel: sirkel);
-    setState(() {});
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -84,11 +84,11 @@ class _SimpananScreenState extends State<SimpananScreen> {
           action: SnackBarAction(
             label: ProfilStrings.urungkan,
             onPressed: () {
+              if (!mounted) return;
               _aturTersimpan(
                 sisipkanKembali(_idTersimpan(sirkel: sirkel), id, hasil.posisi),
                 sirkel: sirkel,
               );
-              if (mounted) setState(() {});
             },
           ),
         ),
@@ -117,101 +117,102 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sirkel = DummyData.sirkelTersimpan;
-    final materi = DummyData.materiTersimpan;
-    final kosong = _tab == _Tab.sirkel ? sirkel.isEmpty : materi.isEmpty;
+    final sirkel = context.watch<SirkelProvider>().tersimpan;
+    final materi = context.watch<MateriProvider>().tersimpan;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text(ProfilStrings.simpananJudul)),
-      body: SafeArea(
-        top: false,
-        // P6: CustomScrollView agar tombol segmen dan grid tergulir bersama
-        // (aman di HP landscape yang tingginya ±430).
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
-                AppSizes.s,
-                AppSizes.pagePadding,
-                AppSizes.l,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(ProfilStrings.simpananJudul),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
+              Tab(text: ProfilStrings.tabMateri(materi.length)),
+            ],
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
+          // (geser kartu ke kiri untuk menghapus).
+          child: TabBarView(
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _isiTab(
+                context,
+                kosong: sirkel.isEmpty,
+                kosongJudul: ProfilStrings.sirkelKosongJudul,
+                kosongPesan: ProfilStrings.sirkelKosongPesan,
+                grid: () => _gridSirkel(context, sirkel),
               ),
-              sliver: SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppSizes.maxContentWidth,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SegmentedButton<_Tab>(
-                          segments: [
-                            ButtonSegment(
-                              value: _Tab.sirkel,
-                              icon: const Icon(Icons.groups),
-                              label: Text(ProfilStrings.tabSirkel(sirkel.length)),
-                            ),
-                            ButtonSegment(
-                              value: _Tab.materi,
-                              icon: const Icon(Icons.menu_book),
-                              label: Text(ProfilStrings.tabMateri(materi.length)),
-                            ),
-                          ],
-                          selected: {_tab},
-                          onSelectionChanged: (pilihan) =>
-                              setState(() => _tab = pilihan.first),
-                        ),
-                        if (!kosong) ...[
-                          const SizedBox(height: AppSizes.s),
-                          Text(
-                            ProfilStrings.petunjukGeser,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
+              _isiTab(
+                context,
+                kosong: materi.isEmpty,
+                kosongJudul: ProfilStrings.materiKosongJudul,
+                kosongPesan: ProfilStrings.materiKosongPesan,
+                grid: () => _gridMateri(context, materi),
               ),
-            ),
-            if (kosong)
-              // hasScrollBody false: EmptyState mengisi sisa layar dan ditengahkan.
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSizes.pagePadding),
-                  child: _tab == _Tab.sirkel
-                      ? const EmptyState(
-                          title: ProfilStrings.sirkelKosongJudul,
-                          message: ProfilStrings.sirkelKosongPesan,
-                        )
-                      : const EmptyState(
-                          title: ProfilStrings.materiKosongJudul,
-                          message: ProfilStrings.materiKosongPesan,
-                        ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSizes.pagePadding,
-                  0,
-                  AppSizes.pagePadding,
-                  AppSizes.pagePadding,
-                ),
-                sliver: _tab == _Tab.sirkel
-                    ? _gridSirkel(context)
-                    : _gridMateri(context),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// Isi satu tab: petunjuk geser + grid, atau EmptyState bila kosong.
+  /// P6: CustomScrollView agar petunjuk dan grid tergulir bersama (aman di HP
+  /// landscape yang tingginya ±430).
+  Widget _isiTab(
+    BuildContext context, {
+    required bool kosong,
+    required String kosongJudul,
+    required String kosongPesan,
+    required Widget Function() grid,
+  }) {
+    if (kosong) {
+      return CustomScrollView(
+        slivers: [
+          // hasScrollBody false: EmptyState mengisi sisa layar dan ditengahkan.
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSizes.pagePadding),
+              child: EmptyState(title: kosongJudul, message: kosongPesan),
+            ),
+          ),
+        ],
+      );
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSizes.pagePadding,
+            AppSizes.m,
+            AppSizes.pagePadding,
+            AppSizes.m,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              ProfilStrings.petunjukGeser,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSizes.pagePadding,
+            0,
+            AppSizes.pagePadding,
+            AppSizes.pagePadding,
+          ),
+          sliver: grid(),
+        ),
+      ],
     );
   }
 
@@ -219,15 +220,19 @@ class _SimpananScreenState extends State<SimpananScreen> {
   double _skalaTeks(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
 
-  Widget _gridSirkel(BuildContext context) {
-    final daftar = DummyData.sirkelTersimpan;
+  Widget _gridSirkel(BuildContext context, List<Sirkel> daftar) {
     // P7: 1 kolom di ponsel, 2 di 600–839, 3 di ≥ 840 (sama dengan Jelajah).
-    final kolom = Responsive.columns(context, compact: 1, medium: 2, expanded: 3);
+    final kolom = Responsive.columns(
+      context,
+      compact: 1,
+      medium: 2,
+      expanded: 3,
+    );
     // Kartu dibuat compact (sampul lebih pendek) bila grid lebih dari 1 kolom.
     final compact = kolom > 1;
     final tinggiSel =
         (compact ? AppSizes.coverCardCompact : AppSizes.coverCard) +
-            AppSizes.sirkelCardBody * _skalaTeks(context);
+        AppSizes.sirkelCardBody * _skalaTeks(context);
 
     // P6: GridView versi sliver dengan tinggi sel tetap.
     return SliverGrid(
@@ -260,10 +265,14 @@ class _SimpananScreenState extends State<SimpananScreen> {
     );
   }
 
-  Widget _gridMateri(BuildContext context) {
-    final daftar = DummyData.materiTersimpan;
+  Widget _gridMateri(BuildContext context, List<Materi> daftar) {
     // P7: 2 kolom di ponsel, 3 di 600–839, 4 di ≥ 840 (sama dengan Ruang Materi).
-    final kolom = Responsive.columns(context, compact: 2, medium: 3, expanded: 4);
+    final kolom = Responsive.columns(
+      context,
+      compact: 2,
+      medium: 3,
+      expanded: 4,
+    );
     final tinggiSel =
         MateriCard.tinggiSampul + MateriCard.tinggiIsi * _skalaTeks(context);
 

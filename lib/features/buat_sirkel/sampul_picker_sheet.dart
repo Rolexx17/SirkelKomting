@@ -8,11 +8,16 @@ import 'buat_sirkel_strings.dart';
 
 /// Membuka bottom sheet berisi 6 sampul. Mengembalikan path sampul yang diketuk,
 /// atau null bila sheet ditutup tanpa memilih.
-Future<String?> showSampulPickerSheet(BuildContext context, {String? terpilih}) {
+Future<String?> showSampulPickerSheet(
+  BuildContext context, {
+  String? terpilih,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // P7: lebar maksimum sama dengan sheet lain (6-E5).
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => _SampulPickerSheet(terpilih: terpilih),
   );
 }
@@ -27,7 +32,12 @@ class _SampulPickerSheet extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     // P7: 3 kolom di ponsel; di layar lebar/landscape 6 kolom agar muat satu baris.
-    final kolom = Responsive.columns(context, compact: 3, medium: 6, expanded: 6);
+    final kolom = Responsive.columns(
+      context,
+      compact: 3,
+      medium: 6,
+      expanded: 6,
+    );
 
     // P6: scroll agar sheet tidak overflow di landscape yang pendek.
     return SingleChildScrollView(
@@ -66,7 +76,9 @@ class _SampulPickerSheet extends StatelessWidget {
                       if (sampul == terpilih) ...[
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(AppSizes.radiusS),
+                            borderRadius: BorderRadius.circular(
+                              AppSizes.radiusS,
+                            ),
                             border: Border.all(color: scheme.primary, width: 3),
                           ),
                         ),
@@ -74,7 +86,10 @@ class _SampulPickerSheet extends StatelessWidget {
                           alignment: Alignment.topRight,
                           child: Padding(
                             padding: const EdgeInsets.all(AppSizes.xs),
-                            child: Icon(Icons.check_circle, color: scheme.primary),
+                            child: Icon(
+                              Icons.check_circle,
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ],

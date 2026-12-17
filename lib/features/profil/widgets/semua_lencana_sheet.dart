@@ -29,11 +29,8 @@ Future<void> showDetailLencanaSheet(
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (_) => _DetailLencana(
-      progres: progres,
-      latar: latar,
-      warnaIkon: warnaIkon,
-    ),
+    builder: (_) =>
+        _DetailLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
   );
 }
 
@@ -180,8 +177,9 @@ class _DetailLencana extends StatelessWidget {
                 children: [
                   Text(
                     ProfilStrings.syaratLabel,
-                    style: text.labelMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   Text(progres.syarat, style: text.bodyLarge),
                   const SizedBox(height: AppSizes.sm),
@@ -201,8 +199,9 @@ class _DetailLencana extends StatelessWidget {
                       if (!didapat)
                         Text(
                           ProfilStrings.sisaMenujuLencana(sisa),
-                          style: text.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                     ],
                   ),

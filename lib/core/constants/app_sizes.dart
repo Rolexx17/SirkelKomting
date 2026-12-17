@@ -6,7 +6,13 @@ class AppSizes {
   AppSizes._();
 
   // Jarak kelipatan 4/8 (Bagian 9).
-  static const xs = 4.0, s = 8.0, sm = 12.0, m = 16.0, l = 20.0, xl = 24.0, xxl = 32.0;
+  static const xs = 4.0,
+      s = 8.0,
+      sm = 12.0,
+      m = 16.0,
+      l = 20.0,
+      xl = 24.0,
+      xxl = 32.0;
   static const pagePadding = 20.0;
 
   // Radius: chip/input 8, kartu 16, kartu besar 24, sheet & dialog 28.

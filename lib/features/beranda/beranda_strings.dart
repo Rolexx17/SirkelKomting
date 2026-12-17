@@ -13,14 +13,13 @@ class BerandaStrings {
   // Label kartu sesi berikutnya: "HARI INI", "BESOK", atau "KAMIS, 5 NOV".
   static const hariIni = 'HARI INI';
   static const besok = 'BESOK';
-  static String labelTanggal(String hari, String tanggal) =>
-      '$hari, $tanggal'.toUpperCase();
+
+  /// Tanggal dari waktu_data.dart ("Rabu, 4 Nov") ditulis kapital.
+  static String labelTanggal(String tanggal) => tanggal.toUpperCase();
 
   static String jamMode(String jam, String mode) => '$jam · $mode';
   static const online = 'Online';
   static const offline = 'Offline';
-  static const masukSesi = 'Masuk sesi';
-  static const detailSesi = 'Detail sesi';
   static String jumlahAnggota(int n) => '$n anggota';
 
   // Mata kuliah (carousel) dan sheet Atur
@@ -39,5 +38,8 @@ class BerandaStrings {
 
   // Rekomendasi
   static const rekomendasi = 'Rekomendasi untukmu';
+  static const rekomendasiKosongJudul = 'Belum ada sirkel baru';
+  static const rekomendasiKosongPesan =
+      'Sirkel untuk mata kuliah KRS-mu akan muncul di sini.';
   static const lihatSemua = 'Lihat semua';
 }

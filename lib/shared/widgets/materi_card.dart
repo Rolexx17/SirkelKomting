@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/materi.dart';
 import '../../features/materi/materi_strings.dart';
+import '../../state/materi_provider.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
-import 'user_avatar.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
-/// SirkelCard: sampul → MATA KULIAH → judul → avatar + nama pengunggah.
-/// Format & jumlah halaman cukup ditampilkan di Detail Materi.
+/// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
+/// Materi disediakan aplikasi, jadi tidak ada nama pengunggah.
 class MateriCard extends StatelessWidget {
   const MateriCard({super.key, required this.materi, this.onTap, this.heroTag});
 
@@ -25,9 +25,8 @@ class MateriCard extends StatelessWidget {
       'materi-$konteks-$materiId';
 
   static const tinggiSampul = 92.0;
-  static const ukuranAvatar = 20.0;
 
-  /// Perkiraan tinggi bagian teks (padding + overline + judul 2 baris + baris pengunggah).
+  /// Perkiraan tinggi bagian teks (padding + overline + judul 2 baris + baris info).
   /// Dipakai grid untuk menghitung tinggi sel agar kartu tidak terpotong.
   static const tinggiIsi = 124.0;
 
@@ -59,8 +58,10 @@ class MateriCard extends StatelessWidget {
             Stack(
               children: [
                 _sampul(),
-                // Status dibaca langsung dari DummyData, jadi selalu sama dengan Detail Materi.
-                if (DummyData.materiDisimpan(materi.id))
+                // Status dibaca dari MateriProvider, jadi selalu sama dengan Detail Materi.
+                if (context.select<MateriProvider, bool>(
+                  (p) => p.disimpan(materi.id),
+                ))
                   Positioned(
                     top: AppSizes.s,
                     right: AppSizes.s,
@@ -113,19 +114,25 @@ class MateriCard extends StatelessWidget {
                   const SizedBox(height: AppSizes.s),
                   Row(
                     children: [
-                      UserAvatar(
-                        imagePath: materi.pengunggah.avatar,
-                        nama: materi.pengunggah.nama,
-                        size: ukuranAvatar,
+                      Icon(
+                        Icons.description_outlined,
+                        size: AppSizes.iconS,
+                        color: scheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: AppSizes.s),
+                      // Jarak ikon–teks sama dengan SirkelCard & SesiCard.
+                      const SizedBox(width: AppSizes.xs),
                       Expanded(
                         child: Text(
-                          materi.pengunggah.nama,
+                          MateriStrings.infoKartu(
+                            materi.format,
+                            materi.halaman,
+                            materi.menitBaca,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: text.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],

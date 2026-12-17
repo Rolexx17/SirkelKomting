@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../features/sirkel/sirkel_strings.dart';
+import '../../features/sirkel/sirkel_waktu.dart';
+import '../../state/sirkel_provider.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'label_status.dart';
 import 'mode_badge.dart';
 import 'user_avatar.dart';
 
@@ -20,6 +24,8 @@ class SirkelCard extends StatelessWidget {
     this.compact = false,
     this.heroTag,
     this.penandaSampul,
+    this.labelJadwal,
+    this.labelPeran,
   });
 
   final Sirkel sirkel;
@@ -34,6 +40,14 @@ class SirkelCard extends StatelessWidget {
   /// Teks di sampul netral bila `sirkel.cover` masih kosong (pratinjau Buat
   /// Sirkel sebelum sampul/mata kuliah dipilih).
   final String? penandaSampul;
+
+  /// Pengganti teks tanggal & jam (pratinjau Buat Sirkel sebelum tanggal/jam
+  /// dipilih); null = tanggal sesi sirkel, misalnya "Kam, 24 Des · 19.00".
+  final String? labelJadwal;
+
+  /// Label peran di samping ModeBadge, misalnya "Kamu mentor" (Sirkel Saya);
+  /// null = tanpa label.
+  final String? labelPeran;
 
   /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
   /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
@@ -75,14 +89,29 @@ class SirkelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Sisa kursi ≤ 2 (termasuk penuh) diberi warna peringatan.
-    final kursiSedikit = sirkel.sisaKursi <= 2;
-    final warnaKursi = kursiSedikit ? scheme.error : scheme.onSurface;
-    final teksKursi = sirkel.penuh
-        ? SirkelStrings.penuh
-        : SirkelStrings.sisaKursi(sirkel.sisaKursi);
-    final fotoAnggota =
-        sirkel.anggota.take(_maksAvatar).map((a) => a.avatar).toList();
+    // Label status bersama (LabelStatus, 6-J5): sesi selesai → "Selesai",
+    // sedang berjalan → "Sedang berlangsung", kursi habis → "Penuh". Selain itu
+    // teks "Sisa N kursi" (sisa ≤ 2 berwarna error sebagai peringatan).
+    final tahap = labelJadwal == null
+        ? tahapSesi(sirkel, DateTime.now())
+        : TahapSesi.mendatang;
+    final Widget status = switch (tahap) {
+      TahapSesi.selesai => const LabelStatus(JenisStatus.selesai),
+      TahapSesi.berlangsung => const LabelStatus(JenisStatus.berlangsung),
+      TahapSesi.mendatang when sirkel.penuh => const LabelStatus(
+        JenisStatus.penuh,
+      ),
+      TahapSesi.mendatang => Text(
+        SirkelStrings.sisaKursi(sirkel.sisaKursi),
+        style: text.labelMedium?.copyWith(
+          color: sirkel.sisaKursi <= 2 ? scheme.error : scheme.onSurface,
+        ),
+      ),
+    };
+    final fotoAnggota = sirkel.anggota
+        .take(_maksAvatar)
+        .map((a) => a.avatar)
+        .toList();
 
     // InkWell di dalam Card: efek ripple tergambar di permukaan Card dan ikut
     // terpotong sudut 16 karena Card memakai clipBehavior antiAlias (tema).
@@ -101,17 +130,27 @@ class SirkelCard extends StatelessWidget {
                 Positioned(
                   left: AppSizes.sm,
                   top: AppSizes.sm,
-                  // Umpan balik: badge berganti saat mode diganti (pratinjau Buat Sirkel).
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.durasi(context, AppMotion.pendek),
-                    child: ModeBadge(
-                      key: ValueKey(sirkel.mode),
-                      mode: sirkel.mode,
-                    ),
+                  child: Row(
+                    children: [
+                      // Umpan balik: badge berganti saat mode diganti (pratinjau Buat Sirkel).
+                      AnimatedSwitcher(
+                        duration: AppMotion.durasi(context, AppMotion.pendek),
+                        child: ModeBadge(
+                          key: ValueKey(sirkel.mode),
+                          mode: sirkel.mode,
+                        ),
+                      ),
+                      if (labelPeran case final peran?) ...[
+                        const SizedBox(width: AppSizes.xs),
+                        _LabelPeran(teks: peran),
+                      ],
+                    ],
                   ),
                 ),
-                // Status simpan dibaca dari DummyData, jadi sama di semua layar.
-                if (DummyData.sirkelDisimpan(sirkel.id))
+                // Status simpan dibaca dari SirkelProvider, jadi sama di semua layar.
+                if (context.select<SirkelProvider, bool>(
+                  (p) => p.disimpan(sirkel.id),
+                ))
                   const Positioned(
                     right: AppSizes.sm,
                     top: AppSizes.sm,
@@ -158,8 +197,9 @@ class SirkelCard extends StatelessWidget {
                           sirkel.mentor.nama,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: text.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -179,7 +219,8 @@ class SirkelCard extends StatelessWidget {
                         const SizedBox(width: AppSizes.xs),
                         Expanded(
                           child: Text(
-                            SirkelStrings.jadwalSingkat(sirkel.hari, sirkel.jam),
+                            labelJadwal ??
+                                formatTanggalJamSingkat(sirkel.waktuMulai),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.labelMedium,
@@ -201,14 +242,12 @@ class SirkelCard extends StatelessWidget {
                                 AvatarStack(
                                   images: fotoAnggota,
                                   size: AppSizes.avatarS,
-                                  extra: sirkel.anggota.length - fotoAnggota.length,
+                                  extra:
+                                      sirkel.anggota.length -
+                                      fotoAnggota.length,
                                 ),
                                 const SizedBox(width: AppSizes.s),
-                                Text(
-                                  teksKursi,
-                                  style: text.labelMedium
-                                      ?.copyWith(color: warnaKursi),
-                                ),
+                                status,
                               ],
                             ),
                           ),
@@ -253,9 +292,7 @@ class _SampulNetral extends StatelessWidget {
             const SizedBox(height: AppSizes.xs),
             Text(
               penanda,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
+              style: Theme.of(context).textTheme.labelMedium
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
@@ -285,6 +322,33 @@ class _TandaSimpan extends StatelessWidget {
         ukuran: AppSizes.iconS,
         warna: scheme.primary,
         labelSemantik: SirkelStrings.tandaDisimpan,
+      ),
+    );
+  }
+}
+
+/// Label peran kecil di atas sampul (latar primaryContainer, sudut 8).
+class _LabelPeran extends StatelessWidget {
+  const _LabelPeran({required this.teks});
+
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSizes.s,
+        vertical: AppSizes.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+      ),
+      child: Text(
+        teks,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: scheme.onPrimaryContainer),
       ),
     );
   }

@@ -30,10 +30,11 @@ class ModeBadge extends StatelessWidget {
         const SizedBox(width: AppSizes.xs),
         Text(
           online ? SirkelStrings.online : SirkelStrings.offline,
-          style: (polos
-                  ? Theme.of(context).textTheme.labelLarge
-                  : Theme.of(context).textTheme.labelMedium)
-              ?.copyWith(color: warna),
+          style:
+              (polos
+                      ? Theme.of(context).textTheme.labelLarge
+                      : Theme.of(context).textTheme.labelMedium)
+                  ?.copyWith(color: warna),
         ),
       ],
     );

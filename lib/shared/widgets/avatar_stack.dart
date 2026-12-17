@@ -43,7 +43,11 @@ class AvatarStack extends StatelessWidget {
           for (var i = 0; i < images.length; i++)
             Positioned(
               left: langkah * i,
-              child: UserAvatar(imagePath: images[i], size: size, withRing: true),
+              child: UserAvatar(
+                imagePath: images[i],
+                size: size,
+                withRing: true,
+              ),
             ),
           if (extra > 0)
             Positioned(

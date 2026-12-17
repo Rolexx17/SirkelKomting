@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_sizes.dart';
+import '../../core/constants/app_strings.dart';
+import '../../shared/widgets/app_logo.dart';
+import 'pengaturan_strings.dart';
+
+/// Layar Tentang Sirkel: logo, versi, masalah yang diselesaikan, SDG 4 target
+/// 4.3, dan nama tim pengembang.
+class TentangScreen extends StatelessWidget {
+  const TentangScreen({super.key});
+
+  static const _ukuranLogo = 72.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final isi = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+
+    Widget bagian(IconData ikon, String judul, String teks) => Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(ikon, color: scheme.primary),
+            const SizedBox(width: AppSizes.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(judul, style: text.titleSmall),
+                  const SizedBox(height: AppSizes.xs),
+                  Text(teks, style: isi),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text(PengaturanStrings.judulTentang)),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSizes.maxContentWidth,
+            ),
+            child: ListView(
+              padding: const EdgeInsets.all(AppSizes.pagePadding),
+              children: [
+                const Center(child: AppLogo(size: _ukuranLogo)),
+                const SizedBox(height: AppSizes.sm),
+                Text(
+                  AppStrings.appName,
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmall,
+                ),
+                Text(
+                  PengaturanStrings.versi(PengaturanStrings.versiAplikasi),
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.s),
+                Text(
+                  AppStrings.tagline,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: AppSizes.xl),
+                bagian(
+                  Icons.lightbulb_outline,
+                  PengaturanStrings.masalahJudul,
+                  PengaturanStrings.masalahIsi,
+                ),
+                const SizedBox(height: AppSizes.sm),
+                bagian(
+                  Icons.school_outlined,
+                  PengaturanStrings.sdgJudul,
+                  PengaturanStrings.sdgIsi,
+                ),
+                const SizedBox(height: AppSizes.sm),
+                bagian(
+                  Icons.groups_outlined,
+                  PengaturanStrings.timJudul,
+                  PengaturanStrings.timNama,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

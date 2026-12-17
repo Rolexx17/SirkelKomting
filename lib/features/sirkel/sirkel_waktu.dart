@@ -1,66 +1,53 @@
-// Fungsi bantu waktu untuk data sirkel. Data contoh menyimpan hari ("Kamis")
-// dan jam ("19.00") sebagai teks, jadi perlu diubah ke angka untuk dihitung.
+import 'package:flutter/material.dart';
 
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/label_status.dart';
+import 'sirkel_strings.dart';
 
-/// Lama satu sesi (menit). Data contoh tidak punya jam selesai; mockup memakai 19.00–20.30.
-const durasiSesiMenit = 90;
+/// Tahap waktu sebuah sesi sirkel terhadap saat ini.
+enum TahapSesi { mendatang, berlangsung, selesai }
 
-/// Mengubah kode hari chip Filter ("Kam") atau satu nama hari ("Kamis") menjadi
-/// nomor hari ISO (Senin = 1 … Minggu = 7). Untuk hari sebuah sirkel (bisa
-/// "Senin & Rabu") pakai `Sirkel.daftarNomorHari` milik model.
-int? nomorHari(String hari) {
-  const kode = ['sen', 'sel', 'rab', 'kam', 'jum', 'sab', 'min'];
-  final awal = hari.trim().toLowerCase();
-  if (awal.length < 3) return null;
-  final i = kode.indexOf(awal.substring(0, 3));
-  return i == -1 ? null : i + 1;
+/// Tahap sesi [sirkel] pada [sekarang].
+TahapSesi tahapSesi(Sirkel sirkel, DateTime sekarang) {
+  if (sirkel.sudahSelesai(sekarang)) return TahapSesi.selesai;
+  if (sirkel.sedangBerlangsung(sekarang)) return TahapSesi.berlangsung;
+  return TahapSesi.mendatang;
 }
 
-/// Membaca jam "19.00" atau "19:00" menjadi menit sejak tengah malam.
-int? bacaJam(String jam) {
-  final bagian = jam.trim().split(RegExp('[.:]'));
-  if (bagian.length != 2) return null;
-  final j = int.tryParse(bagian[0]);
-  final m = int.tryParse(bagian[1]);
-  if (j == null || m == null) return null;
-  return j * 60 + m;
-}
-
-/// Menulis menit sejak tengah malam sebagai "HH.mm".
-String tulisJam(int menit) {
-  final j = (menit ~/ 60) % 24;
-  final m = menit % 60;
-  return '${j.toString().padLeft(2, '0')}.${m.toString().padLeft(2, '0')}';
-}
-
-/// Jam selesai = jam mulai + [durasiSesiMenit]. Mengembalikan teks asli bila format tidak dikenal.
-String jamSelesai(String jamMulai) {
-  final mulai = bacaJam(jamMulai);
-  return mulai == null ? jamMulai : tulisJam(mulai + durasiSesiMenit);
-}
-
-/// Mencari sirkel di [diikuti] yang jadwalnya bertabrakan dengan [target].
-///
-/// Dua sesi bentrok bila (1) ada hari yang sama, termasuk sirkel multi-hari
-/// seperti "Senin & Rabu", dan (2) rentang jamnya tumpang tindih:
-/// mulaiA < selesaiB dan mulaiB < selesaiA (selesai = mulai + [durasiSesiMenit]).
-/// Sesi yang berurutan pas (selesai 20.30, berikutnya mulai 20.30) tidak dihitung bentrok.
-/// Mengembalikan sirkel pertama yang bentrok, atau null bila aman.
-Sirkel? cariBentrok(Sirkel target, Iterable<Sirkel> diikuti) {
-  final mulaiTarget = bacaJam(target.jam);
-  if (mulaiTarget == null) return null;
-  final hariTarget = target.daftarNomorHari;
-
-  for (final s in diikuti) {
-    if (s.id == target.id) continue;
-    final mulai = bacaJam(s.jam);
-    if (mulai == null) continue;
-
-    final hariSama = s.daftarNomorHari.any(hariTarget.contains);
-    final tumpangTindih = mulaiTarget < mulai + durasiSesiMenit &&
-        mulai < mulaiTarget + durasiSesiMenit;
-    if (hariSama && tumpangTindih) return s;
+/// Keterangan waktu relatif di Detail Sirkel: "Sudah selesai",
+/// "Sedang berlangsung", "Hari ini", "Besok", atau "3 hari lagi".
+String keteranganWaktu(Sirkel sirkel, DateTime sekarang) {
+  switch (tahapSesi(sirkel, sekarang)) {
+    case TahapSesi.selesai:
+      return SirkelStrings.sudahSelesai;
+    case TahapSesi.berlangsung:
+      return SirkelStrings.sedangBerlangsung;
+    case TahapSesi.mendatang:
+      final hari = jumlahHariMenuju(sirkel.waktuMulai, sekarang);
+      if (hari <= 0) return SirkelStrings.hariIni;
+      if (hari == 1) return SirkelStrings.besok;
+      return SirkelStrings.hariLagi(hari);
   }
-  return null;
 }
+
+/// Warna keterangan waktu di Detail Sirkel. Selesai dan Sedang berlangsung
+/// memakai warna label status bersama ([gayaStatus]); sesi mendatang
+/// onSurfaceVariant.
+Color warnaTahap(ColorScheme scheme, TahapSesi tahap) => switch (tahap) {
+  TahapSesi.selesai => gayaStatus(scheme, JenisStatus.selesai).warna,
+  TahapSesi.berlangsung => gayaStatus(scheme, JenisStatus.berlangsung).warna,
+  TahapSesi.mendatang => scheme.onSurfaceVariant,
+};
+
+/// Jadwal lengkap Detail Sirkel, misalnya "Kamis, 24 Desember 2026 · 19.00–20.30".
+String jadwalPanjang(Sirkel sirkel) => SirkelStrings.jadwalLengkap(
+  formatTanggalPanjang(sirkel.waktuMulai),
+  formatRentangJam(sirkel.waktuMulai, sirkel.waktuSelesai),
+);
+
+/// Jadwal ringkas dengan rentang jam, misalnya "Kam, 24 Des · 19.00–20.30".
+String jadwalRingkas(Sirkel sirkel) => SirkelStrings.jadwalLengkap(
+  formatTanggalSingkat(sirkel.waktuMulai),
+  formatRentangJam(sirkel.waktuMulai, sirkel.waktuSelesai),
+);

@@ -122,10 +122,12 @@ List<ProgresLencana> hitungProgresLencana({
 /// Lencana pengguna aktif saat ini, dihitung dari DummyData. Dipanggil setiap
 /// build Profil, jadi progres langsung berubah setelah gabung/simpan/jadi mentor.
 List<ProgresLencana> progresLencanaSaatIni() => hitungProgresLencana(
-      sirkelDiikuti: DummyData.sirkelDiikuti.length,
-      // Progres lencana memakai jam penuh (25,5 jam → 25).
-      jamBelajar: DummyData.jumlahJamBelajar.floor(),
-      materiTersimpan: DummyData.materiTersimpan.length,
-      sirkelTersimpan: DummyData.sirkelTersimpan.length,
-      mentor: DummyData.statusMentor == StatusMentor.mentor,
-    );
+  // Sejak sirkel per tanggal: yang dihitung hanya sirkel yang belum selesai
+  // ("mengikuti N sirkel sekaligus").
+  sirkelDiikuti: DummyData.jadwalPengguna().length,
+  // Progres lencana memakai jam penuh (25,5 jam → 25).
+  jamBelajar: DummyData.jumlahJamBelajar.floor(),
+  materiTersimpan: DummyData.materiTersimpan.length,
+  sirkelTersimpan: DummyData.sirkelTersimpan.length,
+  mentor: DummyData.statusMentor == StatusMentor.mentor,
+);

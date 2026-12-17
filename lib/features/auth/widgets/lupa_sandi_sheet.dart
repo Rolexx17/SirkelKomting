@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../auth_strings.dart';
 import '../auth_validator.dart';
 
 /// Membuka bottom sheet "Atur ulang kata sandi". Mengembalikan email yang valid
 /// bila tombol Kirim tautan ditekan, atau null bila sheet ditutup.
-Future<String?> showLupaSandiSheet(BuildContext context, {String emailAwal = ''}) {
-  return showModalBottomSheet<String>(
-    context: context,
-    // isScrollControlled: sheet boleh naik lebih tinggi agar tidak tertutup keyboard.
-    isScrollControlled: true,
-    useSafeArea: true,
+Future<String?> showLupaSandiSheet(
+  BuildContext context, {
+  String emailAwal = '',
+}) {
+  // showSheetForm: sheet aman keyboard (kolom email tetap terlihat di landscape).
+  return showSheetForm<String>(
+    context,
     builder: (_) => _LupaSandiSheet(emailAwal: emailAwal),
   );
 }
@@ -46,27 +48,29 @@ class _LupaSandiSheetState extends State<_LupaSandiSheet> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return SingleChildScrollView(
-      // Padding bawah setinggi keyboard, supaya kolom email tetap terlihat.
-      padding: EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Form(
+    return SheetFormBody(
+      builder: (context, padat) => Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(AuthStrings.lupaSandiJudul, style: text.titleLarge),
-            const SizedBox(height: AppSizes.s),
-            Text(
-              AuthStrings.lupaSandiPesan,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSizes.l),
+            // Saat padat (landscape + keyboard) kalimat penjelasan disembunyikan.
+            // Slot tetap ada (SizedBox.shrink) agar urutan anak Column tidak
+            // bergeser, sehingga state & fokus kolom isian tetap terjaga.
+            padat
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: AppSizes.s),
+                    child: Text(
+                      AuthStrings.lupaSandiPesan,
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+            SizedBox(height: padat ? AppSizes.m : AppSizes.l),
             AppTextField(
               label: AuthStrings.labelEmail,
               icon: Icons.mail_outline,
