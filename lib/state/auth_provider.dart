@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/dummy/dummy_data.dart';
@@ -14,10 +16,23 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({
     bool sudahMasuk = false,
     this.jedaProses = const Duration(milliseconds: 800),
-  }) : _masuk = sudahMasuk;
+    this.pantauPeninjauan = false,
+  }) : _masuk = sudahMasuk {
+    if (sudahMasuk) _jadwalkanPeninjauan();
+  }
 
   /// Lama simulasi proses ke server saat masuk/daftar.
   final Duration jedaProses;
+
+  /// true (dipasang ProviderAplikasi): setelah pengajuan mentor, satu Timer
+  /// dijadwalkan sampai saat persetujuan lalu memanggil [segarkan], sehingga
+  /// Profil, badge lonceng, dan tombol Buat sirkel berubah tepat waktu tanpa
+  /// menunggu layar dibangun ulang. Objek uji tanpa widget memakai false agar
+  /// tidak meninggalkan Timer.
+  final bool pantauPeninjauan;
+
+  /// Timer persetujuan pengajuan mentor; null bila tidak ada yang ditunggu.
+  Timer? _timerPeninjauan;
 
   /// Diisi ChangeNotifierProxyProvider; dipakai untuk kabar pengajuan mentor.
   NotifikasiProvider? notifikasi;
@@ -43,6 +58,9 @@ class AuthProvider extends ChangeNotifier {
     if (hasil == HasilMasuk.berhasil) {
       _masuk = true;
       _akunBaru = false;
+      // Ganti akun: Timer akun lama dibatalkan; bila pengajuan akun ini masih
+      // menunggu, sisa waktunya dijadwalkan ulang.
+      _jadwalkanPeninjauan();
       notifikasi?.segarkan();
     }
     _selesaiProses();
@@ -66,6 +84,7 @@ class AuthProvider extends ChangeNotifier {
     if (hasil == HasilDaftar.berhasil) {
       _masuk = true;
       _akunBaru = true;
+      _batalkanPeninjauan();
       notifikasi?.segarkan();
     }
     _selesaiProses();
@@ -73,6 +92,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void keluar() {
+    _batalkanPeninjauan();
     _masuk = false;
     _akunBaru = false;
     notifyListeners();
@@ -146,6 +166,7 @@ class AuthProvider extends ChangeNotifier {
           'Pengajuan mentor untuk ${diajukan.length} mata kuliah sedang diverifikasi.',
       jenis: JenisNotifikasi.mentor,
     );
+    _jadwalkanPeninjauan();
     notifyListeners();
     return true;
   }
@@ -154,6 +175,33 @@ class AuthProvider extends ChangeNotifier {
   void segarkan() {
     notifyListeners();
     notifikasi?.segarkan();
+  }
+
+  /// Menjadwalkan satu Timer sampai pengajuan mentor pengguna aktif disetujui
+  /// (sisa dari [DummyData.lamaPeninjauanMentor]). Timer lama selalu dibatalkan.
+  void _jadwalkanPeninjauan() {
+    _batalkanPeninjauan();
+    if (!pantauPeninjauan) return;
+    final sisa = DummyData.sisaPeninjauanMentor(DateTime.now());
+    final diajukan = DummyData.waktuPengajuanMentor;
+    if (sisa == null || diajukan == null) return;
+    final userId = DummyData.penggunaAktif.id;
+    _timerPeninjauan = Timer(sisa.isNegative ? Duration.zero : sisa, () {
+      _timerPeninjauan = null;
+      DummyData.selesaikanPeninjauanMentor(userId, diajukan);
+      segarkan();
+    });
+  }
+
+  void _batalkanPeninjauan() {
+    _timerPeninjauan?.cancel();
+    _timerPeninjauan = null;
+  }
+
+  @override
+  void dispose() {
+    _batalkanPeninjauan();
+    super.dispose();
   }
 
   void _mulaiProses() {
