@@ -11,11 +11,13 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/auth/auth_strings.dart';
 import 'package:sirkel_mobile/features/auth/auth_validator.dart';
 import 'package:sirkel_mobile/features/auth/daftar_screen.dart';
+import 'package:sirkel_mobile/features/auth/ketentuan_screen.dart';
 import 'package:sirkel_mobile/features/auth/masuk_screen.dart';
 import 'package:sirkel_mobile/features/auth/widgets/auth_brand_panel.dart';
 import 'package:sirkel_mobile/features/auth/widgets/indikator_sandi.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
+import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_screen.dart';
@@ -110,6 +112,7 @@ Future<void> _ujiRender(
                 AppRoutes.onboarding: (_) => const OnboardingScreen(),
                 AppRoutes.home: (_) =>
                     const Scaffold(body: Text(_tandaBeranda)),
+                AppRoutes.ketentuan: (_) => const KetentuanScreen(),
               },
             ),
           ),
@@ -217,6 +220,7 @@ void main() {
             AppRoutes.home: (_) => const Scaffold(body: Text(_tandaBeranda)),
             AppRoutes.pengajuanMentor: (_) => const PengajuanMentorScreen(),
             AppRoutes.simpanan: (_) => const SimpananScreen(),
+            AppRoutes.ketentuan: (_) => const KetentuanScreen(),
           },
         ),
       ),
@@ -1869,6 +1873,98 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-R1): ketentuan penggunaan', () {
+    Finder tombolMengerti() =>
+        find.widgetWithText(FilledButton, AuthStrings.sayaMengerti);
+    bool tercentang(WidgetTester tester) =>
+        tester.widget<Checkbox>(find.byType(Checkbox)).value ?? false;
+
+    /// Memasang Daftar lalu menggulir baris persetujuan ke layar.
+    Future<void> pasangDaftar(WidgetTester tester) async {
+      await pasang(tester, const DaftarScreen());
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'tautan membuka Ketentuan; "Saya mengerti" mencentang persetujuan',
+      (tester) async {
+        await pasangDaftar(tester);
+        expect(tester.widget<FilledButton>(tombolBuatAkun()).onPressed, isNull);
+
+        await tester.tapOnText(
+          find.textRange.ofSubstring(AuthStrings.tautanKetentuan),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(KetentuanScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text(AuthStrings.ketentuanJudul),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(AuthStrings.poinKetentuan.first.$1), findsOneWidget);
+        expect(AuthStrings.poinKetentuan.length, inInclusiveRange(6, 7));
+
+        await tester.tap(tombolMengerti());
+        await tester.pumpAndSettle();
+        expect(find.byType(KetentuanScreen), findsNothing);
+        expect(tercentang(tester), isTrue);
+        expect(
+          tester.widget<FilledButton>(tombolBuatAkun()).onPressed,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'kembali tanpa "Saya mengerti" tidak mencentang; bagian lain baris tetap mencentang',
+      (tester) async {
+        await pasangDaftar(tester);
+        await tester.tapOnText(
+          find.textRange.ofSubstring(AuthStrings.tautanKetentuan),
+        );
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(KetentuanScreen), findsNothing);
+        expect(tercentang(tester), isFalse);
+
+        // Mengetuk kalimat di luar tautan mencentang lalu melepas Checkbox.
+        final awal = find.textRange.ofSubstring(AuthStrings.setujuAwal.trim());
+        await tester.tapOnText(awal);
+        await tester.pumpAndSettle();
+        expect(tercentang(tester), isTrue);
+        expect(find.byType(KetentuanScreen), findsNothing);
+        await tester.tapOnText(awal);
+        await tester.pumpAndSettle();
+        expect(tercentang(tester), isFalse);
+      },
+    );
+
+    testWidgets('dari Tentang: Ketentuan tanpa tombol "Saya mengerti"', (
+      tester,
+    ) async {
+      await pasang(tester, const TentangScreen());
+      final baris = find.widgetWithText(ListTile, AuthStrings.ketentuanJudul);
+      // ListView lazy: gulir dulu sampai baris terlihat.
+      await tester.scrollUntilVisible(
+        baris,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await ketuk(tester, baris);
+
+      expect(find.byType(KetentuanScreen), findsOneWidget);
+      expect(tombolMengerti(), findsNothing);
+      expect(find.byType(BarAksiBawah), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TentangScreen), findsOneWidget);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Splash, Onboarding, Masuk, Daftar (+ keyboard)', (
       tester,
@@ -1898,6 +1994,27 @@ void main() {
         tester,
         () => const DaftarScreen(),
         find.byType(TextFormField).at(2),
+      );
+    });
+
+    testWidgets('Ketentuan penggunaan (dari Daftar & tanpa tombol)', (
+      tester,
+    ) async {
+      // Tanpa argumen (seperti dari Tentang): tanpa BarAksiBawah.
+      await _ujiRender(tester, () => const KetentuanScreen());
+      // Dari Daftar: dibuka lewat tautan, dengan tombol "Saya mengerti".
+      await _ujiRender(
+        tester,
+        () => const DaftarScreen(),
+        siapkan: (tester) async {
+          await tester.ensureVisible(find.byType(Checkbox));
+          await tester.pumpAndSettle();
+          await tester.tapOnText(
+            find.textRange.ofSubstring(AuthStrings.tautanKetentuan),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(AuthStrings.sayaMengerti), findsOneWidget);
+        },
       );
     });
 

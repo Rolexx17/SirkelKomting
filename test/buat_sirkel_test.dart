@@ -20,6 +20,7 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
+import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
@@ -37,6 +38,7 @@ import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
+import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
@@ -55,6 +57,42 @@ const nimMahasiswaBaru = '261200123';
 
 /// Acuan waktu tetap untuk test syarat semester: Senin, 7 Desember 2026.
 final desember2026 = DateTime(2026, 12, 7, 9);
+
+/// 7: akun uji daftar baru semester lanjut (TI angkatan 2024 dan Manajemen
+/// angkatan 2023). Semesternya dihitung dari data akademik, tidak ditulis tetap.
+const akunUjiLanjut = [
+  (nama: 'Uji Informatika', nim: '241100123', email: 'ti2024.uji@kampus.ac.id'),
+  (nama: 'Uji Manajemen', nim: '232100045', email: 'mn2023.uji@kampus.ac.id'),
+];
+
+/// Mendaftarkan akun uji [akun] (menjadi pengguna aktif).
+void daftarAkunUji(({String nama, String nim, String email}) akun) {
+  final hasil = DummyData.daftarAkun(
+    nama: akun.nama,
+    nim: akun.nim,
+    email: akun.email,
+    kataSandi: 'rahasia1',
+  );
+  expect(hasil, HasilDaftar.berhasil, reason: akun.nim);
+}
+
+/// 7-E1: mata kuliah kurikulum yang dipandu sirkel [s], dicari lewat prodi
+/// mentornya; mata kuliah bernama sama di prodi lain tidak ikut terhitung.
+MataKuliah mataKuliahSirkel(Sirkel s) =>
+    KurikulumData.cari(s.mataKuliah, prodi: s.mentor.prodi)!;
+
+/// Rekomendasi Beranda pengguna aktif dengan logika yang sama seperti Beranda:
+/// sirkel mendatang di mata kuliah KRS, belum diikuti, dan belum penuh.
+List<Sirkel> rekomendasiBeranda() {
+  final krs = DummyData.mataKuliahKrs;
+  return [
+    for (final s in DummyData.sirkelMendatang())
+      if (krs.contains(s.mataKuliah) &&
+          !DummyData.sudahGabung(s.id) &&
+          !s.penuh)
+        s,
+  ];
+}
 
 /// Membungkus [widget] dengan semua provider aplikasi. Bawaan: Nadia sudah masuk.
 Widget pasangDenganProvider(Widget widget, {bool sudahMasuk = true}) =>
@@ -2163,7 +2201,12 @@ void main() {
       expect(semua.map((m) => m.id).toSet(), hasLength(semua.length));
       final mkMateri = [for (final m in semua) m.mataKuliah];
       expect(mkMateri.toSet(), hasLength(mkMateri.length));
-      for (final mk in DummyData.daftarMataKuliah) {
+      // 7.2: kembalikan ke semua mata kuliah setelah materi semester 5–8 dibuat.
+      // Sementara (7.1) hanya mata kuliah bersirkel yang ada di kurikulum
+      // semester 1–4 prodi mana pun (dihitung dari KurikulumData).
+      bool semesterAwal(String mk) =>
+          KurikulumData.semua.any((m) => m.nama == mk && m.semester <= 4);
+      for (final mk in DummyData.daftarMataKuliah.where(semesterAwal)) {
         expect(mkMateri, contains(mk), reason: mk);
       }
       // Semester selalu ditemukan dari kurikulum (prodi pengguna atau penyusun).
@@ -2302,40 +2345,179 @@ void main() {
     });
 
     testWidgets(
-      'chip "KRS saya" memfilter grid; chip ringkas 8 + "+N lainnya"',
+      'chip "KRS saya" memfilter grid; DropdownMenu bisa diketik & mematikan KRS saya',
       (tester) async {
         await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
-        final jumlahMk = DummyData.semuaMateri
-            .map((m) => m.mataKuliah)
-            .toSet()
-            .length;
-        final lainnya = find.text(MateriStrings.chipLainnya(jumlahMk - 8));
-        expect(lainnya, findsOneWidget);
-
-        await tester.tap(
-          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        // 7-E3: chip ringkas "+N lainnya" diganti DropdownMenu mata kuliah.
+        expect(find.byType(ActionChip), findsNothing);
+        expect(find.byType(DropdownMenu<String>), findsOneWidget);
+        // 360×800: kartu materi pertama terlihat utuh tanpa menggulir.
+        expect(
+          tester.getRect(find.byType(MateriCard).first).bottom,
+          lessThanOrEqualTo(800),
         );
-        await tester.pumpAndSettle();
+        Finder chip(String label) => find.widgetWithText(FilterChip, label);
 
+        await tester.tap(chip(MateriStrings.krsSaya));
+        await tester.pumpAndSettle();
         final krs = DummyData.mataKuliahKrs;
         final kartu = tester.widgetList<MateriCard>(find.byType(MateriCard));
         expect(kartu, isNotEmpty);
         for (final k in kartu) {
           expect(krs, contains(k.materi.mataKuliah));
         }
-        final chipKrs = tester.widget<FilterChip>(
-          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        expect(
+          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          isTrue,
         );
-        expect(chipKrs.selected, isTrue);
 
-        // "+N lainnya" membuka semua chip, lalu bisa diringkas lagi.
-        await tester.ensureVisible(lainnya);
+        // Ketik sebagian nama → pilih → hanya materi mata kuliah itu.
+        final kolom = find
+            .descendant(
+              of: find.byType(DropdownMenu<String>),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.tap(kolom);
         await tester.pumpAndSettle();
-        await tester.tap(lainnya);
+        await tester.enterText(kolom, 'statis');
         await tester.pumpAndSettle();
-        expect(find.text(MateriStrings.lebihSedikit), findsOneWidget);
+        final entri = find
+            .widgetWithText(MenuItemButton, 'Statistika')
+            .hitTestable();
+        expect(entri, findsWidgets);
+        await tester.tap(entri.first);
+        await tester.pumpAndSettle();
+
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(RuangMateriScreen)),
+          listen: false,
+        );
+        expect(provider.filterMataKuliah, 'Statistika');
+        expect(provider.hanyaKrs, isFalse);
+        expect(
+          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          isFalse,
+        );
+        final hasil = tester.widgetList<MateriCard>(find.byType(MateriCard));
+        expect(hasil, isNotEmpty);
+        for (final k in hasil) {
+          expect(k.materi.mataKuliah, 'Statistika');
+        }
+
+        // "Semua" mengosongkan dropdown.
+        await tester.tap(chip(MateriStrings.semua));
+        await tester.pumpAndSettle();
+        expect(provider.tanpaFilter, isTrue);
+        expect(tester.widget<TextField>(kolom).controller?.text, isEmpty);
       },
     );
+
+    testWidgets('akun TI semester 5: KRS saya kosong → "Lihat semua materi"', (
+      tester,
+    ) async {
+      daftarAkunUji(akunUjiLanjut.first);
+      final krs = DummyData.mataKuliahKrs;
+      // 7.2: materi semester 5–8 dibuat di Prompt 7.2; setelah itu KRS akun ini
+      // tidak lagi kosong, jadi test ini perlu disesuaikan.
+      expect(
+        DummyData.semuaMateri.any((m) => krs.contains(m.mataKuliah)),
+        isFalse,
+      );
+      await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+      await tester.tap(find.widgetWithText(FilterChip, MateriStrings.krsSaya));
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriCard), findsNothing);
+      expect(find.text(MateriStrings.kosongKrsPesan), findsOneWidget);
+
+      final aksi = find.widgetWithText(
+        OutlinedButton,
+        MateriStrings.lihatSemuaMateri,
+      );
+      await tester.ensureVisible(aksi);
+      await tester.pumpAndSettle();
+      await tester.tap(aksi);
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriCard), findsWidgets);
+      final provider = Provider.of<MateriProvider>(
+        tester.element(find.byType(RuangMateriScreen)),
+        listen: false,
+      );
+      expect(provider.tanpaFilter, isTrue);
+    });
+
+    testWidgets(
+      'Selesai di bagian terakhir: materi selesai dibaca, SnackBar, Detail "Baca lagi"',
+      (tester) async {
+        final m1 = DummyData.cariMateri('m1')!;
+        final akhir = m1.jumlahBagian - 1;
+        // Pembaca langsung dibuka di bagian terakhir lewat "Lanjut baca".
+        DummyData.catatBagianMateri(m1.id, akhir);
+        await pasangHp(tester, const DetailMateriScreen(materiId: 'm1'));
+        Finder labelSelesai() => find.byWidgetPredicate(
+          (w) =>
+              w is LabelStatus && w.teksTampil == MateriStrings.selesaiDibaca,
+        );
+        expect(labelSelesai(), findsNothing);
+
+        await tester.tap(find.text(MateriStrings.lanjutBaca(akhir + 1)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(MateriStrings.selesai));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PembacaMateriScreen), findsNothing);
+        expect(find.text(MateriStrings.materiSelesaiDibaca), findsOneWidget);
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(DetailMateriScreen)),
+          listen: false,
+        );
+        expect(provider.selesaiDibaca(m1.id), isTrue);
+        expect(provider.bagianTerakhir(m1.id), akhir);
+
+        // Detail: label selesai, semua bagian bercentang, tanpa "Terakhir dibaca".
+        expect(labelSelesai(), findsOneWidget);
+        expect(find.byIcon(Icons.check), findsNWidgets(m1.bagian.length));
+        expect(find.text(MateriStrings.terakhirDibaca), findsNothing);
+
+        // "Baca lagi" membuka Bagian 1; status selesai tetap tersimpan.
+        await tester.tap(find.text(MateriStrings.bacaLagi));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Bagian 1 dari ${m1.jumlahBagian}'),
+          findsOneWidget,
+        );
+        expect(provider.selesaiDibaca(m1.id), isTrue);
+      },
+    );
+
+    testWidgets('MateriCard: label "Selesai dibaca" kecil tanpa overflow', (
+      tester,
+    ) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      DummyData.tandaiMateriSelesai(m1.id);
+      await pasangHp(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            // Selebar kartu grid 2 kolom di HP 360 px.
+            child: SizedBox(
+              width: 150,
+              height: MateriCard.tinggiSampul + MateriCard.tinggiIsi,
+              child: MateriCard(materi: m1),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is LabelStatus && w.teksTampil == MateriStrings.selesaiDibaca,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('progres baca: "Mulai baca" → "Lanjut baca (Bagian 2)"', (
       tester,
@@ -2597,9 +2779,184 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-E1): sirkel semester 1–8 untuk semua prodi', () {
+    test(
+      'setiap prodi × semester 1–8: ≥2 sirkel mendatang yang masih ada kursi',
+      () {
+        // Sirkel penuh tidak dihitung, jadi syarat "minimal satu masih ada
+        // kursi" juga terpenuhi.
+        final terbuka = DummyData.sirkelMendatang().where((s) => !s.penuh);
+        for (final prodi in KurikulumData.daftarProdi) {
+          for (var smt = 1; smt <= KurikulumData.semesterAkhir; smt++) {
+            // Mata kuliah prodi + mata kuliah umum semester itu (dicocokkan lewat kode).
+            final kode = {
+              for (final mk in KurikulumData.mataKuliahSemester(prodi, smt))
+                mk.kode,
+            };
+            final cocok = terbuka.where(
+              (s) => kode.contains(mataKuliahSirkel(s).kode),
+            );
+            expect(
+              cocok.length,
+              greaterThanOrEqualTo(2),
+              reason: '$prodi semester $smt',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'setiap sirkel: mentor sudah lulus mata kuliahnya dengan nilai A/A-',
+      () {
+        for (final s in DummyData.semuaSirkel) {
+          final mk = mataKuliahSirkel(s);
+          final alasan = '${s.id} ${s.mataKuliah} (${s.mentor.nama})';
+          expect(
+            [s.mentor.prodi, MataKuliah.prodiUmum],
+            contains(mk.prodi),
+            reason: alasan,
+          );
+          final akademik = DummyData.cariDataAkademik(s.mentor.nim)!;
+          expect(akademik.semester, greaterThan(mk.semester), reason: alasan);
+          expect(
+            ['A', 'A-'],
+            contains(akademik.transkrip[s.mataKuliah]),
+            reason: alasan,
+          );
+          // Semester 7–8 (termasuk Kerja Praktik & Skripsi): angkatan ≤ 2022.
+          if (mk.semester >= 7) {
+            expect(
+              int.parse(s.mentor.angkatan),
+              lessThanOrEqualTo(2022),
+              reason: alasan,
+            );
+          }
+        }
+      },
+    );
+
+    test('mentor angkatan 2022 di setiap prodi; NIM & email unik', () {
+      for (final prodi in KurikulumData.daftarProdi) {
+        expect(
+          AkunData.semuaPengguna.any(
+            (p) =>
+                p.isMentor &&
+                p.prodi == prodi &&
+                int.parse(p.angkatan) <= 2022 &&
+                AkademikData.prodiNim(p.nim) == prodi,
+          ),
+          isTrue,
+          reason: prodi,
+        );
+      }
+      final nim = AkunData.semuaPengguna.map((p) => p.nim).toSet();
+      expect(nim, hasLength(AkunData.semuaPengguna.length));
+      for (final p in AkunData.semuaPengguna.where((p) => p.isMentor)) {
+        expect(
+          DummyData.masuk(p.email, DummyData.kataSandiContoh),
+          HasilMasuk.berhasil,
+        );
+      }
+    });
+
+    test('tidak ada mentor dengan dua sesi yang tumpang tindih', () {
+      final daftar = DummyData.semuaSirkel;
+      for (var i = 0; i < daftar.length; i++) {
+        for (var j = i + 1; j < daftar.length; j++) {
+          final a = daftar[i];
+          final b = daftar[j];
+          if (a.mentor.id != b.mentor.id) continue;
+          final tumpang =
+              a.waktuMulai.isBefore(b.waktuSelesai) &&
+              b.waktuMulai.isBefore(a.waktuSelesai);
+          expect(tumpang, isFalse, reason: '${a.id} × ${b.id}');
+        }
+      }
+    });
+
+    test(
+      'sirkel baru semester 5–8 mendatang, tidak penuh, sebagian hampir penuh',
+      () {
+        final sekarang = DateTime.now();
+        final lanjut = DummyData.semuaSirkel
+            .where((s) => mataKuliahSirkel(s).semester >= 5)
+            .toList();
+        expect(lanjut, isNotEmpty);
+        for (final s in lanjut) {
+          expect(s.sudahSelesai(sekarang), isFalse, reason: s.id);
+          expect(s.penuh, isFalse, reason: s.id);
+          expect(s.id, 'g-${mataKuliahSirkel(s).kode.toLowerCase()}');
+        }
+        expect(lanjut.where((s) => s.sisaKursi <= 2), isNotEmpty);
+        expect(lanjut.map((s) => s.mode).toSet(), ModeBelajar.values.toSet());
+      },
+    );
+
+    test(
+      'akun uji semester lanjut: Jelajah per mata kuliah KRS & rekomendasi',
+      () {
+        for (final akun in akunUjiLanjut) {
+          DummyData.resetUntukTes();
+          daftarAkunUji(akun);
+          final akademik = DummyData.akademikAktif();
+          expect(
+            akademik.semester,
+            AkademikData.semesterNim(akun.nim, DateTime.now()),
+          );
+          expect(akademik.semester, greaterThanOrEqualTo(5), reason: akun.nim);
+
+          final mendatang = DummyData.sirkelMendatang();
+          final bersirkel = {for (final s in mendatang) s.mataKuliah};
+          final krsBersirkel = akademik.krs.where(bersirkel.contains).toList();
+          expect(krsBersirkel, isNotEmpty, reason: akun.nim);
+          for (final mk in krsBersirkel) {
+            final hasil = saringSirkel(
+              mendatang,
+              filter: FilterSirkel(mataKuliah: {mk}),
+            );
+            expect(hasil, isNotEmpty, reason: '${akun.nim} $mk');
+          }
+          expect(rekomendasiBeranda(), isNotEmpty, reason: akun.nim);
+        }
+      },
+    );
+
+    test('Nadia tetap; Andi punya sirkel di KRS-nya tetapi bukan peserta', () {
+      // Rekomendasi Beranda Nadia (maks 3) tetap r1, r2, s6; jadwalnya tetap.
+      expect(rekomendasiBeranda().take(3).map((s) => s.id).toList(), [
+        ...SirkelData.idRekomendasiNadia,
+        's6',
+      ]);
+      expect(
+        DummyData.jadwalPengguna().map((s) => s.sirkelId),
+        unorderedEquals(['s1', 's2', 's3']),
+      );
+
+      masukSebagaiKakakTingkat();
+      for (final s in DummyData.semuaSirkel) {
+        expect(
+          s.anggota.any((a) => a.id == AkunData.kakakTingkat.id),
+          isFalse,
+          reason: s.id,
+        );
+      }
+      expect(DummyData.sirkelDiikuti, isEmpty);
+      expect(rekomendasiBeranda(), isNotEmpty);
+    });
+  });
+
   group('6.5: render', () {
-    testWidgets('Ruang Materi (Semua & KRS saya)', (tester) async {
+    testWidgets('Ruang Materi (Semua & KRS saya, + keyboard dropdown)', (
+      tester,
+    ) async {
       await _ujiRender(tester, () => const Scaffold(body: RuangMateriScreen()));
+      // 7-E3: DropdownMenu mata kuliah difokuskan dengan keyboard terbuka.
+      await _ujiKeyboard(
+        tester,
+        () => const Scaffold(body: RuangMateriScreen()),
+        find.byType(DropdownMenu<String>),
+      );
       await _ujiRender(
         tester,
         () => const Scaffold(body: RuangMateriScreen()),
@@ -2617,6 +2974,12 @@ void main() {
       await _ujiRender(
         tester,
         () => const DetailMateriScreen(materiId: 'tidak-ada'),
+      );
+      // 7-E3: materi selesai dibaca (label, semua centang, "Baca lagi").
+      await _ujiRender(
+        tester,
+        () => const DetailMateriScreen(materiId: 'm1'),
+        sebelum: () => DummyData.tandaiMateriSelesai('m1'),
       );
       await _ujiRender(
         tester,

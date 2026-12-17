@@ -312,7 +312,7 @@ void main() {
     );
 
     testWidgets(
-      'mengetuk "Kalkulus I" di carousel membuka Jelajah dengan kata kunci itu',
+      'mengetuk "Kalkulus I" di carousel membuka Jelajah terfilter mata kuliah itu',
       (tester) async {
         await pasangShell(tester, const Size(360, 800));
         const mataKuliah = 'Kalkulus I';
@@ -329,8 +329,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(_judulJelajah), findsOneWidget);
+        // 7-J2: filter mata kuliah (InputChip), bukan kata kunci.
         final searchBar = tester.widget<SearchBar>(find.byType(SearchBar));
-        expect(searchBar.controller?.text, mataKuliah);
+        expect(searchBar.controller?.text, isEmpty);
+        expect(find.widgetWithText(InputChip, mataKuliah), findsOneWidget);
       },
     );
 
@@ -1854,19 +1856,25 @@ void main() {
 
     Finder tombolBuatRail() => find.descendant(
       of: find.byType(NavigationRail),
-      matching: find.byTooltip(ShellStrings.buatSirkel),
+      matching: find.byType(FloatingActionButton),
     );
 
-    testWidgets('rail: tanpa tombol Buat sirkel untuk peserta', (tester) async {
+    // 7-J1: tombol Buat sirkel pindah ke FAB Jelajah di semua ukuran, jadi
+    // rail tidak punya tombol itu untuk peserta maupun mentor.
+    testWidgets('rail: tanpa tombol Buat sirkel untuk peserta maupun mentor', (
+      tester,
+    ) async {
       await pasangRail(tester);
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(tombolBuatRail(), findsNothing);
-    });
 
-    testWidgets('rail: tombol Buat sirkel muncul untuk mentor', (tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
       DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
       await pasangRail(tester);
-      expect(tombolBuatRail(), findsOneWidget);
+      expect(tombolBuatRail(), findsNothing);
+      // FAB-nya ada di Jelajah (di luar rail).
+      expect(find.byType(FloatingActionButton), findsOneWidget);
     });
 
     testWidgets('sheet sesi offline: "Lihat denah" membuka layar denah', (
@@ -2115,7 +2123,7 @@ void main() {
           },
         );
       }
-      // Mentor: FAB Buat sirkel di NavigationRail (layar lebar).
+      // Mentor (sejak 7-J1 tombol Buat sirkel ada di FAB Jelajah, bukan rail).
       await _ujiRender(
         tester,
         () => const MainShell(),
