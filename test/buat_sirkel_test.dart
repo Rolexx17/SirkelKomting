@@ -17,6 +17,7 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
+import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
@@ -81,6 +82,20 @@ String buatSirkelKalkulus({
 /// SirkelProvider yang tersambung ke NotifikasiProvider (seperti di aplikasi).
 SirkelProvider sirkelDenganNotifikasi() =>
     SirkelProvider(notifikasi: NotifikasiProvider());
+
+/// Mengisi Tanggal (DatePicker, langsung OK = besok) dan Jam mulai
+/// (TimePicker, langsung OK = 16.00) di form Buat Sirkel.
+Future<void> isiTanggalDanJam(WidgetTester tester) async {
+  for (final label in [BuatSirkelStrings.tanggal, BuatSirkelStrings.jam]) {
+    final kolom = find.text(label);
+    await tester.ensureVisible(kolom);
+    await tester.pumpAndSettle();
+    await tester.tap(kolom, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+}
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -907,7 +922,8 @@ void main() {
         await tekanTerbitkan(tester);
 
         expect(find.text(BuatSirkelStrings.judulWajib), findsOneWidget);
-        expect(find.text(BuatSirkelStrings.hariWajib), findsOneWidget);
+        expect(find.text(BuatSirkelStrings.tanggalWajib), findsOneWidget);
+        expect(find.text(BuatSirkelStrings.jamWajib), findsOneWidget);
         expect(DummyData.semuaSirkel.length, jumlahAwal);
       },
     );
@@ -924,8 +940,8 @@ void main() {
       await tekanTerbitkan(tester);
 
       expect(find.text(BuatSirkelStrings.judulWajib), findsNothing);
-      // Hari masih kosong, jadi validasi hari tetap muncul.
-      expect(find.text(BuatSirkelStrings.hariWajib), findsOneWidget);
+      // Tanggal masih kosong, jadi validasi tanggal tetap muncul.
+      expect(find.text(BuatSirkelStrings.tanggalWajib), findsOneWidget);
     });
 
     testWidgets('stepper kuota tidak bisa turun di bawah 2', (tester) async {
@@ -1401,11 +1417,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('bantuan mata kuliah dan chip Sabtu tampil', (tester) async {
+    testWidgets('bantuan mata kuliah tampil; chip Hari diganti kolom Tanggal', (
+      tester,
+    ) async {
       await pasangForm(tester);
 
       expect(find.text(BuatSirkelStrings.mataKuliahBantuan), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Sab'), findsOneWidget);
+      // Iterasi 6 (6-E3): tidak ada lagi chip hari.
+      expect(find.widgetWithText(FilterChip, 'Sab'), findsNothing);
+      expect(find.text(BuatSirkelStrings.tanggal), findsOneWidget);
+      expect(find.text(BuatSirkelStrings.jam), findsOneWidget);
     });
 
     testWidgets('deskripsi & lokasi wajib; deskripsi pendek ditolak', (
@@ -1440,13 +1461,81 @@ void main() {
       expect(find.widgetWithText(MenuItemButton, 'Zoom'), findsNothing);
     });
 
-    testWidgets('form lengkap menyimpan deskripsi, lokasi, dan tanggal Sabtu', (
-      tester,
-    ) async {
-      await pasangForm(tester);
-      const deskripsi = 'Latihan soal limit dan turunan, bawa catatan kuliah.';
+    testWidgets(
+      'form lengkap menyimpan deskripsi, lokasi, tanggal, dan durasi',
+      (tester) async {
+        // Sesi s3 (besok 16.00) diikuti Nadia; keluar dulu agar jadwal kosong.
+        DummyData.keluarSirkel('s3');
+        await pasangForm(tester);
+        const deskripsi =
+            'Latihan soal limit dan turunan, bawa catatan kuliah.';
 
-      // Mata kuliah (dropdown pertama) — item tampil adalah .last.
+        // Mata kuliah (dropdown pertama) — item tampil adalah .last.
+        await ketukPilihan(tester, find.byType(DropdownMenu<String>).first);
+        await ketukPilihan(
+          tester,
+          find.widgetWithText(MenuItemButton, 'Kalkulus I').last,
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+          'Kupas Limit',
+        );
+        await tester.enterText(kolomDeskripsi(), deskripsi);
+        // Lokasi online (dropdown kedua).
+        await ketukPilihan(tester, find.byType(DropdownMenu<String>).last);
+        await ketukPilihan(
+          tester,
+          find.widgetWithText(MenuItemButton, 'Zoom').last,
+        );
+        await isiTanggalDanJam(tester);
+        await ketukPilihan(tester, find.text('120'));
+
+        final jumlahAwal = DummyData.semuaSirkel.length;
+        await terbitkan(tester);
+
+        expect(DummyData.semuaSirkel.length, jumlahAwal + 1);
+        final baru = DummyData.semuaSirkel.first;
+        expect(baru.deskripsi, deskripsi);
+        expect(baru.lokasi, 'Zoom');
+        // Tanggal bawaan DatePicker = besok; jam bawaan TimePicker = 16.00.
+        expect(baru.waktuMulai, besokJam16());
+        expect(baru.durasi, const Duration(minutes: 120));
+        // Detail Sirkel yang terbuka menampilkan deskripsi & lokasi isian form.
+        expect(find.byType(DetailSirkelScreen), findsOneWidget);
+        expect(find.text(deskripsi), findsOneWidget);
+        expect(find.text('Zoom'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Iterasi 6 (6-E3): Buat Sirkel per tanggal', () {
+    Future<void> pasangForm(
+      WidgetTester tester, {
+      Size ukuran = const Size(360, 800),
+    }) async {
+      tester.view.physicalSize = ukuran * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {AppRoutes.detailSirkel: (_) => const DetailSirkelScreen()},
+            home: const BuatSirkelScreen(),
+          ),
+        ),
+      );
+    }
+
+    Future<void> ketukPilihan(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> isiFormTanpaJadwal(WidgetTester tester) async {
       await ketukPilihan(tester, find.byType(DropdownMenu<String>).first);
       await ketukPilihan(
         tester,
@@ -1456,44 +1545,156 @@ void main() {
         find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
         'Kupas Limit',
       );
-      await tester.enterText(kolomDeskripsi(), deskripsi);
-      // Lokasi online (dropdown kedua).
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.deskripsi),
+        'Latihan soal limit dan turunan, bawa catatan kuliah.',
+      );
       await ketukPilihan(tester, find.byType(DropdownMenu<String>).last);
       await ketukPilihan(
         tester,
         find.widgetWithText(MenuItemButton, 'Zoom').last,
       );
-      await ketukPilihan(tester, find.widgetWithText(FilterChip, 'Sab'));
+    }
 
-      // Jam lewat time picker: langsung OK memakai jam bawaan.
-      final kolomJam = find.text(BuatSirkelStrings.jam);
-      await tester.ensureVisible(kolomJam);
-      await tester.tap(kolomJam, warnIfMissed: false);
+    Future<void> terbitkan(WidgetTester tester) async {
+      await ketukPilihan(
+        tester,
+        find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan),
+      );
+    }
+
+    testWidgets('DatePicker & TimePicker mengisi kolom dan pratinjau', (
+      tester,
+    ) async {
+      await pasangForm(tester);
+      final besok = besokJam16();
+
+      final kolomTanggal = find.text(BuatSirkelStrings.tanggal);
+      await tester.ensureVisible(kolomTanggal);
       await tester.pumpAndSettle();
+      await tester.tap(kolomTanggal, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      // Rentang besok s.d. 60 hari ke depan.
+      expect(dialog.firstDate, DateTime(besok.year, besok.month, besok.day));
+      expect(dialog.lastDate.difference(dialog.firstDate).inDays, 59);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
+      expect(find.text(formatTanggalSingkat(besok)), findsOneWidget);
 
+      final kolomJam = find.text(BuatSirkelStrings.jam);
+      await tester.tap(kolomJam, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('16.00'), findsOneWidget);
+
+      // Pratinjau kartu ikut menampilkan tanggal & jam.
+      expect(
+        find.descendant(
+          of: find.byType(SirkelCard),
+          matching: find.text(formatTanggalJamSingkat(besok)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('durasi 60/90/120: bawaan 90, bisa diganti 60', (tester) async {
+      await pasangForm(tester);
+      final segmen = find.byType(SegmentedButton<int>);
+      await tester.ensureVisible(segmen);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SegmentedButton<int>>(segmen).selected, {90});
+
+      await tester.tap(find.text('60'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SegmentedButton<int>>(segmen).selected, {60});
+    });
+
+    testWidgets('jadwal bentrok dengan sesi lain ditolak', (tester) async {
+      // Nadia mengikuti s3 besok 16.00–17.30; form memakai besok 16.00.
+      expect(DummyData.cariSirkel('s3')!.waktuMulai, besokJam16());
+      await pasangForm(tester);
+      await isiFormTanpaJadwal(tester);
+      await isiTanggalDanJam(tester);
       final jumlahAwal = DummyData.semuaSirkel.length;
+
       await terbitkan(tester);
 
-      expect(DummyData.semuaSirkel.length, jumlahAwal + 1);
-      final baru = DummyData.semuaSirkel.first;
-      expect(baru.deskripsi, deskripsi);
-      expect(baru.lokasi, 'Zoom');
-      // Sementara (sampai DatePicker 6.3): Sabtu terdekat pukul 16.00 (jam bawaan).
-      expect(baru.waktuMulai.weekday, DateTime.saturday);
-      expect(baru.waktuMulai.hour, 16);
-      expect(baru.waktuMulai.isAfter(DateTime.now()), isTrue);
-      expect(
-        baru.waktuMulai.difference(DateTime.now()).inDays,
-        lessThanOrEqualTo(DateTime.daysPerWeek),
-      );
-      // Detail Sirkel yang terbuka menampilkan deskripsi & lokasi isian form.
-      expect(find.byType(DetailSirkelScreen), findsOneWidget);
-      expect(find.text(deskripsi), findsOneWidget);
-      expect(find.text('Zoom'), findsOneWidget);
+      expect(find.textContaining('Bentrok dengan sesimu'), findsOneWidget);
+      expect(find.byType(BuatSirkelScreen), findsOneWidget);
+      expect(DummyData.semuaSirkel.length, jumlahAwal);
     });
+
+    testWidgets('sirkel baru tampil di Jelajah & jadwal dengan tanggal benar', (
+      tester,
+    ) async {
+      DummyData.keluarSirkel('s3');
+      await pasangForm(tester);
+      await isiFormTanpaJadwal(tester);
+      await isiTanggalDanJam(tester);
+      await terbitkan(tester);
+
+      final baru = DummyData.semuaSirkel.first;
+      expect(baru.judul, 'Kupas Limit');
+      expect(baru.waktuMulai, besokJam16());
+      // Jadwal Sirkel Saya (sesi yang diikuti/dipandu) memuat sesi baru.
+      expect(
+        DummyData.jadwalPengguna().any(
+          (sesi) => sesi.sirkelId == baru.id && sesi.waktu == besokJam16(),
+        ),
+        isTrue,
+      );
+
+      // Jelajah: kartu sirkel baru dengan tanggal ringkas.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const JelajahScreen(kataKunciAwal: 'Kupas Limit'),
+          ),
+        ),
+      );
+      expect(find.byType(SirkelCard), findsOneWidget);
+      expect(find.text(formatTanggalJamSingkat(besokJam16())), findsOneWidget);
+    });
+
+    testWidgets(
+      'landscape 932×430 + keyboard: deskripsi tergulir di atas keyboard',
+      (tester) async {
+        await pasangForm(tester, ukuran: const Size(932, 430));
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 250 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final kolom = find.widgetWithText(
+          TextFormField,
+          BuatSirkelStrings.deskripsi,
+        );
+        await tester.ensureVisible(kolom);
+        await tester.pumpAndSettle();
+        await tester.tap(kolom);
+        await tester.pumpAndSettle();
+
+        final teks = find.descendant(
+          of: kolom,
+          matching: find.byType(EditableText),
+        );
+        expect(tester.widget<EditableText>(teks).focusNode.hasFocus, isTrue);
+        final kotak = tester.getRect(teks);
+        expect(kotak.top, greaterThanOrEqualTo(0));
+        expect(kotak.bottom, lessThanOrEqualTo(430 - 250));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
+
   group('Iterasi 5 (5-E4): pratinjau Buat Sirkel & detail materi', () {
     Future<void> pasangForm(
       WidgetTester tester, {
