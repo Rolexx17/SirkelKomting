@@ -7,6 +7,7 @@ import '../../features/materi/materi_strings.dart';
 import '../../state/materi_provider.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'label_status.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
 /// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
@@ -135,6 +136,24 @@ class MateriCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // 7-E3: penanda kecil di baris info yang sama agar
+                      // tinggi & hierarki kartu tetap. FittedBox menjaga satu
+                      // baris dan mengecilkan label bila kartu sempit.
+                      if (context.select<MateriProvider, bool>(
+                        (p) => p.selesaiDibaca(materi.id),
+                      )) ...[
+                        const SizedBox(width: AppSizes.xs),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: LabelStatus(
+                              JenisStatus.selesaiBaca,
+                              gaya: text.labelSmall,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],

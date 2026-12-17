@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,9 +14,9 @@ import '../../state/materi_provider.dart';
 import 'detail_materi_screen.dart';
 import 'materi_strings.dart';
 
-/// Tab Materi: daftar materi dalam grid yang bisa disaring per mata kuliah atau
-/// "KRS saya" (filter disimpan di MateriProvider). Tanpa Scaffold sendiri karena
-/// navigasi dipegang MainShell.
+/// Tab Materi: daftar materi dalam grid yang bisa disaring per mata kuliah
+/// (DropdownMenu yang bisa diketik, 7-E3) atau "KRS saya" (filter disimpan di
+/// MateriProvider). Tanpa Scaffold sendiri karena navigasi dipegang MainShell.
 class RuangMateriScreen extends StatefulWidget {
   const RuangMateriScreen({super.key});
 
@@ -23,24 +25,49 @@ class RuangMateriScreen extends StatefulWidget {
 }
 
 class _RuangMateriScreenState extends State<RuangMateriScreen> {
-  /// Naik setiap kali chip mata kuliah diganti; dipakai sebagai key kartu agar
-  /// grid baru masuk dengan fade (0 = belum diganti, tanpa animasi).
+  /// Naik setiap kali filter diganti; dipakai sebagai key kartu agar grid baru
+  /// masuk dengan fade (0 = belum diganti, tanpa animasi).
   int _versiGrid = 0;
 
-  /// Banyak chip mata kuliah sebelum "+N lainnya" (sama dengan sheet Filter Jelajah).
-  static const _maksChip = 8;
+  /// Isi kolom DropdownMenu mata kuliah; dikosongkan saat "Semua" atau
+  /// "KRS saya" dipilih (hanya satu filter yang aktif).
+  final _mataKuliahController = TextEditingController();
 
-  /// true setelah "+N lainnya" diketuk: semua chip mata kuliah tampil.
-  bool _semuaChip = false;
+  /// Lebar maksimum DropdownMenu di layar lebar (satu baris dengan chip).
+  static const _lebarDropdown = 320.0;
 
-  /// Filter global diganti, lalu grid baru masuk dengan fade.
+  /// Batas tinggi menu dropdown: separuh tinggi layar di atas keyboard,
+  /// dijepit antara dua nilai ini agar rapi di HP landscape 932×430.
+  static const _tinggiMenuMin = 96.0;
+  static const _tinggiMenuMaks = 280.0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Filter disimpan global di MateriProvider, jadi saat tab dibuka lagi
+    // kolom dropdown diisi ulang dengan mata kuliah yang masih aktif.
+    _mataKuliahController.text =
+        context.read<MateriProvider>().filterMataKuliah ?? '';
+  }
+
+  @override
+  void dispose() {
+    _mataKuliahController.dispose();
+    super.dispose();
+  }
+
+  /// Filter global diganti, lalu grid baru masuk dengan fade. null = "Semua".
   void _pilih(String? mk) {
     context.read<MateriProvider>().aturFilter(mk);
+    if (mk == null) {
+      _mataKuliahController.clear();
+    }
     setState(() => _versiGrid++);
   }
 
   void _pilihKrs(bool aktif) {
     context.read<MateriProvider>().aturHanyaKrs(aktif);
+    _mataKuliahController.clear();
     setState(() => _versiGrid++);
   }
 
@@ -60,8 +87,8 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
   Widget build(BuildContext context) {
     final materiProvider = context.watch<MateriProvider>();
 
-    // Chip hanya untuk mata kuliah yang punya materi, urut abjad.
-    final mataKuliahChip = materiProvider.daftarMataKuliah;
+    // Pilihan dropdown hanya mata kuliah yang punya materi, urut abjad.
+    final mataKuliah = materiProvider.daftarMataKuliah;
 
     // Filter: "Semua" menampilkan semuanya, chip lain hanya mata kuliah yang sama.
     final hasil = materiProvider.terfilter;
@@ -96,7 +123,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
             ),
             sliver: SliverToBoxAdapter(child: _buildHeader(context)),
           ),
-          SliverToBoxAdapter(child: _buildChips(mataKuliahChip)),
+          SliverToBoxAdapter(child: _buildFilter(mataKuliah)),
           const SliverToBoxAdapter(child: SizedBox(height: AppSizes.m)),
           if (hasil.isEmpty)
             SliverToBoxAdapter(
@@ -107,6 +134,11 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
                   message: materiProvider.hanyaKrs
                       ? MateriStrings.kosongKrsPesan
                       : MateriStrings.kosongPesan,
+                  // 7: keadaan kosong selalu punya aksi lanjutan.
+                  action: OutlinedButton(
+                    onPressed: () => _pilih(null),
+                    child: const Text(MateriStrings.lihatSemuaMateri),
+                  ),
                 ),
               ),
             )
@@ -169,64 +201,87 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
     );
   }
 
-  /// Chip "Semua", "KRS saya", lalu mata kuliah urut abjad. Ringkas seperti sheet
-  /// Filter Jelajah: 8 chip mata kuliah pertama + "+N lainnya"; mata kuliah
-  /// terpilih di luar 8 pertama tetap ikut tampil. Hanya satu filter aktif.
-  Widget _buildChips(List<String> mataKuliah) {
+  /// Chip "Semua" dan "KRS saya" + DropdownMenu mata kuliah (7-E3). Layar
+  /// sempit: chip satu baris, dropdown selebar konten di bawahnya; layar lebar:
+  /// semuanya satu baris. Hanya satu filter yang aktif.
+  Widget _buildFilter(List<String> mataKuliah) {
     final materiProvider = context.watch<MateriProvider>();
-    final terpilih = materiProvider.filterMataKuliah;
-    final bisaDiringkas = mataKuliah.length > _maksChip;
-    final tampil = !bisaDiringkas || _semuaChip
-        ? mataKuliah
-        : [
-            ...mataKuliah.take(_maksChip),
-            ...mataKuliah.skip(_maksChip).where((mk) => mk == terpilih),
-          ];
-    final sisa = mataKuliah.length - tampil.length;
+    final chip = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilterChip(
+          label: const Text(MateriStrings.semua),
+          selected: materiProvider.tanpaFilter,
+          onSelected: (_) => _pilih(null),
+        ),
+        const SizedBox(width: AppSizes.s),
+        FilterChip(
+          label: const Text(MateriStrings.krsSaya),
+          selected: materiProvider.hanyaKrs,
+          // Mengetuk lagi saat aktif mengembalikan ke "Semua".
+          onSelected: _pilihKrs,
+        ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      // Umpan balik: tinggi deretan chip berubah halus saat dibuka/diringkas.
-      child: AnimatedSize(
-        duration: AppMotion.durasi(context, AppMotion.sedang),
-        curve: AppMotion.kurva,
-        alignment: Alignment.topLeft,
-        // P6: Wrap agar chip turun ke baris berikutnya di layar sempit.
-        child: Wrap(
-          spacing: AppSizes.s,
-          runSpacing: AppSizes.s,
-          children: [
-            FilterChip(
-              label: const Text(MateriStrings.semua),
-              selected: materiProvider.tanpaFilter,
-              onSelected: (_) => _pilih(null),
-            ),
-            FilterChip(
-              label: const Text(MateriStrings.krsSaya),
-              selected: materiProvider.hanyaKrs,
-              // Mengetuk lagi saat aktif mengembalikan ke "Semua".
-              onSelected: _pilihKrs,
-            ),
-            for (final mk in tampil)
-              FilterChip(
-                label: Text(mk),
-                selected: terpilih == mk,
-                // Mengetuk chip yang sudah aktif mengembalikan ke "Semua".
-                onSelected: (pilih) => _pilih(pilih ? mk : null),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (Responsive.fromWidth(constraints.maxWidth) ==
+              WindowSize.compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip,
+                const SizedBox(height: AppSizes.sm),
+                _dropdown(mataKuliah, lebar: constraints.maxWidth),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              chip,
+              const SizedBox(width: AppSizes.m),
+              // Flexible: dropdown memakai sisa lebar, paling lebar 320.
+              Flexible(
+                child: LayoutBuilder(
+                  builder: (context, sisa) => _dropdown(
+                    mataKuliah,
+                    lebar: math.min(_lebarDropdown, sisa.maxWidth),
+                  ),
+                ),
               ),
-            if (sisa > 0)
-              ActionChip(
-                label: Text(MateriStrings.chipLainnya(sisa)),
-                onPressed: () => setState(() => _semuaChip = true),
-              )
-            else if (bisaDiringkas)
-              ActionChip(
-                label: const Text(MateriStrings.lebihSedikit),
-                onPressed: () => setState(() => _semuaChip = false),
-              ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
+    );
+  }
+
+  /// P11 (Menu): DropdownMenu yang bisa diketik untuk mencari mata kuliah
+  /// (enableFilter + requestFocusOnTap). Memilih mata kuliah mematikan "KRS saya".
+  Widget _dropdown(List<String> mataKuliah, {required double lebar}) {
+    final media = MediaQuery.of(context);
+    final tinggiTersedia = media.size.height - media.viewInsets.bottom;
+    final tinggiMenu = (tinggiTersedia / 2)
+        .clamp(_tinggiMenuMin, _tinggiMenuMaks)
+        .toDouble();
+
+    return DropdownMenu<String>(
+      controller: _mataKuliahController,
+      width: lebar,
+      menuHeight: tinggiMenu,
+      label: const Text(MateriStrings.labelMataKuliah),
+      leadingIcon: const Icon(Icons.menu_book_outlined),
+      enableFilter: true,
+      requestFocusOnTap: true,
+      onSelected: (mk) {
+        if (mk != null) _pilih(mk);
+      },
+      dropdownMenuEntries: [
+        for (final mk in mataKuliah) DropdownMenuEntry(value: mk, label: mk),
+      ],
     );
   }
 }

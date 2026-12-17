@@ -133,6 +133,22 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     );
   }
 
+  /// 7-E3: "Selesai" di bagian terakhir mencatat bagian itu, menandai materi
+  /// selesai dibaca, menutup Pembaca, lalu memberi umpan balik SnackBar.
+  void _selesai() {
+    context.read<MateriProvider>()
+      ..catatBagian(_materi.id, _bagian)
+      ..tandaiSelesai(_materi.id);
+    // Messenger diambil sebelum pop; SnackBar tampil di layar sebelumnya.
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text(MateriStrings.materiSelesaiDibaca)),
+      );
+  }
+
   void _saatBagianBerubah(int i) {
     setState(() => _bagian = i);
     // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
@@ -245,9 +261,10 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
             const SizedBox(width: AppSizes.m),
             Expanded(
               child: FilledButton(
-                // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
+                // Di bagian terakhir tombol menjadi "Selesai": menandai materi
+                // selesai dibaca lalu menutup pembaca.
                 onPressed: _bagianTerakhir
-                    ? () => Navigator.pop(context)
+                    ? _selesai
                     : () => _keBagian(_bagian + 1),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

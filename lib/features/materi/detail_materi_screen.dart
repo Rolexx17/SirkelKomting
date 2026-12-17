@@ -10,6 +10,7 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
@@ -129,13 +130,18 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
               onBukaBagian: (i) => _buka(materi, bagian: i),
             ),
       bottomNavigationBar: _BarBawah(
-        // Progres baca dari MateriProvider menentukan label tombol utama.
-        labelBuka: materiProvider.pernahDibuka(materi.id)
+        // Progres baca dari MateriProvider menentukan label tombol utama;
+        // materi yang sudah selesai dibaca dibuka lagi dari Bagian 1 (7-E3).
+        labelBuka: materiProvider.selesaiDibaca(materi.id)
+            ? MateriStrings.bacaLagi
+            : materiProvider.pernahDibuka(materi.id)
             ? MateriStrings.lanjutBaca(
                 materiProvider.bagianTerakhir(materi.id) + 1,
               )
             : MateriStrings.mulaiBaca,
-        onBuka: () => _buka(materi),
+        onBuka: materiProvider.selesaiDibaca(materi.id)
+            ? () => _buka(materi, bagian: 0)
+            : () => _buka(materi),
       ),
     );
   }
@@ -264,6 +270,7 @@ class _Info extends StatelessWidget {
     final materiProvider = context.watch<MateriProvider>();
     final dibuka = materiProvider.pernahDibuka(materi.id);
     final terakhir = materiProvider.bagianTerakhir(materi.id);
+    final selesai = materiProvider.selesaiDibaca(materi.id);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -285,6 +292,14 @@ class _Info extends StatelessWidget {
           ),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
+        // 7-E3: status statis (bukan tombol) setelah materi selesai dibaca.
+        if (selesai) ...[
+          const SizedBox(height: AppSizes.s),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: LabelStatus(JenisStatus.selesaiBaca),
+          ),
+        ],
         const SizedBox(height: AppSizes.xl),
         Text(MateriStrings.daftarIsi, style: text.titleMedium),
         const SizedBox(height: AppSizes.xs),
@@ -293,9 +308,10 @@ class _Info extends StatelessWidget {
             nomor: i + 1,
             judul: bagian.judul,
             rentang: materi.rentangHalaman(i),
-            // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca.
-            sudahDibaca: dibuka && i < terakhir,
-            terakhirDibaca: dibuka && i == terakhir,
+            // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
+            // materi yang selesai dibaca: semua bagian bercentang.
+            sudahDibaca: selesai || (dibuka && i < terakhir),
+            terakhirDibaca: !selesai && dibuka && i == terakhir,
             onTap: () => onBukaBagian(i),
           ),
       ],
