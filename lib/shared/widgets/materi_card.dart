@@ -47,6 +47,9 @@ class MateriCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final selesai = context.select<MateriProvider, bool>(
+      (p) => p.selesaiDibaca(materi.id),
+    );
 
     // P4: Card warna surfaceContainerLow, elevation 0, sudut 16 (dari cardTheme).
     return Card(
@@ -55,10 +58,35 @@ class MateriCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // P6: Stack menumpuk penanda "tersimpan" di pojok kanan atas sampul.
+            // P6: Stack menumpuk penanda "tersimpan" di pojok kanan atas sampul
+            // dan label "Selesai dibaca" di pojok kiri atas.
             Stack(
               children: [
                 _sampul(),
+                // 7.1b: label selesai di atas sampul (bukan di baris info),
+                // karena di grid 2 kolom 360 px baris info + label tidak muat
+                // tanpa memotong teks. Tinggi dan hierarki kartu tetap.
+                if (selesai)
+                  Positioned(
+                    top: AppSizes.s,
+                    left: AppSizes.s,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.xs,
+                        AppSizes.xs,
+                        AppSizes.s,
+                        AppSizes.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+                      ),
+                      child: LabelStatus(
+                        JenisStatus.selesaiBaca,
+                        gaya: text.labelSmall,
+                      ),
+                    ),
+                  ),
                 // Status dibaca dari MateriProvider, jadi selalu sama dengan Detail Materi.
                 if (context.select<MateriProvider, bool>(
                   (p) => p.disimpan(materi.id),
@@ -124,11 +152,17 @@ class MateriCard extends StatelessWidget {
                       const SizedBox(width: AppSizes.xs),
                       Expanded(
                         child: Text(
-                          MateriStrings.infoKartu(
-                            materi.format,
-                            materi.halaman,
-                            materi.menitBaca,
-                          ),
+                          // Materi selesai: waktu baca tidak relevan lagi.
+                          selesai
+                              ? MateriStrings.infoKartuSelesai(
+                                  materi.format,
+                                  materi.halaman,
+                                )
+                              : MateriStrings.infoKartu(
+                                  materi.format,
+                                  materi.halaman,
+                                  materi.menitBaca,
+                                ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium?.copyWith(
@@ -136,24 +170,6 @@ class MateriCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // 7-E3: penanda kecil di baris info yang sama agar
-                      // tinggi & hierarki kartu tetap. FittedBox menjaga satu
-                      // baris dan mengecilkan label bila kartu sempit.
-                      if (context.select<MateriProvider, bool>(
-                        (p) => p.selesaiDibaca(materi.id),
-                      )) ...[
-                        const SizedBox(width: AppSizes.xs),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: LabelStatus(
-                              JenisStatus.selesaiBaca,
-                              gaya: text.labelSmall,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],

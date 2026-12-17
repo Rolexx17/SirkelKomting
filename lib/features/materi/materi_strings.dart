@@ -32,6 +32,11 @@ class MateriStrings {
   /// Info singkat di MateriCard, contoh: "PDF · 12 hlm · 9 mnt".
   static String infoKartu(String format, int halaman, int menit) =>
       '$format · $halaman hlm · $menit mnt';
+
+  /// Info MateriCard untuk materi yang sudah selesai dibaca (tanpa waktu
+  /// baca), contoh: "PDF · 12 hlm".
+  static String infoKartuSelesai(String format, int halaman) =>
+      '$format · $halaman hlm';
   static const tersimpan = 'Tersimpan';
   static const tooltipSimpan = 'Simpan materi';
   static const tooltipBatalSimpan = 'Hapus dari simpanan';
