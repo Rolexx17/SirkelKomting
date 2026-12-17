@@ -6,7 +6,6 @@ class ShellStrings {
   static const jelajah = 'Jelajah';
   static const materi = 'Materi';
   static const profil = 'Profil';
-  static const buatSirkel = 'Buat sirkel';
   static const menu = 'Menu';
 
   // Drawer

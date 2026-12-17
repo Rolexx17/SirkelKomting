@@ -5,11 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/models/app_user.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../state/auth_provider.dart';
 import '../beranda/beranda_screen.dart';
-import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../jelajah/jelajah_screen.dart';
 import '../materi/ruang_materi_screen.dart';
 import '../profil/profil_screen.dart';
@@ -46,12 +44,15 @@ class MainShellState extends State<MainShell> {
   final _kunciIsi = GlobalKey();
 
   // Setiap kali nilainya naik, key Jelajah berubah sehingga JelajahScreen dibuat
-  // ulang dengan kata kunci baru (bukaJelajah). Data sirkel sendiri sudah
-  // diperbarui lewat SirkelProvider.
+  // ulang dengan kata kunci/mata kuliah baru (bukaJelajah). Data sirkel sendiri
+  // sudah diperbarui lewat SirkelProvider.
   int _versiJelajah = 0;
 
   /// Kata kunci awal SearchBar Jelajah saat Jelajah dibuat ulang.
   String _kataKunciJelajah = '';
+
+  /// Filter mata kuliah awal Jelajah (InputChip, 7-J2); null = tanpa filter.
+  String? _mataKuliahJelajah;
 
   static const _ikon = [
     Icons.home,
@@ -68,8 +69,10 @@ class MainShellState extends State<MainShell> {
 
   static const _ukuranLogo = 40.0;
 
-  /// Tinggi minimum rail (menu + logo + FAB + 4 tujuan berlabel). Bila layar
-  /// lebih pendek (misalnya landscape 800×360), rail digulir sehingga tidak overflow.
+  /// Tinggi minimum rail (menu + logo + 4 tujuan berlabel, dengan ruang
+  /// cadangan). Bila layar lebih pendek (misalnya landscape 800×360), rail
+  /// digulir sehingga tidak overflow. Sejak 7-J1 tombol Buat sirkel tidak lagi
+  /// di rail, tetapi FAB di Jelajah.
   static const _tinggiMinimumRail = 488.0;
 
   int get indexAktif => _index;
@@ -98,21 +101,16 @@ class MainShellState extends State<MainShell> {
     setState(() => _index = index);
   }
 
-  /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci], misalnya saat
-  /// mata kuliah di carousel Beranda diketuk. Jelajah dibuat ulang agar kata kunci terpakai.
-  void bukaJelajah({String kataKunci = ''}) {
+  /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci] dan/atau filter
+  /// [mataKuliah] (InputChip), misalnya saat kartu "Mata kuliahmu" di Beranda
+  /// diketuk (7-J2). Jelajah dibuat ulang agar isian awalnya terpakai.
+  void bukaJelajah({String kataKunci = '', String? mataKuliah}) {
     setState(() {
       _kataKunciJelajah = kataKunci;
+      _mataKuliahJelajah = mataKuliah;
       _versiJelajah++;
       _index = MainShell.tabJelajah;
     });
-  }
-
-  Future<void> _bukaBuatSirkel() async {
-    // bukaBuatSirkel memeriksa status mentor; form hanya terbuka untuk mentor.
-    final dibuka = await bukaBuatSirkel(context);
-    // Kata kunci dikosongkan supaya sirkel yang baru dibuat pasti terlihat.
-    if (dibuka && mounted) bukaJelajah();
   }
 
   @override
@@ -128,7 +126,10 @@ class MainShellState extends State<MainShell> {
         const BerandaScreen(),
         KeyedSubtree(
           key: ValueKey(_versiJelajah),
-          child: JelajahScreen(kataKunciAwal: _kataKunciJelajah),
+          child: JelajahScreen(
+            kataKunciAwal: _kataKunciJelajah,
+            mataKuliahAwal: _mataKuliahJelajah,
+          ),
         ),
         const RuangMateriScreen(),
         const ProfilScreen(),
@@ -173,10 +174,6 @@ class MainShellState extends State<MainShell> {
   }
 
   Widget _rail({required bool tampilLabel}) {
-    // Tombol Buat sirkel hanya untuk mentor yang sudah disetujui (6-C4).
-    final mentor = context.select<AuthProvider, bool>(
-      (a) => a.statusMentor == StatusMentor.mentor,
-    );
     return SafeArea(
       right: false,
       child: LayoutBuilder(
@@ -203,17 +200,6 @@ class MainShellState extends State<MainShell> {
                   ),
                   const SizedBox(height: AppSizes.s),
                   const AppLogo(size: _ukuranLogo),
-                  // FAB "Buat sirkel" hanya relevan di tab Jelajah (mockup
-                  // 16_tablet) dan hanya untuk mentor.
-                  if (mentor && _index == MainShell.tabJelajah) ...[
-                    const SizedBox(height: AppSizes.m),
-                    FloatingActionButton(
-                      elevation: 0,
-                      tooltip: ShellStrings.buatSirkel,
-                      onPressed: _bukaBuatSirkel,
-                      child: const Icon(Icons.add),
-                    ),
-                  ],
                   const SizedBox(height: AppSizes.s),
                 ],
               ),

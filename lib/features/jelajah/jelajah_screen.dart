@@ -14,6 +14,7 @@ import '../../shared/widgets/sirkel_card.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
+import '../profil/pengajuan_mentor_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../sirkel/sirkel_strings.dart';
 import '../tur/tur_kunci.dart';
@@ -116,11 +117,19 @@ List<String> perbaruiRiwayat(
 /// Tab Jelajah: pencarian, chip filter cepat, filter lengkap, dan daftar/grid
 /// sirkel yang belum selesai (dibaca dari SirkelProvider).
 class JelajahScreen extends StatefulWidget {
-  const JelajahScreen({super.key, this.kataKunciAwal = '', this.hariIni});
+  const JelajahScreen({
+    super.key,
+    this.kataKunciAwal = '',
+    this.mataKuliahAwal,
+    this.hariIni,
+  });
 
-  /// Isi awal SearchBar, misalnya saat mata kuliah di Beranda diketuk
-  /// (`MainShellState.bukaJelajah`).
+  /// Isi awal SearchBar (`MainShellState.bukaJelajah(kataKunci: ...)`).
   final String kataKunciAwal;
+
+  /// Filter mata kuliah awal, misalnya saat kartu "Mata kuliahmu" di Beranda
+  /// diketuk (7-J2). Tampil sebagai InputChip; kolom cari tetap kosong.
+  final String? mataKuliahAwal;
 
   /// Tanggal acuan chip "Hari ini" & "Minggu ini". null = hari ini; diisi
   /// tanggal tetap saat test.
@@ -153,6 +162,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
   void initState() {
     super.initState();
     _cari.text = widget.kataKunciAwal;
+    final mataKuliah = widget.mataKuliahAwal;
+    if (mataKuliah != null) {
+      _filter = FilterSirkel(mataKuliah: {mataKuliah});
+    }
   }
 
   @override
@@ -189,6 +202,28 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// FAB Buat Sirkel: form hanya terbuka untuk mentor (diperiksa bukaBuatSirkel).
   /// Sirkel baru langsung terlihat karena daftar membaca SirkelProvider.
   Future<void> _bukaBuatSirkel() => bukaBuatSirkel(context);
+
+  /// × pada InputChip mata kuliah: hanya mata kuliah itu yang dilepas.
+  void _hapusMataKuliah(String mataKuliah) => _ubahHasil(
+    () => _filter = _filter.denganMataKuliah(
+      {..._filter.mataKuliah}..remove(mataKuliah),
+    ),
+  );
+
+  /// "Lihat semua sirkel" / "Atur ulang filter": semua filter, chip, dan kata
+  /// kunci dikosongkan (urutan tetap).
+  void _aturUlangSemua() => _ubahHasil(() {
+    _cari.clear();
+    _filter = FilterSirkel(urutan: _filter.urutan);
+    _hariIni = false;
+    _mingguIni = false;
+  });
+
+  /// "Lihat semua tanggal": chip Hari ini & Minggu ini dimatikan.
+  void _lihatSemuaTanggal() => _ubahHasil(() {
+    _hariIni = false;
+    _mingguIni = false;
+  });
 
   /// Menyimpan kata kunci saat ini ke riwayat (dipanggil saat Enter ditekan
   /// atau saat kartu hasil pencarian dibuka).
@@ -265,9 +300,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
         AppSizes.sirkelCardBody * skalaTeks;
 
     return Scaffold(
-      // Di layar lebar FAB sudah ada di NavigationRail (MainShell), jadi di sini
-      // hanya untuk ponsel, dan hanya bila pengguna mentor.
-      floatingActionButton: context.isCompact && mentor
+      // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
+      // (ponsel, landscape, tablet, desktop), hanya untuk mentor. NavigationRail
+      // tidak lagi punya tombol Buat sirkel.
+      floatingActionButton: mentor
           ? FloatingActionButton.extended(
               onPressed: _bukaBuatSirkel,
               icon: const Icon(Icons.add),
@@ -299,19 +335,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSizes.pagePadding),
-                  child: kosongKarenaChipWaktu
-                      ? EmptyState(
-                          title: _hariIni
-                              ? JelajahStrings.kosongHariIniJudul
-                              : JelajahStrings.kosongMingguIniJudul,
-                          message: _hariIni
-                              ? JelajahStrings.kosongHariIniPesan
-                              : JelajahStrings.kosongMingguIniPesan,
-                        )
-                      : const EmptyState(
-                          title: JelajahStrings.kosongJudul,
-                          message: JelajahStrings.kosongPesan,
-                        ),
+                  child: _kosong(mendatang, kosongKarenaChipWaktu),
                 ),
               )
             else
@@ -320,9 +344,8 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   AppSizes.pagePadding,
                   0,
                   AppSizes.pagePadding,
-                  context.isCompact && mentor
-                      ? AppSizes.fabSpace
-                      : AppSizes.pagePadding,
+                  // Ruang untuk FAB agar kartu terakhir tidak tertutup.
+                  mentor ? AppSizes.fabSpace : AppSizes.pagePadding,
                 ),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -480,14 +503,101 @@ class _JelajahScreenState extends State<JelajahScreen> {
     );
   }
 
-  /// P6: Wrap agar chip turun ke baris berikutnya di layar sempit, bukan terpotong.
+  /// 7-J2: EmptyState sesuai penyebab kosong, selalu dengan aksi lanjutan
+  /// (aksi utama OutlinedButton, aksi tambahan TextButton):
+  /// a. tepat satu filter mata kuliah yang belum punya sirkel mendatang;
+  /// b. chip Hari ini/Minggu ini yang membuat kosong;
+  /// c. kata kunci atau filter lain.
+  Widget _kosong(List<Sirkel> mendatang, bool kosongKarenaChipWaktu) {
+    final mataKuliah = _filter.mataKuliah.length == 1
+        ? _filter.mataKuliah.first
+        : null;
+    if (mataKuliah != null &&
+        !mendatang.any((s) => s.mataKuliah == mataKuliah)) {
+      return EmptyState(
+        title: JelajahStrings.kosongMataKuliahJudul(mataKuliah),
+        message: JelajahStrings.kosongMataKuliahPesan,
+        action: _aksiKosong(
+          JelajahStrings.lihatSemuaSirkel,
+          _aturUlangSemua,
+          tambahan: _aksiMataKuliah(mataKuliah),
+        ),
+      );
+    }
+    if (kosongKarenaChipWaktu) {
+      return EmptyState(
+        title: _hariIni
+            ? JelajahStrings.kosongHariIniJudul
+            : JelajahStrings.kosongMingguIniJudul,
+        message: _hariIni
+            ? JelajahStrings.kosongHariIniPesan
+            : JelajahStrings.kosongMingguIniPesan,
+        action: _aksiKosong(
+          JelajahStrings.lihatSemuaTanggal,
+          _lihatSemuaTanggal,
+        ),
+      );
+    }
+    return EmptyState(
+      title: JelajahStrings.kosongJudul,
+      message: JelajahStrings.kosongPesan,
+      action: _aksiKosong(JelajahStrings.aturUlangFilter, _aturUlangSemua),
+    );
+  }
+
+  /// Aksi tambahan EmptyState mata kuliah: "Buat sirkel" bila mentor
+  /// terverifikasi mata kuliah itu, "Jadi mentor" bila peserta yang lolos
+  /// syaratnya; selain itu tidak ada (null).
+  Widget? _aksiMataKuliah(String mataKuliah) {
+    final auth = context.read<AuthProvider>();
+    if (auth.statusMentor == StatusMentor.mentor &&
+        auth.mataKuliahTerverifikasi.contains(mataKuliah)) {
+      return TextButton(
+        onPressed: _bukaBuatSirkel,
+        child: const Text(JelajahStrings.buatSirkel),
+      );
+    }
+    if (auth.statusMentor == StatusMentor.peserta &&
+        DummyData.cekSyaratMentor(mataKuliah).lolos) {
+      return TextButton(
+        onPressed: () => bukaPengajuanMentor(context),
+        child: const Text(JelajahStrings.jadiMentor),
+      );
+    }
+    return null;
+  }
+
+  /// Susunan aksi EmptyState: aksi utama OutlinedButton, lalu aksi tambahan.
+  Widget _aksiKosong(String label, VoidCallback onPressed, {Widget? tambahan}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton(onPressed: onPressed, child: Text(label)),
+        if (tambahan != null) ...[
+          const SizedBox(height: AppSizes.xs),
+          tambahan,
+        ],
+      ],
+    );
+  }
+
+  /// 7-J2: InputChip mata kuliah (dari sheet Filter atau Beranda) lalu chip
+  /// cepat dalam SATU baris yang bisa digeser horizontal (pola chip
+  /// Notifikasi), sehingga tidak terlipat dua baris di 360 px.
   Widget _buildChips() {
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Wrap(
+      child: Row(
         spacing: AppSizes.s,
-        runSpacing: AppSizes.s,
         children: [
+          for (final mk in urutAbjad(_filter.mataKuliah))
+            InputChip(
+              avatar: const Icon(Icons.menu_book),
+              label: Text(mk),
+              onDeleted: () => _hapusMataKuliah(mk),
+              deleteButtonTooltipMessage: JelajahStrings.hapusFilterMataKuliah,
+            ),
           FilterChip(
             avatar: const Icon(Icons.videocam),
             label: const Text(SirkelStrings.online),
