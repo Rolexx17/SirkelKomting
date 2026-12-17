@@ -11,6 +11,7 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
@@ -145,10 +146,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     if (_sudahKirim) _formKey.currentState?.validate();
   }
 
-  /// "HH.MM" dari TimeOfDay, misalnya 16.00.
+  /// "HH.MM" dari TimeOfDay, misalnya 16.00 (format jam bersama waktu_data).
   static String _teksJam(TimeOfDay jam) =>
-      '${jam.hour.toString().padLeft(2, '0')}.'
-      '${jam.minute.toString().padLeft(2, '0')}';
+      formatJamMenitDari(jam.hour, jam.minute);
 
   /// Sampul bawaan mata kuliah, dari rumpunnya di kurikulum.
   String _sampulBawaan(String mataKuliah) => KurikulumData.sampul(mataKuliah);
@@ -307,6 +307,17 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           ),
         ),
       ),
+      // 6-E5: tombol utama di bar aksi bawah bersama (sama dengan Detail
+      // Sirkel, Detail Materi, Pengajuan mentor), lebarnya mengikuti form.
+      bottomNavigationBar: BarAksiBawah(
+        lebarMaks: lebar
+            ? AppSizes.maxContentWidth * 2
+            : AppSizes.maxContentWidth,
+        child: FilledButton(
+          onPressed: _terbitkan,
+          child: const Text(BuatSirkelStrings.terbitkan),
+        ),
+      ),
     );
   }
 
@@ -400,10 +411,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           maxLines: _barisDeskripsiMaks,
           maxLength: _deskripsiMaks,
           keyboardType: TextInputType.multiline,
+          // 6-E5: ikon awalan seperti kolom lain (hint tetap, jadi bukan
+          // AppTextField yang tidak punya hint).
           decoration: const InputDecoration(
             labelText: BuatSirkelStrings.deskripsi,
             hintText: BuatSirkelStrings.deskripsiPetunjuk,
             alignLabelWithHint: true,
+            prefixIcon: Icon(Icons.notes),
           ),
           // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
           validator: (v) {
@@ -538,11 +552,6 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             const SizedBox(width: AppSizes.sm),
             SizedBox(width: _lebarKuota, child: _buildKuota()),
           ],
-        ),
-        const SizedBox(height: AppSizes.xl),
-        FilledButton(
-          onPressed: _terbitkan,
-          child: const Text(BuatSirkelStrings.terbitkan),
         ),
       ],
     );

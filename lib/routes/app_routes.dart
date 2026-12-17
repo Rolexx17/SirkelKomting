@@ -4,6 +4,7 @@ import '../features/auth/daftar_screen.dart';
 import '../features/auth/masuk_screen.dart';
 import '../features/buat_sirkel/buat_sirkel_screen.dart';
 import '../features/materi/detail_materi_screen.dart';
+import '../features/materi/pembaca_materi_screen.dart';
 import '../features/notifikasi/notifikasi_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/pengaturan/bantuan_screen.dart';
@@ -31,6 +32,9 @@ class AppRoutes {
   static const detailSirkel = '/detail-sirkel';
   static const buatSirkel = '/buat-sirkel';
   static const detailMateri = '/detail-materi';
+
+  /// Pembaca materi; argumen `PembacaMateriArgumen` (id materi + bagian awal).
+  static const pembacaMateri = '/pembaca-materi';
   static const pengajuanMentor = '/pengajuan-mentor';
 
   /// Denah lokasi sesi offline; argumen `DenahArgumen` (lokasi + id sirkel).
@@ -57,6 +61,7 @@ class AppRoutes {
     detailSirkel: (_) => const DetailSirkelScreen(),
     buatSirkel: (_) => const BuatSirkelScreen(),
     detailMateri: (_) => const DetailMateriScreen(),
+    pembacaMateri: (_) => const PembacaMateriRute(),
     pengajuanMentor: (_) => const PengajuanMentorScreen(),
     denah: (_) => const DenahScreen(),
     simpanan: (_) => const SimpananScreen(),

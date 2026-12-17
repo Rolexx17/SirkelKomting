@@ -535,12 +535,6 @@ class DummyData {
     return SyaratMentor(lolos: true, alasan: 'Nilai $nilai');
   }
 
-  /// Mata kuliah di transkrip pengguna aktif yang lolos syarat mentor.
-  static List<String> get mataKuliahBisaDiajukan => [
-    for (final mk in akademikAktif().transkrip.keys)
-      if (cekSyaratMentor(mk).lolos) mk,
-  ];
-
   // ---------------- Status mentor ----------------
   /// Lama peninjauan pengajuan mentor (simulasi tanpa backend): setelah waktu ini
   /// pengajuan dianggap disetujui tim Sirkel.
@@ -839,8 +833,6 @@ class DummyData {
   }
 
   static List<Notifikasi> get notifikasi => notifikasiSejak(DateTime.now());
-
-  static bool get adaNotifikasiBaru => notifikasi.any((n) => n.belumDibaca);
 
   static int get jumlahNotifikasiBelumDibaca =>
       notifikasi.where((n) => n.belumDibaca).length;

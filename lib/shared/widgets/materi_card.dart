@@ -119,7 +119,8 @@ class MateriCard extends StatelessWidget {
                         size: AppSizes.iconS,
                         color: scheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: AppSizes.s),
+                      // Jarak ikon–teks sama dengan SirkelCard & SesiCard.
+                      const SizedBox(width: AppSizes.xs),
                       Expanded(
                         child: Text(
                           MateriStrings.infoKartu(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_sizes.dart';
+import 'bingkai_ilustrasi.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
 /// Dipakai Jelajah, Ruang Materi, Sirkel Saya, Notifikasi, dan pengajuan mentor.
@@ -37,13 +38,18 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            AppAssets.emptyState,
-            height: ringkas ? _tinggiIlustrasiRingkas : _tinggiIlustrasi,
-            errorBuilder: (context, error, stackTrace) => Icon(
-              Icons.inbox_outlined,
-              size: ringkas ? _tinggiIlustrasiRingkas : AppSizes.xxl * 2,
-              color: scheme.onSurfaceVariant,
+          // 6-E5: di tema gelap ilustrasi diberi bingkai dari colorScheme
+          // (BingkaiIlustrasi) agar tidak terlalu kontras; aset tidak diubah.
+          BingkaiIlustrasi(
+            ringkas: ringkas,
+            child: Image.asset(
+              AppAssets.emptyState,
+              height: ringkas ? _tinggiIlustrasiRingkas : _tinggiIlustrasi,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                Icons.inbox_outlined,
+                size: ringkas ? _tinggiIlustrasiRingkas : AppSizes.xxl * 2,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           SizedBox(height: ringkas ? AppSizes.s : AppSizes.m),

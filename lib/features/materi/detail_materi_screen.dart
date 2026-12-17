@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
@@ -39,9 +40,6 @@ class DetailMateriScreen extends StatefulWidget {
 }
 
 class _DetailMateriScreenState extends State<DetailMateriScreen> {
-  /// Batas tinggi layar untuk menganggap perangkat sebagai HP landscape.
-  static const _batasTinggiHp = 600.0;
-
   void _toggleSimpan(Materi materi) {
     // Status simpan disimpan di MateriProvider, jadi tetap sama saat layar dibuka lagi.
     final materiProvider = context.read<MateriProvider>()
@@ -62,15 +60,8 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
 
   /// Membuka Pembaca di [bagian] (dari Daftar isi) atau di bagian terakhir
   /// yang dibaca (tombol Mulai/Lanjut baca).
-  void _buka(Materi materi, {int? bagian}) {
-    // Route biasa (bukan named route) karena AppRoutes milik anggota lain.
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => PembacaMateriScreen(materi: materi, bagianAwal: bagian),
-      ),
-    );
-  }
+  void _buka(Materi materi, {int? bagian}) =>
+      bukaPembacaMateri(context, materi.id, bagianAwal: bagian);
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +100,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
     // supaya pratinjau 200 px tidak menutupi lebih dari separuh layar.
     final landscapeHp =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
-        MediaQuery.sizeOf(context).height < _batasTinggiHp;
+        MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
     return Scaffold(
       appBar: AppBar(
@@ -138,14 +129,12 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
               onBukaBagian: (i) => _buka(materi, bagian: i),
             ),
       bottomNavigationBar: _BarBawah(
-        tersimpan: tersimpan,
         // Progres baca dari MateriProvider menentukan label tombol utama.
         labelBuka: materiProvider.pernahDibuka(materi.id)
             ? MateriStrings.lanjutBaca(
                 materiProvider.bagianTerakhir(materi.id) + 1,
               )
             : MateriStrings.mulaiBaca,
-        onSimpan: () => _toggleSimpan(materi),
         onBuka: () => _buka(materi),
       ),
     );
@@ -501,73 +490,32 @@ class _Kertas extends StatelessWidget {
   }
 }
 
-/// Bar bawah tetap: tombol Simpan (ikon, outlined) + tombol utama
-/// "Mulai baca" / "Lanjut baca (Bagian N)" (filled, selebar sisa ruang).
+/// Bar bawah tetap ([BarAksiBawah], 6-E5): hanya aksi utama "Mulai baca" /
+/// "Lanjut baca (Bagian N)". Simpan cukup di actions AppBar, sama dengan
+/// Detail Sirkel.
 class _BarBawah extends StatelessWidget {
-  const _BarBawah({
-    required this.tersimpan,
-    required this.labelBuka,
-    required this.onSimpan,
-    required this.onBuka,
-  });
+  const _BarBawah({required this.labelBuka, required this.onBuka});
 
-  final bool tersimpan;
   final String labelBuka;
-  final VoidCallback onSimpan;
   final VoidCallback onBuka;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pagePadding,
-            vertical: AppSizes.m,
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSizes.maxContentWidth,
-              ),
-              // P6: Row; tombol Simpan cukup ikon agar label tombol utama yang
-              // lebih panjang ("Lanjut baca (Bagian 2)") tetap satu baris.
-              child: Row(
-                children: [
-                  IconButton.outlined(
-                    tooltip: tersimpan
-                        ? MateriStrings.tooltipBatalSimpan
-                        : MateriStrings.tooltipSimpan,
-                    onPressed: onSimpan,
-                    icon: IkonSimpan(disimpan: tersimpan),
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(AppSizes.buttonHeight),
-                    ),
-                  ),
-                  const SizedBox(width: AppSizes.m),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: onBuka,
-                      icon: const Icon(Icons.menu_book_outlined),
-                      // Umpan balik: label berganti dengan fade saat progres
-                      // berubah (Mulai baca → Lanjut baca).
-                      label: AnimatedSwitcher(
-                        duration: AppMotion.durasi(context, AppMotion.pendek),
-                        child: Text(
-                          labelBuka,
-                          key: ValueKey(labelBuka),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    // Susunan & padding sama dengan bar bawah Detail Sirkel dan Buat Sirkel;
+    // tombol utama selebar bar.
+    return BarAksiBawah(
+      child: FilledButton.icon(
+        onPressed: onBuka,
+        icon: const Icon(Icons.menu_book_outlined),
+        // Umpan balik: label berganti dengan fade saat progres berubah
+        // (Mulai baca → Lanjut baca).
+        label: AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.pendek),
+          child: Text(
+            labelBuka,
+            key: ValueKey(labelBuka),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ),

@@ -4,9 +4,66 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
+import '../../routes/app_routes.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/empty_state.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'widgets/isi_bagian_materi.dart';
+
+/// Argumen route `/pembaca-materi`: id materi dan bagian yang langsung dibuka.
+class PembacaMateriArgumen {
+  const PembacaMateriArgumen(this.materiId, {this.bagianAwal});
+
+  final String materiId;
+
+  /// null = bagian terakhir yang dibaca.
+  final int? bagianAwal;
+}
+
+/// Membuka Pembaca lewat named route [AppRoutes.pembacaMateri] (6-E5), di
+/// [bagianAwal] (dari Daftar isi) atau di bagian terakhir yang dibaca.
+Future<void> bukaPembacaMateri(
+  BuildContext context,
+  String materiId, {
+  int? bagianAwal,
+}) {
+  return Navigator.of(context).pushNamed(
+    AppRoutes.pembacaMateri,
+    arguments: PembacaMateriArgumen(materiId, bagianAwal: bagianAwal),
+  );
+}
+
+/// Halaman route `/pembaca-materi`: membaca [PembacaMateriArgumen] dari
+/// `ModalRoute.settings.arguments`, mencari materinya di MateriProvider, lalu
+/// menampilkan [PembacaMateriScreen] (atau EmptyState bila tidak ditemukan).
+class PembacaMateriRute extends StatelessWidget {
+  const PembacaMateriRute({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final arg = switch (ModalRoute.of(context)?.settings.arguments) {
+      final PembacaMateriArgumen a => a,
+      _ => null,
+    };
+    final materi = context.select<MateriProvider, Materi?>(
+      (p) => arg == null ? null : p.cari(arg.materiId),
+    );
+    if (arg == null || materi == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
+        body: const Padding(
+          padding: EdgeInsets.all(AppSizes.pagePadding),
+          child: EmptyState(
+            title: MateriStrings.tidakDitemukan,
+            message: MateriStrings.tidakDitemukanPesan,
+          ),
+        ),
+      );
+    }
+    return PembacaMateriScreen(materi: materi, bagianAwal: arg.bagianAwal);
+  }
+}
 
 /// Pembaca materi: satu "kertas" berisi konten asli per bagian yang digeser
 /// dengan PageView, plus deretan thumbnail bagian memakai CarouselView
@@ -32,7 +89,6 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   static const _durasiGeser = Duration(milliseconds: 250);
   static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
-  static const _batasTinggiHp = 600.0;
   static const _tinggiBilah = 3.0;
 
   Materi get _materi => widget.materi;
@@ -102,7 +158,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     // disembunyikan agar kertas tetap terbaca.
     final landscapeHp =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
-        MediaQuery.sizeOf(context).height < _batasTinggiHp;
+        MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
     return Scaffold(
       backgroundColor: scheme.surfaceContainer,
@@ -173,61 +229,44 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pagePadding,
-            vertical: AppSizes.sm,
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSizes.maxContentWidth,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      // Tombol nonaktif (null) di bagian pertama.
-                      onPressed: _bagian > 0
-                          ? () => _keBagian(_bagian - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text(MateriStrings.sebelumnya),
-                    ),
-                  ),
-                  const SizedBox(width: AppSizes.m),
-                  Expanded(
-                    child: FilledButton(
-                      // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
-                      onPressed: _bagianTerakhir
-                          ? () => Navigator.pop(context)
-                          : () => _keBagian(_bagian + 1),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _bagianTerakhir
-                                  ? MateriStrings.selesai
-                                  : MateriStrings.berikutnya,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          Icon(
-                            _bagianTerakhir ? Icons.check : Icons.chevron_right,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      // 6-E5: bar aksi bawah bersama (latar surfaceContainer sama dengan latar
+      // pembaca).
+      bottomNavigationBar: BarAksiBawah(
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                // Tombol nonaktif (null) di bagian pertama.
+                onPressed: _bagian > 0 ? () => _keBagian(_bagian - 1) : null,
+                icon: const Icon(Icons.chevron_left),
+                label: const Text(MateriStrings.sebelumnya),
               ),
             ),
-          ),
+            const SizedBox(width: AppSizes.m),
+            Expanded(
+              child: FilledButton(
+                // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
+                onPressed: _bagianTerakhir
+                    ? () => Navigator.pop(context)
+                    : () => _keBagian(_bagian + 1),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _bagianTerakhir
+                            ? MateriStrings.selesai
+                            : MateriStrings.berikutnya,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.s),
+                    Icon(_bagianTerakhir ? Icons.check : Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

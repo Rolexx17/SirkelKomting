@@ -16,6 +16,8 @@ Future<String?> showSampulPickerSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // P7: lebar maksimum sama dengan sheet lain (6-E5).
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => _SampulPickerSheet(terpilih: terpilih),
   );
 }
