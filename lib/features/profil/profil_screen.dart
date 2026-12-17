@@ -17,9 +17,9 @@ import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../tur/tur_kunci.dart';
 import 'lencana_progres.dart';
+import 'keluar_akun.dart';
 import 'pengajuan_mentor_screen.dart';
 import 'profil_strings.dart';
-import 'simpanan_screen.dart';
 import 'widgets/lencana_item.dart';
 import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
@@ -49,39 +49,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(pesan)));
-  }
-
-  /// Dialog konfirmasi umum; true bila tombol [labelYa] ditekan.
-  Future<bool> _konfirmasi({
-    required String judul,
-    required String isi,
-    required String labelYa,
-    bool bahaya = false,
-  }) async {
-    final scheme = Theme.of(context).colorScheme;
-    final hasil = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(judul),
-        content: Text(isi),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text(ProfilStrings.batal),
-          ),
-          TextButton(
-            // Aksi berbahaya (Keluar) memakai warna error dari tema.
-            style: bahaya
-                ? TextButton.styleFrom(foregroundColor: scheme.error)
-                : null,
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(labelYa),
-          ),
-        ],
-      ),
-    );
-    // Dialog ditutup dengan tap di luar → null, dianggap batal.
-    return hasil ?? false;
   }
 
   Future<void> _ubahProfil() async {
@@ -131,25 +98,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   void _bukaSimpanan() {
-    // SimpananScreen tidak punya route di AppRoutes, jadi dibuka lewat MaterialPageRoute.
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SimpananScreen()));
+    Navigator.of(context).pushNamed(AppRoutes.simpanan);
   }
 
-  Future<void> _keluar() async {
-    final ya = await _konfirmasi(
-      judul: ProfilStrings.keluarJudul,
-      isi: ProfilStrings.keluarIsi,
-      labelYa: ProfilStrings.keluar,
-      bahaya: true,
-    );
-    if (!ya || !mounted) return;
-    // pushNamedAndRemoveUntil menghapus seluruh riwayat, jadi tombol kembali di
-    // Masuk tidak bisa membuka Profil lagi setelah keluar.
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(AppRoutes.masuk, (route) => false);
-    context.read<AuthProvider>().keluar();
-  }
+  // 6-R5: dialog Keluar yang sama dengan Drawer.
+  Future<void> _keluar() => konfirmasiKeluarAkun(context);
 
   @override
   Widget build(BuildContext context) {
