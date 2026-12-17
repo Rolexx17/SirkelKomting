@@ -3,18 +3,16 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../shared/widgets/sheet_form.dart';
 import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
 
 /// Membuka sheet "Laporkan sirkel": pilih alasan, keterangan opsional, lalu kirim.
 /// Mengembalikan true bila laporan terkirim.
 Future<bool?> showLaporanSheet(BuildContext context, String sirkelId) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  // Aman keyboard: kolom keterangan tetap terlihat di atas keyboard (6-J2).
+  return showSheetForm<bool>(
+    context,
     builder: (_) => _LaporanSheet(sirkelId: sirkelId),
   );
 }
@@ -61,23 +59,25 @@ class _LaporanSheetState extends State<_LaporanSheet> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
+    return SheetFormBody(
+      builder: (context, padat) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(SirkelStrings.laporkan, style: text.titleLarge),
-          const SizedBox(height: AppSizes.xs),
-          Text(
-            SirkelStrings.laporkanPesan,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-          ),
+          // Saat sempit (landscape + keyboard) kalimat penjelasan disembunyikan.
+          // Slot tetap ada agar urutan anak Column (dan fokus kolom) tidak bergeser.
+          padat
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSizes.xs),
+                  child: Text(
+                    SirkelStrings.laporkanPesan,
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
           const SizedBox(height: AppSizes.s),
           // RadioGroup (Flutter ≥ 3.35) memegang pilihan; RadioListTile cukup value.
           RadioGroup<String>(

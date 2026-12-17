@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'routes/app_routes.dart';
+import 'shared/widgets/ketuk_tutup_keyboard.dart';
 import 'state/pengaturan_provider.dart';
 import 'state/provider_aplikasi.dart';
 
@@ -44,9 +45,10 @@ class _AplikasiBertema extends StatelessWidget {
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      // Tema gelap disiapkan di Prompt 6.2; sementara sama dengan tema terang.
-      darkTheme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       themeMode: modeTema,
+      // Ketuk area kosong di layar mana pun menutup keyboard.
+      builder: KetukTutupKeyboard.builder,
       locale: SirkelApp.locale,
       supportedLocales: const [SirkelApp.locale],
       localizationsDelegates: SirkelApp.localizationsDelegates,

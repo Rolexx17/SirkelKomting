@@ -59,6 +59,7 @@ class SirkelStrings {
 
   // Sheet profil mentor
   static const mataKuliahTerverifikasi = 'Mata kuliah terverifikasi';
+
   /// Chip mata kuliah terverifikasi di profil mentor, contoh "Kalkulus I · A".
   static String mataKuliahNilai(String mataKuliah, String huruf) =>
       '$mataKuliah · $huruf';

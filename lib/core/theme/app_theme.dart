@@ -19,6 +19,17 @@ class AppTheme {
     return _build(scheme);
   }
 
+  /// Tema gelap: seed yang sama dengan brightness gelap, tema komponen sama
+  /// dengan [light]. Karena widget hanya membaca colorScheme, semua layar ikut
+  /// berganti warna tanpa perubahan di widget.
+  static ThemeData dark() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: Brightness.dark,
+    );
+    return _build(scheme);
+  }
+
   static ThemeData _build(ColorScheme scheme) {
     final base = ThemeData(
       useMaterial3: true,
