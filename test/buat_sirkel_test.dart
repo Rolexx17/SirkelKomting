@@ -20,6 +20,7 @@ import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
+import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
@@ -992,7 +993,10 @@ void main() {
         pasangDenganProvider(
           MaterialApp(
             theme: AppTheme.light(),
-            routes: {AppRoutes.buatSirkel: (_) => const BuatSirkelScreen()},
+            routes: {
+              AppRoutes.buatSirkel: (_) => const BuatSirkelScreen(),
+              AppRoutes.pengajuanMentor: (_) => const PengajuanMentorScreen(),
+            },
             home: Scaffold(
               body: Builder(
                 builder: (context) => Center(
@@ -1019,10 +1023,10 @@ void main() {
         await tester.tap(find.text(BuatSirkelStrings.ajukanMentor));
         await tester.pumpAndSettle();
 
-        // Iterasi 5: tombol membuka form pengajuan, bukan langsung mengajukan.
-        expect(find.text(ProfilStrings.ajukanJudul), findsOneWidget);
-        expect(find.text(ProfilStrings.belumMemenuhiJudul), findsOneWidget);
-        expect(find.text('Minimal semester 3'), findsOneWidget);
+        // Iterasi 6 (6-R3): tombol membuka halaman pengajuan tahap 1 (isi data
+        // dulu); syarat semester & IPK baru diperiksa setelah "Kirim data".
+        expect(find.byType(PengajuanMentorScreen), findsOneWidget);
+        expect(find.text(ProfilStrings.pengajuanJudul), findsOneWidget);
         expect(DummyData.statusMentor, StatusMentor.peserta);
       },
     );
@@ -1039,16 +1043,36 @@ void main() {
         await tester.tap(find.text(BuatSirkelStrings.ajukanMentor));
         await tester.pumpAndSettle();
 
-        // Form pengajuan: pilih Kalkulus I (nilai A) lalu Ajukan.
-        await tester.tap(find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
-        await tester.pumpAndSettle();
-        final ajukan = find.widgetWithText(
-          FilledButton,
-          ProfilStrings.ajukanJumlah(1),
+        Future<void> ketuk(Finder target) async {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        // Tahap 1 (6-R3): hari, alasan, unggah transkrip, persetujuan → Kirim data.
+        await ketuk(find.widgetWithText(FilterChip, 'Sen'));
+        final alasan = find.widgetWithText(
+          TextFormField,
+          ProfilStrings.labelAlasan,
         );
-        await tester.ensureVisible(ajukan);
-        await tester.tap(ajukan);
+        await tester.ensureVisible(alasan);
         await tester.pumpAndSettle();
+        await tester.enterText(
+          alasan,
+          'Saya senang menjelaskan materi kalkulus kepada adik tingkat.',
+        );
+        await tester.pump();
+        await ketuk(find.text(ProfilStrings.unggahTranskrip));
+        await ketuk(find.text(ProfilStrings.setujuData));
+        await ketuk(find.widgetWithText(FilledButton, ProfilStrings.kirimData));
+
+        // Tahap 2: pilih Kalkulus I (nilai A), setujui S&K, lalu Ajukan.
+        await ketuk(find.widgetWithText(CheckboxListTile, 'Kalkulus I'));
+        await ketuk(find.text(ProfilStrings.setujuSk));
+        await ketuk(
+          find.widgetWithText(FilledButton, ProfilStrings.ajukanJumlah(1)),
+        );
 
         expect(DummyData.statusMentor, StatusMentor.menunggu);
         expect(find.text(ProfilStrings.pengajuanDikirim), findsOneWidget);

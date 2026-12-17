@@ -1271,4 +1271,67 @@ void main() {
       },
     );
   });
+  group('Iterasi 6 (6-C5): sheet penilaian aman keyboard', () {
+    testWidgets(
+      '932×430 + keyboard: kolom komentar terlihat, tombol Kirim terjangkau',
+      (tester) async {
+        aturUkuran(tester, const Size(932, 430));
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: const SirkelSayaScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Future<void> ketuk(Finder target) async {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await ketuk(find.text(SirkelSayaStrings.beriNilai));
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 250 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        const batasKeyboard = 430.0 - 250;
+
+        await ketuk(find.byTooltip(SirkelSayaStrings.labelBintang(5)));
+        final kolom = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextField),
+        );
+        await ketuk(kolom);
+        final teks = find.descendant(
+          of: kolom,
+          matching: find.byType(EditableText),
+        );
+        expect(tester.widget<EditableText>(teks).focusNode.hasFocus, isTrue);
+        final kotak = tester.getRect(teks);
+        expect(kotak.top, greaterThanOrEqualTo(0));
+        expect(kotak.center.dy, lessThanOrEqualTo(batasKeyboard));
+
+        final kirim = find.widgetWithText(
+          FilledButton,
+          SirkelSayaStrings.kirim,
+        );
+        await tester.ensureVisible(kirim);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(kirim).bottom, lessThanOrEqualTo(batasKeyboard));
+        await tester.tap(kirim);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(SirkelSayaStrings.terimaKasihPenilaian),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

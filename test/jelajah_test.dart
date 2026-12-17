@@ -17,6 +17,7 @@ import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
@@ -895,44 +896,45 @@ void main() {
       expect(komentar, findsOneWidget);
     });
 
-    testWidgets('profil mentor: > 4 mata kuliah → chip "+N lainnya" membuka semua', (
-      tester,
-    ) async {
-      // Raka memandu lebih dari 4 mata kuliah (data sirkel per prodi).
-      final semua = DummyData.mataKuliahTerverifikasi('u2');
-      expect(semua.length, greaterThan(4));
-      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+    testWidgets(
+      'profil mentor: > 4 mata kuliah → chip "+N lainnya" membuka semua',
+      (tester) async {
+        // Raka memandu lebih dari 4 mata kuliah (data sirkel per prodi).
+        final semua = DummyData.mataKuliahTerverifikasi('u2');
+        expect(semua.length, greaterThan(4));
+        await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
 
-      final kartu = find.text(SirkelStrings.terverifikasi('A', 'Kalkulus I'));
-      await tester.ensureVisible(kartu);
-      await tester.pumpAndSettle();
-      await tester.tap(kartu);
-      await tester.pumpAndSettle();
+        final kartu = find.text(SirkelStrings.terverifikasi('A', 'Kalkulus I'));
+        await tester.ensureVisible(kartu);
+        await tester.pumpAndSettle();
+        await tester.tap(kartu);
+        await tester.pumpAndSettle();
 
-      final sheet = find.byType(BottomSheet);
-      Finder chipMk(String mk) => find.descendant(
-        of: sheet,
-        matching: find.text(SirkelStrings.mataKuliahNilai(mk, 'A')),
-      );
-      final lainnya = find.descendant(
-        of: sheet,
-        matching: find.text(SirkelStrings.chipLainnya(semua.length - 4)),
-      );
-      // Awalnya hanya 4 chip + "+N lainnya".
-      expect(chipMk(semua[3]), findsOneWidget);
-      expect(chipMk(semua[4]), findsNothing);
-      expect(lainnya, findsOneWidget);
+        final sheet = find.byType(BottomSheet);
+        Finder chipMk(String mk) => find.descendant(
+          of: sheet,
+          matching: find.text(SirkelStrings.mataKuliahNilai(mk, 'A')),
+        );
+        final lainnya = find.descendant(
+          of: sheet,
+          matching: find.text(SirkelStrings.chipLainnya(semua.length - 4)),
+        );
+        // Awalnya hanya 4 chip + "+N lainnya".
+        expect(chipMk(semua[3]), findsOneWidget);
+        expect(chipMk(semua[4]), findsNothing);
+        expect(lainnya, findsOneWidget);
 
-      await tester.ensureVisible(lainnya);
-      await tester.pumpAndSettle();
-      await tester.tap(lainnya);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(lainnya);
+        await tester.pumpAndSettle();
+        await tester.tap(lainnya);
+        await tester.pumpAndSettle();
 
-      for (final mk in semua) {
-        expect(chipMk(mk), findsOneWidget, reason: mk);
-      }
-      expect(lainnya, findsNothing);
-    });
+        for (final mk in semua) {
+          expect(chipMk(mk), findsOneWidget, reason: mk);
+        }
+        expect(lainnya, findsNothing);
+      },
+    );
 
     testWidgets('mentor tanpa ulasan: "Belum ada ulasan"', (tester) async {
       final id = buatSirkelBesok();
@@ -1213,6 +1215,135 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    });
+  });
+  group('Iterasi 6 (6-J2): sheet aman keyboard, ketuk luar, tema gelap', () {
+    testWidgets(
+      'Laporkan di 932×430 + keyboard: kolom keterangan di atas keyboard',
+      (tester) async {
+        await pasang(
+          tester,
+          const DetailSirkelScreen(sirkelId: 's1'),
+          ukuran: hpLandscape,
+        );
+        await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(SirkelStrings.laporkan));
+        await tester.pumpAndSettle();
+
+        // Keyboard tiruan setinggi 250 px logis.
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 250 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        // Sheet padat: kalimat penjelasan disembunyikan.
+        expect(find.text(SirkelStrings.laporkanPesan), findsNothing);
+
+        final kolom = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextField),
+        );
+        await tester.ensureVisible(kolom);
+        await tester.pumpAndSettle();
+        await tester.tap(kolom);
+        await tester.pumpAndSettle();
+
+        final teks = find.descendant(
+          of: kolom,
+          matching: find.byType(EditableText),
+        );
+        expect(tester.widget<EditableText>(teks).focusNode.hasFocus, isTrue);
+        final kotak = tester.getRect(teks);
+        expect(kotak.top, greaterThanOrEqualTo(0));
+        expect(kotak.center.dy, lessThanOrEqualTo(hpLandscape.height - 250));
+        // Tombol Kirim laporan tetap bisa dicapai dengan menggulir.
+        final kirim = find.widgetWithText(
+          FilledButton,
+          SirkelStrings.kirimLaporan,
+        );
+        await tester.ensureVisible(kirim);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(kirim).bottom,
+          lessThanOrEqualTo(hpLandscape.height - 250),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('ketuk area kosong melepas fokus; ketuk tombol tidak', (
+      tester,
+    ) async {
+      tester.view.physicalSize = hpPortrait;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      var diketuk = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: KetukTutupKeyboard.builder,
+          home: Scaffold(
+            body: Column(
+              children: [
+                const TextField(),
+                TextButton(
+                  onPressed: () => diketuk++,
+                  child: const Text('Tombol'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      bool fokus() => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode
+          .hasFocus;
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(fokus(), isTrue);
+
+      // Tombol tetap menerima ketukan dan fokus tidak dilepas.
+      await tester.tap(find.text('Tombol'));
+      await tester.pump();
+      expect(diketuk, 1);
+      expect(fokus(), isTrue);
+
+      // Area kosong di bawah kolom → keyboard turun.
+      await tester.tapAt(const Offset(180, 600));
+      await tester.pump();
+      expect(fokus(), isFalse);
+    });
+
+    testWidgets('AppTheme.dark() merender Detail Sirkel tanpa error', (
+      tester,
+    ) async {
+      tester.view.physicalSize = hpPortrait;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.dark,
+            home: const DetailSirkelScreen(sirkelId: 's1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final tema = Theme.of(tester.element(find.byType(DetailSirkelScreen)));
+      expect(tema.brightness, Brightness.dark);
+      expect(tema.colorScheme.brightness, Brightness.dark);
+      // Tema komponen sama dengan tema terang (misalnya tombol pil 48).
+      expect(
+        tema.filledButtonTheme.style?.minimumSize?.resolve({}),
+        AppTheme.light().filledButtonTheme.style?.minimumSize?.resolve({}),
+      );
     });
   });
 }
