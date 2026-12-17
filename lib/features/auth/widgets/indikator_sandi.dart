@@ -8,9 +8,17 @@ import '../auth_validator.dart';
 /// Bilah dan label kekuatan kata sandi; tidak tampil selama sandi masih kosong.
 /// Dipakai di Daftar dan di sheet Ubah kata sandi (Profil).
 class IndikatorSandi extends StatelessWidget {
-  const IndikatorSandi({super.key, required this.sandi});
+  const IndikatorSandi({
+    super.key,
+    required this.sandi,
+    this.tampilkanSaran = true,
+  });
 
   final String sandi;
+
+  /// false = kalimat saran ("Gunakan 8+ karakter…") disembunyikan, misalnya
+  /// saat sheet padat di HP landscape dengan keyboard terbuka.
+  final bool tampilkanSaran;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +85,7 @@ class IndikatorSandi extends StatelessWidget {
               style: text.labelMedium?.copyWith(color: warna),
             ),
           ),
-          if (porsi < 1)
+          if (porsi < 1 && tampilkanSaran)
             Text(
               AuthStrings.saranSandi,
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
@@ -12,15 +13,8 @@ import 'ubah_sandi_sheet.dart';
 /// Membuka form Ubah profil: nama bisa diubah; email, NIM, prodi, dan angkatan
 /// hanya dibaca (dari akun kampus & data akademik). Mengembalikan true bila disimpan.
 Future<bool?> showUbahProfilSheet(BuildContext context) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    // isScrollControlled: sheet bisa naik di atas keyboard.
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (_) => const _UbahProfilSheet(),
-  );
+  // Aman keyboard: kolom nama tetap terlihat di atas keyboard (6-R2).
+  return showSheetForm<bool>(context, builder: (_) => const _UbahProfilSheet());
 }
 
 class _UbahProfilSheet extends StatefulWidget {
@@ -63,14 +57,8 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
     if (pengguna == null) return const SizedBox.shrink();
     final akademik = auth.akademik;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Form(
+    return SheetFormBody(
+      builder: (context, padat) => Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -93,24 +81,28 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               nilai: pengguna.email,
               keterangan: ProfilStrings.emailTerhubung,
               terkunci: true,
+              ringkas: padat,
             ),
             _BarisBaca(
               ikon: Icons.badge_outlined,
               label: ProfilStrings.labelNim,
               nilai: akademik.nim,
               keterangan: ProfilStrings.dataAkademik,
+              ringkas: padat,
             ),
             _BarisBaca(
               ikon: Icons.school_outlined,
               label: ProfilStrings.labelProdi,
               nilai: akademik.prodi,
               keterangan: ProfilStrings.dataAkademik,
+              ringkas: padat,
             ),
             _BarisBaca(
               ikon: Icons.event_outlined,
               label: ProfilStrings.labelAngkatan,
               nilai: '${akademik.angkatan}',
               keterangan: ProfilStrings.dataAkademik,
+              ringkas: padat,
             ),
             const Divider(),
             ListTile(
@@ -140,6 +132,7 @@ class _BarisBaca extends StatelessWidget {
     required this.nilai,
     required this.keterangan,
     this.terkunci = false,
+    this.ringkas = false,
   });
 
   final IconData ikon;
@@ -149,6 +142,9 @@ class _BarisBaca extends StatelessWidget {
 
   /// Email kampus memberi ikon gembok kecil: tidak bisa diganti.
   final bool terkunci;
+
+  /// true saat sheet padat (landscape + keyboard): keterangan asal data disembunyikan.
+  final bool ringkas;
 
   @override
   Widget build(BuildContext context) {
@@ -176,10 +172,11 @@ class _BarisBaca extends StatelessWidget {
             nilai.isEmpty ? ProfilStrings.tandaKosong : nilai,
             style: text.bodyLarge?.copyWith(color: scheme.onSurface),
           ),
-          Text(
-            keterangan,
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
+          if (!ringkas)
+            Text(
+              keterangan,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
         ],
       ),
     );

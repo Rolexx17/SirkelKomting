@@ -25,6 +25,15 @@ class AuthValidator {
     return null;
   }
 
+  /// Email untuk akun baru (Daftar): aturan [email] ditambah belum terdaftar.
+  static String? emailBaru(String? nilai) {
+    final pesan = email(nilai);
+    if (pesan != null) return pesan;
+    return DummyData.emailTerdaftar(nilai!.trim())
+        ? AuthStrings.emailTerdaftar
+        : null;
+  }
+
   static String? kataSandi(String? nilai) {
     final teks = nilai ?? '';
     if (teks.isEmpty) return AuthStrings.sandiWajib;

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/constants/app_strings.dart';
 
 /// Kolom isian outlined (Material 3) dengan label dan ikon di depan.
 /// Jika [obscure] bernilai true, isi disembunyikan dan muncul tombol mata.
-/// Dipakai di Masuk, Daftar, dan Buat Sirkel.
+/// Dipakai di Masuk, Daftar, Buat Sirkel, sheet akun, dan pengajuan mentor.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -16,6 +17,11 @@ class AppTextField extends StatefulWidget {
     this.keyboardType,
     this.errorText,
     this.onChanged,
+    this.maxLength,
+    this.minLines,
+    this.maxLines = 1,
+    this.inputFormatters,
+    this.helperText,
   });
 
   final String label;
@@ -29,6 +35,19 @@ class AppTextField extends StatefulWidget {
   /// masuk). Selama tidak null, kolom tampil error dan form tidak valid.
   final String? errorText;
   final ValueChanged<String>? onChanged;
+
+  /// Batas jumlah karakter; penghitung "n/maks" tampil di bawah kolom.
+  final int? maxLength;
+
+  /// Untuk kolom beberapa baris (misalnya alasan); kolom sandi selalu 1 baris.
+  final int? minLines;
+  final int? maxLines;
+
+  /// Penyaring ketikan, misalnya hanya angka untuk NIM.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// Keterangan kecil di bawah kolom (tertimpa pesan error bila ada).
+  final String? helperText;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -45,18 +64,28 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final multiBaris = !widget.obscure && widget.maxLines != 1;
+
     return TextFormField(
       controller: widget.controller,
-      keyboardType: widget.keyboardType,
+      keyboardType:
+          widget.keyboardType ?? (multiBaris ? TextInputType.multiline : null),
       validator: widget.validator,
       forceErrorText: widget.errorText,
       onChanged: widget.onChanged,
       obscureText: _tersembunyi,
       autocorrect: !widget.obscure,
       enableSuggestions: !widget.obscure,
+      maxLength: widget.maxLength,
+      minLines: widget.obscure ? null : widget.minLines,
+      maxLines: widget.obscure ? 1 : widget.maxLines,
+      inputFormatters: widget.inputFormatters,
       // Bentuk garis, warna, dan pesan error merah diambil dari inputDecorationTheme.
       decoration: InputDecoration(
         labelText: widget.label,
+        helperText: widget.helperText,
+        // Kolom beberapa baris: label sejajar baris pertama, bukan di tengah.
+        alignLabelWithHint: multiBaris,
         prefixIcon: Icon(widget.icon),
         // Tombol mata hanya untuk kolom rahasia; setState menukar tampil/sembunyi.
         suffixIcon: widget.obscure

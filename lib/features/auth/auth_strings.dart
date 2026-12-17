@@ -30,8 +30,14 @@ class AuthStrings {
   static const daftarSubjudul = 'Satu langkah lagi untuk menemukan sirkelmu.';
   static const labelNama = 'Nama lengkap';
   static const labelNim = 'NIM';
-  static String ringkasAkademik(String prodi, int angkatan, int jumlahKrs) =>
-      '$prodi · Angkatan $angkatan · $jumlahKrs mata kuliah di KRS';
+  static String ringkasAkademik(
+    String prodi,
+    int angkatan,
+    int semester,
+    int jumlahKrs,
+  ) =>
+      '$prodi · Angkatan $angkatan · Semester $semester · '
+      '$jumlahKrs mata kuliah KRS';
   static const infoMentor =
       'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
   static const setuju = 'Saya setuju dengan ketentuan penggunaan';

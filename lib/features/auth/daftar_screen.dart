@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
@@ -131,11 +132,14 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   validator: AuthValidator.nama,
                 ),
                 const SizedBox(height: AppSizes.m),
+                // NIM: keyboard angka, hanya digit, maksimal 9 (penghitung n/9).
                 AppTextField(
                   label: AuthStrings.labelNim,
                   icon: Icons.badge_outlined,
                   controller: _nimController,
                   keyboardType: TextInputType.number,
+                  maxLength: AuthValidator.panjangNim,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   validator: AuthValidator.nim,
                   errorText: _errorNim,
                   onChanged: (_) {
@@ -154,7 +158,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   icon: Icons.mail_outline,
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  validator: AuthValidator.email,
+                  // Email baru: wajib .ac.id dan belum dipakai akun lain.
+                  validator: AuthValidator.emailBaru,
                   errorText: _errorEmail,
                   onChanged: (_) {
                     if (_errorEmail != null) setState(() => _errorEmail = null);
@@ -221,7 +226,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
   }
 }
 
-/// Kartu kecil "Prodi · Angkatan X · N mata kuliah di KRS"; kosong bila NIM
+/// Kartu kecil "Prodi · Angkatan X · Semester S · N mata kuliah KRS"; kosong bila NIM
 /// belum dikenali.
 class _RingkasAkademik extends StatelessWidget {
   const _RingkasAkademik({required this.nim});
@@ -270,6 +275,7 @@ class _RingkasAkademik extends StatelessWidget {
                   AuthStrings.ringkasAkademik(
                     akademik.prodi,
                     akademik.angkatan,
+                    akademik.semester,
                     akademik.krs.length,
                   ),
                   style: Theme.of(context).textTheme.bodyMedium
