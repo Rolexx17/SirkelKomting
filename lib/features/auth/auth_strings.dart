@@ -40,9 +40,43 @@ class AuthStrings {
       '$jumlahKrs mata kuliah KRS';
   static const infoMentor =
       'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
-  static const setuju = 'Saya setuju dengan ketentuan penggunaan';
+  // Kalimat persetujuan: hanya "ketentuan penggunaan" yang menjadi tautan (7-R1).
+  static const setujuAwal = 'Saya setuju dengan ';
+  static const tautanKetentuan = 'ketentuan penggunaan';
   static const buatAkun = 'Buat akun';
   static const akunDibuat = 'Akun berhasil dibuat';
+
+  // Ketentuan penggunaan (7-R1)
+  static const ketentuanJudul = 'Ketentuan penggunaan';
+  static const ketentuanPengantar =
+      'Dengan memakai Sirkel, kamu menyetujui hal berikut.';
+  static const sayaMengerti = 'Saya mengerti';
+
+  /// Poin ketentuan (judul, isi). Ikonnya ada di KetentuanScreen, urutannya sama.
+  static const poinKetentuan = [
+    (
+      'Data akademik',
+      'NIM, KRS, dan transkrip hanya dipakai untuk mencocokkan mata kuliah dan memverifikasi mentor.',
+    ),
+    (
+      'Sirkel gratis',
+      'Mentor dan peserta tidak memungut bayaran dalam bentuk apa pun.',
+    ),
+    (
+      'Jaga etika',
+      'Bersikap sopan, hadir tepat waktu, dan kabari mentor bila batal ikut.',
+    ),
+    (
+      'Sesi offline di kampus',
+      'Sesi tatap muka hanya diadakan di ruang atau area kampus.',
+    ),
+    (
+      'Laporkan pelanggaran',
+      'Laporkan sirkel atau mentor yang melanggar; status mentor dapat dicabut.',
+    ),
+    ('Privasi', 'Data pribadimu tidak dibagikan ke pengguna lain tanpa izin.'),
+    ('Penonaktifan akun', 'Akun yang melanggar ketentuan dapat dinonaktifkan.'),
+  ];
 
   // Pesan validasi
   static const emailWajib = 'Email kampus wajib diisi';

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../features/auth/daftar_screen.dart';
+import '../features/auth/ketentuan_screen.dart';
 import '../features/auth/masuk_screen.dart';
 import '../features/buat_sirkel/buat_sirkel_screen.dart';
 import '../features/materi/detail_materi_screen.dart';
@@ -46,6 +47,9 @@ class AppRoutes {
   static const bantuan = '/bantuan';
   static const tentang = '/tentang';
 
+  /// Ketentuan penggunaan (7-R1); argumen `KetentuanArgumen` (dari Daftar atau bukan).
+  static const ketentuan = '/ketentuan';
+
   // Navigasi dengan argumen: detailSirkel dan detailMateri dibuka dengan
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
   // lalu layar tujuan membacanya lewat `ModalRoute.of(context)?.settings.arguments`.
@@ -68,5 +72,6 @@ class AppRoutes {
     pengaturan: (_) => const PengaturanScreen(),
     bantuan: (_) => const BantuanScreen(),
     tentang: (_) => const TentangScreen(),
+    ketentuan: (_) => const KetentuanScreen(),
   };
 }

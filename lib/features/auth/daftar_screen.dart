@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,7 @@ import '../../shared/widgets/spinner_tombol.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
+import 'ketentuan_screen.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/indikator_sandi.dart';
 
@@ -35,17 +37,35 @@ class _DaftarScreenState extends State<DaftarScreen> {
   bool _setuju = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
+  // 7-R1: pengenal ketukan untuk tautan "ketentuan penggunaan" di kalimat persetujuan.
+  late final TapGestureRecognizer _ketukKetentuan;
+
   // Pesan dari hasil daftar (NIM/email sudah terdaftar); hilang saat kolomnya diubah.
   String? _errorNim;
   String? _errorEmail;
 
   @override
+  void initState() {
+    super.initState();
+    _ketukKetentuan = TapGestureRecognizer()..onTap = _bukaKetentuan;
+  }
+
+  @override
   void dispose() {
+    // Recognizer tidak dibuang otomatis oleh Text.rich, jadi wajib di-dispose.
+    _ketukKetentuan.dispose();
     _namaController.dispose();
     _nimController.dispose();
     _emailController.dispose();
     _sandiController.dispose();
     super.dispose();
+  }
+
+  /// Membuka Ketentuan penggunaan; "Saya mengerti" sekaligus mencentang persetujuan.
+  Future<void> _bukaKetentuan() async {
+    final mengerti = await bukaKetentuanDariDaftar(context);
+    if (!mounted || !mengerti) return;
+    setState(() => _setuju = true);
   }
 
   Future<void> _buatAkun() async {
@@ -192,8 +212,26 @@ class _DaftarScreenState extends State<DaftarScreen> {
                         onChanged: (nilai) =>
                             setState(() => _setuju = nilai ?? false),
                       ),
+                      // Ketukan di tautan ditangkap recognizer span (lebih dalam
+                      // di pohon), sisanya diteruskan ke InkWell untuk mencentang.
                       Expanded(
-                        child: Text(AuthStrings.setuju, style: text.bodyMedium),
+                        child: Text.rich(
+                          TextSpan(
+                            text: AuthStrings.setujuAwal,
+                            children: [
+                              TextSpan(
+                                text: AuthStrings.tautanKetentuan,
+                                style: TextStyle(
+                                  color: scheme.primary,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: scheme.primary,
+                                ),
+                                recognizer: _ketukKetentuan,
+                              ),
+                            ],
+                          ),
+                          style: text.bodyMedium,
+                        ),
                       ),
                     ],
                   ),

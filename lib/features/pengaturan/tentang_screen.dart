@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_logo.dart';
+import '../auth/auth_strings.dart';
 import 'pengaturan_strings.dart';
 
 /// Layar Tentang Sirkel: logo, versi, masalah yang diselesaikan, SDG 4 target
@@ -90,6 +92,19 @@ class TentangScreen extends StatelessWidget {
                   Icons.groups_outlined,
                   PengaturanStrings.timJudul,
                   PengaturanStrings.timNama,
+                ),
+                const SizedBox(height: AppSizes.sm),
+                // 7-R1: halaman Ketentuan yang sama dengan Daftar, tanpa tombol
+                // "Saya mengerti" (dibuka tanpa argumen).
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: Icon(Icons.gavel_outlined, color: scheme.primary),
+                    title: const Text(AuthStrings.ketentuanJudul),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.ketentuan),
+                  ),
                 ),
               ],
             ),
