@@ -39,5 +39,8 @@ class BerandaStrings {
 
   // Rekomendasi
   static const rekomendasi = 'Rekomendasi untukmu';
+  static const rekomendasiKosongJudul = 'Belum ada sirkel baru';
+  static const rekomendasiKosongPesan =
+      'Sirkel untuk mata kuliah KRS-mu akan muncul di sini.';
   static const lihatSemua = 'Lihat semua';
 }
