@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/utils/responsive.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
@@ -9,7 +10,9 @@ import 'package:sirkel_mobile/data/dummy/kurikulum_data.dart';
 import 'package:sirkel_mobile/data/dummy/sirkel_data.dart';
 import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/app_user.dart';
+import 'package:sirkel_mobile/data/models/bagian_materi.dart';
 import 'package:sirkel_mobile/data/models/mata_kuliah.dart';
+import 'package:sirkel_mobile/data/models/materi.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
@@ -21,6 +24,8 @@ import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
+import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
+import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
@@ -817,8 +822,20 @@ void main() {
       expect(m1.rentangHalaman(0), (awal: 1, akhir: 3));
       expect(m1.rentangHalaman(3), (awal: 10, akhir: 12));
 
-      final m2 = DummyData.cariMateri('m2')!; // 1 hlm, 3 bagian
-      expect(m2.rentangHalaman(2), (awal: 1, akhir: 1));
+      // Halaman lebih sedikit dari bagian: bagian berbagi halaman yang sama.
+      const bagian = BagianMateri(judul: 'Bagian', paragraf: ['Isi bagian.']);
+      const satuHalaman = Materi(
+        id: 'uji',
+        judul: 'Lembar ringkas',
+        mataKuliah: 'Kalkulus I',
+        prodi: KurikulumData.ti,
+        format: 'PDF',
+        halaman: 1,
+        cover: '',
+        bagian: [bagian, bagian, bagian],
+        ringkasan: [],
+      );
+      expect(satuHalaman.rentangHalaman(2), (awal: 1, akhir: 1));
     });
   });
 
@@ -988,7 +1005,8 @@ void main() {
         );
 
         expect(find.textContaining('Bagian 1 dari 4'), findsOneWidget);
-        expect(find.text(m1.catatan.first), findsOneWidget);
+        // 6-E4: paragraf pertama konten asli tampil (bukan garis abu-abu).
+        expect(find.text(m1.bagian.first.paragraf.first), findsOneWidget);
 
         await tester.tap(find.text(MateriStrings.berikutnya));
         await tester.pumpAndSettle();
@@ -1340,16 +1358,20 @@ void main() {
         ),
       );
 
+      final m1 = DummyData.cariMateri('m1')!;
       expect(find.text('KALKULUS I'), findsOneWidget);
-      expect(find.text('Rangkuman Limit Fungsi'), findsOneWidget);
+      expect(find.text(m1.judul), findsOneWidget);
       // Iterasi 6: materi dari aplikasi, jadi tanpa nama pengunggah; diganti
-      // format & jumlah halaman.
+      // format · halaman · waktu baca (6-E4).
       expect(find.text('Raka Pratama'), findsNothing);
-      expect(find.text(MateriStrings.formatHalaman('PDF', 12)), findsOneWidget);
+      expect(
+        find.text(MateriStrings.infoKartu('PDF', 12, m1.menitBaca)),
+        findsOneWidget,
+      );
       // Overline berada di atas judul.
       expect(
         tester.getTopLeft(find.text('KALKULUS I')).dy,
-        lessThan(tester.getTopLeft(find.text('Rangkuman Limit Fungsi')).dy),
+        lessThan(tester.getTopLeft(find.text(m1.judul)).dy),
       );
     });
 
@@ -1357,6 +1379,15 @@ void main() {
       tester,
     ) async {
       await pasangHp(tester, const DetailMateriScreen(materiId: 'm1'));
+      final m1 = DummyData.cariMateri('m1')!;
+      // Nadia (SI): Kalkulus I semester 1 di kurikulum prodinya.
+      final info = MateriStrings.infoMateri(
+        DummyData.semesterMateri(m1),
+        'PDF',
+        12,
+        m1.menitBaca,
+      );
+      expect(info, startsWith('Semester 1 · PDF · 12 halaman · '));
 
       expect(
         find.descendant(
@@ -1365,20 +1396,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.text(MateriStrings.infoMateri('PDF', 12, '2 hari lalu')),
-        findsOneWidget,
-      );
+      expect(find.text(info), findsOneWidget);
       // Info tidak lagi berupa chip yang tampak seperti tombol.
       expect(find.byType(Chip), findsNothing);
       // Hierarki: mata kuliah → judul → info. Judul juga tertulis kecil di
       // "kertas" pratinjau, jadi diambil yang terakhir (bagian info).
       double y(String teks) => tester.getTopLeft(find.text(teks).last).dy;
-      expect(y('KALKULUS I'), lessThan(y('Rangkuman Limit Fungsi')));
-      expect(
-        y('Rangkuman Limit Fungsi'),
-        lessThan(y(MateriStrings.infoMateri('PDF', 12, '2 hari lalu'))),
-      );
+      expect(y('KALKULUS I'), lessThan(y(m1.judul)));
+      expect(y(m1.judul), lessThan(y(info)));
     });
   });
   group('Iterasi 5 (5-E3): form Buat Sirkel lengkap (widget test)', () {
@@ -1934,6 +1959,356 @@ void main() {
         diPratinjau(find.text(BuatSirkelStrings.pilihSampul)),
         findsNothing,
       );
+    });
+  });
+
+  group('Iterasi 6 (6-E4): materi konten asli', () {
+    /// Kata penanda konten palsu (dicari per kata utuh, tidak peka huruf).
+    final placeholder = RegExp(
+      r'\b(lorem|todo)\b|contoh teks',
+      caseSensitive: false,
+    );
+
+    Future<void> pasangHp(WidgetTester tester, Widget layar) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(MaterialApp(theme: AppTheme.light(), home: layar)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('setiap materi: ≥3 bagian berisi teks asli, ringkasan, tanpa placeholder', () {
+      expect(DummyData.semuaMateri, isNotEmpty);
+      for (final m in DummyData.semuaMateri) {
+        expect(m.bagian.length, inInclusiveRange(3, 4), reason: m.id);
+        expect(m.ringkasan.length, inInclusiveRange(3, 5), reason: m.id);
+        expect(['PDF', 'PPT'], contains(m.format), reason: m.id);
+        expect(m.halaman, greaterThanOrEqualTo(m.jumlahBagian), reason: m.id);
+        expect(m.menitBaca, greaterThanOrEqualTo(1), reason: m.id);
+        // Sampul mengikuti rumpun mata kuliah, sama dengan sampul sirkelnya.
+        expect(m.cover, KurikulumData.sampul(m.mataKuliah), reason: m.id);
+        for (final b in m.bagian) {
+          expect(b.judul.trim(), isNotEmpty, reason: m.id);
+          expect(b.paragraf.length, inInclusiveRange(2, 3), reason: b.judul);
+          for (final p in b.paragraf) {
+            expect(p.trim().length, greaterThan(50), reason: b.judul);
+          }
+          // Setiap baris tabel punya sel sebanyak kolomnya (sel boleh kosong).
+          if (b.tabel case final t?) {
+            for (final baris in t.baris) {
+              expect(baris, hasLength(t.kolom.length), reason: b.judul);
+            }
+          }
+        }
+        for (final teks in m.semuaTeks) {
+          expect(teks.trim(), isNotEmpty, reason: m.id);
+          expect(placeholder.hasMatch(teks), isFalse, reason: '${m.id}: $teks');
+        }
+      }
+    });
+
+    test('setiap mata kuliah yang punya sirkel punya tepat satu materi', () {
+      final semua = DummyData.semuaMateri;
+      expect(semua.map((m) => m.id).toSet(), hasLength(semua.length));
+      final mkMateri = [for (final m in semua) m.mataKuliah];
+      expect(mkMateri.toSet(), hasLength(mkMateri.length));
+      for (final mk in DummyData.daftarMataKuliah) {
+        expect(mkMateri, contains(mk), reason: mk);
+      }
+      // Semester selalu ditemukan dari kurikulum (prodi pengguna atau penyusun).
+      for (final m in semua) {
+        expect(
+          DummyData.semesterMateri(m),
+          inInclusiveRange(1, 8),
+          reason: m.id,
+        );
+      }
+    });
+
+    test(
+      'materi pemrograman punya kode; tidak ada lagi notifikasi pengunggah',
+      () {
+        for (final id in ['m2', 'm-ti401', 'm-ti204', 'm-ti305', 'm-te403']) {
+          expect(DummyData.cariMateri(id)!.adaKode, isTrue, reason: id);
+        }
+        expect(DummyData.cariMateri('m1')!.adaKode, isFalse);
+        final materi = DummyData.notifikasi.where(
+          (n) => n.jenis == JenisNotifikasi.materi,
+        );
+        for (final n in materi) {
+          expect(n.teks, isNot(contains('membagikan')));
+          for (final p in DummyData.pengguna) {
+            expect(n.gambar, isNot(p.avatar.isEmpty ? '-' : p.avatar));
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'Pembaca: paragraf asli & kotak kode monospace, ringkasan di akhir',
+      (tester) async {
+        final pbo = DummyData.cariMateri('m-ti204')!;
+        await pasangHp(tester, PembacaMateriScreen(materi: pbo));
+
+        expect(find.text(pbo.bagian.first.paragraf.first), findsOneWidget);
+        expect(find.byType(KotakKode), findsWidgets);
+        final kode = tester.widget<Text>(find.text(pbo.bagian.first.kode!.isi));
+        expect(kode.style?.fontFamily, 'monospace');
+        expect(kode.softWrap, isFalse);
+        // Ringkasan hanya di bagian terakhir.
+        expect(find.byType(RingkasanMateri), findsNothing);
+
+        final akhir = pbo.jumlahBagian - 1;
+        // Key berbeda agar Flutter membuat State baru; tanpa key, State lama
+        // dipakai ulang dan bagianAwal (dibaca di initState) diabaikan.
+        await pasangHp(
+          tester,
+          PembacaMateriScreen(
+            key: const ValueKey('akhir'),
+            materi: pbo,
+            bagianAwal: akhir,
+          ),
+        );
+        expect(
+          find.textContaining('Bagian ${akhir + 1} dari ${pbo.jumlahBagian}'),
+          findsOneWidget,
+        );
+        expect(find.byType(RingkasanMateri), findsOneWidget);
+        expect(find.text(pbo.ringkasan.first), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Pembaca materi non-pemrograman tanpa kotak kode, tabel tampil',
+      (tester) async {
+        final m1 = DummyData.cariMateri('m1')!; // bagian 1 berisi tabel nilai
+        await pasangHp(tester, PembacaMateriScreen(materi: m1, bagianAwal: 0));
+        expect(find.byType(KotakKode), findsNothing);
+        expect(find.byType(TabelMateriView), findsOneWidget);
+        expect(find.text(m1.bagian.first.tabel!.kolom.last), findsOneWidget);
+      },
+    );
+
+    testWidgets('tanpa teks pengunggah di Ruang Materi dan Detail Materi', (
+      tester,
+    ) async {
+      await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+      for (final p in DummyData.pengguna) {
+        expect(find.textContaining(p.nama), findsNothing, reason: p.nama);
+      }
+      expect(find.byType(MateriCard), findsWidgets);
+
+      await pasangHp(tester, const DetailMateriScreen(materiId: 'm2'));
+      for (final p in DummyData.pengguna) {
+        expect(find.textContaining(p.nama), findsNothing, reason: p.nama);
+      }
+      // Daftar isi berasal dari bagian asli.
+      final m2 = DummyData.cariMateri('m2')!;
+      expect(find.text(MateriStrings.daftarIsi), findsOneWidget);
+      for (final b in m2.bagian) {
+        expect(find.text(b.judul), findsOneWidget);
+      }
+    });
+
+    test('MateriProvider: "KRS saya" hanya materi KRS dan saling menggantikan', () {
+      final provider = MateriProvider();
+      var berubah = 0;
+      provider.addListener(() => berubah++);
+      final krs = DummyData.mataKuliahKrs;
+
+      provider.aturHanyaKrs(true);
+      expect(berubah, 1);
+      expect(provider.tanpaFilter, isFalse);
+      final hasil = provider.terfilter;
+      expect(hasil, isNotEmpty);
+      expect(hasil.every((m) => krs.contains(m.mataKuliah)), isTrue);
+      expect(
+        hasil.length,
+        provider.semua.where((m) => krs.contains(m.mataKuliah)).length,
+      );
+      // Nadia (SI semester 1): Kalkulus I, Pengantar SI, Algoritma, B. Inggris.
+      expect(
+        hasil.map((m) => m.id),
+        containsAll(['m1', 'm-si102', 'm-ti102', 'm-um102']),
+      );
+
+      provider.aturFilter('Statistika');
+      expect(provider.hanyaKrs, isFalse);
+      expect(provider.terfilter.single.mataKuliah, 'Statistika');
+
+      provider.aturHanyaKrs(true);
+      expect(provider.filterMataKuliah, isNull);
+      provider.aturHanyaKrs(false);
+      expect(provider.tanpaFilter, isTrue);
+      expect(provider.terfilter, hasLength(provider.semua.length));
+
+      // Chip mata kuliah urut abjad.
+      final mk = provider.daftarMataKuliah;
+      expect(
+        mk,
+        [...mk]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+      );
+    });
+
+    testWidgets(
+      'chip "KRS saya" memfilter grid; chip ringkas 8 + "+N lainnya"',
+      (tester) async {
+        await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+        final jumlahMk = DummyData.semuaMateri
+            .map((m) => m.mataKuliah)
+            .toSet()
+            .length;
+        final lainnya = find.text(MateriStrings.chipLainnya(jumlahMk - 8));
+        expect(lainnya, findsOneWidget);
+
+        await tester.tap(
+          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        );
+        await tester.pumpAndSettle();
+
+        final krs = DummyData.mataKuliahKrs;
+        final kartu = tester.widgetList<MateriCard>(find.byType(MateriCard));
+        expect(kartu, isNotEmpty);
+        for (final k in kartu) {
+          expect(krs, contains(k.materi.mataKuliah));
+        }
+        final chipKrs = tester.widget<FilterChip>(
+          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        );
+        expect(chipKrs.selected, isTrue);
+
+        // "+N lainnya" membuka semua chip, lalu bisa diringkas lagi.
+        await tester.ensureVisible(lainnya);
+        await tester.pumpAndSettle();
+        await tester.tap(lainnya);
+        await tester.pumpAndSettle();
+        expect(find.text(MateriStrings.lebihSedikit), findsOneWidget);
+      },
+    );
+
+    testWidgets('progres baca: "Mulai baca" → "Lanjut baca (Bagian 2)"', (
+      tester,
+    ) async {
+      await pasangHp(tester, const DetailMateriScreen(materiId: 'm1'));
+      expect(find.text(MateriStrings.mulaiBaca), findsOneWidget);
+
+      await tester.tap(find.text(MateriStrings.mulaiBaca));
+      await tester.pumpAndSettle();
+      expect(find.byType(PembacaMateriScreen), findsOneWidget);
+      await tester.tap(find.text(MateriStrings.berikutnya));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      final provider = Provider.of<MateriProvider>(
+        tester.element(find.byType(DetailMateriScreen)),
+        listen: false,
+      );
+      expect(provider.pernahDibuka('m1'), isTrue);
+      expect(provider.bagianTerakhir('m1'), 1);
+      expect(find.text(MateriStrings.lanjutBaca(2)), findsOneWidget);
+
+      // Mengetuk baris daftar isi membuka Pembaca langsung di bagian itu.
+      final m1 = DummyData.cariMateri('m1')!;
+      final baris = find.text(m1.bagian[2].judul);
+      await tester.ensureVisible(baris);
+      await tester.pumpAndSettle();
+      await tester.tap(baris);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bagian 3 dari 4'), findsOneWidget);
+    });
+
+    test('catatBagian: pembukaan pertama di bagian 0 tetap tercatat', () {
+      final provider = MateriProvider();
+      var berubah = 0;
+      provider.addListener(() => berubah++);
+      expect(provider.pernahDibuka('m3'), isFalse);
+      provider.catatBagian('m3', 0);
+      expect(provider.pernahDibuka('m3'), isTrue);
+      expect(berubah, 1);
+      provider.catatBagian('m3', 0);
+      expect(berubah, 1);
+    });
+
+    test('rekomendasi Beranda Nadia: ≥2 sirkel mendatang di KRS yang belum diikuti', () {
+      final krs = DummyData.mataKuliahKrs;
+      final rekomendasi = DummyData.sirkelMendatang()
+          .where(
+            (s) =>
+                krs.contains(s.mataKuliah) &&
+                !DummyData.sudahGabung(s.id) &&
+                !s.penuh,
+          )
+          .toList();
+      expect(rekomendasi.length, greaterThanOrEqualTo(2));
+
+      final baru = [
+        for (final id in SirkelData.idRekomendasiNadia)
+          DummyData.cariSirkel(id)!,
+      ];
+      expect(baru.map((s) => s.mode).toSet(), {
+        ModeBelajar.online,
+        ModeBelajar.offline,
+      });
+      for (final s in baru) {
+        expect(krs, contains(s.mataKuliah), reason: s.id);
+        expect(rekomendasi, contains(s), reason: s.id);
+        // Tidak bentrok dengan jadwal Nadia.
+        expect(DummyData.cariBentrok(s), isNull, reason: s.id);
+        // Mentor SI angkatan lebih tua bernilai A/A-.
+        expect(s.mentor.prodi, KurikulumData.si);
+        expect(int.parse(s.mentor.angkatan), lessThan(2026));
+        expect([
+          'A',
+          'A-',
+        ], contains(DummyData.nilaiMataKuliah(s.mentor.id, s.mataKuliah)));
+        // Tidak bentrok dengan sesi lain mentornya.
+        for (final lain in DummyData.semuaSirkel) {
+          if (lain.id == s.id || lain.mentor.id != s.mentor.id) continue;
+          final tumpang =
+              s.waktuMulai.isBefore(lain.waktuSelesai) &&
+              lain.waktuMulai.isBefore(s.waktuSelesai);
+          expect(tumpang, isFalse, reason: '${s.id} × ${lain.id}');
+        }
+      }
+      // Jumlah materi tetap: mata kuliahnya sudah punya sirkel lain.
+      for (final s in baru) {
+        expect(
+          DummyData.semuaSirkel.where((x) => x.mataKuliah == s.mataKuliah),
+          hasLength(greaterThan(1)),
+        );
+      }
+    });
+
+    test('tambahSirkel menolak jadwal yang bentrok dengan sesi lain mentornya', () {
+      final pertama = buatSirkelKalkulus(); // besok 16.00–17.30
+      expect(pertama, isNotEmpty);
+      final jumlahAwal = DummyData.semuaSirkel.length;
+
+      String buat(DateTime mulai) => DummyData.tambahSirkel(
+        mataKuliah: 'Kalkulus I',
+        judul: 'Latihan Turunan',
+        deskripsi: 'Latihan soal turunan berantai bersama-sama.',
+        mode: ModeBelajar.online,
+        lokasi: 'Zoom',
+        waktuMulai: mulai,
+        kuota: 6,
+        cover: DummyData.cariSirkel('s1')!.cover,
+      );
+
+      final besok16 = besokJam16();
+      expect(
+        DummyData.cariBentrokMentor(besok16, Sesi.durasiBawaan)?.id,
+        pertama,
+      );
+      // 16.30 tumpang tindih dengan 16.00–17.30 → ditolak tanpa perubahan data.
+      expect(buat(besok16.add(const Duration(minutes: 30))), isEmpty);
+      expect(DummyData.semuaSirkel.length, jumlahAwal);
+      // Mulai tepat saat sesi pertama selesai → berurutan, diterima.
+      expect(buat(besok16.add(Sesi.durasiBawaan)), isNotEmpty);
+      expect(DummyData.semuaSirkel.length, jumlahAwal + 1);
     });
   });
 }

@@ -55,6 +55,10 @@ AuthProvider authDari(WidgetTester tester) =>
 void masukSebagaiKakakTingkat() =>
     DummyData.aktifkanAkunUntukTes(AkunData.kakakTingkat.email);
 
+/// Judul materi m1 (Kalkulus I); dibaca dari data karena konten materi
+/// diganti konten asli di 6-E4.
+String get judulMateriM1 => DummyData.cariMateri('m1')!.judul;
+
 void main() {
   // Data disimpan statis; dikembalikan ke kondisi awal agar test tidak saling memengaruhi.
   setUp(DummyData.resetUntukTes);
@@ -572,7 +576,7 @@ void main() {
 
       await ketuk(tester, find.text(ProfilStrings.tabMateri(1)));
 
-      expect(find.text('Rangkuman Limit Fungsi'), findsOneWidget);
+      expect(find.text(judulMateriM1), findsOneWidget);
     });
   });
 
@@ -585,10 +589,10 @@ void main() {
       expect(find.byType(TabBar), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is SegmentedButton), findsNothing);
       expect(find.text('Limit & Turunan'), findsOneWidget);
-      expect(find.text('Rangkuman Limit Fungsi'), findsNothing);
+      expect(find.text(judulMateriM1), findsNothing);
 
       await ketuk(tester, find.text(ProfilStrings.tabMateri(1)));
-      expect(find.text('Rangkuman Limit Fungsi'), findsOneWidget);
+      expect(find.text(judulMateriM1), findsOneWidget);
       expect(find.text('Limit & Turunan'), findsNothing);
 
       await ketuk(tester, find.text(ProfilStrings.tabSirkel(1)));

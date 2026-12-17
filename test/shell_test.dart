@@ -620,26 +620,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Rajin Hadir'), findsNothing);
-      expect(find.textContaining('Cheat Sheet'), findsOneWidget);
+      // Judul materi m2 dibaca dari data (konten materi diganti di 6-E4).
+      final judulM2 = DummyData.cariMateri('m2')!.judul;
+      expect(find.textContaining(judulM2), findsOneWidget);
     });
 
     testWidgets('geser notifikasi ke kanan menandainya sudah dibaca', (
       tester,
     ) async {
       await pasangNotifikasi(tester);
+      // Judul materi m2 dibaca dari data (konten materi diganti di 6-E4).
+      final judulM2 = DummyData.cariMateri('m2')!.judul;
       bool belumDibaca() =>
           DummyData.notifikasi.firstWhere((n) => n.id == 'n2').belumDibaca;
       expect(belumDibaca(), isTrue);
 
-      await tester.drag(
-        find.textContaining('Cheat Sheet'),
-        const Offset(500, 0),
-      );
+      await tester.drag(find.textContaining(judulM2), const Offset(500, 0));
       await tester.pumpAndSettle();
 
       expect(belumDibaca(), isFalse);
       // Item tidak hilang, hanya status bacanya yang berubah.
-      expect(find.textContaining('Cheat Sheet'), findsOneWidget);
+      expect(find.textContaining(judulM2), findsOneWidget);
     });
   });
   group('Iterasi 5: bahasa Indonesia untuk widget bawaan', () {
