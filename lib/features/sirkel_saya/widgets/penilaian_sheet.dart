@@ -4,18 +4,16 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/sirkel_provider.dart';
 import '../sirkel_saya_strings.dart';
 
 /// Membuka sheet penilaian mentor untuk [sesi] yang sudah selesai:
 /// 5 bintang (wajib) dan komentar opsional. Mengembalikan true bila terkirim.
 Future<bool?> showPenilaianSheet(BuildContext context, {required Sesi sesi}) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  // Aman keyboard: kolom komentar & tombol Kirim tetap terjangkau (6-C5).
+  return showSheetForm<bool>(
+    context,
     builder: (_) => _PenilaianSheet(sesi: sesi),
   );
 }
@@ -74,14 +72,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
     final text = Theme.of(context).textTheme;
     final sirkel = context.watch<SirkelProvider>().cari(widget.sesi.sirkelId);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
+    return SheetFormBody(
+      builder: (context, padat) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -91,7 +83,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
               '${sirkel.mataKuliah} · ${sirkel.mentor.nama}',
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
-          const SizedBox(height: AppSizes.m),
+          // Saat sempit (landscape + keyboard) jarak dirapatkan.
+          SizedBox(height: padat ? AppSizes.xs : AppSizes.m),
           // Bintang 1–5: semua bintang sampai yang diketuk ikut terisi.
           // Umpan balik: jumlah bintang terisi dianimasikan dari nilai lama ke
           // nilai baru, sehingga bintang terisi (atau kosong) berurutan.
