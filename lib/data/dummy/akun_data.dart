@@ -152,6 +152,43 @@ class AkunData {
     email: 'citra.ayuningtyas@kampus.ac.id',
   );
 
+  // Mentor angkatan 2022 (7-E1): memandu mata kuliah semester 7–8, Kerja
+  // Praktik, dan Skripsi, karena mentor harus sudah lulus mata kuliahnya.
+  // Lia (Manajemen), Kevin (SI), dan Fajar (TE) juga angkatan 2022.
+  static const teguh = AppUser(
+    id: 'u14',
+    nama: 'Teguh Firmansyah',
+    prodi: KurikulumData.ti,
+    angkatan: '2022',
+    avatar: AppAssets.avatarRaka,
+    isMentor: true,
+    rating: 4.7,
+    nim: '221100057',
+    email: 'teguh.firmansyah@kampus.ac.id',
+  );
+  static const hendra = AppUser(
+    id: 'u15',
+    nama: 'Hendra Gunawan',
+    prodi: KurikulumData.bd,
+    angkatan: '2022',
+    avatar: AppAssets.avatarKevin,
+    isMentor: true,
+    rating: 4.8,
+    nim: '221300036',
+    email: 'hendra.gunawan@kampus.ac.id',
+  );
+  static const yosua = AppUser(
+    id: 'u16',
+    nama: 'Yosua Tambunan',
+    prodi: KurikulumData.ak,
+    angkatan: '2022',
+    avatar: AppAssets.avatarDimas,
+    isMentor: true,
+    rating: 4.6,
+    nim: '222200044',
+    email: 'yosua.tambunan@kampus.ac.id',
+  );
+
   /// Semua pengguna contoh (data awal, sebelum ada perubahan profil).
   static const semuaPengguna = [
     nadia,
@@ -167,6 +204,9 @@ class AkunData {
     maya,
     fajar,
     citra,
+    teguh,
+    hendra,
+    yosua,
   ];
 
   /// Semua pengguna contoh adalah akun terdaftar dengan sandi [kataSandiContoh].

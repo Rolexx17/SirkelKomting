@@ -13,7 +13,8 @@ typedef _Rancangan = (String mataKuliah, String judul, String deskripsi);
 ///
 /// s1–s8 ditulis langsung (dipakai banyak test). Sirkel lain dibentuk dari
 /// [_rancanganProdi]: untuk tiap prodi, rancangan ke-0 SUDAH SELESAI dan
-/// rancangan ke-1 PENUH (masih akan datang).
+/// rancangan ke-1 PENUH (masih akan datang). Sejak 7-E1, [_rancanganLanjut]
+/// menambah sirkel mendatang semester 5–8 (dan tambalan semester 2) setelahnya.
 class SirkelData {
   SirkelData._();
 
@@ -299,6 +300,427 @@ class SirkelData {
     ),
   };
 
+  /// Rancangan tambahan Iterasi 7 (7-E1): mentor + rancangan. Dibentuk SETELAH
+  /// [_rancanganProdi] dengan urutan ke-g yang berlanjut, sehingga id, tanggal,
+  /// kuota, dan anggota sirkel lama tidak berubah. Isinya per prodi: satu
+  /// tambalan semester 2, dua mata kuliah semester 5, dua semester 6, dua
+  /// semester 7, satu semester 8; lalu Kerja Praktik dan Skripsi (mata kuliah
+  /// umum, berlaku untuk semua prodi). Hasilnya setiap prodi × semester 1–8
+  /// punya ≥ 2 sirkel mendatang yang masih ada kursi.
+  ///
+  /// Mentor harus sudah lulus mata kuliahnya (semester berjalannya lebih
+  /// tinggi), jadi mata kuliah semester 7–8 dipandu mentor angkatan 2022.
+  /// Mata kuliah tambalan semester 2 dipilih yang sudah punya materi.
+  static const _rancanganLanjut = <(AppUser, _Rancangan)>[
+    // ---------------- Teknik Informatika ----------------
+    (
+      AkunData.raka,
+      (
+        'Struktur Data',
+        'Stack & Queue',
+        'Mensimulasikan push, pop, enqueue, dan dequeue di papan tulis lalu menulis kodenya dengan array.',
+      ),
+    ),
+    (
+      AkunData.raka,
+      (
+        'Kecerdasan Buatan',
+        'Pencarian A*',
+        'Menelusuri pencarian jalur terpendek dengan fungsi heuristik pada peta kota sederhana.',
+      ),
+    ),
+    (
+      AkunData.sinta,
+      (
+        'Sistem Terdistribusi',
+        'Replikasi & Konsistensi',
+        'Membandingkan konsistensi kuat dan eventual lewat contoh aplikasi chat yang berjalan di banyak server.',
+      ),
+    ),
+    (
+      AkunData.sinta,
+      (
+        'Pembelajaran Mesin',
+        'Regresi Linear',
+        'Menghitung garis regresi dan nilai error dari data harga rumah dengan metode kuadrat terkecil.',
+      ),
+    ),
+    (
+      AkunData.raka,
+      (
+        'Komputasi Awan',
+        'IaaS, PaaS, dan SaaS',
+        'Memetakan layanan cloud yang sering dipakai ke model IaaS, PaaS, dan SaaS beserta tanggung jawab penggunanya.',
+      ),
+    ),
+    (
+      AkunData.teguh,
+      (
+        'Proyek Perangkat Lunak',
+        'Sprint Planning Scrum',
+        'Memecah fitur proyek menjadi user story, memberi story point, lalu menyusun backlog sprint pertama.',
+      ),
+    ),
+    (
+      AkunData.teguh,
+      (
+        'Topik Khusus Informatika',
+        'Membaca Paper Ilmiah',
+        'Membedah abstrak, metode, dan hasil satu paper informatika lalu meringkasnya dalam satu halaman.',
+      ),
+    ),
+    (
+      AkunData.teguh,
+      (
+        'Seminar Informatika',
+        'Slide Seminar Hasil',
+        'Menyusun alur slide seminar hasil dan berlatih menjawab pertanyaan penguji lewat simulasi tanya jawab.',
+      ),
+    ),
+    // ---------------- Sistem Informasi ----------------
+    (
+      AkunData.dimas,
+      (
+        'Basis Data',
+        'Query SQL Dasar',
+        'Latihan SELECT, WHERE, JOIN, dan GROUP BY pada tabel penjualan sampai hasilnya sesuai soal.',
+      ),
+    ),
+    (
+      AkunData.dimas,
+      (
+        'Manajemen Proyek SI',
+        'Gantt Chart & Jalur Kritis',
+        'Menyusun jadwal proyek dengan Gantt chart lalu mencari jalur kritisnya memakai metode CPM.',
+      ),
+    ),
+    (
+      AkunData.kevin,
+      (
+        'Business Intelligence',
+        'Proses ETL',
+        'Menelusuri extract, transform, dan load dari data transaksi mentah sampai menjadi tabel siap dianalisis.',
+      ),
+    ),
+    (
+      AkunData.dimas,
+      (
+        'Tata Kelola TI',
+        'Kerangka COBIT',
+        'Mengenal domain COBIT dan memetakan proses TI di kampus ke tujuan tata kelolanya.',
+      ),
+    ),
+    (
+      AkunData.kevin,
+      (
+        'Sistem Pendukung Keputusan',
+        'Metode SAW',
+        'Menghitung pembobotan Simple Additive Weighting untuk memilih penerima beasiswa dari beberapa kriteria.',
+      ),
+    ),
+    (
+      AkunData.kevin,
+      (
+        'Proyek Sistem Informasi',
+        'Dokumen Kebutuhan Sistem',
+        'Menyusun kebutuhan fungsional dan nonfungsional dari hasil wawancara dengan calon pengguna.',
+      ),
+    ),
+    (
+      AkunData.kevin,
+      (
+        'Topik Khusus Sistem Informasi',
+        'Model Penerimaan Teknologi',
+        'Membahas model TAM untuk menjelaskan alasan pengguna menerima atau menolak sistem baru.',
+      ),
+    ),
+    (
+      AkunData.kevin,
+      (
+        'Seminar Sistem Informasi',
+        'Latihan Sidang Proposal',
+        'Simulasi presentasi proposal 10 menit lengkap dengan tanya jawab dan masukan dari peserta.',
+      ),
+    ),
+    // ---------------- Bisnis Digital ----------------
+    (
+      AkunData.maya,
+      (
+        'Basis Data',
+        'ERD Toko Daring',
+        'Merancang entitas, atribut, dan relasi untuk toko daring lalu mengubahnya menjadi tabel.',
+      ),
+    ),
+    (
+      AkunData.maya,
+      (
+        'Startup Digital',
+        'Lean Canvas',
+        'Mengisi lean canvas untuk ide startup sendiri lalu menguji asumsi yang paling berisiko.',
+      ),
+    ),
+    (
+      AkunData.maya,
+      (
+        'Desain UI/UX',
+        'Wireframe Aplikasi',
+        'Membuat wireframe tiga layar aplikasi dan menguji alurnya bersama teman satu sirkel.',
+      ),
+    ),
+    (
+      AkunData.maya,
+      (
+        'Transformasi Digital',
+        'Kematangan Digital UMKM',
+        'Menilai tingkat kematangan digital sebuah UMKM lalu menyusun langkah transformasinya.',
+      ),
+    ),
+    (
+      AkunData.maya,
+      (
+        'Analisis Media Sosial',
+        'Metrik Engagement',
+        'Menghitung engagement rate dari data unggahan dan membandingkan performa beberapa akun.',
+      ),
+    ),
+    (
+      AkunData.hendra,
+      (
+        'Proyek Bisnis Digital',
+        'Rencana Bisnis Digital',
+        'Menyusun ringkasan rencana bisnis: masalah, solusi, pasar sasaran, dan proyeksi pendapatan.',
+      ),
+    ),
+    (
+      AkunData.hendra,
+      (
+        'Seminar Bisnis Digital',
+        'Pitch Deck 5 Menit',
+        'Berlatih menyampaikan pitch deck singkat dan menjawab pertanyaan calon investor.',
+      ),
+    ),
+    (
+      AkunData.hendra,
+      (
+        'Kapita Selekta Bisnis Digital',
+        'Ekonomi Kreator',
+        'Membahas sumber pendapatan kreator konten, seperti iklan, sponsor, dan langganan, dari contoh nyata.',
+      ),
+    ),
+    // ---------------- Teknik Elektro ----------------
+    (
+      AkunData.fajar,
+      (
+        'Algoritma dan Pemrograman',
+        'Array & Fungsi',
+        'Menyimpan data sensor dalam array lalu mengolahnya dengan fungsi rata-rata dan nilai maksimum.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Sistem Kendali',
+        'Kendali PID',
+        'Memahami peran parameter P, I, dan D lewat simulasi kendali kecepatan motor DC.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Sistem Tertanam',
+        'Pemrograman Arduino',
+        'Membaca sensor suhu dan menyalakan kipas otomatis dengan Arduino langkah demi langkah.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Pengolahan Sinyal Digital',
+        'Filter FIR',
+        'Merancang filter FIR lolos-rendah dan melihat pengaruhnya pada sinyal yang bercampur derau.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Energi Terbarukan',
+        'Panel Surya Rumah',
+        'Menghitung kebutuhan panel surya dan baterai untuk beban listrik sebuah rumah.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Perancangan Sistem Elektro',
+        'Diagram Blok Sistem',
+        'Menyusun diagram blok dan spesifikasi teknis untuk rancangan alat pemantau ketinggian air.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Topik Khusus Elektro',
+        'Arsitektur IoT',
+        'Membahas alur Internet of Things dari sensor, gateway, sampai dashboard pemantauan.',
+      ),
+    ),
+    (
+      AkunData.fajar,
+      (
+        'Seminar Teknik Elektro',
+        'Menyajikan Data Uji Alat',
+        'Menyusun tabel dan grafik hasil pengujian alat agar mudah dibaca saat seminar.',
+      ),
+    ),
+    // ---------------- Manajemen ----------------
+    (
+      AkunData.lia,
+      (
+        'Akuntansi Manajemen',
+        'Biaya Tetap & Variabel',
+        'Memisahkan biaya tetap dan variabel dengan metode titik tertinggi-terendah dari data produksi.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Manajemen Investasi',
+        'Return & Risiko Saham',
+        'Menghitung return dan simpangan baku beberapa saham untuk membandingkan risikonya.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Bisnis Internasional',
+        'Strategi Masuk Pasar',
+        'Membandingkan ekspor, lisensi, waralaba, dan joint venture lewat contoh merek lokal yang go internasional.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Manajemen Kualitas',
+        'Diagram Fishbone',
+        'Mencari akar penyebab keluhan pelanggan dengan diagram fishbone dan diagram Pareto.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Kepemimpinan',
+        'Gaya Kepemimpinan',
+        'Membedah gaya kepemimpinan transformasional dan situasional lewat studi kasus organisasi mahasiswa.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Seminar Manajemen',
+        'Kerangka Makalah Seminar',
+        'Memilih topik seminar lalu menyusun kerangka makalah manajemen yang siap dipresentasikan.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Analisis Kasus Bisnis',
+        'Langkah Analisis Kasus',
+        'Membedah satu kasus bisnis mulai dari identifikasi masalah, alternatif solusi, sampai rekomendasi.',
+      ),
+    ),
+    (
+      AkunData.lia,
+      (
+        'Kapita Selekta Manajemen',
+        'Mengelola Tim Hibrida',
+        'Membahas cara mengatur tim yang bekerja dari kantor dan dari rumah beserta ukuran kinerjanya.',
+      ),
+    ),
+    // ---------------- Akuntansi ----------------
+    (
+      AkunData.citra,
+      (
+        'Statistika',
+        'Distribusi Frekuensi',
+        'Menyusun tabel distribusi frekuensi dan histogram dari data nilai ujian satu kelas.',
+      ),
+    ),
+    (
+      AkunData.citra,
+      (
+        'Akuntansi Keuangan Lanjutan',
+        'Laporan Konsolidasi',
+        'Menyusun kertas kerja konsolidasi induk dan anak perusahaan lalu mengeliminasi transaksi antarperusahaan.',
+      ),
+    ),
+    (
+      AkunData.citra,
+      (
+        'Penganggaran',
+        'Anggaran Kas',
+        'Menyusun anggaran kas tiga bulan dari rencana penjualan, pembelian, dan biaya operasional.',
+      ),
+    ),
+    (
+      AkunData.citra,
+      (
+        'Akuntansi Forensik',
+        'Segitiga Kecurangan',
+        'Membahas tekanan, kesempatan, dan rasionalisasi dalam kasus kecurangan laporan keuangan.',
+      ),
+    ),
+    (
+      AkunData.citra,
+      (
+        'Akuntansi Syariah',
+        'Akad Murabahah',
+        'Mencatat transaksi jual beli murabahah dari pengakuan awal sampai pelunasan angsuran.',
+      ),
+    ),
+    (
+      AkunData.yosua,
+      (
+        'Audit Sistem Informasi',
+        'Pengendalian Akses',
+        'Menguji pengendalian hak akses dan log aktivitas pada sistem akuntansi berbasis komputer.',
+      ),
+    ),
+    (
+      AkunData.yosua,
+      (
+        'Topik Khusus Akuntansi',
+        'Laporan Keberlanjutan',
+        'Membaca laporan keberlanjutan perusahaan dan mengenali pengungkapan lingkungan serta sosialnya.',
+      ),
+    ),
+    (
+      AkunData.yosua,
+      (
+        'Kapita Selekta Akuntansi',
+        'Konvergensi PSAK & IFRS',
+        'Membahas penyesuaian PSAK terhadap IFRS dan dampaknya pada penyajian laporan keuangan.',
+      ),
+    ),
+    // ---------------- Mata kuliah umum (semua prodi) ----------------
+    (
+      AkunData.teguh,
+      (
+        'Kerja Praktik',
+        'Menyusun Laporan KP',
+        'Menyusun kerangka laporan kerja praktik dari bab pendahuluan sampai kesimpulan beserta lampirannya.',
+      ),
+    ),
+    (
+      AkunData.yosua,
+      (
+        'Skripsi',
+        'Bab 1 Proposal Skripsi',
+        'Latihan menulis latar belakang, rumusan masalah, dan batasan penelitian untuk bab 1 proposal.',
+      ),
+    ),
+  ];
+
   /// Semua sirkel contoh dengan tanggal relatif terhadap [acuan].
   static List<Sirkel> buat(DateTime acuan) {
     DateTime pada(int hari, int jam, [int menit = 0]) =>
@@ -478,6 +900,7 @@ class SirkelData {
         kuota: 6,
       ),
       ..._buatDariRancangan(pada),
+      ..._buatDariRancanganLanjut(pada),
     ];
   }
 
@@ -531,6 +954,51 @@ class SirkelData {
         );
         g++;
       }
+    }
+    return hasil;
+  }
+
+  /// Sirkel dari [_rancanganLanjut] (7-E1). Urutan ke-[g] melanjutkan
+  /// [_buatDariRancangan]; semuanya mendatang (1–21 hari ke depan, 08.00–20.00)
+  /// dan tidak penuh: sisa 1 s.d. kuota − 2 kursi, sebagian tinggal 1–2 kursi.
+  static List<Sirkel> _buatDariRancanganLanjut(
+    DateTime Function(int hari, int jam, [int menit]) pada,
+  ) {
+    final hasil = <Sirkel>[];
+    var g = _rancanganProdi.values.fold<int>(
+      0,
+      (jumlah, prodi) => jumlah + prodi.$2.length,
+    );
+    for (final (mentor, (mataKuliah, judul, deskripsi)) in _rancanganLanjut) {
+      final kuota = const [6, 8, 10][g % 3];
+      final sisa = 1 + (g * 3) % (kuota - 2);
+      final jam = 8 + (g * 5) % 13;
+      // Pengali 13 (berbeda dari generator lama) dipilih agar tidak ada sesi
+      // satu mentor yang tumpang tindih (diperiksa test 7-E1).
+      final waktu = pada(1 + (g * 13) % 21, jam, jam < 20 && g.isOdd ? 30 : 0);
+      final online = g.isEven;
+      // Mata kuliah dicari lewat prodi mentor (nama sama di prodi lain tidak dipakai).
+      final mk = KurikulumData.cari(mataKuliah, prodi: mentor.prodi);
+
+      hasil.add(
+        Sirkel(
+          id: 'g-${mk?.kode.toLowerCase() ?? g}',
+          mataKuliah: mataKuliah,
+          judul: judul,
+          deskripsi: deskripsi,
+          cover: KurikulumData.sampul(mataKuliah),
+          waktuMulai: waktu,
+          lokasi: online
+              ? platformOnline[g % platformOnline.length]
+              : ruangKampus[g % ruangKampus.length],
+          level: levelBawaan,
+          mentor: mentor,
+          anggota: _pilihPeserta(mentor, kuota - sisa, g),
+          mode: online ? ModeBelajar.online : ModeBelajar.offline,
+          kuota: kuota,
+        ),
+      );
+      g++;
     }
     return hasil;
   }

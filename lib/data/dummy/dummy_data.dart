@@ -61,6 +61,9 @@ class _DataPengguna {
 
   /// Bagian terakhir yang dibuka per materi (id materi → indeks bagian).
   Map<String, int> bagianMateri = {};
+
+  /// Id materi yang sudah selesai dibaca sampai bagian terakhir (7-E3).
+  Set<String> materiSelesai = {};
 }
 
 /// Data contoh seluruh aplikasi, disimpan di memori selama aplikasi berjalan
@@ -274,6 +277,9 @@ class DummyData {
     'u11': 14,
     'u12': 18,
     'u13': 11,
+    'u14': 9,
+    'u15': 13,
+    'u16': 8,
   };
 
   /// Jam membimbing minimal agar Sertifikat Mentor Sebaya bisa diunduh. Sertifikat
@@ -981,6 +987,13 @@ class DummyData {
 
   static void catatBagianMateri(String id, int bagian) =>
       _d.bagianMateri[id] = bagian;
+
+  /// true bila materi [id] sudah ditandai selesai dibaca (7-E3). Tetap true
+  /// walau materi dibaca lagi dari awal.
+  static bool materiSelesaiDibaca(String id) => _d.materiSelesai.contains(id);
+
+  /// Menandai materi [id] selesai; false bila sudah ditandai sebelumnya.
+  static bool tandaiMateriSelesai(String id) => _d.materiSelesai.add(id);
 
   // ---------------- Manfaat mentor ----------------
   /// Jumlah sesi yang sudah dipandu. Mentor contoh memakai data riwayat ditambah
