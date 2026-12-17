@@ -14,6 +14,9 @@ Future<List<String>?> showAturMataKuliahSheet(
     context: context,
     // Tinggi sheet mengikuti isi dan boleh digulir (aman di landscape 800×360).
     isScrollControlled: true,
+    // 6-C6: di bawah status bar dan lebar maksimum sama dengan sheet lain.
+    useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (context) =>
         _AturMataKuliahSheet(semua: semua, terpilih: terpilih),
   );

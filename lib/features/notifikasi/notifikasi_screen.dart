@@ -46,7 +46,8 @@ class NotifikasiScreen extends StatefulWidget {
 
   /// Memecah teks di tanda `**`: potongan berindeks ganjil (yang diapit `**`)
   /// diberi [gayaTebal], sisanya memakai gaya induk TextSpan.
-  /// Contoh: "**Sinta** membagikan" → [TextSpan("Sinta", tebal), TextSpan(" membagikan")].
+  /// Contoh: "Lencana baru: **Rajin Hadir**." → [TextSpan("Lencana baru: "),
+  /// TextSpan("Rajin Hadir", tebal), TextSpan(".")].
   static List<TextSpan> uraiTebal(String teks, TextStyle? gayaTebal) {
     final potongan = teks.split(NotifikasiStrings.penandaTebal);
     return [

@@ -1,9 +1,11 @@
-// Fungsi bantu tanggal untuk jadwal sesi (Sirkel Saya dan Beranda).
-// Ditulis sendiri tanpa paket tambahan sesuai aturan brief.
+// Fungsi bantu jadwal sesi (Sirkel Saya dan Beranda). Format tanggal & jam
+// diambil dari waktu_data.dart (6-C6), jadi tidak ada format buatan sendiri.
 
 import 'dart:math' as math;
 
 import '../../data/models/sesi.dart';
+import '../../data/util/waktu_data.dart';
+import '../sirkel/sirkel_strings.dart';
 import 'sirkel_saya_strings.dart';
 
 /// Sesi terdekat: sesi pertama yang belum lewat dari [sekarang]. Bila semua sudah
@@ -20,16 +22,8 @@ Sesi? sesiTerdekat(List<Sesi> daftar, DateTime sekarang) {
 /// Tanggal tanpa jam, dipakai untuk membandingkan hari.
 DateTime awalHari(DateTime t) => DateTime(t.year, t.month, t.day);
 
-bool hariSama(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// Selisih hari kalender dari [dari] ke [ke], jam diabaikan (0 = hari yang sama,
-/// 1 = besok). Dihitung di UTC agar pergantian jam musim panas tidak membuatnya meleset.
-int selisihHari(DateTime dari, DateTime ke) => DateTime.utc(
-  ke.year,
-  ke.month,
-  ke.day,
-).difference(DateTime.utc(dari.year, dari.month, dari.day)).inDays;
+// Perbandingan & selisih tanggal memakai tanggalSama dan jumlahHariMenuju
+// dari waktu_data.dart (6-C6), tidak ditulis ulang di sini.
 
 /// Senin pada minggu yang memuat [t]. `weekday` bernilai Senin = 1 … Minggu = 7,
 /// jadi mundur (weekday - 1) hari. DateTime otomatis menyesuaikan pergantian bulan.
@@ -53,28 +47,8 @@ int jumlahMinggu(DateTime sekarang, int rentangHari) {
     sekarang.month,
     sekarang.day + rentangHari,
   );
-  return selisihHari(seninDari(sekarang), seninDari(akhir)) ~/ 7 + 1;
+  return jumlahHariMenuju(seninDari(akhir), seninDari(sekarang)) ~/ 7 + 1;
 }
-
-/// "Kamis".
-String namaHariDari(DateTime t) => SirkelSayaStrings.namaHari[t.weekday - 1];
-
-/// "Kamis, 9 Oktober".
-String tanggalPanjang(DateTime t) => SirkelSayaStrings.tanggal(
-  namaHariDari(t),
-  t.day,
-  SirkelSayaStrings.namaBulan[t.month - 1],
-);
-
-/// "5 Nov".
-String tanggalSingkat(DateTime t) => SirkelSayaStrings.tanggalBulan(
-  t.day,
-  SirkelSayaStrings.namaBulanSingkat[t.month - 1],
-);
-
-/// "19.00" (format jam Indonesia memakai titik).
-String jamDari(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 
 /// Lama sesi bawaan. Diambil dari model [Sesi] (milik data) agar hanya ada satu
 /// sumber: jadwal di DummyData dan tampilan di sini selalu memakai angka yang sama.
@@ -82,6 +56,10 @@ const durasiSesi = Sesi.durasiBawaan;
 
 /// Pengguna boleh masuk mulai 15 menit sebelum sesi dimulai.
 const batasMasukAwal = Duration(minutes: 15);
+
+/// true bila sesi yang mulai pada [waktu] sedang berjalan pada [sekarang].
+bool sesiBerlangsung(DateTime waktu, DateTime sekarang) =>
+    !sekarang.isBefore(waktu) && sekarang.isBefore(waktu.add(durasiSesi));
 
 /// true bila [sekarang] berada di rentang 15 menit sebelum mulai sampai sesi selesai.
 bool bisaMasukSesi(DateTime waktu, DateTime sekarang) =>
@@ -94,8 +72,9 @@ bool bisaMasukSesi(DateTime waktu, DateTime sekarang) =>
 /// besok → "Besok, 19.00"; ≥ 2 hari → "Mulai N hari lagi".
 String teksMulai(DateTime waktu, DateTime sekarang) {
   // Diperiksa paling awal: selisih sesi yang sudah mulai bernilai negatif.
-  if (!sekarang.isBefore(waktu) && sekarang.isBefore(waktu.add(durasiSesi))) {
-    return SirkelSayaStrings.sedangBerlangsung;
+  if (sesiBerlangsung(waktu, sekarang)) {
+    // Satu sumber teks dengan LabelStatus (6-C6/6-J5).
+    return SirkelStrings.sedangBerlangsung;
   }
 
   final selisih = waktu.difference(sekarang);
@@ -106,8 +85,8 @@ String teksMulai(DateTime waktu, DateTime sekarang) {
   if (selisih.inHours < 24) return SirkelSayaStrings.mulaiJam(selisih.inHours);
 
   // Selebihnya dihitung per tanggal kalender, bukan per 24 jam.
-  final hari = selisihHari(sekarang, waktu);
-  if (hari <= 1) return SirkelSayaStrings.besokJam(jamDari(waktu));
+  final hari = jumlahHariMenuju(waktu, sekarang);
+  if (hari <= 1) return SirkelSayaStrings.besokJam(formatJamMenit(waktu));
   return SirkelSayaStrings.mulaiHari(hari);
 }
 
@@ -115,7 +94,7 @@ String teksMulai(DateTime waktu, DateTime sekarang) {
 
 /// true bila ada sesi di [daftar] pada tanggal [tgl].
 bool adaSesiPada(List<Sesi> daftar, DateTime tgl) =>
-    daftar.any((s) => hariSama(s.waktu, tgl));
+    daftar.any((s) => tanggalSama(s.waktu, tgl));
 
 /// Tanggal terpilih saat jadwal dibuka: hari ini bila ada sesi hari ini; bila
 /// tidak, tanggal pertama di [minggu] yang punya sesi; bila minggu itu kosong,
@@ -126,7 +105,7 @@ DateTime tanggalAwalTerpilih(
   DateTime sekarang,
 ) {
   final hariIni = awalHari(sekarang);
-  final hariIniDiMinggu = minggu.any((h) => hariSama(h, hariIni));
+  final hariIniDiMinggu = minggu.any((h) => tanggalSama(h, hariIni));
   if (hariIniDiMinggu && adaSesiPada(daftar, hariIni)) return hariIni;
   for (final h in minggu) {
     if (adaSesiPada(daftar, h)) return h;
@@ -154,7 +133,7 @@ DateTime tanggalSetelahPindahMinggu(
 Sesi? sesiBerikutnyaSetelah(List<Sesi> daftar, DateTime tgl) {
   final urut = [...daftar]..sort((a, b) => a.waktu.compareTo(b.waktu));
   for (final s in urut) {
-    if (selisihHari(tgl, s.waktu) > 0) return s;
+    if (jumlahHariMenuju(s.waktu, tgl) > 0) return s;
   }
   return null;
 }

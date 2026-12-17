@@ -23,6 +23,7 @@ class NotifikasiStrings {
     KategoriNotifikasi.akun => 'Akun',
   };
 
-  /// Penanda bagian tebal di teks data notifikasi, misalnya "**Sinta** membagikan ...".
+  /// Penanda bagian tebal di teks data notifikasi, misalnya
+  /// "Lencana baru: **Rajin Hadir**.".
   static const penandaTebal = '**';
 }

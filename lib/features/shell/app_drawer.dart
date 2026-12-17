@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../profil/keluar_akun.dart';
@@ -114,23 +115,17 @@ class _KepalaDrawer extends StatelessWidget {
     final pengguna = auth.pengguna;
     if (pengguna == null) return const SizedBox(height: AppSizes.xl);
 
-    // Label peran seragam dengan kepala Profil.
-    final (label, ikon, warna) = switch (auth.statusMentor) {
+    // 6-C6: label peran memakai label status bersama, sama dengan Profil.
+    final (jenis, label) = switch (auth.statusMentor) {
       StatusMentor.mentor => (
+        JenisStatus.terverifikasi,
         ProfilStrings.peranMentor,
-        Icons.verified,
-        scheme.primary,
       ),
       StatusMentor.menunggu => (
+        JenisStatus.menunggu,
         ProfilStrings.peranMenunggu,
-        Icons.hourglass_top,
-        scheme.tertiary,
       ),
-      StatusMentor.peserta => (
-        ProfilStrings.peranPeserta,
-        Icons.school_outlined,
-        scheme.onSurfaceVariant,
-      ),
+      StatusMentor.peserta => (JenisStatus.peserta, ProfilStrings.peranPeserta),
     };
 
     return Padding(
@@ -167,16 +162,7 @@ class _KepalaDrawer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSizes.xs),
-                Row(
-                  children: [
-                    Icon(ikon, size: AppSizes.iconS, color: warna),
-                    const SizedBox(width: AppSizes.xs),
-                    Text(
-                      label,
-                      style: text.labelMedium?.copyWith(color: warna),
-                    ),
-                  ],
-                ),
+                LabelStatus(jenis, teks: label),
               ],
             ),
           ),

@@ -47,13 +47,10 @@ class BerandaScreen extends StatefulWidget {
   /// Label kartu sesi: "HARI INI" (hari yang sama), "BESOK" (selisih 1 hari),
   /// selebihnya nama hari + tanggal, misalnya "KAMIS, 5 NOV".
   static String labelSesi(DateTime waktu, DateTime sekarang) {
-    final selisih = selisihHari(sekarang, waktu);
+    final selisih = jumlahHariMenuju(waktu, sekarang);
     if (selisih == 0) return BerandaStrings.hariIni;
     if (selisih == 1) return BerandaStrings.besok;
-    return BerandaStrings.labelTanggal(
-      namaHariDari(waktu),
-      tanggalSingkat(waktu),
-    );
+    return BerandaStrings.labelTanggal(formatTanggal(waktu));
   }
 
   @override
@@ -142,7 +139,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   sirkel: sirkelSesi,
                   sesi: sesi,
                   label: BerandaScreen.labelSesi(sesi.waktu, sekarang),
-                  bisaMasuk: bisaMasukSesi(sesi.waktu, sekarang),
+                  sekarang: sekarang,
                   onBukaSesi: () => _bukaSesi(sirkelSesi, sesi),
                 )
               : null;

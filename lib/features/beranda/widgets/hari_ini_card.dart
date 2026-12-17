@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
+import '../../../data/util/waktu_data.dart';
 import '../../../shared/widgets/avatar_stack.dart';
 import '../../../shared/widgets/cover_image.dart';
+import '../../../shared/widgets/sesi_card.dart';
 import '../../../shared/widgets/user_avatar.dart';
-import '../../sirkel_saya/jadwal_util.dart';
 import '../beranda_strings.dart';
 
 /// Kartu sesi berikutnya berlatar primary. Hierarki sama dengan SirkelCard dan
@@ -19,7 +19,7 @@ class HariIniCard extends StatelessWidget {
     required this.sirkel,
     required this.sesi,
     required this.label,
-    required this.bisaMasuk,
+    required this.sekarang,
     required this.onBukaSesi,
   });
 
@@ -31,9 +31,11 @@ class HariIniCard extends StatelessWidget {
   /// Label hari, dihitung Beranda lewat `BerandaScreen.labelSesi`.
   final String label;
 
-  /// true bila sesi ≤ 15 menit lagi atau sedang berlangsung → tombol "Masuk sesi";
-  /// selain itu "Detail sesi". Keduanya membuka sheet detail sesi.
-  final bool bisaMasuk;
+  /// Waktu acuan tombol aksi (bisa diisi tetap saat test).
+  final DateTime sekarang;
+
+  /// Dipanggil tombol sesi online ("Masuk sesi"/"Detail sesi"): membuka sheet
+  /// sesi. Sesi offline memakai "Lihat denah" yang langsung membuka denah.
   final VoidCallback onBukaSesi;
 
   static const _ukuranSampul = 104.0;
@@ -139,7 +141,10 @@ class HariIniCard extends StatelessWidget {
                           const SizedBox(width: AppSizes.s),
                           Flexible(
                             child: Text(
-                              BerandaStrings.jamMode(jamDari(sesi.waktu), mode),
+                              BerandaStrings.jamMode(
+                                formatJamMenit(sesi.waktu),
+                                mode,
+                              ),
                               style: text.titleSmall?.copyWith(
                                 color: scheme.onPrimary,
                               ),
@@ -185,22 +190,16 @@ class HariIniCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSizes.sm),
-                  FilledButton(
+                  // 6-C6: aksi sesi sama dengan SesiCard (TombolAksiSesi);
+                  // di atas kartu primary diberi latar surface.
+                  TombolAksiSesi(
+                    sirkel: sirkel,
+                    sesi: sesi,
+                    sekarang: sekarang,
+                    onBukaSesi: onBukaSesi,
                     style: FilledButton.styleFrom(
                       backgroundColor: scheme.surface,
                       foregroundColor: scheme.primary,
-                    ),
-                    onPressed: onBukaSesi,
-                    // Umpan balik: label berganti halus dari "Detail sesi" ke
-                    // "Masuk sesi" saat waktu sesi sudah dekat.
-                    child: AnimatedSwitcher(
-                      duration: AppMotion.durasi(context, AppMotion.sedang),
-                      child: Text(
-                        bisaMasuk
-                            ? BerandaStrings.masukSesi
-                            : BerandaStrings.detailSesi,
-                        key: ValueKey(bisaMasuk),
-                      ),
                     ),
                   ),
                 ],

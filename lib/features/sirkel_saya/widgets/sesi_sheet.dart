@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
+import '../../../data/util/waktu_data.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/cover_image.dart';
 import '../../../shared/widgets/info_row.dart';
+import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../sirkel/denah_screen.dart';
 import '../jadwal_util.dart';
@@ -28,6 +30,8 @@ Future<void> showSesiSheet(
     context: context,
     // Tinggi mengikuti isi dan bisa digulir (aman di landscape 932×430).
     isScrollControlled: true,
+    // P7: lebar maksimum sama dengan sheet lain (6-C6).
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
     builder: (_) => _SesiSheet(sirkel: sirkel, sesi: sesi),
   );
   if (!context.mounted) return;
@@ -169,14 +173,16 @@ class _SesiSheetState extends State<_SesiSheet> {
             InfoRow(
               icon: Icons.schedule,
               label: SirkelSayaStrings.waktu,
+              // Format sama dengan jadwal Detail Sirkel (waktu_data.dart).
               value: SirkelSayaStrings.waktuSesi(
-                tanggalPanjang(mulai),
-                SirkelSayaStrings.rentangJam(
-                  jamDari(mulai),
-                  jamDari(widget.sesi.waktuSelesai),
-                ),
+                formatTanggalPanjang(mulai),
+                formatRentangJam(mulai, widget.sesi.waktuSelesai),
               ),
               subtitle: teksMulai(mulai, sekarang),
+              // "Sedang berlangsung" berwarna label status bersama (tertiary).
+              warnaSubtitle: sesiBerlangsung(mulai, sekarang)
+                  ? gayaStatus(scheme, JenisStatus.berlangsung).warna
+                  : null,
             ),
             const SizedBox(height: AppSizes.m),
             InfoRow(

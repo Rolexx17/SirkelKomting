@@ -5,6 +5,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sesi_card.dart';
@@ -92,7 +93,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   void _lompatKe(Sesi sesi, DateTime terpilihLama) {
     final sekarang = DateTime.now();
     final mingguBaru =
-        selisihHari(seninDari(sekarang), seninDari(sesi.waktu)) ~/ 7;
+        jumlahHariMenuju(seninDari(sesi.waktu), seninDari(sekarang)) ~/ 7;
     setState(() {
       _arahTanggal = sesi.waktu.isBefore(terpilihLama) ? -1 : 1;
       if (mingguBaru != _mingguKe) {
@@ -170,11 +171,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     if (sirkel == null) return const SizedBox.shrink();
 
     final kemarin = sekarang.subtract(const Duration(days: 1));
-    final kapan = hariSama(sesi.waktu, sekarang)
+    final kapan = tanggalSama(sesi.waktu, sekarang)
         ? SirkelSayaStrings.hariIni
-        : hariSama(sesi.waktu, kemarin)
+        : tanggalSama(sesi.waktu, kemarin)
         ? SirkelSayaStrings.kemarin
-        : SirkelSayaStrings.hariLalu(namaHariDari(sesi.waktu));
+        : SirkelSayaStrings.hariLalu(namaHari(sesi.waktu));
 
     return Card.filled(
       margin: EdgeInsets.zero,
@@ -223,7 +224,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // Minggu yang bisa dibuka dibatasi sampai sesi terakhir (minimal 14 hari).
     final hariTerakhir = sesi.isEmpty
         ? 0
-        : selisihHari(sekarang, sesi.last.waktu);
+        : jumlahHariMenuju(sesi.last.waktu, sekarang);
     final jumlah = jumlahMinggu(
       sekarang,
       hariTerakhir > _rentangMinimalHari ? hariTerakhir : _rentangMinimalHari,
@@ -235,13 +236,13 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // pilihan tersimpan tidak ada di minggu yang tampil, dihitung ulang.
     final tersimpan = _hariTerpilih;
     final terpilih =
-        tersimpan != null && hari.any((h) => hariSama(h, tersimpan))
+        tersimpan != null && hari.any((h) => tanggalSama(h, tersimpan))
         ? tersimpan
         : mingguKe == 0
         ? tanggalAwalTerpilih(hari, sesi, sekarang)
         : tanggalSetelahPindahMinggu(hari, sesi, sekarang.weekday);
     // Daftar hanya berisi sesi pada tanggal terpilih.
-    final tampil = sesi.where((s) => hariSama(s.waktu, terpilih)).toList();
+    final tampil = sesi.where((s) => tanggalSama(s.waktu, terpilih)).toList();
     final berikutnya = tampil.isEmpty
         ? sesiBerikutnyaSetelah(sesi, terpilih)
         : null;
@@ -259,8 +260,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             Expanded(
               child: Text(
                 SirkelSayaStrings.rentangMinggu(
-                  tanggalSingkat(hari.first),
-                  tanggalSingkat(hari.last),
+                  formatTanggalBulan(hari.first),
+                  formatTanggalBulan(hari.last),
                 ),
                 style: text.titleSmall,
               ),
@@ -322,7 +323,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               key: ValueKey(terpilih),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(tanggalPanjang(terpilih), style: text.titleMedium),
+                Text(formatTanggalPanjang(terpilih), style: text.titleMedium),
                 const SizedBox(height: AppSizes.sm),
                 if (tampil.isNotEmpty)
                   for (final (i, s) in tampil.indexed) ...[
@@ -348,10 +349,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                             onPressed: () => _lompatKe(berikutnya, terpilih),
                             child: Text(
                               SirkelSayaStrings.sesiBerikutnya(
-                                SirkelSayaStrings.hariTanggal(
-                                  namaHariDari(berikutnya.waktu),
-                                  tanggalSingkat(berikutnya.waktu),
-                                ),
+                                formatTanggal(berikutnya.waktu),
                               ),
                             ),
                           ),
@@ -394,7 +392,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     DateTime sekarang,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final indeks = hari.indexWhere((h) => hariSama(h, terpilih));
+    final indeks = hari.indexWhere((h) => tanggalSama(h, terpilih));
 
     return Stack(
       children: [
@@ -432,8 +430,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                   context,
                   tgl,
                   terpilih: terpilih,
-                  aktif: hariSama(tgl, terpilih),
-                  hariIni: hariSama(tgl, sekarang),
+                  aktif: tanggalSama(tgl, terpilih),
+                  hariIni: tanggalSama(tgl, sekarang),
                   // Titik hanya untuk tanggal yang benar-benar punya sesi.
                   bertitik: adaSesiPada(sesi, tgl),
                 ),
@@ -496,7 +494,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                 style: text.bodySmall!.copyWith(
                   color: aktif ? scheme.onPrimary : scheme.onSurfaceVariant,
                 ),
-                child: Text(SirkelSayaStrings.namaHariSingkat[tgl.weekday - 1]),
+                child: Text(namaHariSingkat(tgl)),
               ),
               const SizedBox(height: AppSizes.xs),
               AnimatedDefaultTextStyle(
