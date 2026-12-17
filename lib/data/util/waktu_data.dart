@@ -25,8 +25,26 @@ const _namaBulan = [
   'Des',
 ];
 
+const _namaBulanPanjang = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
 /// Nama hari lengkap dari tanggal, misalnya "Kamis".
 String namaHari(DateTime tanggal) => _namaHari[tanggal.weekday - 1];
+
+/// Tiga huruf pertama nama hari, misalnya "Kam" (Jumat → "Jum").
+String namaHariSingkat(DateTime tanggal) => namaHari(tanggal).substring(0, 3);
 
 /// Tanggal singkat, misalnya "Kamis, 24 Des".
 String formatTanggal(DateTime tanggal) =>
@@ -41,13 +59,40 @@ String formatJamMenit(DateTime waktu) =>
 String formatTanggalJam(DateTime waktu) =>
     '${formatTanggal(waktu)} · ${formatJamMenit(waktu)}';
 
+/// Tanggal ringkas untuk kartu, misalnya "Kam, 24 Des".
+String formatTanggalSingkat(DateTime tanggal) =>
+    '${namaHariSingkat(tanggal)}, ${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+
+/// Tanggal lengkap untuk Detail Sirkel, misalnya "Kamis, 24 Desember 2026".
+String formatTanggalPanjang(DateTime tanggal) =>
+    '${namaHari(tanggal)}, ${tanggal.day} '
+    '${_namaBulanPanjang[tanggal.month - 1]} ${tanggal.year}';
+
+/// Rentang jam sesi, misalnya "19.00–20.30".
+String formatRentangJam(DateTime mulai, DateTime selesai) =>
+    '${formatJamMenit(mulai)}–${formatJamMenit(selesai)}';
+
+/// Tanggal ringkas dan jam mulai, misalnya "Kam, 24 Des · 19.00" (SirkelCard).
+String formatTanggalJamSingkat(DateTime waktu) =>
+    '${formatTanggalSingkat(waktu)} · ${formatJamMenit(waktu)}';
+
+/// Selisih hari kalender dari [sekarang] ke [tanggal] (jam diabaikan):
+/// 0 = hari ini, 1 = besok, negatif = sudah lewat.
+int jumlahHariMenuju(DateTime tanggal, DateTime sekarang) {
+  // Memakai tanggal UTC agar selisih hari tidak terganggu pergantian jam musim panas.
+  final a = DateTime.utc(tanggal.year, tanggal.month, tanggal.day);
+  final b = DateTime.utc(sekarang.year, sekarang.month, sekarang.day);
+  return a.difference(b).inDays;
+}
+
+/// true bila [a] dan [b] jatuh pada tanggal kalender yang sama.
+bool tanggalSama(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 /// Label tanggal sesi relatif terhadap [sekarang]: "Hari ini", "Besok", atau
 /// "Rabu, 4 Nov". Hanya tanggal yang dibandingkan, jam diabaikan.
 String labelHariSesi(DateTime sesi, DateTime sekarang) {
-  // Memakai tanggal UTC agar selisih hari tidak terganggu pergantian jam musim panas.
-  final hariSesi = DateTime.utc(sesi.year, sesi.month, sesi.day);
-  final hariIni = DateTime.utc(sekarang.year, sekarang.month, sekarang.day);
-  final selisih = hariSesi.difference(hariIni).inDays;
+  final selisih = jumlahHariMenuju(sesi, sekarang);
   if (selisih == 0) return 'Hari ini';
   if (selisih == 1) return 'Besok';
   return formatTanggal(sesi);

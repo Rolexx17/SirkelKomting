@@ -29,26 +29,20 @@ class BuatSirkelStrings {
   static const online = 'Online';
   static const offline = 'Offline';
 
-  static const hari = 'Hari';
-  static const hariWajib = 'Pilih minimal satu hari';
+  static const tanggal = 'Tanggal';
+  static const tanggalWajib = 'Pilih tanggal sesi';
+  static const pilihTanggal = 'Pilih tanggal sesi';
+  static String jadwalPratinjau(String tanggal, String jam) =>
+      '$tanggal · $jam';
 
-  /// Kode hari pada chip dan nama lengkapnya (urutannya harus sama).
-  static const kodeHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  static String jadwalPratinjau(String hari, String jam) => '$hari, $jam';
-  static const namaHari = [
-    'Senin',
-    'Selasa',
-    'Rabu',
-    'Kamis',
-    'Jumat',
-    'Sabtu',
-  ];
-
-  static const jam = 'Jam';
+  static const jam = 'Jam mulai';
   static const jamKosong = '--.--';
-  static const jamWajib = 'Jam wajib diisi';
-  static const jamFormat = 'Format HH.MM, misalnya 16.00';
+  static const jamWajib = 'Pilih jam mulai';
   static const pilihJam = 'Pilih jam sesi';
+
+  static const durasi = 'Durasi (menit)';
+  static String bentrok(String sirkel, String jadwal) =>
+      'Bentrok dengan sesimu: $sirkel ($jadwal)';
 
   static const kuota = 'Kuota';
   static const kurangiKuota = 'Kurangi kuota';

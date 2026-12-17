@@ -109,6 +109,9 @@ class SirkelProvider extends ChangeNotifier {
   List<Sesi> perluDinilai([DateTime? sekarang]) =>
       DummyData.sesiPerluDinilaiSejak(sekarang ?? DateTime.now());
 
+  /// Bintang yang diberikan pengguna untuk [sesi]; null bila belum dinilai.
+  int? bintangSesi(Sesi sesi) => DummyData.bintangSesi(sesi);
+
   void beriPenilaian({
     required Sesi sesi,
     required int bintang,
