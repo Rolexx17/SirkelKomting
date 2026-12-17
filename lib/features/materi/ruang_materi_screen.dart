@@ -24,7 +24,8 @@ class RuangMateriScreen extends StatefulWidget {
   State<RuangMateriScreen> createState() => _RuangMateriScreenState();
 }
 
-class _RuangMateriScreenState extends State<RuangMateriScreen> {
+class _RuangMateriScreenState extends State<RuangMateriScreen>
+    with WidgetsBindingObserver {
   /// Naik setiap kali filter diganti; dipakai sebagai key kartu agar grid baru
   /// masuk dengan fade (0 = belum diganti, tanpa animasi).
   int _versiGrid = 0;
@@ -36,14 +37,34 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
   /// Lebar maksimum DropdownMenu di layar lebar (satu baris dengan chip).
   static const _lebarDropdown = 320.0;
 
-  /// Batas tinggi menu dropdown: separuh tinggi layar di atas keyboard,
-  /// dijepit antara dua nilai ini agar rapi di HP landscape 932×430.
+  /// Tanpa keyboard: tinggi menu = separuh tinggi layar, dijepit antara dua
+  /// nilai ini (perilaku 7.1). [_tinggiMenuMaks] juga batas atas saat keyboard tampil.
   static const _tinggiMenuMin = 96.0;
   static const _tinggiMenuMaks = 280.0;
+
+  /// Tinggi satu entri menu (MenuItemButton, kepadatan standar) dan padding
+  /// vertikal panel menu (8 atas + 8 bawah) di Flutter 3.47.
+  static const _tinggiEntriMenu = 48.0;
+  static const _paddingMenu = 16.0;
+
+  /// Saat keyboard tampil paling sedikit 2 entri harus terlihat.
+  static const _entriMinimal = 2;
+
+  // 7.1b: fokus, controller menu, dan key kolom dropdown dipakai untuk
+  // menggulir kolom ke atas dan menghitung ruang menu saat keyboard tampil.
+  final _fokusDropdown = FocusNode();
+  final _menuDropdown = MenuController();
+  final _kunciDropdown = GlobalKey();
+
+  /// Tinggi menu saat keyboard tampil (dihitung setelah layout); null = belum.
+  double? _tinggiMenuKeyboard;
+  bool _sedangMenyejajarkan = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _fokusDropdown.addListener(_jadwalkanSejajar);
     // Filter disimpan global di MateriProvider, jadi saat tab dibuka lagi
     // kolom dropdown diisi ulang dengan mata kuliah yang masih aktif.
     _mataKuliahController.text =
@@ -52,9 +73,105 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fokusDropdown
+      ..removeListener(_jadwalkanSejajar)
+      ..dispose();
     _mataKuliahController.dispose();
     super.dispose();
   }
+
+  /// Tinggi keyboard (logical pixel) dibaca dari View, karena Scaffold
+  /// menghapus viewInsets dari MediaQuery body.
+  double get _tinggiKeyboard {
+    final view = View.of(context);
+    return view.viewInsets.bottom / view.devicePixelRatio;
+  }
+
+  /// Keyboard muncul/hilang/berubah tinggi: hitung ulang ruang menu dan
+  /// sejajarkan kolom bila sedang difokuskan.
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    setState(() {});
+    _jadwalkanSejajar();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _perbaruiTinggiMenu());
+  }
+
+  void _jadwalkanSejajar() {
+    if (!_fokusDropdown.hasFocus || _sedangMenyejajarkan) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sejajarkanDropdown());
+  }
+
+  /// 7.1b a: saat kolom dropdown difokuskan dan keyboard tampil, halaman
+  /// digulir agar kolom berada di sisi atas area yang terlihat, sehingga ruang
+  /// di bawahnya cukup untuk menu.
+  Future<void> _sejajarkanDropdown() async {
+    final konteks = _kunciDropdown.currentContext;
+    if (!mounted ||
+        konteks == null ||
+        _sedangMenyejajarkan ||
+        !_fokusDropdown.hasFocus ||
+        _tinggiKeyboard <= 0) {
+      return;
+    }
+    final menuTerbuka = _menuDropdown.isOpen;
+    _sedangMenyejajarkan = true;
+    await Scrollable.ensureVisible(
+      konteks,
+      alignment: 0,
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+    );
+    _sedangMenyejajarkan = false;
+    if (!mounted) return;
+    // MenuAnchor menutup menu saat halaman di belakangnya bergulir, jadi
+    // menu dibuka lagi bila tadi sedang terbuka.
+    if (menuTerbuka && !_menuDropdown.isOpen && _fokusDropdown.hasFocus) {
+      _menuDropdown.open();
+    }
+    _perbaruiTinggiMenu();
+  }
+
+  /// 7.1b b: tinggi menu saat keyboard tampil dihitung dari ruang nyata
+  /// antara sisi bawah kolom dan sisi atas keyboard (maks [_tinggiMenuMaks]),
+  /// dibulatkan ke bawah per entri agar tidak ada entri yang terpotong. Bila
+  /// ruang di bawah kurang dari [_entriMinimal] entri, tinggi diambil dari
+  /// ruang di ATAS kolom; menu yang tidak muat di bawah otomatis dibuka ke
+  /// atas oleh MenuAnchor (lihat [_dropdown]).
+  void _perbaruiTinggiMenu() {
+    if (!mounted) return;
+    final keyboard = _tinggiKeyboard;
+    if (keyboard <= 0) {
+      // Keyboard tertutup: kembali ke tinggi tanpa keyboard (lihat _dropdown).
+      _tinggiMenuKeyboard = null;
+      return;
+    }
+    final kotak = _kunciDropdown.currentContext?.findRenderObject();
+    if (kotak is! RenderBox || !kotak.hasSize) return;
+
+    final view = View.of(context);
+    final tinggiEntri = _tinggiEntri(context);
+    final minimal = tinggiEntri * _entriMinimal + _paddingMenu;
+    final atasKolom = kotak.localToGlobal(Offset.zero).dy;
+    final bawahKolom = atasKolom + kotak.size.height;
+    final atasKeyboard =
+        view.physicalSize.height / view.devicePixelRatio - keyboard;
+    final batasAtas = view.padding.top / view.devicePixelRatio;
+    final ruangBawah = atasKeyboard - bawahKolom;
+    final ruang = ruangBawah >= minimal ? ruangBawah : atasKolom - batasAtas;
+    final jumlah =
+        ((math.min(ruang, _tinggiMenuMaks) - _paddingMenu) / tinggiEntri)
+            .floor();
+    final tinggi = math.max(_entriMinimal, jumlah) * tinggiEntri + _paddingMenu;
+    if (tinggi != _tinggiMenuKeyboard) {
+      setState(() => _tinggiMenuKeyboard = tinggi);
+    }
+  }
+
+  /// Tinggi entri menu mengikuti kepadatan visual tema (desktop lebih rapat).
+  static double _tinggiEntri(BuildContext context) =>
+      _tinggiEntriMenu + Theme.of(context).visualDensity.baseSizeAdjustment.dy;
 
   /// Filter global diganti, lalu grid baru masuk dengan fade. null = "Semua".
   void _pilih(String? mk) {
@@ -263,25 +380,64 @@ class _RuangMateriScreenState extends State<RuangMateriScreen> {
   /// (enableFilter + requestFocusOnTap). Memilih mata kuliah mematikan "KRS saya".
   Widget _dropdown(List<String> mataKuliah, {required double lebar}) {
     final media = MediaQuery.of(context);
-    final tinggiTersedia = media.size.height - media.viewInsets.bottom;
-    final tinggiMenu = (tinggiTersedia / 2)
-        .clamp(_tinggiMenuMin, _tinggiMenuMaks)
-        .toDouble();
+    final view = View.of(context);
+    final keyboardTampil = _tinggiKeyboard > 0;
+    // Tanpa keyboard: separuh tinggi layar (perilaku 7.1 tetap).
+    final tinggiMenu = keyboardTampil
+        ? _tinggiMenuKeyboard ??
+              _tinggiEntri(context) * _entriMinimal + _paddingMenu
+        : (media.size.height / 2)
+              .clamp(_tinggiMenuMin, _tinggiMenuMaks)
+              .toDouble();
 
-    return DropdownMenu<String>(
-      controller: _mataKuliahController,
-      width: lebar,
-      menuHeight: tinggiMenu,
-      label: const Text(MateriStrings.labelMataKuliah),
-      leadingIcon: const Icon(Icons.menu_book_outlined),
-      enableFilter: true,
-      requestFocusOnTap: true,
-      onSelected: (mk) {
-        if (mk != null) _pilih(mk);
-      },
-      dropdownMenuEntries: [
-        for (final mk in mataKuliah) DropdownMenuEntry(value: mk, label: mk),
-      ],
+    // 7.1b: Scaffold menghapus viewInsets (keyboard) dari MediaQuery body,
+    // padahal menu DropdownMenu (OverlayPortal) mewarisi MediaQuery dari
+    // sini. viewInsets & padding asli dari View dikembalikan agar penempatan
+    // menu bawaan Flutter (MenuAnchor) tahu letak keyboard: menu tetap di atas
+    // keyboard dan dipindah ke atas kolom bila di bawah tidak muat.
+    return MediaQuery(
+      data: media.copyWith(
+        viewInsets: EdgeInsets.fromViewPadding(
+          view.viewInsets,
+          view.devicePixelRatio,
+        ),
+        padding: EdgeInsets.fromViewPadding(
+          view.padding,
+          view.devicePixelRatio,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: _kunciDropdown,
+        child: DropdownMenu<String>(
+          controller: _mataKuliahController,
+          menuController: _menuDropdown,
+          // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
+          // diketuk (canRequestFocus bawaan FocusNode = true).
+          focusNode: _fokusDropdown,
+          width: lebar,
+          menuHeight: tinggiMenu,
+          label: const Text(MateriStrings.labelMataKuliah),
+          leadingIcon: const Icon(Icons.menu_book_outlined),
+          enableFilter: true,
+          requestFocusOnTap: true,
+          // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
+          // tidak digeser lagi oleh EditableText saat mengetik (geseran
+          // halaman menutup menu).
+          scrollPadding: const EdgeInsets.fromLTRB(
+            AppSizes.pagePadding,
+            0,
+            AppSizes.pagePadding,
+            AppSizes.pagePadding,
+          ),
+          onSelected: (mk) {
+            if (mk != null) _pilih(mk);
+          },
+          dropdownMenuEntries: [
+            for (final mk in mataKuliah)
+              DropdownMenuEntry(value: mk, label: mk),
+          ],
+        ),
+      ),
     );
   }
 }
