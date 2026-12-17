@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
@@ -3027,5 +3029,187 @@ void main() {
         sebelum: _jadikanMentor,
       );
     });
+  });
+
+  // 7.1b: grup ini sengaja paling akhir di file, karena test kartu memuat
+  // font aplikasi dan font itu tetap terdaftar untuk test sesudahnya.
+  group('Iterasi 7 (7.1b): menu dropdown di atas keyboard & kartu selesai', () {
+    testWidgets(
+      '932×430 + keyboard: entri menu di atas keyboard, ≥2 terlihat, memilih memfilter',
+      (tester) async {
+        const ukuran = Size(932, 430);
+        const tinggiKeyboard = 250.0;
+        tester.view.physicalSize = ukuran;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              builder: KetukTutupKeyboard.builder,
+              home: const Scaffold(body: RuangMateriScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: tinggiKeyboard * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final kolom = find
+            .descendant(
+              of: find.byType(DropdownMenu<String>),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.tap(kolom);
+        await tester.pumpAndSettle();
+        await tester.enterText(kolom, 'Manajemen');
+        await tester.pumpAndSettle();
+
+        const atasKeyboard = 430 - tinggiKeyboard;
+        // Kolom digulir ke sisi atas area terlihat, di atas keyboard.
+        expect(tester.getRect(kolom).bottom, lessThanOrEqualTo(atasKeyboard));
+        final entri = find.byType(MenuItemButton).hitTestable();
+        final jumlah = entri.evaluate().length;
+        expect(jumlah, greaterThanOrEqualTo(2));
+        for (var i = 0; i < jumlah; i++) {
+          expect(
+            tester.getRect(entri.at(i)).bottom,
+            lessThanOrEqualTo(atasKeyboard),
+            reason: 'entri ke-$i',
+          );
+        }
+
+        final label = tester
+            .widget<Text>(
+              find.descendant(of: entri.first, matching: find.byType(Text)),
+            )
+            .data!;
+        expect(label.toLowerCase(), contains('manajemen'));
+        await tester.tap(entri.first);
+        await tester.pumpAndSettle();
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(RuangMateriScreen)),
+          listen: false,
+        );
+        expect(provider.filterMataKuliah, label);
+        expect(provider.terfilter, isNotEmpty);
+        expect(provider.terfilter.every((m) => m.mataKuliah == label), isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'kartu selesai: label di sampul, info "format · halaman" utuh (360 & 1280)',
+      (tester) async {
+        // Font aplikasi dimuat agar lebar teks sama dengan di perangkat (font
+        // bawaan test jauh lebih lebar, sehingga teks apa pun terpotong).
+        await tester.runAsync(() async {
+          final font = FontLoader(AppTheme.fontFamily);
+          for (final berat in [
+            'Regular',
+            'Medium',
+            'SemiBold',
+            'Bold',
+            'ExtraBold',
+          ]) {
+            font.addFont(
+              rootBundle.load('assets/fonts/PlusJakartaSans-$berat.ttf'),
+            );
+          }
+          await font.load();
+        });
+
+        final selesai = DummyData.semuaMateri[0];
+        final belum = DummyData.semuaMateri[1];
+        Finder kartu(String id) =>
+            find.byWidgetPredicate((w) => w is MateriCard && w.materi.id == id);
+        RenderParagraph paragraf(Finder f) =>
+            tester.renderObject<RenderParagraph>(f);
+
+        for (final ukuran in [const Size(360, 800), const Size(1280, 800)]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          DummyData.resetUntukTes();
+          DummyData.tandaiMateriSelesai(selesai.id);
+          tester.view.physicalSize = ukuran;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: pasangDenganProvider(
+                MaterialApp(
+                  theme: AppTheme.light(),
+                  home: const Scaffold(body: RuangMateriScreen()),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final alasan = '${ukuran.width.toInt()}';
+
+          // Materi selesai: info tanpa waktu baca, satu baris tanpa elipsis.
+          final info = find.descendant(
+            of: kartu(selesai.id),
+            matching: find.text(
+              MateriStrings.infoKartuSelesai(selesai.format, selesai.halaman),
+            ),
+          );
+          expect(info, findsOneWidget, reason: alasan);
+          expect(paragraf(info).didExceedMaxLines, isFalse, reason: alasan);
+
+          // Label di atas sampul, utuh di dalam kartu.
+          final label = find.descendant(
+            of: kartu(selesai.id),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is LabelStatus &&
+                  w.teksTampil == MateriStrings.selesaiDibaca,
+            ),
+          );
+          expect(label, findsOneWidget, reason: alasan);
+          final kotakKartu = tester.getRect(kartu(selesai.id));
+          final kotakLabel = tester.getRect(label);
+          expect(
+            kotakLabel.right,
+            lessThanOrEqualTo(kotakKartu.right),
+            reason: alasan,
+          );
+          expect(
+            kotakLabel.bottom,
+            lessThanOrEqualTo(kotakKartu.top + MateriCard.tinggiSampul),
+            reason: alasan,
+          );
+          expect(
+            paragraf(
+              // Satu Text.rich (ikon WidgetSpan memakai RichText sendiri).
+              find.descendant(of: label, matching: find.byType(Text)),
+            ).didExceedMaxLines,
+            isFalse,
+            reason: alasan,
+          );
+
+          // Materi belum selesai tetap menampilkan waktu baca.
+          expect(
+            find.descendant(
+              of: kartu(belum.id),
+              matching: find.text(
+                MateriStrings.infoKartu(
+                  belum.format,
+                  belum.halaman,
+                  belum.menitBaca,
+                ),
+              ),
+            ),
+            findsOneWidget,
+            reason: alasan,
+          );
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      },
+    );
   });
 }
