@@ -1,9 +1,17 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../konten/materi_akuntansi.dart';
+import '../konten/materi_bisnis_digital.dart';
+import '../konten/materi_elektro.dart';
+import '../konten/materi_informatika.dart';
+import '../konten/materi_manajemen.dart';
+import '../konten/materi_sistem_informasi.dart';
+import '../konten/materi_umum.dart';
 import '../models/akun.dart';
 import '../models/app_user.dart';
 import '../models/data_akademik.dart';
+import '../models/mata_kuliah.dart';
 import '../models/materi.dart';
 import '../models/notifikasi.dart';
 import '../models/sesi.dart';
@@ -13,6 +21,7 @@ import '../models/ulasan.dart';
 import '../util/waktu_data.dart';
 import 'akademik_data.dart';
 import 'akun_data.dart';
+import 'kurikulum_data.dart';
 import 'sirkel_data.dart';
 
 /// Data milik satu akun yang bisa berubah selama aplikasi berjalan. Disimpan per
@@ -74,88 +83,16 @@ class DummyData {
   static const _jamRiwayatNadia = 22.5;
 
   // ---------------- Materi ----------------
-  // Materi disediakan aplikasi per mata kuliah (tanpa pengunggah).
+  // Materi disediakan aplikasi per mata kuliah (tanpa pengunggah). Kontennya
+  // ditulis per prodi di lib/data/konten/ (6-E4).
   static const _materi = [
-    Materi(
-      id: 'm1',
-      judul: 'Rangkuman Limit Fungsi',
-      format: 'PDF',
-      mataKuliah: 'Kalkulus I',
-      cover: AppAssets.coverKalkulus,
-      waktu: '2 hari lalu',
-      halaman: 12,
-      isi: [
-        'Definisi limit dan notasinya',
-        'Limit kiri & limit kanan',
-        'Limit tak hingga',
-        '5 contoh soal UTS + pembahasan',
-      ],
-      catatan: [
-        'Limit menyatakan nilai yang didekati f(x) ketika x mendekati suatu bilangan, ditulis lim x→c f(x).',
-        'Limit ada bila nilai pendekatan dari kiri dan kanan sama.',
-        'Limit tak hingga terjadi bila nilai fungsi membesar atau mengecil tanpa batas saat x mendekati suatu titik.',
-        'Soal disusun dari yang mudah ke sulit; coba kerjakan dulu sebelum membaca pembahasannya.',
-      ],
-    ),
-    Materi(
-      id: 'm2',
-      judul: 'Cheat Sheet Traversal Tree',
-      format: 'PNG',
-      mataKuliah: 'Struktur Data',
-      cover: AppAssets.coverStrukdat,
-      waktu: '3 hari lalu',
-      halaman: 1,
-      isi: [
-        'Preorder, inorder, dan postorder',
-        'Level order (BFS)',
-        'Contoh tree dan urutan kunjungannya',
-      ],
-      catatan: [
-        'Ketiganya berbeda pada kapan simpul akar dikunjungi: sebelum, di antara, atau sesudah anak-anaknya.',
-        'Simpul dikunjungi per tingkat dari atas ke bawah dengan bantuan antrean (queue).',
-        'Satu tree yang sama ditelusuri dengan keempat cara agar perbedaannya mudah dibandingkan.',
-      ],
-    ),
-    Materi(
-      id: 'm3',
-      judul: 'Contoh Soal 3NF',
-      format: 'PDF',
-      mataKuliah: 'Basis Data',
-      cover: AppAssets.coverBasisData,
-      waktu: '4 hari lalu',
-      halaman: 6,
-      isi: [
-        'Ulasan singkat 1NF dan 2NF',
-        'Ketergantungan transitif',
-        '3 soal normalisasi + pembahasan',
-      ],
-      catatan: [
-        '1NF menghapus nilai berulang dalam satu kolom; 2NF menghapus ketergantungan pada sebagian kunci.',
-        'Terjadi bila kolom bukan kunci bergantung pada kolom bukan kunci lain, bukan langsung pada kunci utama.',
-        'Setiap soal dimulai dari tabel mentah lalu dipecah bertahap sampai memenuhi 3NF.',
-      ],
-    ),
-    Materi(
-      id: 'm4',
-      judul: 'Latihan Uji-t',
-      format: 'PDF',
-      mataKuliah: 'Statistika',
-      cover: AppAssets.coverStatistika,
-      waktu: '5 hari lalu',
-      halaman: 8,
-      isi: [
-        'Menyusun H0 dan H1',
-        'Uji-t satu sampel',
-        'Uji-t dua sampel independen',
-        '4 soal latihan + kunci jawaban',
-      ],
-      catatan: [
-        'H0 menyatakan tidak ada perbedaan, sedangkan H1 adalah dugaan yang ingin dibuktikan.',
-        'Uji ini membandingkan rata-rata satu sampel dengan satu nilai acuan.',
-        'Uji ini membandingkan rata-rata dua kelompok yang tidak saling berhubungan.',
-        'Kerjakan berurutan: hipotesis, statistik uji, nilai kritis, lalu kesimpulan.',
-      ],
-    ),
+    ...MateriInformatika.daftar,
+    ...MateriSistemInformasi.daftar,
+    ...MateriElektro.daftar,
+    ...MateriBisnisDigital.daftar,
+    ...MateriManajemen.daftar,
+    ...MateriAkuntansi.daftar,
+    ...MateriUmum.daftar,
   ];
 
   // ---------------- Notifikasi ----------------
@@ -164,12 +101,13 @@ class DummyData {
   static const _notifikasiStatis = [
     Notifikasi(
       id: 'n2',
-      teks: '**Sinta** membagikan materi baru: Cheat Sheet Traversal Tree.',
+      // Materi disediakan aplikasi, jadi notifikasi tidak menyebut pengunggah.
+      teks: 'Materi baru untuk **Struktur Data**: Traversal Tree dan Graph.',
       waktu: '15.20',
       grup: 'Hari ini',
       jenis: JenisNotifikasi.materi,
       belumDibaca: true,
-      gambar: AppAssets.avatarSinta,
+      gambar: AppAssets.coverStrukdat,
       sirkelId: 's2',
     ),
     Notifikasi(
@@ -791,9 +729,25 @@ class DummyData {
     _d.waktuGabung.remove(sirkelId);
   }
 
+  /// Sirkel lain yang dipandu pengguna aktif (sebagai mentor) dan waktunya
+  /// tumpang tindih dengan sesi [waktuMulai]–[waktuMulai] + [durasi]; null bila aman.
+  static Sirkel? cariBentrokMentor(DateTime waktuMulai, Duration durasi) {
+    final selesai = waktuMulai.add(durasi);
+    for (final s in _sirkel) {
+      if (s.mentor.id != _aktif.id) continue;
+      if (waktuMulai.isBefore(s.waktuSelesai) &&
+          s.waktuMulai.isBefore(selesai)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
   /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya, lalu mengembalikan
-  /// id barunya. Hanya mentor terverifikasi untuk [mataKuliah] yang boleh membuatnya;
-  /// selain itu diabaikan dan mengembalikan string kosong.
+  /// id barunya. Hanya mentor terverifikasi untuk [mataKuliah] yang boleh membuatnya,
+  /// dan jadwalnya tidak boleh bentrok dengan sesi lain yang ia pandu (guard
+  /// lapisan data, selain validasi form). Selain itu diabaikan dan mengembalikan
+  /// string kosong.
   static String tambahSirkel({
     required String mataKuliah,
     required String judul,
@@ -806,6 +760,7 @@ class DummyData {
     required String cover,
   }) {
     if (!mataKuliahMentorAktif.contains(mataKuliah)) return '';
+    if (cariBentrokMentor(waktuMulai, durasi) != null) return '';
 
     final id = 's${_nomorBerikut++}';
     _sirkel.insert(
@@ -1013,6 +968,24 @@ class DummyData {
 
   /// Bagian terakhir yang dibuka dari materi [id] (0 bila belum pernah dibuka).
   static int bagianTerakhirMateri(String id) => _d.bagianMateri[id] ?? 0;
+
+  /// true bila materi [id] pernah dibuka di Pembaca (untuk tombol "Lanjut baca").
+  static bool materiPernahDibuka(String id) => _d.bagianMateri.containsKey(id);
+
+  /// Semester mata kuliah materi menurut kurikulum prodi pengguna aktif; bila
+  /// mata kuliah itu tidak ada di prodinya, memakai prodi penyusun materi.
+  static int? semesterMateri(Materi materi) {
+    final milikProdi = KurikulumData.cari(
+      materi.mataKuliah,
+      prodi: _aktif.prodi,
+    );
+    if (milikProdi != null &&
+        (milikProdi.prodi == _aktif.prodi ||
+            milikProdi.prodi == MataKuliah.prodiUmum)) {
+      return milikProdi.semester;
+    }
+    return KurikulumData.cari(materi.mataKuliah, prodi: materi.prodi)?.semester;
+  }
 
   static void catatBagianMateri(String id, int bagian) =>
       _d.bagianMateri[id] = bagian;
