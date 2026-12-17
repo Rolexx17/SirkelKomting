@@ -17,6 +17,12 @@ class TurKunci {
   // Navigasi MainShell (NavigationBar di ponsel, ikon NavigationRail di layar lebar)
   static final navMateri = GlobalKey(debugLabel: 'tur-nav-materi');
   static final navMateriRail = GlobalKey(debugLabel: 'tur-nav-materi-rail');
+
+  /// Label "Materi" di NavigationRail (≥ 840); digabung dengan ikonnya agar
+  /// sorotan mencakup seluruh destinasi.
+  static final navMateriRailLabel = GlobalKey(
+    debugLabel: 'tur-nav-materi-rail-label',
+  );
   static final navProfil = GlobalKey(debugLabel: 'tur-nav-profil');
 
   // Profil

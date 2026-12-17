@@ -217,14 +217,26 @@ class _TurPengenalanState extends State<_TurPengenalan>
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  /// Kotak [kunci] di koordinat lapisan ini; null bila tidak terpasang.
+  Rect? _kotakDari(GlobalKey? kunci, RenderBox lapisan) {
+    final ro = kunci?.currentContext?.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
+    final kiriAtas = lapisan.globalToLocal(ro.localToGlobal(Offset.zero));
+    return kiriAtas & ro.size;
+  }
+
   void _ukur() {
     final target = _targetTerpasang();
     final lapisan = context.findRenderObject();
-    final ro = target?.kunci.currentContext?.findRenderObject();
     Rect? kotak;
-    if (ro is RenderBox && lapisan is RenderBox && lapisan.hasSize) {
-      final kiriAtas = lapisan.globalToLocal(ro.localToGlobal(Offset.zero));
-      kotak = (kiriAtas & ro.size).inflate(_jarakSorotan);
+    if (lapisan is RenderBox && lapisan.hasSize) {
+      kotak = _kotakDari(target?.kunci, lapisan);
+      // Destinasi Materi di rail: ikon + label (label hanya tampil ≥ 840).
+      if (kotak != null && target?.kunci == TurKunci.navMateriRail) {
+        final label = _kotakDari(TurKunci.navMateriRailLabel, lapisan);
+        if (label != null) kotak = kotak.expandToInclude(label);
+      }
+      kotak = kotak?.inflate(_jarakSorotan);
     }
     if (kotak != _sorotan || target != _target) {
       setState(() {
