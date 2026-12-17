@@ -35,6 +35,10 @@ class SirkelData {
   /// Sirkel yang diikuti Nadia sejak awal: 3 mendatang + 1 selesai.
   static const diikutiNadia = ['s1', 's2', 's3', idSelesaiNadia];
 
+  /// Sirkel mendatang di mata kuliah KRS Nadia (SI semester 1) yang BELUM ia
+  /// ikuti, agar Rekomendasi Beranda akun demo tidak kosong (6-E4 a).
+  static const idRekomendasiNadia = ['r1', 'r2'];
+
   /// Peserta yang bisa mengisi sirkel buatan generator (Nadia tidak termasuk,
   /// agar daftar sirkel yang ia ikuti tetap seperti di atas).
   static const _calonPeserta = [
@@ -439,6 +443,37 @@ class SirkelData {
         level: levelBawaan,
         mentor: AkunData.kevin,
         anggota: const [AkunData.nadia, AkunData.bima, AkunData.putri],
+        mode: ModeBelajar.offline,
+        kuota: 6,
+      ),
+      // Rekomendasi Beranda Nadia: mata kuliah KRS SI semester 1 yang sudah
+      // punya sirkel (jumlah materi tetap), mentor SI angkatan lebih tua.
+      // Jadwal tidak bentrok dengan s1–s3 milik Nadia maupun sesi lain mentornya.
+      Sirkel(
+        id: 'r1',
+        mataKuliah: 'Pengantar Sistem Informasi',
+        judul: 'Siklus Pengolahan Data',
+        deskripsi: 'Menelusuri input, proses, output, dan umpan balik pada sistem kasir kantin sampai menjadi laporan harian.',
+        cover: KurikulumData.sampul('Pengantar Sistem Informasi'),
+        waktuMulai: pada(3, 13),
+        lokasi: 'Google Meet',
+        level: levelBawaan,
+        mentor: AkunData.dimas,
+        anggota: const [AkunData.bima, AkunData.putri, AkunData.rizky],
+        mode: ModeBelajar.online,
+        kuota: 8,
+      ),
+      Sirkel(
+        id: 'r2',
+        mataKuliah: 'Algoritma dan Pemrograman',
+        judul: 'Percabangan & Perulangan',
+        deskripsi: 'Latihan if-else, for, dan while dari soal sehari-hari, lalu menelusuri nilai variabel di setiap langkah.',
+        cover: KurikulumData.sampul('Algoritma dan Pemrograman'),
+        waktuMulai: pada(5, 10),
+        lokasi: 'Lab Komputer 3',
+        level: levelBawaan,
+        mentor: AkunData.kevin,
+        anggota: const [AkunData.lia, AkunData.maya],
         mode: ModeBelajar.offline,
         kuota: 6,
       ),
