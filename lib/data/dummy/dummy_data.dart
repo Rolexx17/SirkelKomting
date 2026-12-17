@@ -31,12 +31,19 @@ class _DataPengguna {
   double jamRiwayat;
   List<String> mataKuliahDiajukan = [];
   DateTime? waktuPengajuan;
+
+  /// true setelah Timer AuthProvider menandai peninjauan selesai (lihat
+  /// [DummyData.selesaikanPeninjauanMentor]).
+  bool peninjauanSelesai = false;
   List<Notifikasi> notifikasiTambahan = [];
   Set<String> notifikasiDibaca = {};
 
   /// Kunci sesi yang pengingatnya sudah dibaca (lihat `_kunciSesi`).
   String? pengingatDibaca;
   Set<String> sesiDinilai = {};
+
+  /// Bintang yang diberikan per sesi (kunci sesi → 1–5), untuk tab Riwayat.
+  Map<String, int> bintangSesi = {};
 
   // List (bukan Set) agar urutan menyimpan tetap tercatat.
   List<String> sirkelDisimpan = [];
@@ -609,9 +616,33 @@ class DummyData {
     if (_aktif.isMentor) return StatusMentor.mentor;
     final diajukan = _d.waktuPengajuan;
     if (diajukan == null) return StatusMentor.peserta;
-    return sekarang.difference(diajukan) >= lamaPeninjauanMentor
+    return _d.peninjauanSelesai ||
+            sekarang.difference(diajukan) >= lamaPeninjauanMentor
         ? StatusMentor.mentor
         : StatusMentor.menunggu;
+  }
+
+  /// Sisa waktu peninjauan pengajuan mentor pengguna aktif pada [sekarang];
+  /// null bila statusnya tidak sedang menunggu. Dipakai AuthProvider untuk
+  /// menjadwalkan Timer persetujuan.
+  static Duration? sisaPeninjauanMentor(DateTime sekarang) {
+    final diajukan = _d.waktuPengajuan;
+    if (diajukan == null) return null;
+    if (statusMentorSejak(sekarang) != StatusMentor.menunggu) return null;
+    return diajukan.add(lamaPeninjauanMentor).difference(sekarang);
+  }
+
+  /// Waktu pengajuan mentor pengguna aktif (null = belum mengajukan).
+  static DateTime? get waktuPengajuanMentor => _d.waktuPengajuan;
+
+  /// Menandai peninjauan pengajuan [userId] yang diajukan pada [diajukan]
+  /// selesai (disetujui). Dipanggil Timer AuthProvider tepat saat waktu
+  /// peninjauan habis. Diabaikan bila pengajuan itu sudah tidak ada (misalnya
+  /// data sudah di-reset), sehingga Timer lama tidak mengubah data lain.
+  static void selesaikanPeninjauanMentor(String userId, DateTime diajukan) {
+    final data = _dataPengguna[userId];
+    if (data == null || data.waktuPengajuan != diajukan) return;
+    data.peninjauanSelesai = true;
   }
 
   /// Mengajukan diri menjadi mentor untuk [mataKuliah]. Hanya mata kuliah yang lolos
@@ -841,6 +872,17 @@ class DummyData {
   static const idPengingatSesi = 'n-sesi';
   static const idMentorDisetujui = 'n-mentor-disetujui';
 
+  // Pengaturan pengingat sesi (diisi NotifikasiProvider dari PengaturanProvider).
+  static bool _pengingatAktif = true;
+  static int _pengingatMenit = 15;
+
+  /// Mengatur pengingat sesi: [aktif] = Switch "Pengingat sesi", [menit] = Slider
+  /// "Ingatkan N menit sebelum sesi" di Pengaturan.
+  static void aturPengingat({required bool aktif, required int menit}) {
+    _pengingatAktif = aktif;
+    _pengingatMenit = menit;
+  }
+
   static List<Notifikasi> get notifikasi => notifikasiSejak(DateTime.now());
 
   static bool get adaNotifikasiBaru => notifikasi.any((n) => n.belumDibaca);
@@ -864,18 +906,28 @@ class DummyData {
     ];
   }
 
-  /// Pengingat untuk sesi pertama di jadwal yang belum dimulai; null bila tidak ada.
+  /// Pengingat untuk sesi pertama di jadwal yang belum dimulai; null bila tidak
+  /// ada atau pengingat dimatikan. Bila sesi tinggal ≤ [_pengingatMenit] menit,
+  /// teksnya menyebut sisa menit; bila belum, menyebut kapan akan diingatkan.
   static Notifikasi? _pengingatSesi(DateTime sekarang) {
+    if (!_pengingatAktif) return null;
     final sesi = _sesiBerikutnya(sekarang);
     if (sesi == null) return null;
     final sirkel = cariSirkel(sesi.sirkelId);
     if (sirkel == null) return null;
 
+    final kapan =
+        '**Sesi ${sirkel.mataKuliah}** ${labelHariSesi(sesi.waktu, sekarang)} '
+        'pukul ${formatJamMenit(sesi.waktu)}';
+    final sisa = sesi.waktu.difference(sekarang).inMinutes;
+    final teks = sisa <= _pengingatMenit
+        ? '$kapan, mulai ${sisa < 1 ? 1 : sisa} menit lagi. '
+              'Siapkan soal yang mau dibahas.'
+        : '$kapan. Kamu diingatkan lagi $_pengingatMenit menit sebelum mulai.';
+
     return Notifikasi(
       id: idPengingatSesi,
-      teks:
-          '**Sesi ${sirkel.mataKuliah}** ${labelHariSesi(sesi.waktu, sekarang)} '
-          'pukul ${formatJamMenit(sesi.waktu)}. Siapkan soal yang mau dibahas.',
+      teks: teks,
       waktu: _waktuPengingat,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.sesi,
@@ -1038,7 +1090,11 @@ class DummyData {
       ),
     );
     _d.sesiDinilai.add(_kunciSesi(sesi));
+    _d.bintangSesi[_kunciSesi(sesi)] = bintang.clamp(1, 5);
   }
+
+  /// Bintang yang diberikan pengguna aktif untuk [sesi]; null bila belum dinilai.
+  static int? bintangSesi(Sesi sesi) => _d.bintangSesi[_kunciSesi(sesi)];
 
   // ---------------- Laporan sirkel ----------------
   static List<({String sirkelId, String alasan, String komentar})>
@@ -1118,6 +1174,8 @@ class DummyData {
     _nomorUlasan = 1;
     _nomorBerikut = 9;
     _nomorNotifikasi = 1;
+    _pengingatAktif = true;
+    _pengingatMenit = 15;
   }
 
   /// Jalan pintas test: menjadikan pengguna aktif mentor yang sudah terverifikasi

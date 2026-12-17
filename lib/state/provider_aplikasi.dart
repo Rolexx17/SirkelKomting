@@ -9,7 +9,8 @@ import 'sirkel_provider.dart';
 
 /// Semua provider global aplikasi, dipasang di atas MaterialApp.
 ///
-/// Urutan sesuai dependensi: Pengaturan dan Notifikasi berdiri sendiri; Auth dan
+/// Urutan sesuai dependensi: Pengaturan berdiri sendiri; Notifikasi membaca
+/// Pengaturan (pengingat sesi); Auth dan
 /// Sirkel membaca NotifikasiProvider (ChangeNotifierProxyProvider) untuk
 /// menambah notifikasi; Materi berdiri sendiri.
 class ProviderAplikasi extends StatelessWidget {
@@ -29,9 +30,17 @@ class ProviderAplikasi extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => PengaturanProvider()),
-        ChangeNotifierProvider(create: (_) => NotifikasiProvider()),
+        // lazy: false → langsung dibuat dan mendengarkan Pengaturan, sehingga
+        // pengingat sesi mengikuti Pengaturan walau Notifikasi belum dibuka.
+        ChangeNotifierProxyProvider<PengaturanProvider, NotifikasiProvider>(
+          lazy: false,
+          create: (_) => NotifikasiProvider(),
+          update: (_, pengaturan, notifikasi) =>
+              notifikasi!..pengaturan = pengaturan,
+        ),
         ChangeNotifierProxyProvider<NotifikasiProvider, AuthProvider>(
-          create: (_) => AuthProvider(sudahMasuk: sudahMasuk),
+          create: (_) =>
+              AuthProvider(sudahMasuk: sudahMasuk, pantauPeninjauan: true),
           update: (_, notifikasi, auth) => auth!..notifikasi = notifikasi,
         ),
         ChangeNotifierProvider(create: (_) => MateriProvider()),

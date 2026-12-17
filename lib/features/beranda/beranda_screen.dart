@@ -10,6 +10,7 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -20,6 +21,7 @@ import '../../state/sirkel_provider.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
+import '../shell/shell_strings.dart';
 import '../sirkel_saya/jadwal_util.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
 import '../tur/tur_kunci.dart';
@@ -213,6 +215,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
     return Row(
       children: [
+        // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
+        // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
+        if (context.isCompact) ...[
+          IconButton(
+            tooltip: ShellStrings.menu,
+            icon: const Icon(Icons.menu),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+          const SizedBox(width: AppSizes.xs),
+        ],
         // Akun baru tanpa foto → UserAvatar menampilkan inisial dari nama.
         UserAvatar(
           imagePath: pengguna.avatar,
@@ -367,17 +379,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Widget _rekomendasi(BuildContext context, {required int kolom}) {
-    // Rekomendasi = sirkel mendatang yang belum diikuti dan belum penuh, mata
-    // kuliah KRS didahulukan; paling banyak 3.
+    // Rekomendasi (6-C4) = sirkel mendatang (per tanggal, sesi terdekat dulu)
+    // di mata kuliah KRS pengguna yang belum diikuti dan belum penuh; maks 3.
     final sirkelProvider = context.watch<SirkelProvider>();
     final krs = context.watch<AuthProvider>().akademik.krs;
-    final calon = [
-      for (final s in sirkelProvider.mendatang())
-        if (!sirkelProvider.sudahGabung(s.id) && !s.penuh) s,
-    ];
     var daftar = [
-      ...calon.where((s) => krs.contains(s.mataKuliah)),
-      ...calon.where((s) => !krs.contains(s.mataKuliah)),
+      for (final s in sirkelProvider.mendatang())
+        if (krs.contains(s.mataKuliah) &&
+            !sirkelProvider.sudahGabung(s.id) &&
+            !s.penuh)
+          s,
     ].take(_maksRekomendasi).toList();
     // Di grid 2 kolom jumlah kartu dibuat genap agar baris terakhir tidak bolong.
     if (kolom == 2 && daftar.length > 1 && daftar.length.isOdd) {
@@ -395,6 +406,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
               MainShell.maybeOf(context)?.pindahTab(MainShell.tabJelajah),
         ),
         const SizedBox(height: AppSizes.s),
+        if (daftar.isEmpty)
+          const EmptyState(
+            title: BerandaStrings.rekomendasiKosongJudul,
+            message: BerandaStrings.rekomendasiKosongPesan,
+            ringkas: true,
+          ),
         // P6 + P7: kartu disusun per baris berisi [kolom] kartu (Row + Expanded),
         // sehingga tinggi baris mengikuti isi kartu dan tidak bisa overflow.
         for (var i = 0; i < daftar.length; i += kolom)

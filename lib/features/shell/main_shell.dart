@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
+import '../../data/models/app_user.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../state/auth_provider.dart';
 import '../beranda/beranda_screen.dart';
@@ -14,6 +15,7 @@ import '../materi/ruang_materi_screen.dart';
 import '../profil/profil_screen.dart';
 import '../tur/tur_kunci.dart';
 import '../tur/tur_pengenalan.dart';
+import 'app_drawer.dart';
 import 'shell_strings.dart';
 
 /// Kerangka utama setelah masuk: empat tab (Beranda, Jelajah, Materi, Profil)
@@ -66,9 +68,9 @@ class MainShellState extends State<MainShell> {
 
   static const _ukuranLogo = 40.0;
 
-  /// Tinggi minimum rail (logo + FAB + 4 tujuan berlabel). Bila layar lebih
-  /// pendek (misalnya landscape 800×360), rail digulir sehingga tidak overflow.
-  static const _tinggiMinimumRail = 440.0;
+  /// Tinggi minimum rail (menu + logo + FAB + 4 tujuan berlabel). Bila layar
+  /// lebih pendek (misalnya landscape 800×360), rail digulir sehingga tidak overflow.
+  static const _tinggiMinimumRail = 488.0;
 
   int get indexAktif => _index;
 
@@ -136,8 +138,12 @@ class MainShellState extends State<MainShell> {
     // P7: lebar layar dibaca lewat Responsive (MediaQuery.sizeOf).
     // < 600 → NavigationBar di bawah; ≥ 600 → NavigationRail di kiri.
     final ukuran = context.windowSize;
+    // P9: Drawer yang sama untuk ponsel (dibuka dari ikon menu Beranda) dan
+    // layar lebar (dibuka dari ikon menu di NavigationRail).
+    final drawer = AppDrawer(shell: this);
     if (ukuran == WindowSize.compact) {
       return Scaffold(
+        drawer: drawer,
         body: isi,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
@@ -155,6 +161,7 @@ class MainShellState extends State<MainShell> {
     }
 
     return Scaffold(
+      drawer: drawer,
       body: Row(
         children: [
           _rail(tampilLabel: ukuran == WindowSize.expanded),
@@ -166,6 +173,10 @@ class MainShellState extends State<MainShell> {
   }
 
   Widget _rail({required bool tampilLabel}) {
+    // Tombol Buat sirkel hanya untuk mentor yang sudah disetujui (6-C4).
+    final mentor = context.select<AuthProvider, bool>(
+      (a) => a.statusMentor == StatusMentor.mentor,
+    );
     return SafeArea(
       right: false,
       child: LayoutBuilder(
@@ -182,9 +193,19 @@ class MainShellState extends State<MainShell> {
               leading: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Builder: context di bawah Scaffold agar openDrawer ditemukan.
+                  Builder(
+                    builder: (context) => IconButton(
+                      tooltip: ShellStrings.menu,
+                      icon: const Icon(Icons.menu),
+                      onPressed: () => Scaffold.of(context).openDrawer(),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.s),
                   const AppLogo(size: _ukuranLogo),
-                  // FAB "Buat sirkel" hanya relevan di tab Jelajah (mockup 16_tablet).
-                  if (_index == MainShell.tabJelajah) ...[
+                  // FAB "Buat sirkel" hanya relevan di tab Jelajah (mockup
+                  // 16_tablet) dan hanya untuk mentor.
+                  if (mentor && _index == MainShell.tabJelajah) ...[
                     const SizedBox(height: AppSizes.m),
                     FloatingActionButton(
                       elevation: 0,
@@ -208,7 +229,14 @@ class MainShellState extends State<MainShell> {
                           )
                         : Icon(_ikon[i]),
                     selectedIcon: Icon(_ikon[i]),
-                    label: Text(_label[i]),
+                    // 6.3b: label Materi juga diberi key agar sorotan tur
+                    // mencakup seluruh destinasi (ikon + label).
+                    label: Text(
+                      _label[i],
+                      key: i == MainShell.tabMateri
+                          ? TurKunci.navMateriRailLabel
+                          : null,
+                    ),
                   ),
               ],
             ),
