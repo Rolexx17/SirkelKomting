@@ -2,6 +2,7 @@
 class ProfilStrings {
   ProfilStrings._();
 
+  static const judul = 'Profil';
   static const peranPeserta = 'Peserta';
   static const peranMentor = 'Mentor';
   static const peranMenunggu = 'Menunggu tinjauan';

@@ -126,7 +126,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                 const SizedBox(height: AppSizes.xl),
                 AppTextField(
                   label: AuthStrings.labelNama,
-                  icon: Icons.person,
+                  icon: Icons.person_outline,
                   controller: _namaController,
                   keyboardType: TextInputType.name,
                   validator: AuthValidator.nama,

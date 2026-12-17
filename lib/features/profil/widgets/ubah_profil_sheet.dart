@@ -68,7 +68,7 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
             const SizedBox(height: AppSizes.l),
             AppTextField(
               label: AuthStrings.labelNama,
-              icon: Icons.person,
+              icon: Icons.person_outline,
               controller: _namaController,
               keyboardType: TextInputType.name,
               validator: AuthValidator.nama,

@@ -7,9 +7,12 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/data_akademik.dart';
 import '../../data/models/pengajuan_mentor.dart';
 import '../../data/models/syarat_mentor.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/label_status.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
 
@@ -90,8 +93,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
 
   static int _menit(TimeOfDay t) => t.hour * 60 + t.minute;
 
-  static String _formatJam(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+  /// Jam TimeOfDay → "16.00" (format jam bersama di waktu_data.dart).
+  static String _formatJam(TimeOfDay t) => formatJamMenitDari(t.hour, t.minute);
 
   bool get _jamValid => _menit(_selesai) > _menit(_mulai);
 
@@ -270,7 +273,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           ),
         ),
       ),
-      bottomNavigationBar: _BarAksi(child: tombol),
+      // 6-R6: bar aksi bawah bersama (susunan & padding sama dengan Detail).
+      bottomNavigationBar: BarAksiBawah(child: tombol),
     );
   }
 
@@ -571,8 +575,11 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
             value: true,
             onChanged: null,
             title: Text(mk),
-            subtitle: const Text(ProfilStrings.terverifikasi),
-            secondary: Icon(Icons.verified, color: scheme.primary),
+            // Label status bersama: Terverifikasi (primary + ikon verified).
+            subtitle: const Align(
+              alignment: Alignment.centerLeft,
+              child: LabelStatus(JenisStatus.terverifikasi),
+            ),
           ),
         // P11: CheckboxListTile untuk mata kuliah yang lolos (A/A-).
         for (final MapEntry(key: mk, value: s) in lolos.entries)
@@ -722,38 +729,6 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bar aksi bawah (gaya sama dengan bar bawah Detail Sirkel): satu tombol utama.
-class _BarAksi extends StatelessWidget {
-  const _BarAksi({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppSizes.maxContentWidth,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.pagePadding,
-                vertical: AppSizes.sm,
-              ),
-              child: SizedBox(width: double.infinity, child: child),
-            ),
-          ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -160,6 +161,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // 6-R6: judul halaman seperti tab Jelajah dan Materi.
+                      Text(
+                        ProfilStrings.judul,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: AppSizes.m),
                       _kepala(pengguna, statusMentor),
                       // Manfaat mentor tepat di bawah kepala profil.
                       if (mentor) ...[
@@ -202,22 +209,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Widget _kepala(AppUser pengguna, StatusMentor statusMentor) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // switch expression: satu status → label, ikon, dan warna.
-    final (labelPeran, ikonPeran, warnaPeran) = switch (statusMentor) {
-      StatusMentor.peserta => (
-        ProfilStrings.peranPeserta,
-        Icons.person_outline,
-        scheme.onSurfaceVariant,
-      ),
+    // switch expression: satu status → jenis label status bersama (6-R6).
+    // Warna & ikon diambil dari LabelStatus, sama dengan Drawer dan pengajuan.
+    final (jenisPeran, labelPeran) = switch (statusMentor) {
+      StatusMentor.peserta => (JenisStatus.peserta, ProfilStrings.peranPeserta),
       StatusMentor.menunggu => (
+        JenisStatus.menunggu,
         ProfilStrings.peranMenunggu,
-        Icons.hourglass_top,
-        scheme.tertiary,
       ),
       StatusMentor.mentor => (
+        JenisStatus.terverifikasi,
         ProfilStrings.peranMentor,
-        Icons.verified,
-        scheme.primary,
       ),
     };
 
@@ -245,17 +247,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
         // Label peran statis (ikon + teks, tanpa bentuk chip) agar tidak tampak
         // seperti tombol; gayanya sama dengan baris "Online · Pemula" di Detail
         // Sirkel. Status mentor hanya tampil di sini, tidak diulang di menu.
-        Row(
+        LabelStatus(
+          jenisPeran,
           key: ProfilScreen.kunciLabelPeran,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(ikonPeran, size: AppSizes.iconS, color: warnaPeran),
-            const SizedBox(width: AppSizes.xs),
-            Text(
-              labelPeran,
-              style: text.labelLarge?.copyWith(color: warnaPeran),
-            ),
-          ],
+          teks: labelPeran,
+          gaya: text.labelLarge,
         ),
         // Keterangan pendek hanya bila perlu (menunggu / mentor).
         if (statusMentor != StatusMentor.peserta) ...[
