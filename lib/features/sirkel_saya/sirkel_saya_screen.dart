@@ -16,10 +16,11 @@ import 'sirkel_saya_strings.dart';
 import 'widgets/penilaian_sheet.dart';
 import 'widgets/sesi_sheet.dart';
 
-enum _Segmen { jadwal, sirkel }
-
-/// Layar Sirkel Saya: jadwal sesi per hari seperti kalender (selalu ada satu
-/// tanggal terpilih), detail tiap sesi lewat bottom sheet, dan daftar sirkel diikuti.
+/// Layar Sirkel Saya dengan TabBar (6-C3):
+/// - Jadwal: strip tanggal per minggu (selalu ada satu tanggal terpilih), sesi
+///   pada tanggal itu, detail sesi lewat bottom sheet;
+/// - Diikuti: sirkel mendatang yang diikuti atau dipandu ("Kamu mentor");
+/// - Riwayat: sirkel yang sudah selesai, dengan Beri nilai atau nilai yang diberikan.
 class SirkelSayaScreen extends StatefulWidget {
   const SirkelSayaScreen({super.key});
 
@@ -31,8 +32,6 @@ class SirkelSayaScreen extends StatefulWidget {
 }
 
 class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
-  _Segmen _segmen = _Segmen.jadwal;
-
   /// 0 = minggu ini, 1 = minggu depan, dan seterusnya (selama masih ada data jadwal).
   int _mingguKe = 0;
 
@@ -109,10 +108,15 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     final scheme = Theme.of(context).colorScheme;
     final sekarang = DateTime.now();
     final sirkelProvider = context.watch<SirkelProvider>();
-    final diikuti = sirkelProvider.diikuti;
     // Sesi sirkel yang diikuti yang belum selesai, urut waktu (data milik Ethan).
     final sesi = sirkelProvider.jadwal(sekarang);
     final terdekat = sesiTerdekat(sesi, sekarang);
+    // Diikuti: sirkel yang belum selesai, sesi terdekat di atas.
+    final diikuti = [
+      for (final s in sirkelProvider.diikuti)
+        if (!s.sudahSelesai(sekarang)) s,
+    ]..sort((a, b) => a.waktuMulai.compareTo(b.waktuMulai));
+    final riwayat = sirkelProvider.riwayat(sekarang);
 
     // P7: seluruh Scaffold (termasuk AppBar) dibatasi 560 px dan ditengahkan di atas
     // latar surface, sehingga judul AppBar sejajar dengan isi di layar lebar.
@@ -121,43 +125,29 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Scaffold(
-            appBar: AppBar(title: const Text(SirkelSayaStrings.judul)),
-            body: SafeArea(
-              top: false,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSizes.pagePadding,
-                      AppSizes.s,
-                      AppSizes.pagePadding,
-                      AppSizes.m,
-                    ),
-                    // P4: SegmentedButton Material 3 untuk berpindah dua tampilan.
-                    child: SegmentedButton<_Segmen>(
-                      expandedInsets: EdgeInsets.zero,
-                      segments: [
-                        const ButtonSegment(
-                          value: _Segmen.jadwal,
-                          label: Text(SirkelSayaStrings.jadwal),
-                        ),
-                        ButtonSegment(
-                          value: _Segmen.sirkel,
-                          label: Text(SirkelSayaStrings.sirkel(diikuti.length)),
-                        ),
-                      ],
-                      selected: {_segmen},
-                      onSelectionChanged: (pilihan) =>
-                          setState(() => _segmen = pilihan.first),
-                    ),
-                  ),
-                  Expanded(
-                    child: _segmen == _Segmen.jadwal
-                        ? _tabJadwal(context, sesi, terdekat, sekarang)
-                        : _tabSirkel(diikuti),
-                  ),
-                ],
+          // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat).
+          child: DefaultTabController(
+            length: 3,
+            child: Scaffold(
+              appBar: AppBar(
+                title: const Text(SirkelSayaStrings.judul),
+                bottom: TabBar(
+                  tabs: [
+                    const Tab(text: SirkelSayaStrings.jadwal),
+                    Tab(text: SirkelSayaStrings.diikuti(diikuti.length)),
+                    Tab(text: SirkelSayaStrings.riwayat(riwayat.length)),
+                  ],
+                ),
+              ),
+              body: SafeArea(
+                top: false,
+                child: TabBarView(
+                  children: [
+                    _tabJadwal(context, sesi, terdekat, sekarang),
+                    _tabDiikuti(diikuti),
+                    _tabRiwayat(context, riwayat, sekarang),
+                  ],
+                ),
               ),
             ),
           ),
@@ -168,7 +158,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   // ---------------- Tab Jadwal ----------------
 
-  /// Kartu kecil "Bagaimana sesi X kemarin?" + tombol "Beri nilai".
+  /// Kartu kecil "Bagaimana sesi X kemarin?" + tombol "Beri nilai" (tab Riwayat).
   Widget _kartuPenilaian(BuildContext context, Sesi sesi, DateTime sekarang) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -255,24 +245,15 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     final berikutnya = tampil.isEmpty
         ? sesiBerikutnyaSetelah(sesi, terpilih)
         : null;
-    // Satu kartu penilaian untuk sesi selesai terbaru yang belum dinilai.
-    final perluDinilai = context
-        .watch<SirkelProvider>()
-        .perluDinilai(sekarang)
-        .firstOrNull;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
-        0,
+        AppSizes.s,
         AppSizes.pagePadding,
         AppSizes.pagePadding,
       ),
       children: [
-        if (perluDinilai != null) ...[
-          _kartuPenilaian(context, perluDinilai, sekarang),
-          const SizedBox(height: AppSizes.sm),
-        ],
         Row(
           children: [
             Expanded(
@@ -546,9 +527,9 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     );
   }
 
-  // ---------------- Tab Sirkel ----------------
+  // ---------------- Tab Diikuti ----------------
 
-  Widget _tabSirkel(List<Sirkel> diikuti) {
+  Widget _tabDiikuti(List<Sirkel> diikuti) {
     if (diikuti.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(AppSizes.pagePadding),
@@ -558,25 +539,122 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         ),
       );
     }
+    final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
-      ),
+      padding: const EdgeInsets.all(AppSizes.pagePadding),
       itemCount: diikuti.length,
       separatorBuilder: (context, i) => const SizedBox(height: AppSizes.m),
       itemBuilder: (context, i) {
-        final tag = SirkelCard.tagSampul('sirkel-saya', diikuti[i].id);
+        final s = diikuti[i];
+        final tag = SirkelCard.tagSampul('sirkel-saya', s.id);
         // Sampul terbang ke header Detail (tag konteks Sirkel Saya).
         return SirkelCard(
-          sirkel: diikuti[i],
+          sirkel: s,
           heroTag: tag,
-          onTap: () =>
-              _bukaDetail(DetailSirkelArgumen(diikuti[i].id, heroTag: tag)),
+          // Sirkel buatan sendiri diberi label peran.
+          labelPeran: sirkelProvider.adalahMentor(s.id)
+              ? SirkelSayaStrings.kamuMentor
+              : null,
+          onTap: () => _bukaDetail(DetailSirkelArgumen(s.id, heroTag: tag)),
         );
       },
+    );
+  }
+
+  // ---------------- Tab Riwayat ----------------
+
+  /// Sirkel yang sudah selesai (terbaru di atas). Peserta: kartu penilaian
+  /// "Bagaimana sesi …?" + Beri nilai bila belum dinilai, atau bintang yang
+  /// sudah diberikan. Sirkel yang dipandu sendiri tidak dinilai.
+  Widget _tabRiwayat(
+    BuildContext context,
+    List<Sesi> riwayat,
+    DateTime sekarang,
+  ) {
+    if (riwayat.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSizes.pagePadding),
+        child: EmptyState(
+          title: SirkelSayaStrings.riwayatKosongJudul,
+          message: SirkelSayaStrings.riwayatKosongPesan,
+        ),
+      );
+    }
+    final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
+    return ListView.separated(
+      padding: const EdgeInsets.all(AppSizes.pagePadding),
+      itemCount: riwayat.length,
+      separatorBuilder: (context, i) => const SizedBox(height: AppSizes.l),
+      itemBuilder: (context, i) {
+        final sesi = riwayat[i];
+        final sirkel = sirkelProvider.cari(sesi.sirkelId);
+        if (sirkel == null) return const SizedBox.shrink();
+        final mentor = sirkelProvider.adalahMentor(sirkel.id);
+        final bintang = sirkelProvider.bintangSesi(sesi);
+        final tag = SirkelCard.tagSampul('riwayat', sirkel.id);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SirkelCard(
+              sirkel: sirkel,
+              heroTag: tag,
+              labelPeran: mentor ? SirkelSayaStrings.kamuMentor : null,
+              onTap: () =>
+                  _bukaDetail(DetailSirkelArgumen(sirkel.id, heroTag: tag)),
+            ),
+            if (!mentor) ...[
+              const SizedBox(height: AppSizes.s),
+              // Umpan balik: kartu penilaian berganti menjadi bintang setelah dinilai.
+              AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                child: bintang == null
+                    ? KeyedSubtree(
+                        key: const ValueKey('belum-dinilai'),
+                        child: _kartuPenilaian(context, sesi, sekarang),
+                      )
+                    : _NilaiDiberikan(
+                        key: const ValueKey('sudah-dinilai'),
+                        bintang: bintang,
+                      ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Baris bintang yang sudah diberikan pengguna, misalnya ★★★★☆ "Nilaimu".
+class _NilaiDiberikan extends StatelessWidget {
+  const _NilaiDiberikan({super.key, required this.bintang});
+
+  final int bintang;
+
+  static const _jumlahBintang = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      label: SirkelSayaStrings.nilaimuSemantik(bintang),
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Text(
+            SirkelSayaStrings.nilaimu,
+            style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: AppSizes.s),
+          for (var i = 1; i <= _jumlahBintang; i++)
+            Icon(
+              i <= bintang ? Icons.star_rounded : Icons.star_outline_rounded,
+              size: AppSizes.xl,
+              color: scheme.tertiary,
+            ),
+        ],
+      ),
     );
   }
 }

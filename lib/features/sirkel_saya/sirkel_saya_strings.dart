@@ -4,7 +4,15 @@ class SirkelSayaStrings {
 
   static const judul = 'Sirkel saya';
   static const jadwal = 'Jadwal';
-  static String sirkel(int jumlah) => 'Sirkel ($jumlah)';
+  static String diikuti(int jumlah) => 'Diikuti ($jumlah)';
+  static String riwayat(int jumlah) => 'Riwayat ($jumlah)';
+  static const kamuMentor = 'Kamu mentor';
+  static const nilaimu = 'Nilaimu';
+  static String nilaimuSemantik(int bintang) =>
+      'Nilaimu $bintang dari 5 bintang';
+  static const riwayatKosongJudul = 'Belum ada riwayat';
+  static const riwayatKosongPesan =
+      'Sesi yang sudah selesai akan muncul di sini.';
 
   // Navigasi minggu pada strip hari
   static const mingguSebelumnya = 'Minggu sebelumnya';
@@ -48,8 +56,7 @@ class SirkelSayaStrings {
 
   // Sirkel offline: tombol utama sheet membuka lokasi, bukan rapat online.
   static const lihatLokasi = 'Lihat lokasi';
-  static String membukaPeta(String lokasi) =>
-      'Membuka peta ke $lokasi… (simulasi)';
+  static const lihatDenah = 'Lihat denah';
   static const lihatDetailSirkel = 'Lihat detail sirkel';
 
   // Penilaian mentor setelah sesi
