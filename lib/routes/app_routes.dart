@@ -6,6 +6,7 @@ import '../features/buat_sirkel/buat_sirkel_screen.dart';
 import '../features/materi/detail_materi_screen.dart';
 import '../features/notifikasi/notifikasi_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import '../features/profil/pengajuan_mentor_screen.dart';
 import '../features/shell/main_shell.dart';
 import '../features/sirkel/detail_sirkel_screen.dart';
 import '../features/sirkel_saya/sirkel_saya_screen.dart';
@@ -25,6 +26,7 @@ class AppRoutes {
   static const detailSirkel = '/detail-sirkel';
   static const buatSirkel = '/buat-sirkel';
   static const detailMateri = '/detail-materi';
+  static const pengajuanMentor = '/pengajuan-mentor';
 
   // Navigasi dengan argumen: detailSirkel dan detailMateri dibuka dengan
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
@@ -41,5 +43,6 @@ class AppRoutes {
     detailSirkel: (_) => const DetailSirkelScreen(),
     buatSirkel: (_) => const BuatSirkelScreen(),
     detailMateri: (_) => const DetailMateriScreen(),
+    pengajuanMentor: (_) => const PengajuanMentorScreen(),
   };
 }

@@ -15,11 +15,12 @@ import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../tur/tur_kunci.dart';
 import 'lencana_progres.dart';
+import 'pengajuan_mentor_screen.dart';
 import 'profil_strings.dart';
 import 'simpanan_screen.dart';
 import 'widgets/lencana_item.dart';
-import 'widgets/pengajuan_mentor_sheet.dart';
 import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
 
@@ -94,8 +95,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
     Navigator.of(context).pushNamed(AppRoutes.sirkelSaya);
   }
 
-  // Status berubah menjadi "Sedang diverifikasi" lewat AuthProvider; SnackBar dari sheet.
-  Future<void> _jadiMentor() => showPengajuanMentorSheet(context);
+  // Pengajuan 2 tahap di halaman sendiri (6-R3). Status berubah menjadi
+  // "Sedang diverifikasi" lewat AuthProvider; SnackBar dari halaman pengajuan.
+  Future<void> _jadiMentor() => bukaPengajuanMentor(context);
 
   /// Dialog sertifikat (simulasi) dengan tombol Unduh.
   Future<void> _lihatSertifikat() async {
@@ -320,10 +322,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
               label: const Text(ProfilStrings.ubahProfil),
             ),
             if (statusMentor == StatusMentor.peserta)
-              FilledButton.tonalIcon(
-                onPressed: _jadiMentor,
-                icon: const Icon(Icons.school),
-                label: const Text(ProfilStrings.jadiMentor),
+              // Key dipakai tur pengenalan (langkah terakhir "Jadi mentor").
+              KeyedSubtree(
+                key: TurKunci.jadiMentor,
+                child: FilledButton.tonalIcon(
+                  onPressed: _jadiMentor,
+                  icon: const Icon(Icons.school),
+                  label: const Text(ProfilStrings.jadiMentor),
+                ),
               ),
           ],
         ),

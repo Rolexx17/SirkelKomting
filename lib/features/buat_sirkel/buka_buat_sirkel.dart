@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../state/auth_provider.dart';
-import '../profil/widgets/pengajuan_mentor_sheet.dart';
+import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 
 /// Pintu masuk Buat Sirkel, dipakai FAB Jelajah (ponsel) dan FAB NavigationRail.
@@ -46,9 +46,9 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
   );
   if (ajukan != true || !context.mounted) return;
 
-  // Pengajuan per mata kuliah (dengan pemeriksaan nilai & semester) memakai
-  // sheet yang sama dengan tombol "Jadi mentor" di Profil.
-  await showPengajuanMentorSheet(context);
+  // Pengajuan mentor 2 tahap memakai halaman yang sama dengan tombol
+  // "Jadi mentor" di Profil.
+  await bukaPengajuanMentor(context);
 }
 
 /// Dialog untuk pengguna yang pengajuan mentornya masih ditinjau.

@@ -83,16 +83,73 @@ class ProfilStrings {
       'Diberikan kepada $nama atas $jam jam membimbing sebagai mentor sebaya.';
   static const tutup = 'Tutup';
 
-  // Sheet pengajuan mentor
-  static const ajukanJudul = 'Ajukan jadi mentor';
-  static const syaratMentor =
-      'Syarat: nilai minimal A- dan minimal semester 3.';
+  // Pengajuan mentor — tahap 1 "Data pengajuan mentor"
+  static const pengajuanJudul = 'Data pengajuan mentor';
+  static const bagianAkademik = 'Data akademik';
+  static const labelSemester = 'Semester';
+  static const labelIpk = 'IPK';
+  static String angkaIpk(double ipk) =>
+      ipk.toStringAsFixed(2).replaceAll('.', ',');
+  static const bagianKetersediaan = 'Ketersediaan mengajar';
+
+  /// Label FilterChip hari, urut Senin–Sabtu (DateTime.monday = indeks 0).
+  static const namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  static const jamMulai = 'Jam mulai';
+  static const jamSelesai = 'Jam selesai';
+  static const pilihHari = 'Pilih minimal 1 hari';
+  static const jamTidakValid = 'Jam selesai harus setelah jam mulai';
+  static const bagianMode = 'Mode yang bisa dilayani';
+  static const modeOnline = 'Online';
+  static const modeOffline = 'Offline';
+  static const modeKeduanya = 'Keduanya';
+  static const labelAlasan = 'Alasan menjadi mentor';
+  static const alasanWajib = 'Alasan wajib diisi';
+  static String alasanMinimal(int n) => 'Minimal $n karakter';
+  static const bagianTranskrip = 'Transkrip nilai';
+  static const unggahTranskrip = 'Unggah transkrip';
+  static const mengunggah = 'Mengunggah transkrip…';
+  static String namaTranskrip(String nim) => 'transkrip_$nim.pdf';
+  static String transkripTerunggah(String nama) => '$nama terunggah';
+  static const ganti = 'Ganti';
+  static const setujuData = 'Data akademik saya boleh dipakai untuk verifikasi';
+  static const kirimData = 'Kirim data';
+  static const memverifikasi = 'Memverifikasi data…';
+
+  // Pengajuan mentor — hasil tidak memenuhi syarat umum
+  static const hasilJudul = 'Hasil verifikasi';
   static const belumMemenuhiJudul = 'Belum memenuhi syarat';
+  static const belumMemenuhiPesan =
+      'Kamu bisa mengajukan lagi setelah syarat terpenuhi.';
+  static String alasanSemester(int minimal, int semester) =>
+      'Minimal semester $minimal (kamu semester $semester)';
+  static String alasanIpk(String minimal, String ipk) =>
+      'IPK minimal $minimal (IPK kamu $ipk)';
+  static String alasanIpkKosong(String minimal) =>
+      'IPK minimal $minimal (belum ada nilai)';
+  static const kembali = 'Kembali';
+
+  // Pengajuan mentor — tahap 2 "Pilih mata kuliah"
+  static const pilihJudul = 'Pilih mata kuliah';
+  static const syaratNilai = 'Pilih mata kuliah bernilai minimal A-.';
   static const tanpaNilaiCukup = 'Belum ada mata kuliah bernilai minimal A-.';
-  static String minimalSemester(int n) => 'Minimal semester $n';
+  static const terverifikasi = 'Terverifikasi';
+  static String belumMemenuhiJumlah(int n) =>
+      '$n mata kuliah belum memenuhi syarat';
+  static const skJudul = 'Syarat & ketentuan mentor';
+  static const syaratKetentuan = [
+    'Hadir tepat waktu dan memandu sesi sampai selesai.',
+    'Materi sesuai mata kuliah yang diajukan.',
+    'Memandu maksimal 3 sirkel aktif sekaligus.',
+    'Menjaga etika dan bahasa yang sopan.',
+    'Sesi offline hanya di area kampus.',
+    'Status mentor dapat dicabut bila dilaporkan dan terbukti melanggar.',
+  ];
+  static const setujuSk = 'Saya menyetujui syarat & ketentuan';
+  static const benefitJudul = 'Benefit mentor';
   static const manfaatSertifikat = 'Sertifikat kegiatan untuk poin keaktifan';
   static const manfaatJam = 'Jam membimbing tercatat otomatis';
   static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
+  static const manfaatRuang = 'Prioritas memesan ruang diskusi';
   static const ajukan = 'Ajukan';
   static String ajukanJumlah(int n) => 'Ajukan $n mata kuliah';
   static const pengajuanDikirim = 'Pengajuan dikirim untuk diverifikasi';

@@ -5,6 +5,7 @@ import '../data/models/akun.dart';
 import '../data/models/app_user.dart';
 import '../data/models/data_akademik.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pengajuan_mentor.dart';
 import 'notifikasi_provider.dart';
 
 /// State global akun: pengguna aktif (null = belum masuk), masuk/daftar/keluar,
@@ -100,24 +101,53 @@ class AuthProvider extends ChangeNotifier {
   // ---------------- Akademik & mentor ----------------
   DataAkademik get akademik => DummyData.akademikAktif();
 
+  /// IPK minimal syarat umum mentor (selain semester minimal di DummyData).
+  static const ipkMinimalMentor = 3.0;
+
+  /// Syarat umum mentor (dicek di tahap 1 pengajuan): semester ≥ 3 dan IPK ≥ 3,00.
+  bool memenuhiSyaratUmumMentor({DateTime? sekarang}) {
+    final data = DummyData.akademikAktif(sekarang: sekarang);
+    return data.semester >= DummyData.semesterMinimalMentor &&
+        data.ipk >= ipkMinimalMentor;
+  }
+
+  /// Data pengajuan mentor per akun (id pengguna → data).
+  final Map<String, PengajuanMentor> _pengajuan = {};
+
+  /// Data pengajuan mentor pengguna aktif; null bila belum pernah mengirim data.
+  PengajuanMentor? get pengajuanMentor =>
+      _pengajuan[DummyData.penggunaAktif.id];
+
+  /// Menyimpan data tahap 1 pengajuan mentor (ketersediaan, mode, alasan, transkrip).
+  void simpanDataPengajuan(PengajuanMentor data) {
+    _pengajuan[DummyData.penggunaAktif.id] = data;
+    notifyListeners();
+  }
+
   StatusMentor get statusMentor => DummyData.statusMentor;
 
   /// Mata kuliah yang boleh dibimbing pengguna aktif (kosong bila belum mentor).
   List<String> get mataKuliahTerverifikasi => DummyData.mataKuliahMentorAktif;
 
-  /// Mengajukan diri menjadi mentor lalu menambah notifikasi "sedang diverifikasi".
-  void ajukanMentor(List<String> mataKuliah, {DateTime? sekarang}) {
+  /// Mengajukan diri menjadi mentor (tahap 2) lalu menambah notifikasi "sedang
+  /// diverifikasi". Mata kuliah yang lolos ikut disimpan di data pengajuan.
+  /// Mengembalikan true bila pengajuan diterima (status menjadi menunggu).
+  bool ajukanMentor(List<String> mataKuliah, {DateTime? sekarang}) {
     final diajukan = DummyData.ajukanMentor(
       mataKuliah: mataKuliah,
       sekarang: sekarang,
     );
-    if (diajukan.isEmpty) return;
+    if (diajukan.isEmpty) return false;
+    final id = DummyData.penggunaAktif.id;
+    final data = _pengajuan[id];
+    if (data != null) _pengajuan[id] = data.copyWith(mataKuliah: diajukan);
     notifikasi?.tambah(
       teks:
           'Pengajuan mentor untuk ${diajukan.length} mata kuliah sedang diverifikasi.',
       jenis: JenisNotifikasi.mentor,
     );
     notifyListeners();
+    return true;
   }
 
   /// Dipanggil saat status yang dihitung dari waktu (menunggu → mentor) berubah.
