@@ -1,15 +1,19 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/app_logo.dart';
+import '../../state/auth_provider.dart';
 import '../beranda/beranda_screen.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../jelajah/jelajah_screen.dart';
 import '../materi/ruang_materi_screen.dart';
 import '../profil/profil_screen.dart';
+import '../tur/tur_kunci.dart';
+import '../tur/tur_pengenalan.dart';
 import 'shell_strings.dart';
 
 /// Kerangka utama setelah masuk: empat tab (Beranda, Jelajah, Materi, Profil)
@@ -68,6 +72,25 @@ class MainShellState extends State<MainShell> {
 
   int get indexAktif => _index;
 
+  @override
+  void initState() {
+    super.initState();
+    // 6-R4: akun yang baru mendaftar langsung mendapat tur pengenalan, dimulai
+    // setelah frame pertama MainShell selesai digambar.
+    if (context.read<AuthProvider>().akunBaru) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) mulaiTur(context, shell: this);
+      });
+    }
+  }
+
+  /// Key tujuan navigasi yang disorot tur pengenalan (null = tidak disorot).
+  static GlobalKey? _kunciTur(int index) => switch (index) {
+    MainShell.tabMateri => TurKunci.navMateri,
+    MainShell.tabProfil => TurKunci.navProfil,
+    _ => null,
+  };
+
   void pindahTab(int index) {
     if (index == _index) return;
     setState(() => _index = index);
@@ -121,7 +144,11 @@ class MainShellState extends State<MainShell> {
           onDestinationSelected: pindahTab,
           destinations: [
             for (var i = 0; i < _ikon.length; i++)
-              NavigationDestination(icon: Icon(_ikon[i]), label: _label[i]),
+              NavigationDestination(
+                key: _kunciTur(i),
+                icon: Icon(_ikon[i]),
+                label: _label[i],
+              ),
           ],
         ),
       );
@@ -172,7 +199,15 @@ class MainShellState extends State<MainShell> {
               destinations: [
                 for (var i = 0; i < _ikon.length; i++)
                   NavigationRailDestination(
-                    icon: Icon(_ikon[i]),
+                    // Ikon Materi diberi key agar bisa disorot tur pengenalan;
+                    // ikon terpilih dibuat terpisah supaya key tidak dobel.
+                    icon: i == MainShell.tabMateri
+                        ? KeyedSubtree(
+                            key: TurKunci.navMateriRail,
+                            child: Icon(_ikon[i]),
+                          )
+                        : Icon(_ikon[i]),
+                    selectedIcon: Icon(_ikon[i]),
                     label: Text(_label[i]),
                   ),
               ],

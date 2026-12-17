@@ -13,6 +13,7 @@ import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../sirkel/sirkel_strings.dart';
+import '../tur/tur_kunci.dart';
 import 'filter_sheet.dart';
 import 'jelajah_strings.dart';
 
@@ -307,7 +308,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   ),
                   delegate: SliverChildBuilderDelegate((context, i) {
                     final tag = SirkelCard.tagSampul('jelajah', hasil[i].id);
-                    return _MasukHalus(
+                    final kartu = _MasukHalus(
                       // Key berganti setiap hasil berubah → kartu masuk ulang.
                       key: ValueKey((_versiHasil, hasil[i].id)),
                       aktif: _versiHasil > 0,
@@ -330,6 +331,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
                         },
                       ),
                     );
+                    // Kartu pertama disorot tur pengenalan (langkah "Gabung sirkel").
+                    return i == 0
+                        ? KeyedSubtree(key: TurKunci.kartuSirkel, child: kartu)
+                        : kartu;
                   }, childCount: hasil.length),
                 ),
               ),
@@ -344,12 +349,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
       JelajahStrings.judul,
       style: Theme.of(context).textTheme.titleLarge,
     );
+    // GlobalKey kolom cari & tombol filter dipakai tur pengenalan.
     final cari = SearchBar(
+      key: TurKunci.cariJelajah,
       controller: _cari,
       hintText: JelajahStrings.cariHint,
       leading: const Icon(Icons.search),
       trailing: [
         IconButton(
+          key: TurKunci.filterJelajah,
           tooltip: JelajahStrings.tooltipFilter,
           icon: const Icon(Icons.tune),
           onPressed: _bukaFilter,

@@ -22,6 +22,7 @@ import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/jadwal_util.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
+import '../tur/tur_kunci.dart';
 import 'beranda_strings.dart';
 import 'widgets/atur_mata_kuliah_sheet.dart';
 import 'widgets/hari_ini_card.dart';
@@ -145,11 +146,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
               : null;
 
           final kiri = <Widget>[
+            // KeyedSubtree: posisi kartu sesi & mata kuliah dibaca tur pengenalan.
             if (kartuSesi != null) ...[
-              kartuSesi,
+              KeyedSubtree(key: TurKunci.berandaSesi, child: kartuSesi),
               const SizedBox(height: AppSizes.xl),
             ],
-            _carouselMataKuliah(context),
+            KeyedSubtree(
+              key: TurKunci.berandaMataKuliah,
+              child: _carouselMataKuliah(context),
+            ),
             // P7: ≥ 840 kolom kiri diisi "Jadwal terdekat" agar tidak ada ruang kosong.
             if (ukuran == WindowSize.expanded && sesiBerikutnya.isNotEmpty) ...[
               const SizedBox(height: AppSizes.xl),
