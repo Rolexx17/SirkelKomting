@@ -307,9 +307,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(_radiusSampulMk),
               ),
+              // 7-J2: membuka Jelajah dengan filter mata kuliah (InputChip),
+              // bukan kata kunci, sehingga hasilnya tepat mata kuliah itu.
               onTap: (i) =>
                   MainShell.maybeOf(context)
-                      ?.bukaJelajah(kataKunci: _mataKuliah[i]),
+                      ?.bukaJelajah(mataKuliah: _mataKuliah[i]),
               children: [
                 for (final mk in _mataKuliah)
                   Column(
