@@ -19,7 +19,6 @@ class SirkelStrings {
   static const tandaDisimpan = 'Disimpan';
 
   // Detail Sirkel
-  static const kembali = 'Kembali';
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
   static const lainnya = 'Lainnya';
@@ -103,7 +102,7 @@ class SirkelStrings {
   static const mengerti = 'Mengerti';
   static const keluar = 'Keluar';
   static const judulDetail = 'Detail sirkel';
-  static const tidakDitemukan = 'Sirkel tidak ditemukan.';
+  static const tidakDitemukan = 'Sirkel tidak ditemukan';
   static const tidakDitemukanPesan =
       'Sirkel ini mungkin sudah dihapus. Silakan kembali dan pilih sirkel lain.';
 

@@ -7,6 +7,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/bingkai_ilustrasi.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 
@@ -171,11 +172,15 @@ class _Ilustrasi extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Image.asset(
-        AppAssets.onboarding1,
-        width: lebar,
-        height: tinggi,
-        fit: BoxFit.contain,
+      // Di tema gelap ilustrasi diberi bingkai agar tidak terlalu kontras.
+      child: BingkaiIlustrasi(
+        ringkas: true,
+        child: Image.asset(
+          AppAssets.onboarding1,
+          width: lebar,
+          height: tinggi,
+          fit: BoxFit.contain,
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/label_status.dart';
 import 'sirkel_strings.dart';
 
 /// Tahap waktu sebuah sesi sirkel terhadap saat ini.
@@ -30,11 +31,12 @@ String keteranganWaktu(Sirkel sirkel, DateTime sekarang) {
   }
 }
 
-/// Warna label status yang seragam di semua layar: Selesai → onSurfaceVariant,
-/// Sedang berlangsung → tertiary, Penuh → error.
+/// Warna keterangan waktu di Detail Sirkel. Selesai dan Sedang berlangsung
+/// memakai warna label status bersama ([gayaStatus]); sesi mendatang
+/// onSurfaceVariant.
 Color warnaTahap(ColorScheme scheme, TahapSesi tahap) => switch (tahap) {
-  TahapSesi.selesai => scheme.onSurfaceVariant,
-  TahapSesi.berlangsung => scheme.tertiary,
+  TahapSesi.selesai => gayaStatus(scheme, JenisStatus.selesai).warna,
+  TahapSesi.berlangsung => gayaStatus(scheme, JenisStatus.berlangsung).warna,
   TahapSesi.mendatang => scheme.onSurfaceVariant,
 };
 

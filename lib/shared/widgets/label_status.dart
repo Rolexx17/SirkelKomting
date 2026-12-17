@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_sizes.dart';
+import '../../features/profil/profil_strings.dart';
+import '../../features/sirkel/sirkel_strings.dart';
+
+/// Status yang tampil sebagai label di beberapa layar (kartu sirkel, Detail
+/// Sirkel, Profil, Drawer, pengajuan mentor).
+enum JenisStatus {
+  penuh,
+  selesai,
+  berlangsung,
+  terverifikasi,
+  menunggu,
+  peserta,
+}
+
+/// Warna dan ikon tetap tiap status. Satu sumber untuk semua layar, jadi
+/// status yang sama selalu tampil dengan warna dan ikon yang sama.
+({Color warna, IconData ikon}) gayaStatus(
+  ColorScheme scheme,
+  JenisStatus jenis,
+) => switch (jenis) {
+  JenisStatus.penuh => (
+    warna: scheme.error,
+    ikon: Icons.do_not_disturb_on_outlined,
+  ),
+  JenisStatus.selesai => (
+    warna: scheme.onSurfaceVariant,
+    ikon: Icons.check_circle_outline,
+  ),
+  JenisStatus.berlangsung => (
+    warna: scheme.tertiary,
+    ikon: Icons.play_circle_outline,
+  ),
+  JenisStatus.terverifikasi => (warna: scheme.primary, ikon: Icons.verified),
+  JenisStatus.menunggu => (warna: scheme.tertiary, ikon: Icons.hourglass_top),
+  JenisStatus.peserta => (
+    warna: scheme.onSurfaceVariant,
+    ikon: Icons.person_outline,
+  ),
+};
+
+/// Label status statis (ikon kecil + teks, tanpa bentuk chip agar tidak tampak
+/// seperti tombol). Warna dan ikon diambil dari [gayaStatus].
+class LabelStatus extends StatelessWidget {
+  const LabelStatus(this.jenis, {super.key, this.teks, this.gaya});
+
+  final JenisStatus jenis;
+
+  /// Pengganti teks bawaan, misalnya "Mentor" untuk status terverifikasi di
+  /// Profil. null = [teksBawaan].
+  final String? teks;
+
+  /// Gaya dasar teks (warnanya diganti warna status). null = labelMedium.
+  final TextStyle? gaya;
+
+  /// Teks bawaan tiap status.
+  static String teksBawaan(JenisStatus jenis) => switch (jenis) {
+    JenisStatus.penuh => SirkelStrings.penuh,
+    JenisStatus.selesai => SirkelStrings.selesai,
+    JenisStatus.berlangsung => SirkelStrings.sedangBerlangsung,
+    JenisStatus.terverifikasi => ProfilStrings.terverifikasi,
+    JenisStatus.menunggu => ProfilStrings.peranMenunggu,
+    JenisStatus.peserta => ProfilStrings.peranPeserta,
+  };
+
+  /// Teks yang tampil: [teks] bila diisi, selain itu [teksBawaan].
+  String get teksTampil => teks ?? teksBawaan(jenis);
+
+  /// Paling banyak dua baris; sisanya elipsis.
+  static const _maksBaris = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:warna, :ikon) = gayaStatus(Theme.of(context).colorScheme, jenis);
+    final dasar = gaya ?? Theme.of(context).textTheme.labelMedium;
+    // 6.5b: satu Text.rich (ikon sebagai WidgetSpan + teks). Di lebar terbatas
+    // (misalnya Expanded di samping tombol) teks terlipat atau elipsis; di
+    // lebar tak terbatas (FittedBox SirkelCard) tetap satu baris.
+    return Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(ikon, size: AppSizes.iconS, color: warna),
+          ),
+          const WidgetSpan(child: SizedBox(width: AppSizes.xs)),
+          TextSpan(text: teksTampil),
+        ],
+      ),
+      maxLines: _maksBaris,
+      overflow: TextOverflow.ellipsis,
+      style: dasar?.copyWith(color: warna),
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
@@ -95,15 +96,15 @@ class _LaporanSheetState extends State<_LaporanSheet> {
             ),
           ),
           const SizedBox(height: AppSizes.s),
-          TextField(
+          // 6-J5: kolom isian seragam (AppTextField: outlined, ikon awalan,
+          // label, penghitung karakter).
+          AppTextField(
+            label: SirkelStrings.komentarOpsional,
+            icon: Icons.notes,
             controller: _komentar,
             maxLength: _maksKomentar,
             minLines: 2,
             maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: SirkelStrings.komentarOpsional,
-              alignLabelWithHint: true,
-            ),
           ),
           const SizedBox(height: AppSizes.m),
           FilledButton(

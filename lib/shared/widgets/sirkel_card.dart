@@ -11,6 +11,7 @@ import '../../state/sirkel_provider.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'label_status.dart';
 import 'mode_badge.dart';
 import 'user_avatar.dart';
 
@@ -88,24 +89,23 @@ class SirkelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Label status seragam: sesi selesai → "Selesai" (onSurfaceVariant), sedang
-    // berjalan → "Sedang berlangsung" (tertiary), selain itu kursi: "Penuh" /
-    // sisa ≤ 2 berwarna error, sisa lainnya onSurface.
+    // Label status bersama (LabelStatus, 6-J5): sesi selesai → "Selesai",
+    // sedang berjalan → "Sedang berlangsung", kursi habis → "Penuh". Selain itu
+    // teks "Sisa N kursi" (sisa ≤ 2 berwarna error sebagai peringatan).
     final tahap = labelJadwal == null
         ? tahapSesi(sirkel, DateTime.now())
         : TahapSesi.mendatang;
-    final kursiSedikit = sirkel.sisaKursi <= 2;
-    final (teksKursi, warnaKursi) = switch (tahap) {
-      TahapSesi.selesai => (SirkelStrings.selesai, warnaTahap(scheme, tahap)),
-      TahapSesi.berlangsung => (
-        SirkelStrings.sedangBerlangsung,
-        warnaTahap(scheme, tahap),
+    final Widget status = switch (tahap) {
+      TahapSesi.selesai => const LabelStatus(JenisStatus.selesai),
+      TahapSesi.berlangsung => const LabelStatus(JenisStatus.berlangsung),
+      TahapSesi.mendatang when sirkel.penuh => const LabelStatus(
+        JenisStatus.penuh,
       ),
-      TahapSesi.mendatang => (
-        sirkel.penuh
-            ? SirkelStrings.penuh
-            : SirkelStrings.sisaKursi(sirkel.sisaKursi),
-        kursiSedikit ? scheme.error : scheme.onSurface,
+      TahapSesi.mendatang => Text(
+        SirkelStrings.sisaKursi(sirkel.sisaKursi),
+        style: text.labelMedium?.copyWith(
+          color: sirkel.sisaKursi <= 2 ? scheme.error : scheme.onSurface,
+        ),
       ),
     };
     final fotoAnggota = sirkel.anggota
@@ -247,12 +247,7 @@ class SirkelCard extends StatelessWidget {
                                       fotoAnggota.length,
                                 ),
                                 const SizedBox(width: AppSizes.s),
-                                Text(
-                                  teksKursi,
-                                  style: text.labelMedium?.copyWith(
-                                    color: warnaKursi,
-                                  ),
-                                ),
+                                status,
                               ],
                             ),
                           ),

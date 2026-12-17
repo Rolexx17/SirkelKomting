@@ -251,8 +251,8 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
-  /// Jam bulat RangeSlider → "07.00".
-  static String _labelJam(double jam) => JelajahStrings.labelJam(jam.round());
+  /// Jam bulat RangeSlider → "07.00" (format jam bersama di waktu_data.dart).
+  static String _labelJam(double jam) => formatJamMenitDari(jam.round(), 0);
 
   @override
   Widget build(BuildContext context) {

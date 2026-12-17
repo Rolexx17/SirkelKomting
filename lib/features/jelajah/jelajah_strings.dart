@@ -41,10 +41,9 @@ class JelajahStrings {
   static const pilihTanggal = 'Pilih tanggal';
   static const hapusTanggal = 'Hapus tanggal';
   static const jamMulai = 'Jam mulai';
-  static String labelJam(int jam) => '${jam.toString().padLeft(2, '0')}.00';
   static String rentangJam(String dari, String sampai) => '$dari–$sampai';
   static const hanyaAdaKursi = 'Hanya yang masih ada kursi';
   static const hanyaAdaKursiSub = 'Sembunyikan sirkel yang penuh';
-  static const reset = 'Reset';
+  static const reset = 'Atur ulang';
   static String tampilkan(int n) => 'Tampilkan $n sirkel';
 }

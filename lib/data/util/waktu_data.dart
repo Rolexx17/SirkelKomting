@@ -46,22 +46,27 @@ String namaHari(DateTime tanggal) => _namaHari[tanggal.weekday - 1];
 /// Tiga huruf pertama nama hari, misalnya "Kam" (Jumat → "Jum").
 String namaHariSingkat(DateTime tanggal) => namaHari(tanggal).substring(0, 3);
 
+/// Tanggal dan bulan singkat, misalnya "24 Des" (rentang minggu Sirkel Saya).
+String formatTanggalBulan(DateTime tanggal) =>
+    '${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+
 /// Tanggal singkat, misalnya "Kamis, 24 Des".
 String formatTanggal(DateTime tanggal) =>
-    '${namaHari(tanggal)}, ${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+    '${namaHari(tanggal)}, ${formatTanggalBulan(tanggal)}';
+
+/// Jam "HH.mm" dari angka jam dan menit, misalnya (7, 0) → "07.00". Dipakai
+/// juga untuk nilai TimeOfDay dan label RangeSlider jam, agar semua jam di
+/// aplikasi berformat sama.
+String formatJamMenitDari(int jam, int menit) =>
+    '${jam.toString().padLeft(2, '0')}.${menit.toString().padLeft(2, '0')}';
 
 /// Jam "HH.mm", misalnya "19.00".
 String formatJamMenit(DateTime waktu) =>
-    '${waktu.hour.toString().padLeft(2, '0')}.'
-    '${waktu.minute.toString().padLeft(2, '0')}';
-
-/// Tanggal dan jam sesi, misalnya "Kamis, 24 Des · 19.00".
-String formatTanggalJam(DateTime waktu) =>
-    '${formatTanggal(waktu)} · ${formatJamMenit(waktu)}';
+    formatJamMenitDari(waktu.hour, waktu.minute);
 
 /// Tanggal ringkas untuk kartu, misalnya "Kam, 24 Des".
 String formatTanggalSingkat(DateTime tanggal) =>
-    '${namaHariSingkat(tanggal)}, ${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
+    '${namaHariSingkat(tanggal)}, ${formatTanggalBulan(tanggal)}';
 
 /// Tanggal lengkap untuk Detail Sirkel, misalnya "Kamis, 24 Desember 2026".
 String formatTanggalPanjang(DateTime tanggal) =>
