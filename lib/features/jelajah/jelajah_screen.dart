@@ -5,10 +5,13 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
+import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../sirkel/detail_sirkel_screen.dart';
@@ -24,13 +27,15 @@ import 'jelajah_strings.dart';
 /// - [filter]: pilihan dari chip mode dan bottom sheet Filter.
 /// - [mingguIni]: hanya sirkel yang tanggal sesinya dari hari ini sampai Minggu,
 ///   diurutkan dari sesi terdekat. [hariIni] bisa diisi tanggal tetap saat pengujian.
+/// - [hariIniSaja]: hanya sirkel yang sesinya pada tanggal [hariIni].
 /// - `filter.urutan`: urutan hasil (jadwal terdekat, kursi terbanyak, rating mentor).
-///   Bila "Paling sesuai" dan [mingguIni] aktif, hasil diurutkan dari sesi terdekat.
+///   Bila "Paling sesuai" dan chip waktu aktif, hasil diurutkan dari sesi terdekat.
 List<Sirkel> saringSirkel(
   List<Sirkel> sumber, {
   String kataKunci = '',
   FilterSirkel filter = const FilterSirkel(),
   bool mingguIni = false,
+  bool hariIniSaja = false,
   DateTime? hariIni,
 }) {
   final kunci = kataKunci.trim().toLowerCase();
@@ -54,6 +59,7 @@ List<Sirkel> saringSirkel(
             !s.waktuMulai.isBefore(seninDepan))) {
       return false;
     }
+    if (hariIniSaja && !tanggalSama(s.waktuMulai, acuan)) return false;
     return filter.cocok(s);
   }).toList();
 
@@ -62,7 +68,7 @@ List<Sirkel> saringSirkel(
 
   // Nilai pengurut tiap sirkel: makin kecil, makin atas. null = urutan data apa adanya.
   final int Function(Sirkel)? nilaiUrut = switch (filter.urutan) {
-    UrutanSirkel.relevan => mingguIni ? menitKeSesi : null,
+    UrutanSirkel.relevan => mingguIni || hariIniSaja ? menitKeSesi : null,
     UrutanSirkel.terdekat => menitKeSesi,
     // Dinegatifkan agar yang terbesar (kursi/rating) berada di atas.
     UrutanSirkel.kursiTerbanyak => (Sirkel s) => -s.sisaKursi,
@@ -116,7 +122,8 @@ class JelajahScreen extends StatefulWidget {
   /// (`MainShellState.bukaJelajah`).
   final String kataKunciAwal;
 
-  /// Tanggal acuan chip "Minggu ini". null = hari ini; diisi tanggal tetap saat test.
+  /// Tanggal acuan chip "Hari ini" & "Minggu ini". null = hari ini; diisi
+  /// tanggal tetap saat test.
   final DateTime? hariIni;
 
   @override
@@ -126,6 +133,9 @@ class JelajahScreen extends StatefulWidget {
 class _JelajahScreenState extends State<JelajahScreen> {
   final _cari = TextEditingController();
   FilterSirkel _filter = const FilterSirkel();
+
+  /// Chip waktu cepat. Keduanya tidak bisa aktif bersamaan.
+  bool _hariIni = false;
   bool _mingguIni = false;
 
   /// Naik setiap kali pengguna mengubah kata kunci, chip, filter, atau urutan.
@@ -151,12 +161,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
     super.dispose();
   }
 
-  // Sumber untuk sheet Filter: sudah tersaring kata kunci & "Minggu ini",
+  // Sumber untuk sheet Filter: sudah tersaring kata kunci & chip waktu,
   // sehingga angka "Tampilkan N sirkel" sama dengan hasil yang nanti tampil.
   List<Sirkel> get _sumberFilter => saringSirkel(
     context.read<SirkelProvider>().mendatang(),
     kataKunci: _cari.text,
     mingguIni: _mingguIni,
+    hariIniSaja: _hariIni,
     hariIni: widget.hariIni,
   );
 
@@ -216,18 +227,25 @@ class _JelajahScreenState extends State<JelajahScreen> {
       kataKunci: _cari.text,
       filter: _filter,
       mingguIni: _mingguIni,
+      hariIniSaja: _hariIni,
       hariIni: widget.hariIni,
     );
 
-    // Bila chip "Minggu ini" sendiri sudah membuat hasil kosong (misalnya hari
-    // Minggu), tampilkan pesan khusus, bukan pesan pencarian biasa.
-    final kosongKarenaMingguIni =
-        _mingguIni &&
+    // Bila chip waktu sendiri sudah membuat hasil kosong (misalnya malam hari
+    // atau hari Minggu), tampilkan pesan khusus, bukan pesan pencarian biasa.
+    final kosongKarenaChipWaktu =
+        (_mingguIni || _hariIni) &&
         saringSirkel(
           mendatang,
-          mingguIni: true,
+          mingguIni: _mingguIni,
+          hariIniSaja: _hariIni,
           hariIni: widget.hariIni,
         ).isEmpty;
+
+    // FAB Buat sirkel hanya untuk mentor yang sudah disetujui.
+    final mentor = context.select<AuthProvider, bool>(
+      (a) => a.statusMentor == StatusMentor.mentor,
+    );
 
     // P7: jumlah kolom grid 1 (< 600), 2 (600–839), 3 (≥ 840).
     final kolom = Responsive.columns(
@@ -247,8 +265,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
         AppSizes.sirkelCardBody * skalaTeks;
 
     return Scaffold(
-      // Di layar lebar FAB sudah ada di NavigationRail (MainShell), jadi di sini hanya untuk ponsel.
-      floatingActionButton: context.isCompact
+      // Di layar lebar FAB sudah ada di NavigationRail (MainShell), jadi di sini
+      // hanya untuk ponsel, dan hanya bila pengguna mentor.
+      floatingActionButton: context.isCompact && mentor
           ? FloatingActionButton.extended(
               onPressed: _bukaBuatSirkel,
               icon: const Icon(Icons.add),
@@ -280,10 +299,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSizes.pagePadding),
-                  child: kosongKarenaMingguIni
-                      ? const EmptyState(
-                          title: JelajahStrings.kosongMingguIniJudul,
-                          message: JelajahStrings.kosongMingguIniPesan,
+                  child: kosongKarenaChipWaktu
+                      ? EmptyState(
+                          title: _hariIni
+                              ? JelajahStrings.kosongHariIniJudul
+                              : JelajahStrings.kosongMingguIniJudul,
+                          message: _hariIni
+                              ? JelajahStrings.kosongHariIniPesan
+                              : JelajahStrings.kosongMingguIniPesan,
                         )
                       : const EmptyState(
                           title: JelajahStrings.kosongJudul,
@@ -297,7 +320,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   AppSizes.pagePadding,
                   0,
                   AppSizes.pagePadding,
-                  context.isCompact ? AppSizes.fabSpace : AppSizes.pagePadding,
+                  context.isCompact && mentor
+                      ? AppSizes.fabSpace
+                      : AppSizes.pagePadding,
                 ),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -476,10 +501,22 @@ class _JelajahScreenState extends State<JelajahScreen> {
             onSelected: (v) => _pilihMode(ModeBelajar.offline, v),
           ),
           FilterChip(
-            avatar: const Icon(Icons.calendar_today_outlined),
+            avatar: const Icon(Icons.today),
+            label: const Text(JelajahStrings.chipHariIni),
+            selected: _hariIni,
+            onSelected: (v) => _ubahHasil(() {
+              _hariIni = v;
+              if (v) _mingguIni = false;
+            }),
+          ),
+          FilterChip(
+            avatar: const Icon(Icons.date_range),
             label: const Text(JelajahStrings.chipMingguIni),
             selected: _mingguIni,
-            onSelected: (v) => _ubahHasil(() => _mingguIni = v),
+            onSelected: (v) => _ubahHasil(() {
+              _mingguIni = v;
+              if (v) _hariIni = false;
+            }),
           ),
         ],
       ),

@@ -6,9 +6,9 @@ import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
-import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import 'sirkel_strings.dart';
+import 'sirkel_waktu.dart';
 
 /// Menampilkan dialog "Kamu resmi gabung!" setelah pengguna bergabung ke [sirkel].
 Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
@@ -48,7 +48,7 @@ class _GabungDialog extends StatelessWidget {
         children: [
           const TextSpan(text: SirkelStrings.sesiPada),
           TextSpan(
-            text: formatTanggalJam(sirkel.waktuMulai),
+            text: jadwalRingkas(sirkel),
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,

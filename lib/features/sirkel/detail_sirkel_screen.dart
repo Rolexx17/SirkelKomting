@@ -6,7 +6,6 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
-import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
@@ -18,11 +17,13 @@ import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import 'anggota_sheet.dart';
+import 'denah_screen.dart';
 import 'gabung_dialog.dart';
 import 'laporan_sheet.dart';
 import 'profil_mentor_sheet.dart';
 import 'sirkel_layout.dart';
 import 'sirkel_strings.dart';
+import 'sirkel_waktu.dart';
 
 /// Argumen route Detail Sirkel bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -205,13 +206,6 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   }
 }
 
-/// "Kamis, 24 Des, 19.00–20.30" untuk [sirkel].
-String _jadwalLengkap(Sirkel sirkel) => SirkelStrings.jadwalLengkap(
-  formatTanggal(sirkel.waktuMulai),
-  formatJamMenit(sirkel.waktuMulai),
-  formatJamMenit(sirkel.waktuSelesai),
-);
-
 /// Dialog jadwal bentrok: gabung ditolak karena waktunya tumpang tindih dengan
 /// sirkel yang sudah diikuti.
 Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
@@ -223,9 +217,9 @@ Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
       content: Text(
         SirkelStrings.bentrokPesan(
           judul: sirkel.judul,
-          jadwal: _jadwalLengkap(sirkel),
+          jadwal: jadwalRingkas(sirkel),
           judulBentrok: '${bentrok.mataKuliah} · ${bentrok.judul}',
-          jadwalBentrok: _jadwalLengkap(bentrok),
+          jadwalBentrok: jadwalRingkas(bentrok),
         ),
       ),
       actions: [
@@ -459,6 +453,7 @@ class _Konten extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final online = sirkel.mode == ModeBelajar.online;
     final idPengguna = context.watch<AuthProvider>().pengguna?.id;
+    final sekarang = DateTime.now();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,10 +499,17 @@ class _Konten extends StatelessWidget {
             padding: const EdgeInsets.all(AppSizes.m),
             child: Column(
               children: [
+                // Tanggal lengkap + keterangan relatif ("3 hari lagi", "Hari
+                // ini", "Sedang berlangsung", "Sudah selesai").
                 InfoRow(
                   icon: Icons.calendar_today_outlined,
                   label: SirkelStrings.jadwal,
-                  value: _jadwalLengkap(sirkel),
+                  value: jadwalPanjang(sirkel),
+                  subtitle: keteranganWaktu(sirkel, sekarang),
+                  warnaSubtitle: warnaTahap(
+                    scheme,
+                    tahapSesi(sirkel, sekarang),
+                  ),
                 ),
                 const SizedBox(height: AppSizes.m),
                 InfoRow(
@@ -515,6 +517,14 @@ class _Konten extends StatelessWidget {
                   label: SirkelStrings.lokasi,
                   value: sirkel.lokasi,
                   subtitle: _keteranganLokasi(online),
+                  // Sirkel offline: buka denah gedung dengan ruang tujuan (6-J4).
+                  trailing: online
+                      ? null
+                      : TextButton.icon(
+                          onPressed: () => bukaDenah(context, sirkel),
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text(SirkelStrings.lihatDenah),
+                        ),
                 ),
               ],
             ),
@@ -743,8 +753,9 @@ class _BarisIkon extends StatelessWidget {
   }
 }
 
-/// Bar bawah tetap, isinya mengikuti peran pengguna:
-/// mentor → "Lihat jadwal"; anggota → "Keluar sirkel"; lainnya → "Gabung sirkel".
+/// Bar bawah tetap, isinya mengikuti status: Kamu mentor ("Lihat jadwal"),
+/// Sudah selesai (nonaktif), Kamu anggota ("Keluar sirkel"), Penuh (Gabung
+/// nonaktif, label merah), atau "Gabung sirkel".
 class _BarBawah extends StatelessWidget {
   const _BarBawah({
     required this.sirkel,
@@ -817,11 +828,14 @@ class _BarBawah extends StatelessWidget {
                             AppMotion.panjang,
                           ),
                           curve: AppMotion.kurva,
+                          // "Penuh" memakai warna error (label status seragam).
                           builder: (context, sisa, _) => Text(
-                            sisa == 0
+                            sisa <= 0
                                 ? SirkelStrings.penuh
                                 : SirkelStrings.sisaKursi(sisa),
-                            style: text.titleMedium,
+                            style: text.titleMedium?.copyWith(
+                              color: sisa <= 0 ? scheme.error : null,
+                            ),
                           ),
                         ),
                       ],
