@@ -7,6 +7,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
 import '../beranda/beranda_screen.dart';
 import '../jelajah/jelajah_screen.dart';
 import '../materi/ruang_materi_screen.dart';
@@ -30,6 +31,11 @@ class MainShell extends StatefulWidget {
   /// `MainShell.maybeOf(context)?.pindahTab(MainShell.tabJelajah)`.
   static MainShellState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<MainShellState>();
+
+  /// MainShell yang sedang terpasang (yang terakhir dibuat); null bila tidak
+  /// ada. Dipakai halaman di luar pohon MainShell, misalnya Panduan pengguna
+  /// (7-C2), untuk kembali ke tab tertentu lewat "Coba sekarang".
+  static MainShellState? get terpasang => MainShellState._terpasang;
 
   @override
   State<MainShell> createState() => MainShellState();
@@ -77,9 +83,12 @@ class MainShellState extends State<MainShell> {
 
   int get indexAktif => _index;
 
+  static MainShellState? _terpasang;
+
   @override
   void initState() {
     super.initState();
+    _terpasang = this;
     // 6-R4: akun yang baru mendaftar langsung mendapat tur pengenalan, dimulai
     // setelah frame pertama MainShell selesai digambar.
     if (context.read<AuthProvider>().akunBaru) {
@@ -96,6 +105,12 @@ class MainShellState extends State<MainShell> {
     _ => null,
   };
 
+  @override
+  void dispose() {
+    if (identical(_terpasang, this)) _terpasang = null;
+    super.dispose();
+  }
+
   void pindahTab(int index) {
     if (index == _index) return;
     setState(() => _index = index);
@@ -111,6 +126,14 @@ class MainShellState extends State<MainShell> {
       _versiJelajah++;
       _index = MainShell.tabJelajah;
     });
+  }
+
+  /// 7-C1: pindah ke tab Materi dengan filter [mataKuliah] di MateriProvider
+  /// (null = semua materi). Ruang Materi mengikuti filter itu walau sudah
+  /// terbangun di IndexedStack: DropdownMenu terisi, "KRS saya" mati.
+  void bukaMateri({String? mataKuliah}) {
+    context.read<MateriProvider>().aturFilter(mataKuliah);
+    pindahTab(MainShell.tabMateri);
   }
 
   @override

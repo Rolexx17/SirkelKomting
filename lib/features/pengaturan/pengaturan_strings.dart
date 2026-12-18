@@ -58,6 +58,44 @@ class PengaturanStrings {
     ),
   ];
 
+  // Panduan pengguna baru (7-C2)
+  static const panduanBaru = 'Panduan pengguna baru';
+  static const panduanBaruSub = 'Lima langkah singkat bergambar';
+  static const judulPanduan = 'Panduan pengguna';
+  static const cobaSekarang = 'Coba sekarang';
+  static const sebelumnya = 'Sebelumnya';
+  static const berikutnya = 'Berikutnya';
+  static const selesai = 'Selesai';
+  static String langkahPanduan(int ke, int total) => 'Langkah $ke dari $total';
+
+  /// Judul dan isi 5 langkah panduan, urut sesuai halaman.
+  static const langkahPanduanIsi = [
+    (
+      'Kenali Sirkel',
+      'Sirkel adalah kelompok belajar kecil per mata kuliah, dipandu kakak '
+          'tingkat. Gratis, online atau di kampus.',
+    ),
+    (
+      'Cari & gabung sirkel',
+      'Cari mata kuliahmu di Jelajah, buka kartunya, lalu ketuk Gabung sirkel.',
+    ),
+    (
+      'Ikuti jadwal & lihat denah',
+      'Sesi yang kamu ikuti masuk ke Sirkel saya. Sesi offline punya denah '
+          'ruangnya.',
+    ),
+    (
+      'Baca materi',
+      'Ringkasan materi tiap mata kuliah ada di tab Materi, lengkap dengan '
+          'contoh soal.',
+    ),
+    (
+      'Jadi mentor',
+      'Semester 3 dengan nilai minimal A-? Bimbing adik tingkat dan dapatkan '
+          'sertifikat kegiatan.',
+    ),
+  ];
+
   // Tentang Sirkel
   static const judulTentang = 'Tentang Sirkel';
   static String versi(String v) => 'Versi $v';

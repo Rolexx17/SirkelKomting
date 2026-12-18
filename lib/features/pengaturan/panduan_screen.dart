@@ -1,0 +1,390 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
+import '../../core/constants/app_sizes.dart';
+import '../../data/dummy/dummy_data.dart';
+import '../../data/models/app_user.dart';
+import '../../routes/app_routes.dart';
+import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/page_indicator.dart';
+import '../../shared/widgets/sesi_card.dart';
+import '../../shared/widgets/sirkel_card.dart';
+import '../../state/auth_provider.dart';
+import '../profil/pengajuan_mentor_screen.dart';
+import '../profil/profil_strings.dart';
+import '../shell/main_shell.dart';
+import 'pengaturan_strings.dart';
+
+/// Layar yang dibuka tombol "Coba sekarang" tiap langkah panduan.
+enum _Tujuan { beranda, jelajah, sirkelSaya, materi, mentor }
+
+/// Halaman "Panduan pengguna" (7-C2, route [AppRoutes.panduan]): 5 langkah dalam
+/// PageView + PageIndicator + Sebelumnya/Berikutnya. Gambarnya cuplikan
+/// komponen asli dari data (SirkelCard, SesiCard, MateriCard, LabelStatus),
+/// tanpa aset baru. "Coba sekarang" menutup panduan lalu membuka layar terkait
+/// lewat MainShell.
+class PanduanScreen extends StatefulWidget {
+  const PanduanScreen({super.key});
+
+  /// Lebar asli cuplikan sebelum diperkecil (FittedBox).
+  static const lebarCuplikan = 320.0;
+
+  @override
+  State<PanduanScreen> createState() => _PanduanScreenState();
+}
+
+class _PanduanScreenState extends State<PanduanScreen> {
+  final _halaman = PageController();
+  int _ke = 0;
+
+  static const _tujuan = [
+    _Tujuan.beranda,
+    _Tujuan.jelajah,
+    _Tujuan.sirkelSaya,
+    _Tujuan.materi,
+    _Tujuan.mentor,
+  ];
+
+  int get _jumlah => PengaturanStrings.langkahPanduanIsi.length;
+
+  @override
+  void initState() {
+    super.initState();
+    // Kartu "Baru di Sirkel?" di Beranda tidak tampil lagi setelah panduan
+    // dibuka. Setelah frame pertama agar Beranda tidak dibangun ulang saat build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AuthProvider>().tutupKartuPanduan();
+    });
+  }
+
+  @override
+  void dispose() {
+    _halaman.dispose();
+    super.dispose();
+  }
+
+  void _keHalaman(int ke) {
+    _halaman.animateToPage(
+      ke,
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+    );
+  }
+
+  /// "Coba sekarang": kembali ke MainShell (menutup panduan dan halaman di
+  /// atas MainShell, misalnya Bantuan), lalu membuka layar tujuan.
+  void _coba(_Tujuan tujuan) {
+    final navigator = Navigator.of(context);
+    final shell = MainShell.terpasang;
+    if (shell == null || !shell.mounted) {
+      navigator.pop();
+      return;
+    }
+    final ruteShell = ModalRoute.of(shell.context);
+    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
+    final status = shell.context.read<AuthProvider>().statusMentor;
+    switch (tujuan) {
+      case _Tujuan.beranda:
+        shell.pindahTab(MainShell.tabBeranda);
+      case _Tujuan.jelajah:
+        shell.bukaJelajah();
+      case _Tujuan.sirkelSaya:
+        Navigator.of(shell.context).pushNamed(AppRoutes.sirkelSaya);
+      case _Tujuan.materi:
+        shell.bukaMateri();
+      case _Tujuan.mentor:
+        shell.pindahTab(MainShell.tabProfil);
+        // Peserta → pengajuan mentor; mentor → Kelola mata kuliah (7-R3).
+        if (status == StatusMentor.peserta) {
+          bukaPengajuanMentor(shell.context);
+        } else if (status == StatusMentor.mentor) {
+          bukaKelolaMataKuliah(shell.context);
+        }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terakhir = _ke == _jumlah - 1;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text(PengaturanStrings.judulPanduan)),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: PageView(
+          controller: _halaman,
+          onPageChanged: (ke) => setState(() => _ke = ke),
+          children: [
+            for (final (i, (judul, isi))
+                in PengaturanStrings.langkahPanduanIsi.indexed)
+              _HalamanPanduan(
+                gambar: _cuplikan(i),
+                judul: judul,
+                isi: isi,
+                onCoba: () => _coba(_tujuan[i]),
+              ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: BarAksiBawah(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PageIndicator(
+              count: _jumlah,
+              currentIndex: _ke,
+              semanticsLabel: PengaturanStrings.langkahPanduan(
+                _ke + 1,
+                _jumlah,
+              ),
+            ),
+            const SizedBox(height: AppSizes.s),
+            // Flexible: label tombol boleh terlipat di layar sempit/teks besar
+            // tanpa overflow.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: TextButton(
+                    onPressed: _ke == 0 ? null : () => _keHalaman(_ke - 1),
+                    child: const Text(PengaturanStrings.sebelumnya),
+                  ),
+                ),
+                const SizedBox(width: AppSizes.s),
+                Flexible(
+                  child: FilledButton(
+                    onPressed: terakhir
+                        ? () => Navigator.of(context).pop()
+                        : () => _keHalaman(_ke + 1),
+                    child: Text(
+                      terakhir
+                          ? PengaturanStrings.selesai
+                          : PengaturanStrings.berikutnya,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Gambar langkah [i]: ilustrasi onboarding (langkah 1) atau cuplikan
+  /// komponen asli dari data (langkah 2–5).
+  Widget _cuplikan(int i) {
+    final sekarang = DateTime.now();
+    final sirkel = DummyData.sirkelMendatang(sekarang).firstOrNull;
+    switch (i) {
+      case 0:
+        return BingkaiIlustrasi(
+          child: Image.asset(
+            AppAssets.onboarding1,
+            errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.groups_outlined, size: AppSizes.xxl * 2),
+          ),
+        );
+      case 1:
+        return sirkel == null
+            ? const SizedBox.shrink()
+            : _Cuplikan(child: SirkelCard(sirkel: sirkel));
+      case 2:
+        return sirkel == null
+            ? const SizedBox.shrink()
+            : _Cuplikan(
+                child: SesiCard(
+                  sirkel: sirkel,
+                  sesi: sirkel.sesi,
+                  sekarang: sekarang,
+                ),
+              );
+      case 3:
+        final materi = DummyData.semuaMateri.firstOrNull;
+        return materi == null
+            ? const SizedBox.shrink()
+            : const _Cuplikan(
+                lebar: PanduanScreen.lebarCuplikan * 0.6,
+                child: _CuplikanMateri(),
+              );
+      default:
+        return const _Cuplikan(child: _CuplikanMentor());
+    }
+  }
+}
+
+/// Satu halaman panduan. Potret: gambar di atas, teks di bawah. Landscape
+/// (lebar > tinggi dan ≥ 600): gambar kiri, teks kanan.
+class _HalamanPanduan extends StatelessWidget {
+  const _HalamanPanduan({
+    required this.gambar,
+    required this.judul,
+    required this.isi,
+    required this.onCoba,
+  });
+
+  final Widget gambar;
+  final String judul;
+  final String isi;
+  final VoidCallback onCoba;
+
+  static const _lebarMinLandscape = 600.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    final teks = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(judul, style: text.titleLarge),
+        const SizedBox(height: AppSizes.s),
+        Text(
+          isi,
+          style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSizes.l),
+        OutlinedButton.icon(
+          onPressed: onCoba,
+          icon: const Icon(Icons.arrow_forward),
+          label: const Text(PengaturanStrings.cobaSekarang),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, batas) {
+        final landscape =
+            batas.maxWidth > batas.maxHeight &&
+            batas.maxWidth >= _lebarMinLandscape;
+        final isiGambar = Center(child: gambar);
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSizes.sheetMaxWidth * 1.5,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSizes.pagePadding),
+              child: landscape
+                  ? Row(
+                      children: [
+                        Expanded(child: isiGambar),
+                        const SizedBox(width: AppSizes.xl),
+                        Expanded(
+                          child: Center(
+                            child: SingleChildScrollView(child: teks),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 3, child: isiGambar),
+                        const SizedBox(height: AppSizes.l),
+                        Expanded(
+                          flex: 2,
+                          child: SingleChildScrollView(child: teks),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Cuplikan komponen asli: tidak bisa diketuk dan tidak dibaca pembaca layar
+/// (hanya gambar), diperkecil bila ruangnya kurang.
+class _Cuplikan extends StatelessWidget {
+  const _Cuplikan({
+    required this.child,
+    this.lebar = PanduanScreen.lebarCuplikan,
+  });
+
+  final Widget child;
+  final double lebar;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(width: lebar, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cuplikan MateriCard dari materi pertama di data.
+class _CuplikanMateri extends StatelessWidget {
+  const _CuplikanMateri();
+
+  @override
+  Widget build(BuildContext context) {
+    // Tinggi sama dengan sel grid Ruang Materi (sampul + bagian teks).
+    return SizedBox(
+      height: MateriCard.tinggiSampul + MateriCard.tinggiIsi,
+      child: MateriCard(materi: DummyData.semuaMateri.first),
+    );
+  }
+}
+
+/// Cuplikan status mentor: label Terverifikasi + manfaat mentor.
+class _CuplikanMentor extends StatelessWidget {
+  const _CuplikanMentor();
+
+  static const _manfaat = [
+    (Icons.workspace_premium_outlined, ProfilStrings.manfaatSertifikat),
+    (Icons.schedule, ProfilStrings.manfaatJam),
+    (Icons.star_outline, ProfilStrings.manfaatRating),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LabelStatus(
+              JenisStatus.terverifikasi,
+              teks: ProfilStrings.peranMentor,
+              gaya: text.labelLarge,
+            ),
+            const SizedBox(height: AppSizes.sm),
+            for (final (ikon, teks) in _manfaat)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+                child: Row(
+                  children: [
+                    Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                    const SizedBox(width: AppSizes.sm),
+                    Expanded(child: Text(teks, style: text.bodyMedium)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

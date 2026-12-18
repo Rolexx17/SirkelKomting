@@ -33,6 +33,22 @@ class BerandaStrings {
   static const simpan = 'Simpan';
   static const aturTersimpan = 'Mata kuliahmu diperbarui.';
 
+  // 7-C1: ringkasan kartu & sheet mata kuliah (tanpa jalan buntu)
+  static String ringkasanMataKuliah(int sirkel, int materi) =>
+      '$sirkel sirkel · $materi materi';
+  static const belumAdaSirkel = 'Belum ada sirkel';
+  static const belumAdaMateri = 'Belum ada materi';
+  static String lihatSirkel(int n) => 'Lihat sirkel ($n)';
+  static const lihatMateri = 'Lihat materi';
+  static const mataKuliahKosongPesan =
+      'Belum ada sirkel dan materi untuk mata kuliah ini.';
+  static const jelajahiSirkelLain = 'Jelajahi sirkel lain';
+
+  // 7-C2: kartu sambutan akun baru (setelah tur selesai)
+  static const panduanSambutan = 'Baru di Sirkel? Lihat panduan singkat';
+  static const lihatPanduan = 'Lihat panduan';
+  static const tutupPanduan = 'Tutup';
+
   // Jadwal terdekat (layar lebar ≥ 840)
   static const jadwalTerdekat = 'Jadwal terdekat';
 
@@ -41,5 +57,6 @@ class BerandaStrings {
   static const rekomendasiKosongJudul = 'Belum ada sirkel baru';
   static const rekomendasiKosongPesan =
       'Sirkel untuk mata kuliah KRS-mu akan muncul di sini.';
+  static const lihatSemuaSirkel = 'Lihat semua sirkel';
   static const lihatSemua = 'Lihat semua';
 }

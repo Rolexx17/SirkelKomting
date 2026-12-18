@@ -9,6 +9,7 @@ import '../features/materi/pembaca_materi_screen.dart';
 import '../features/notifikasi/notifikasi_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/pengaturan/bantuan_screen.dart';
+import '../features/pengaturan/panduan_screen.dart';
 import '../features/pengaturan/pengaturan_screen.dart';
 import '../features/pengaturan/tentang_screen.dart';
 import '../features/profil/pengajuan_mentor_screen.dart';
@@ -50,6 +51,9 @@ class AppRoutes {
   /// Ketentuan penggunaan (7-R1); argumen `KetentuanArgumen` (dari Daftar atau bukan).
   static const ketentuan = '/ketentuan';
 
+  /// Panduan pengguna baru bergambar (7-C2).
+  static const panduan = '/panduan';
+
   // Navigasi dengan argumen: detailSirkel dan detailMateri dibuka dengan
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
   // lalu layar tujuan membacanya lewat `ModalRoute.of(context)?.settings.arguments`.
@@ -73,5 +77,6 @@ class AppRoutes {
     bantuan: (_) => const BantuanScreen(),
     tentang: (_) => const TentangScreen(),
     ketentuan: (_) => const KetentuanScreen(),
+    panduan: (_) => const PanduanScreen(),
   };
 }
