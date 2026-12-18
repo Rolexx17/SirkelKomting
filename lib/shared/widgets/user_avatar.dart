@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'cincin_progres.dart';
+
 /// Foto profil bulat dari aset. Bila [imagePath] kosong (akun baru tanpa foto),
 /// tampil inisial dari [nama], atau ikon orang bila nama juga tidak ada.
 /// [withRing] menambah cincin 2 px berwarna surface untuk avatar bertumpuk.
+/// [cincin] (8-C1) membungkus avatar dengan [CincinProgres], misalnya progres
+/// lencana di Beranda atau lencana didapat di Profil.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,
     required this.imagePath,
     this.size = 44,
     this.withRing = false,
+    this.warnaBingkai,
     this.nama,
+    this.cincin,
   });
 
   /// Path aset dari `AppAssets`; string kosong berarti belum ada foto.
@@ -18,6 +24,14 @@ class UserAvatar extends StatelessWidget {
   /// Diameter total avatar (termasuk cincin bila ada).
   final double size;
   final bool withRing;
+
+  /// Warna cincin [withRing]; null = surface. Diisi warna latar induknya
+  /// (mis. kartu sorotan) agar avatar bertumpuk tampak "terpotong" rapi.
+  final Color? warnaBingkai;
+
+  /// Cincin progres di sekeliling avatar; null = tanpa cincin. Ukuran total
+  /// tetap [size]: foto mengecil sebesar tebal cincin + jaraknya.
+  final CincinAvatar? cincin;
 
   /// Nama pemilik avatar, dipakai untuk inisial saat tidak ada foto.
   final String? nama;
@@ -37,10 +51,28 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = cincin;
+    if (c == null) return _avatar(context, size);
+    // Komposisi: CincinProgres yang sudah ada membungkus avatar biasa, bukan
+    // menggambar cincin baru di sini.
+    return CincinProgres(
+      nilai: c.nilai,
+      semanticsLabel: c.semanticsLabel,
+      ukuran: size,
+      tebal: c.tebal,
+      warna: c.warna,
+      warnaLatar: c.warnaLatar,
+      warnaSegmen: c.warnaSegmen,
+      segmen: c.segmen,
+      child: _avatar(context, size - (c.tebal + c.jarak) * 2),
+    );
+  }
+
+  Widget _avatar(BuildContext context, double ukuran) {
     final scheme = Theme.of(context).colorScheme;
 
     // Ukuran total tetap [size]: cincin mengambil 2 px dari tepi, bukan menambah ukuran.
-    final diameterFoto = withRing ? size - tebalCincin * 2 : size;
+    final diameterFoto = withRing ? ukuran - tebalCincin * 2 : ukuran;
 
     final avatar = imagePath.isEmpty
         ? _tanpaFoto(scheme, diameterFoto)
@@ -57,10 +89,13 @@ class UserAvatar extends StatelessWidget {
 
     // P5: Container bulat berwarna surface menjadi cincin di sekeliling foto.
     return Container(
-      width: size,
-      height: size,
+      width: ukuran,
+      height: ukuran,
       padding: const EdgeInsets.all(tebalCincin),
-      decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: warnaBingkai ?? scheme.surface,
+        shape: BoxShape.circle,
+      ),
       child: avatar,
     );
   }
@@ -85,4 +120,34 @@ class UserAvatar extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Pengaturan cincin progres untuk [UserAvatar.cincin] (8-C1). Nilai dan
+/// warnanya diteruskan ke [CincinProgres].
+@immutable
+class CincinAvatar {
+  const CincinAvatar({
+    required this.nilai,
+    required this.semanticsLabel,
+    this.tebal = 3,
+    this.jarak = 3,
+    this.warna,
+    this.warnaLatar,
+    this.warnaSegmen,
+    this.segmen,
+  });
+
+  /// Progres 0–1.
+  final double nilai;
+  final String semanticsLabel;
+
+  /// Tebal busur cincin.
+  final double tebal;
+
+  /// Jarak antara cincin dan foto.
+  final double jarak;
+  final Color? warna;
+  final Color? warnaLatar;
+  final List<Color>? warnaSegmen;
+  final int? segmen;
 }

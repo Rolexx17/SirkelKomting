@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_sizes.dart';
+import 'ketuk_mengecil.dart';
+
+/// Ubin bento angka (8-C1): label kecil, nilai besar ExtraBold, keterangan
+/// opsional, dan [child] opsional di bawahnya (mis. bar progres). Dipakai
+/// Beranda, Profil, dan sheet Materi tuntas (8.2).
+///
+/// Dasar: Self-Determination Theory (rasa kompeten) + show, don't tell —
+/// progres nyata pengguna tampil sebagai angka besar yang langsung terbaca.
+class UbinStat extends StatelessWidget {
+  const UbinStat({
+    super.key,
+    required this.label,
+    required this.nilai,
+    this.keterangan,
+    this.warnaLatar,
+    this.warnaTeks,
+    this.besar = false,
+    this.onTap,
+    this.child,
+  }) : assert(nilai is String || nilai is Widget);
+
+  final String label;
+
+  /// Nilai utama: String (ditulis dengan gaya angka besar) atau Widget
+  /// (mis. Text.rich "3 / 5").
+  final Object nilai;
+
+  /// Keterangan kecil di bawah nilai.
+  final String? keterangan;
+
+  /// Latar ubin (WarnaSirkel/colorScheme); null = surfaceContainerLow.
+  final Color? warnaLatar;
+
+  /// Warna semua teks; null = onSurface. Harus berkontras ≥ 4,5 terhadap
+  /// [warnaLatar] (pakai pasangan on* yang sesuai).
+  final Color? warnaTeks;
+
+  /// true = nilai displaySmall (36), false = headlineMedium (28).
+  final bool besar;
+
+  /// Ubin bisa diketuk (efek tekan + semantics tombol) bila tidak null.
+  final VoidCallback? onTap;
+
+  /// Isi tambahan di bawah keterangan.
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final latar = warnaLatar ?? scheme.surfaceContainerLow;
+    final teks = warnaTeks ?? scheme.onSurface;
+    final gayaNilai = (besar ? text.displaySmall : text.headlineMedium)
+        ?.copyWith(color: teks, fontWeight: FontWeight.w800);
+    final ket = keterangan;
+    final tambahan = child;
+
+    final isi = Padding(
+      padding: const EdgeInsets.all(AppSizes.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelMedium?.copyWith(
+              color: teks,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSizes.xs),
+          DefaultTextStyle.merge(
+            style: gayaNilai,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: switch (nilai) {
+              final String s => Text(s),
+              final Widget w => w,
+              _ => const SizedBox.shrink(),
+            },
+          ),
+          if (ket != null) ...[
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              ket,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: teks),
+            ),
+          ],
+          if (tambahan != null) ...[
+            const SizedBox(height: AppSizes.s),
+            tambahan,
+          ],
+        ],
+      ),
+    );
+
+    final bentuk = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppSizes.radiusM),
+    );
+    final ketuk = onTap;
+    if (ketuk == null) {
+      return Material(
+        color: latar,
+        shape: bentuk,
+        clipBehavior: Clip.antiAlias,
+        child: isi,
+      );
+    }
+    return Semantics(
+      button: true,
+      child: KetukMengecil(
+        child: Material(
+          color: latar,
+          shape: bentuk,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(onTap: ketuk, child: isi),
+        ),
+      ),
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
@@ -87,9 +88,17 @@ class MainShellState extends State<MainShell> {
   /// Filter mata kuliah awal Jelajah (InputChip, 7-J2); null = tanpa filter.
   String? _mataKuliahJelajah;
 
+  // 8-C1: ikon outlined saat tidak terpilih, ikon terisi saat terpilih,
+  // sehingga tab aktif terbaca dari bentuknya, bukan hanya warnanya.
   static const _ikon = [
+    Icons.home_outlined,
+    Icons.explore_outlined,
+    Icons.menu_book_outlined,
+    Icons.person_outline,
+  ];
+  static const _ikonTerpilih = [
     Icons.home,
-    Icons.search,
+    Icons.explore,
     Icons.menu_book,
     Icons.person,
   ];
@@ -204,6 +213,7 @@ class MainShellState extends State<MainShell> {
               NavigationDestination(
                 key: _kunciTur(i),
                 icon: Icon(_ikon[i]),
+                selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
                 label: _label[i],
               ),
           ],
@@ -264,7 +274,7 @@ class MainShellState extends State<MainShell> {
                             child: Icon(_ikon[i]),
                           )
                         : Icon(_ikon[i]),
-                    selectedIcon: Icon(_ikon[i]),
+                    selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
                     // 6.3b: label Materi juga diberi key agar sorotan tur
                     // mencakup seluruh destinasi (ikon + label).
                     label: Text(
@@ -279,6 +289,30 @@ class MainShellState extends State<MainShell> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 8-C1: ikon tab terpilih yang muncul dengan skala singkat (0,8 → 1, kurva
+/// pegas). NavigationBar/Rail menukar widget `icon` ↔ `selectedIcon` saat tab
+/// berganti, jadi ikon ini dibuat baru setiap kali tab dipilih dan animasinya
+/// berjalan sekali lalu berhenti (0 ms bila animasi dimatikan).
+class IkonNavTerpilih extends StatelessWidget {
+  const IkonNavTerpilih(this.ikon, {super.key});
+
+  final IconData ikon;
+
+  static const _skalaAwal = 0.8;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: _skalaAwal, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurvaPegas,
+      builder: (context, skala, child) =>
+          Transform.scale(scale: skala, child: child),
+      child: Icon(ikon),
     );
   }
 }
