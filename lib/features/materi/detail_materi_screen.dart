@@ -8,13 +8,13 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
-import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
+import 'widgets/materi_tidak_ditemukan.dart';
 
 /// Argumen route Detail Materi bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -78,18 +78,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
     final materiProvider = context.watch<MateriProvider>();
     final materi = id == null ? null : materiProvider.cari(id);
 
-    if (materi == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
-        body: const Padding(
-          padding: EdgeInsets.all(AppSizes.pagePadding),
-          child: EmptyState(
-            title: MateriStrings.tidakDitemukan,
-            message: MateriStrings.tidakDitemukanPesan,
-          ),
-        ),
-      );
-    }
+    if (materi == null) return const MateriTidakDitemukan();
 
     final tersimpan = materiProvider.disimpan(materi.id);
     // Tag Hero dari kartu asal, atau tag "detail" bila dibuka tanpa kartu.

@@ -60,6 +60,7 @@ class MateriStrings {
   static const tidakDitemukan = 'Materi tidak ditemukan';
   static const tidakDitemukanPesan =
       'Materi ini mungkin sudah dihapus. Silakan kembali dan pilih materi lain.';
+  static const kembaliKeRuangMateri = 'Kembali ke Ruang Materi';
 
   // Pembaca Materi
   /// Contoh: "Bagian 1 dari 4 · hlm 1–3" (atau "hlm 1" bila satu halaman).
