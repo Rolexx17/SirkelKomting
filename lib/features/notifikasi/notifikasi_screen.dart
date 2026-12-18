@@ -9,6 +9,7 @@ import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/notifikasi_provider.dart';
+import '../shell/main_shell.dart';
 import 'notifikasi_strings.dart';
 
 /// Kategori filter di layar Notifikasi. Satu kategori mencakup beberapa jenis.
@@ -82,6 +83,23 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     context.read<NotifikasiProvider>().tandaiSemuaDibaca();
   }
 
+  /// 7.3b: "Jelajahi sirkel" saat belum ada notifikasi sama sekali: kembali ke
+  /// MainShell (menutup Notifikasi) lalu membuka tab Jelajah tanpa filter.
+  void _jelajahiSirkel() {
+    final navigator = Navigator.of(context);
+    final shell = MainShell.terpasang;
+    if (shell == null || !shell.mounted) {
+      navigator.maybePop();
+      return;
+    }
+    final ruteShell = ModalRoute.of(shell.context);
+    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
+    shell.bukaJelajah();
+  }
+
+  /// 7.3b: "Lihat semua notifikasi" saat kategori terpilih kosong.
+  void _lihatSemua() => setState(() => _kategori = KategoriNotifikasi.semua);
+
   void _ketuk(Notifikasi n) {
     context.read<NotifikasiProvider>().tandaiDibaca(n.id);
 
@@ -133,12 +151,20 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                 const SizedBox(width: AppSizes.xs),
               ],
             ),
+            // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
+            // utama OutlinedButton). Bisa digulir agar aman di HP landscape.
             body: semua.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(AppSizes.pagePadding),
-                    child: EmptyState(
-                      title: NotifikasiStrings.kosongJudul,
-                      message: NotifikasiStrings.kosongPesan,
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSizes.pagePadding),
+                      child: EmptyState(
+                        title: NotifikasiStrings.kosongJudul,
+                        message: NotifikasiStrings.kosongPesan,
+                        action: OutlinedButton(
+                          onPressed: _jelajahiSirkel,
+                          child: const Text(NotifikasiStrings.jelajahiSirkel),
+                        ),
+                      ),
                     ),
                   )
                 // P6: ListView vertikal berisi judul grup dan item notifikasi.
@@ -155,11 +181,17 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             _filterKategori(notifikasi.daftar),
                       ),
                       if (daftar.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(AppSizes.pagePadding),
+                        Padding(
+                          padding: const EdgeInsets.all(AppSizes.pagePadding),
                           child: EmptyState(
                             title: NotifikasiStrings.kategoriKosongJudul,
                             message: NotifikasiStrings.kategoriKosongPesan,
+                            action: OutlinedButton(
+                              onPressed: _lihatSemua,
+                              child: const Text(
+                                NotifikasiStrings.lihatSemuaNotifikasi,
+                              ),
+                            ),
                           ),
                         ),
                       for (final g in grup) ...[
