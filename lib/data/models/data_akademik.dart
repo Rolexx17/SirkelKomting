@@ -27,6 +27,18 @@ class DataAkademik {
   /// Semester berjalan pada saat data dibaca (1 = mahasiswa baru).
   final int semester;
 
+  /// Semester terakhir kurikulum S1. Semester berjalan di atasnya (9–14)
+  /// ditampilkan "Tingkat akhir"; KRS & transkrip tetap mengikuti
+  /// AkademikData (KRS semester 8, transkrip semester 1–8).
+  static const semesterKurikulumTerakhir = 8;
+
+  /// 7.5b: true bila [semester] sudah melewati kurikulum (semester 9–14).
+  static bool semesterTingkatAkhir(int semester) =>
+      semester > semesterKurikulumTerakhir;
+
+  /// 7.5b: mahasiswa tingkat akhir (semester berjalan 9–14).
+  bool get tingkatAkhir => semesterTingkatAkhir(semester);
+
   /// Mata kuliah yang diambil semester ini (Kartu Rencana Studi).
   final List<String> krs;
 

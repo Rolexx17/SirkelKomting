@@ -14,7 +14,8 @@ class MateriTidakDitemukan extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
-      // Bisa digulir agar aksi tetap terjangkau di HP landscape 932×430.
+      // Bisa digulir agar aksi tetap terjangkau di HP landscape 915×412
+      // (Pixel 8).
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSizes.pagePadding),
