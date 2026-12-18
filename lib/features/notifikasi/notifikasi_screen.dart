@@ -147,7 +147,13 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                       bottom: AppSizes.pagePadding,
                     ),
                     children: [
-                      _filterKategori(semua),
+                      // P10: Consumer — baris chip kategori (Badge.count per
+                      // kategori) membaca NotifikasiProvider sendiri; builder-nya
+                      // dipanggil ulang setiap jumlah belum dibaca berubah.
+                      Consumer<NotifikasiProvider>(
+                        builder: (context, notifikasi, _) =>
+                            _filterKategori(notifikasi.daftar),
+                      ),
                       if (daftar.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(AppSizes.pagePadding),
