@@ -78,6 +78,17 @@ void daftarAkunUji(({String nama, String nim, String email}) akun) {
   expect(hasil, HasilDaftar.berhasil, reason: akun.nim);
 }
 
+/// 7-E2: MateriProvider uji yang daftar materinya tidak memuat mata kuliah KRS
+/// pengguna aktif, agar keadaan kosong "KRS saya" tetap bisa diuji setelah
+/// semua mata kuliah bersirkel punya materi.
+class _MateriTanpaKrs extends MateriProvider {
+  @override
+  List<Materi> get semua => [
+    for (final m in super.semua)
+      if (!DummyData.mataKuliahKrs.contains(m.mataKuliah)) m,
+  ];
+}
+
 /// 7-E1: mata kuliah kurikulum yang dipandu sirkel [s], dicari lewat prodi
 /// mentornya; mata kuliah bernama sama di prodi lain tidak ikut terhitung.
 MataKuliah mataKuliahSirkel(Sirkel s) =>
@@ -2203,12 +2214,8 @@ void main() {
       expect(semua.map((m) => m.id).toSet(), hasLength(semua.length));
       final mkMateri = [for (final m in semua) m.mataKuliah];
       expect(mkMateri.toSet(), hasLength(mkMateri.length));
-      // 7.2: kembalikan ke semua mata kuliah setelah materi semester 5–8 dibuat.
-      // Sementara (7.1) hanya mata kuliah bersirkel yang ada di kurikulum
-      // semester 1–4 prodi mana pun (dihitung dari KurikulumData).
-      bool semesterAwal(String mk) =>
-          KurikulumData.semua.any((m) => m.nama == mk && m.semester <= 4);
-      for (final mk in DummyData.daftarMataKuliah.where(semesterAwal)) {
+      // 7-E2: berlaku untuk semua mata kuliah bersirkel, semester 1–8.
+      for (final mk in DummyData.daftarMataKuliah) {
         expect(mkMateri, contains(mk), reason: mk);
       }
       // Semester selalu ditemukan dari kurikulum (prodi pengguna atau penyusun).
@@ -2415,18 +2422,52 @@ void main() {
       },
     );
 
-    testWidgets('akun TI semester 5: KRS saya kosong → "Lihat semua materi"', (
+    // 7-E2: setelah materi semester 5–8 dibuat, akun semester lanjut punya
+    // materi di "KRS saya" (semester dihitung dari data akademik).
+    for (final akun in akunUjiLanjut) {
+      testWidgets('akun ${akun.nim}: "KRS saya" berisi materi KRS akun itu', (
+        tester,
+      ) async {
+        daftarAkunUji(akun);
+        final krs = DummyData.mataKuliahKrs;
+        expect(
+          DummyData.semuaMateri.where((m) => krs.contains(m.mataKuliah)),
+          isNotEmpty,
+        );
+        await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+        await tester.tap(
+          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        );
+        await tester.pumpAndSettle();
+
+        final kartu = tester.widgetList<MateriCard>(find.byType(MateriCard));
+        expect(kartu, isNotEmpty);
+        for (final k in kartu) {
+          expect(krs, contains(k.materi.mataKuliah), reason: k.materi.id);
+        }
+        expect(find.text(MateriStrings.kosongKrsPesan), findsNothing);
+      });
+    }
+
+    testWidgets('"KRS saya" tanpa materi → EmptyState "Lihat semua materi"', (
       tester,
     ) async {
+      // 7-E2: semua mata kuliah bersirkel kini bermateri, jadi keadaan kosong
+      // diuji dengan MateriProvider uji yang menyaring materi KRS akun ini.
       daftarAkunUji(akunUjiLanjut.first);
-      final krs = DummyData.mataKuliahKrs;
-      // 7.2: materi semester 5–8 dibuat di Prompt 7.2; setelah itu KRS akun ini
-      // tidak lagi kosong, jadi test ini perlu disesuaikan.
-      expect(
-        DummyData.semuaMateri.any((m) => krs.contains(m.mataKuliah)),
-        isFalse,
+      await pasangHp(
+        tester,
+        ChangeNotifierProvider<MateriProvider>(
+          create: (_) => _MateriTanpaKrs(),
+          child: const Scaffold(body: RuangMateriScreen()),
+        ),
       );
-      await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+      final provider = Provider.of<MateriProvider>(
+        tester.element(find.byType(RuangMateriScreen)),
+        listen: false,
+      );
+      expect(provider, isA<_MateriTanpaKrs>());
+
       await tester.tap(find.widgetWithText(FilterChip, MateriStrings.krsSaya));
       await tester.pumpAndSettle();
       expect(find.byType(MateriCard), findsNothing);
@@ -2441,11 +2482,47 @@ void main() {
       await tester.tap(aksi);
       await tester.pumpAndSettle();
       expect(find.byType(MateriCard), findsWidgets);
-      final provider = Provider.of<MateriProvider>(
-        tester.element(find.byType(RuangMateriScreen)),
-        listen: false,
-      );
       expect(provider.tanpaFilter, isTrue);
+    });
+
+    test(
+      '7-E2: materi mata kuliah pemrograman semester lanjut memuat kode',
+      () {
+        const mataKuliahBerkode = [
+          'Kecerdasan Buatan',
+          'Sistem Terdistribusi',
+          'Pembelajaran Mesin',
+          'Komputasi Awan',
+          'Sistem Tertanam',
+          'Pengolahan Sinyal Digital',
+          'Business Intelligence',
+        ];
+        for (final mk in mataKuliahBerkode) {
+          final materi = DummyData.semuaMateri.where((m) => m.mataKuliah == mk);
+          expect(materi, hasLength(1), reason: mk);
+          expect(materi.single.adaKode, isTrue, reason: mk);
+        }
+        final bi = DummyData.semuaMateri.singleWhere(
+          (m) => m.mataKuliah == 'Business Intelligence',
+        );
+        expect(
+          bi.bagian.where((b) => b.kode != null).map((b) => b.kode!.bahasa),
+          contains('SQL'),
+        );
+      },
+    );
+
+    test('7-E2: id materi berpola m-<kode mk> dan prodi sesuai kurikulum', () {
+      // Id m1–m4 dipertahankan sejak awal; materi lain memakai kode kurikulum.
+      const idLama = {'m1', 'm2', 'm3', 'm4'};
+      for (final m in DummyData.semuaMateri) {
+        final mk = KurikulumData.semua.where(
+          (k) => k.nama == m.mataKuliah && k.prodi == m.prodi,
+        );
+        expect(mk, hasLength(1), reason: '${m.id}: ${m.prodi}');
+        if (idLama.contains(m.id)) continue;
+        expect(m.id, 'm-${mk.single.kode.toLowerCase()}', reason: m.mataKuliah);
+      }
     });
 
     testWidgets(
