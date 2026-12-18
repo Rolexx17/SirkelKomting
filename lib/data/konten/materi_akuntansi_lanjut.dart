@@ -463,7 +463,7 @@ class MateriAkuntansiLanjut {
             soal: 'Perusahaan menyewa gedung 3 tahun dengan pembayaran Rp 100 juta setiap akhir tahun dan suku bunga diskonto 10%. Hitung liabilitas sewa awal, beban bunga tahun pertama, dan penyusutan aset hak guna per tahun (garis lurus).',
             pembahasan:
                 'Liabilitas = 100 × [1 − 1,1^−3] / 0,1 = 100 × 2,4869 = Rp 248,69 juta (aset hak guna sama).\n'
-                'Bunga tahun 1 = 10% × 248,69 = Rp 24,87 juta; saldo akhir = 248,69 + 24,87 − 100 = Rp 173,55 juta.\n'
+                'Bunga tahun 1 = 10% × 248,69 = Rp 24,87 juta; saldo akhir = 248,69 + 24,87 − 100 = Rp 173,56 juta.\n'
                 'Penyusutan = 248,69 / 3 = Rp 82,90 juta per tahun.\n'
                 'Beban tahun 1 = 24,87 + 82,90 = Rp 107,77 juta, lebih besar dari beban sewa lama Rp 100 juta.',
           ),

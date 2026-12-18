@@ -296,7 +296,7 @@ GROUP BY id_transaksi, tanggal_teks, UPPER(TRIM(kota));''',
             soal: 'Hitung nilai preferensi V setiap pelamar dengan SAW dan tentukan peringkatnya.',
             pembahasan:
                 'Maks IPK = 3,80; min penghasilan = 3; maks prestasi = 90.\n'
-                'A: r = 3,60/3,80 = 0,947; 3/4 = 0,750; 70/90 = 0,778 → V = 0,4(0,947) + 0,35(0,750) + 0,25(0,778) = 0,379 + 0,263 + 0,194 = 0,836.\n'
+                'A: r = 3,60/3,80 = 0,947; 3/4 = 0,750; 70/90 = 0,778 → V = 0,4(0,947) + 0,35(0,750) + 0,25(0,778) = 0,3788 + 0,2625 + 0,1945 = 0,8358 ≈ 0,836.\n'
                 'B: r = 1,000; 3/6 = 0,500; 60/90 = 0,667 → V = 0,400 + 0,175 + 0,167 = 0,742.\n'
                 'C: r = 3,40/3,80 = 0,895; 3/3 = 1,000; 90/90 = 1,000 → V = 0,358 + 0,350 + 0,250 = 0,958.\n'
                 'Peringkat: C (0,958), A (0,836), B (0,742).',
