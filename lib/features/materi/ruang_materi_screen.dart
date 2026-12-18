@@ -9,6 +9,7 @@ import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
 import 'detail_materi_screen.dart';
@@ -259,15 +260,24 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
               AppSizes.pagePadding,
               AppSizes.m,
             ),
-            sliver: SliverToBoxAdapter(child: _buildHeader(context)),
+            // 8-E2: isi pertama tampil bertahap (judul → filter → kartu awal).
+            sliver: SliverToBoxAdapter(
+              child: ItemMasukBertahap(indeks: 0, child: _buildHeader(context)),
+            ),
           ),
-          SliverToBoxAdapter(child: _buildFilter(mataKuliah)),
+          SliverToBoxAdapter(
+            child: ItemMasukBertahap(
+              indeks: 1,
+              child: _buildFilter(mataKuliah),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSizes.m)),
           if (hasil.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.pagePadding),
                 child: EmptyState(
+                  ikon: Icons.menu_book_outlined,
                   title: MateriStrings.kosongJudul,
                   message: materiProvider.hanyaKrs
                       ? MateriStrings.kosongKrsPesan
@@ -302,7 +312,13 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
                     heroTag: MateriCard.tagSampul('ruang', hasil[i].id),
                     onTap: () => _bukaDetail(hasil[i]),
                   );
-                  if (_versiGrid == 0) return kartu;
+                  if (_versiGrid == 0) {
+                    // Kartu-kartu awal ikut masuk bertahap saat tab pertama
+                    // tampil; kartu berikutnya langsung.
+                    return i < AppMotion.maksBertahap
+                        ? ItemMasukBertahap(indeks: i + 2, child: kartu)
+                        : kartu;
+                  }
                   // Umpan balik: grid berganti dengan fade singkat saat chip
                   // mata kuliah diganti (key baru → kartu masuk ulang).
                   return TweenAnimationBuilder<double>(
@@ -329,7 +345,10 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(MateriStrings.judul, style: text.titleLarge),
+        Text(
+          MateriStrings.judul,
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: AppSizes.xs),
         Text(
           MateriStrings.subjudul,
@@ -432,35 +451,60 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
       ),
       child: KeyedSubtree(
         key: _kunciDropdown,
-        child: DropdownMenu<String>(
-          controller: _mataKuliahController,
-          menuController: _menuDropdown,
-          // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
-          // diketuk (canRequestFocus bawaan FocusNode = true).
-          focusNode: _fokusDropdown,
-          width: lebar,
-          menuHeight: tinggiMenu,
-          label: const Text(MateriStrings.labelMataKuliah),
-          leadingIcon: const Icon(Icons.menu_book_outlined),
-          enableFilter: true,
-          // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
-          // tidak digeser lagi oleh EditableText saat mengetik (geseran
-          // halaman menutup menu).
-          scrollPadding: const EdgeInsets.fromLTRB(
-            AppSizes.pagePadding,
-            0,
-            AppSizes.pagePadding,
-            AppSizes.pagePadding,
+        // 8-E2: kolom dropdown berbentuk pil (perilaku keyboard 7.1b tidak
+        // berubah; hanya gaya garis tepi lewat Theme).
+        child: Theme(
+          data: _temaPil(Theme.of(context)),
+          child: DropdownMenu<String>(
+            controller: _mataKuliahController,
+            menuController: _menuDropdown,
+            // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
+            // diketuk (canRequestFocus bawaan FocusNode = true).
+            focusNode: _fokusDropdown,
+            width: lebar,
+            menuHeight: tinggiMenu,
+            label: const Text(MateriStrings.labelMataKuliah),
+            leadingIcon: const Icon(Icons.menu_book_outlined),
+            enableFilter: true,
+            // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
+            // tidak digeser lagi oleh EditableText saat mengetik (geseran
+            // halaman menutup menu).
+            scrollPadding: const EdgeInsets.fromLTRB(
+              AppSizes.pagePadding,
+              0,
+              AppSizes.pagePadding,
+              AppSizes.pagePadding,
+            ),
+            onSelected: (mk) {
+              if (mk != null) _pilih(mk);
+            },
+            dropdownMenuEntries: [
+              for (final mk in mataKuliah)
+                DropdownMenuEntry(value: mk, label: mk),
+            ],
           ),
-          onSelected: (mk) {
-            if (mk != null) _pilih(mk);
-          },
-          dropdownMenuEntries: [
-            for (final mk in mataKuliah)
-              DropdownMenuEntry(value: mk, label: mk),
-          ],
         ),
       ),
     );
   }
+
+  /// Tema dengan garis tepi kolom berbentuk pil (sudut setengah tinggi
+  /// kolom), warna garis sama dengan tema aplikasi.
+  static ThemeData _temaPil(ThemeData tema) {
+    OutlineInputBorder pil(Color warna, double tebal) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(_radiusPil),
+      borderSide: BorderSide(color: warna, width: tebal),
+    );
+    final scheme = tema.colorScheme;
+    return tema.copyWith(
+      inputDecorationTheme: tema.inputDecorationTheme.copyWith(
+        border: pil(scheme.outline, 1),
+        enabledBorder: pil(scheme.outline, 1),
+        focusedBorder: pil(scheme.primary, 2),
+      ),
+    );
+  }
+
+  /// Setengah tinggi kolom (56) → ujung kolom membulat penuh.
+  static const _radiusPil = AppSizes.searchBarHeight / 2;
 }

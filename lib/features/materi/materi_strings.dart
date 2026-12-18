@@ -10,7 +10,7 @@ class MateriStrings {
 
   /// DropdownMenu mata kuliah (7-E3): bisa diketik untuk mencari.
   static const labelMataKuliah = 'Mata kuliah';
-  static const kosongJudul = 'Belum ada materi';
+  static const kosongJudul = 'Belum ada materi, nih';
   static const kosongPesan = 'Materi untuk mata kuliah ini belum tersedia.';
   static const kosongKrsPesan = 'Belum ada materi untuk mata kuliah KRS-mu.';
   static const lihatSemuaMateri = 'Lihat semua materi';
@@ -38,6 +38,15 @@ class MateriStrings {
   static String infoKartuSelesai(String format, int halaman) =>
       '$format · $halaman hlm';
   static const tersimpan = 'Tersimpan';
+
+  /// 8-E2: label pembaca layar bar progres baca di MateriCard.
+  static String semantikProgresBaca(int persen) => 'Sudah dibaca $persen%';
+
+  /// 8-E2: cincin "N/M bagian" di Detail Materi.
+  static String bagianDibaca(int n, int m) => '$n/$m';
+  static const bagianKecil = 'bagian';
+  static String semantikBagianDibaca(int n, int m) =>
+      '$n dari $m bagian dibaca';
   static const tooltipSimpan = 'Simpan materi';
   static const tooltipBatalSimpan = 'Hapus dari simpanan';
   static const disimpan = 'Materi disimpan';
@@ -47,7 +56,17 @@ class MateriStrings {
   /// Status & tombol setelah materi selesai dibaca (7-E3).
   static const selesaiDibaca = 'Selesai dibaca';
   static const bacaLagi = 'Baca lagi';
-  static const materiSelesaiDibaca = 'Materi selesai dibaca';
+
+  // 8-E2: sheet Materi tuntas (pengganti SnackBar "Materi selesai dibaca").
+  static const tuntasJudul = 'Materi tuntas!';
+  static String tuntasPesan(String mataKuliah) =>
+      'Satu materi $mataKuliah beres. Mau bahas bareng teman biar makin nempel?';
+  static const ubinBagian = 'Bagian';
+  static const ubinMenitBaca = 'Menit baca';
+  static const ubinTotalTuntas = 'Materi tuntas';
+  static String cariSirkelMk(String mataKuliah) => 'Cari sirkel $mataKuliah';
+  static const jelajahiSirkel = 'Jelajahi sirkel';
+  static const kembaliKeMateri = 'Kembali ke materi';
 
   /// Tombol utama setelah materi pernah dibuka, contoh: "Lanjut baca (Bagian 2)".
   static String lanjutBaca(int bagian) => 'Lanjut baca (Bagian $bagian)';

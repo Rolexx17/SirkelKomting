@@ -9,7 +9,7 @@ class CoverImage extends StatelessWidget {
     required this.path,
     this.width,
     this.height,
-    this.radius = AppSizes.radiusM,
+    this.radius = AppSizes.radiusInput,
   });
 
   /// Path aset dari `AppAssets`.
@@ -18,6 +18,8 @@ class CoverImage extends StatelessWidget {
   final double? height;
 
   /// Radius sudut; isi 0 bila sudut sudah dipotong oleh induknya (misalnya Card).
+  /// 8-E2: bawaan 16 (gambar di dalam isi); sejak radiusM naik ke 24 sampul
+  /// di dalam kartu memakai 0 dan ikut sudut kartu.
   final double radius;
 
   @override

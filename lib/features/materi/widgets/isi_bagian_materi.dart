@@ -282,7 +282,9 @@ class RingkasanMateri extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.m),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+        // 8-E2: kotak di dalam kertas memakai sudut 16 (radiusM kini 24,
+        // terlalu bulat untuk kotak isi).
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
