@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_sizes.dart';
-import 'bingkai_ilustrasi.dart';
+import 'ilustrasi_kursi.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
 /// Dipakai Jelajah, Ruang Materi, Sirkel Saya, Notifikasi, dan pengajuan mentor.
+///
+/// 8-E1: ilustrasi PNG diganti [IlustrasiKursi] (digambar dari kode, ikut
+/// warna tema terang & gelap, sehingga tidak perlu BingkaiIlustrasi lagi);
+/// judul ExtraBold. API (title, message, action, ringkas) tetap.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -13,6 +16,7 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.action,
     this.ringkas = false,
+    this.ikon = Icons.add,
   });
 
   final String title;
@@ -26,34 +30,34 @@ class EmptyState extends StatelessWidget {
   /// Sirkel Saya) agar judul, pesan, dan tombol terlihat tanpa menggulir.
   final bool ringkas;
 
-  static const _tinggiIlustrasi = 120.0;
-  static const _tinggiIlustrasiRingkas = 48.0;
+  /// Ikon di tengah ilustrasi (mis. sesuai konteks Jelajah di 8.2).
+  final IconData ikon;
+
+  static const _ukuranIlustrasi = 120.0;
+  static const _ukuranIlustrasiRingkas = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // Ringkas: judul tetap seukuran titleMedium (hanya lebih tebal), agar
+    // aksi di area sempit (Sirkel Saya 360×800) tetap terlihat tanpa menggulir.
+    final gayaJudul = ringkas ? text.titleMedium : text.headlineSmall;
 
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 6-E5: di tema gelap ilustrasi diberi bingkai dari colorScheme
-          // (BingkaiIlustrasi) agar tidak terlalu kontras; aset tidak diubah.
-          BingkaiIlustrasi(
-            ringkas: ringkas,
-            child: Image.asset(
-              AppAssets.emptyState,
-              height: ringkas ? _tinggiIlustrasiRingkas : _tinggiIlustrasi,
-              errorBuilder: (context, error, stackTrace) => Icon(
-                Icons.inbox_outlined,
-                size: ringkas ? _tinggiIlustrasiRingkas : AppSizes.xxl * 2,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+          IlustrasiKursi(
+            ukuran: ringkas ? _ukuranIlustrasiRingkas : _ukuranIlustrasi,
+            ikon: ikon,
           ),
           SizedBox(height: ringkas ? AppSizes.s : AppSizes.m),
-          Text(title, textAlign: TextAlign.center, style: text.titleMedium),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: gayaJudul?.copyWith(fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: AppSizes.xs),
           Text(
             message,

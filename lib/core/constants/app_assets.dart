@@ -8,7 +8,6 @@ class AppAssets {
   static const onboarding1 = 'assets/illustrations/onboarding_1.png';
   static const onboarding2 = 'assets/illustrations/onboarding_2.png';
   static const onboarding3 = 'assets/illustrations/onboarding_3.png';
-  static const emptyState = 'assets/illustrations/empty_state.png';
 
   static const avatarNadia = 'assets/avatars/nadia.png';
   static const avatarRaka = 'assets/avatars/raka.png';

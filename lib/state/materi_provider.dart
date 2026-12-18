@@ -99,6 +99,28 @@ class MateriProvider extends ChangeNotifier {
     }
   }
 
+  // ---- 8-E1: getter hanya-baca untuk tampilan (ubin Beranda, sheet Materi
+  // tuntas, bar progres kartu). Dihitung dari data yang sudah ada; tidak
+  // mengubah state apa pun.
+
+  /// Banyak materi yang sudah selesai dibaca (dari semua materi).
+  int get jumlahSelesaiDibaca => semua.where((m) => selesaiDibaca(m.id)).length;
+
+  /// Banyak materi yang pernah dibuka di Pembaca (dari semua materi). Materi
+  /// selesai selalu ikut terhitung, sehingga jumlahSelesaiDibaca ≤ nilai ini.
+  int get jumlahPernahDibuka =>
+      semua.where((m) => pernahDibuka(m.id) || selesaiDibaca(m.id)).length;
+
+  /// Progres baca 0–1: bagian terakhir yang dibuka ÷ jumlah bagian (bagian
+  /// yang sudah dilewati); 1 bila selesai dibaca, 0 bila belum pernah dibuka
+  /// atau materi tidak ditemukan.
+  double rasioBaca(String id) {
+    if (selesaiDibaca(id)) return 1;
+    final materi = cari(id);
+    if (materi == null || !pernahDibuka(id)) return 0;
+    return (bagianTerakhir(id) / materi.jumlahBagian).clamp(0.0, 1.0);
+  }
+
   void catatBagian(String id, int bagian) {
     // Pembukaan pertama di bagian 0 tetap dicatat agar tombol berganti
     // dari "Mulai baca" ke "Lanjut baca".
