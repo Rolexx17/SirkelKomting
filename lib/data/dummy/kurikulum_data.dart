@@ -1,3 +1,4 @@
+import '../models/data_akademik.dart';
 import '../models/mata_kuliah.dart';
 
 typedef _Mk = (String nama, int sks, RumpunMataKuliah rumpun);
@@ -45,7 +46,9 @@ class KurikulumData {
       kodeProdiBaku[duaDigit] ??
       daftarProdi[(int.tryParse(duaDigit) ?? 0) % daftarProdi.length];
 
-  static const semesterAkhir = 8;
+  /// Semester terakhir kurikulum; satu sumber dengan
+  /// [DataAkademik.semesterKurikulumTerakhir].
+  static const semesterAkhir = DataAkademik.semesterKurikulumTerakhir;
 
   // ---------------- Mata kuliah umum ----------------
   static const _umum = <int, List<_Mk>>{

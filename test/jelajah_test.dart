@@ -33,6 +33,7 @@ import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
+import 'package:sirkel_mobile/shared/widgets/sheet_form.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
 import 'package:sirkel_mobile/state/sirkel_provider.dart';
@@ -45,10 +46,58 @@ Widget pasangDenganProvider(Widget widget, {bool sudahMasuk = true}) =>
 SirkelProvider sirkelDari(WidgetTester tester) =>
     tester.element(find.byType(Navigator).first).read<SirkelProvider>();
 
-/// Ukuran layar uji (logical pixel).
+/// Ukuran layar uji (logical pixel). 7.5: HP landscape = Pixel 8 (915×412),
+/// menggantikan 932×430.
 const hpPortrait = Size(360, 800);
-const hpLandscape = Size(932, 430);
+const hpLandscape = Size(915, 412);
 const desktop = Size(1280, 800);
+
+/// 7.5: padding sistem HP (status bar di atas, nav bar di bawah), logis.
+const paddingSistem = 24.0;
+
+/// 7.5b: tinggi keyboard tiruan (logis), mendekati Gboard di Pixel 8:
+/// HP potret 300, HP landscape 200.
+const tinggiKeyboardPotret = 300.0;
+const tinggiKeyboardLandscape = 200.0;
+
+/// 7.5b: tinggi keyboard tiruan untuk layar [ukuran] (landscape bila lebar >
+/// tinggi).
+double tinggiKeyboardUntuk(Size ukuran) => ukuran.width > ukuran.height
+    ? tinggiKeyboardLandscape
+    : tinggiKeyboardPotret;
+
+/// 7.5: mengatur layar uji seperti perangkat nyata. Ukuran HP (sisi
+/// terpendek < 600) diberi padding sistem atas & bawah [paddingSistem];
+/// tablet dan desktop tanpa padding. Dikembalikan oleh `tester.view.reset`.
+void aturLayarUji(WidgetTester tester, Size ukuran) {
+  tester.view.physicalSize = ukuran;
+  tester.view.devicePixelRatio = 1.0;
+  final sistem = ukuran.shortestSide < 600
+      ? const FakeViewPadding(top: paddingSistem, bottom: paddingSistem)
+      : const FakeViewPadding();
+  tester.view.padding = sistem;
+  tester.view.viewPadding = sistem;
+}
+
+/// 7.5/7.5b: keyboard tiruan setinggi [tinggi] (bawaan mengikuti orientasi,
+/// lihat [tinggiKeyboardUntuk]). Seperti di HP nyata, nav bar tertutup keyboard
+/// (padding bawah 0, viewPadding tetap) dan status bar tetap ada (padding atas
+/// [paddingSistem]). Mengembalikan tinggi keyboard yang dipakai (logis).
+double aturKeyboardTiruan(WidgetTester tester, {double? tinggi}) {
+  final dpr = tester.view.devicePixelRatio;
+  final keyboard =
+      tinggi ?? tinggiKeyboardUntuk(tester.view.physicalSize / dpr);
+  tester.view.viewInsets = FakeViewPadding(bottom: keyboard * dpr);
+  tester.view.padding = FakeViewPadding(top: paddingSistem * dpr);
+  tester.view.viewPadding = FakeViewPadding(
+    top: paddingSistem * dpr,
+    bottom: paddingSistem * dpr,
+  );
+  addTearDown(tester.view.resetViewInsets);
+  addTearDown(tester.view.resetPadding);
+  addTearDown(tester.view.resetViewPadding);
+  return keyboard;
+}
 
 /// Memasang [layar] dengan tema aplikasi pada [ukuran] (bawaan: HP portrait 360×800).
 Future<void> pasang(
@@ -112,7 +161,8 @@ String buatSirkelBesok() {
   );
 }
 
-/// 6.5: empat ukuran uji render (HP potret, HP landscape, tablet, desktop).
+/// 6.5/7.5: empat ukuran uji render (HP potret, HP landscape Pixel 8, tablet,
+/// desktop). Ukuran HP diberi padding sistem lewat [aturLayarUji].
 const ukuranRender = [hpPortrait, hpLandscape, Size(768, 1024), desktop];
 
 /// 6.5: memasang layar dari [bangun] di setiap [ukuranRender] × tema terang &
@@ -137,8 +187,7 @@ Future<void> ujiRender(
       await tester.pump();
       DummyData.resetUntukTes();
       sebelum?.call();
-      tester.view.physicalSize = ukuran;
-      tester.view.devicePixelRatio = 1.0;
+      aturLayarUji(tester, ukuran);
       // Key baru tiap kombinasi → pohon widget & provider dibuat baru.
       await tester.pumpWidget(
         KeyedSubtree(
@@ -165,8 +214,8 @@ Future<void> ujiRender(
   }
 }
 
-/// 6.5: memasang layar di HP landscape 932×430 dengan keyboard tiruan setinggi
-/// 250, memfokuskan [kolom], lalu memastikan kolom tetap terlihat di atas
+/// 6.5/7.5: memasang layar di HP landscape 915×412 (+ padding sistem) dengan
+/// keyboard tiruan setinggi [tinggiKeyboardLandscape], memfokuskan [kolom], lalu memastikan kolom tetap terlihat di atas
 /// keyboard dan tidak ada overflow.
 Future<void> ujiKeyboard(
   WidgetTester tester,
@@ -181,8 +230,7 @@ Future<void> ujiKeyboard(
   await tester.pump();
   DummyData.resetUntukTes();
   sebelum?.call();
-  tester.view.physicalSize = hpLandscape;
-  tester.view.devicePixelRatio = 1.0;
+  aturLayarUji(tester, hpLandscape);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     KeyedSubtree(
@@ -198,10 +246,7 @@ Future<void> ujiKeyboard(
   );
   await tester.pumpAndSettle();
   if (siapkan != null) await siapkan(tester);
-  tester.view.viewInsets = FakeViewPadding(
-    bottom: 250 * tester.view.devicePixelRatio,
-  );
-  addTearDown(tester.view.resetViewInsets);
+  aturKeyboardTiruan(tester);
   await tester.pumpAndSettle();
 
   final target = kolom.first;
@@ -213,7 +258,10 @@ Future<void> ujiKeyboard(
   expect(tester.widget<EditableText>(teks).focusNode.hasFocus, isTrue);
   final kotak = tester.getRect(teks);
   expect(kotak.top, greaterThanOrEqualTo(0));
-  expect(kotak.center.dy, lessThanOrEqualTo(hpLandscape.height - 250));
+  expect(
+    kotak.center.dy,
+    lessThanOrEqualTo(hpLandscape.height - tinggiKeyboardLandscape),
+  );
   expect(tester.takeException(), isNull);
 }
 
@@ -557,7 +605,7 @@ void main() {
       expect(tester.getSize(find.byType(CoverImage)).height, 220);
     });
 
-    testWidgets('header Detail 140 px di HP landscape 932×430', (tester) async {
+    testWidgets('header Detail 140 px di HP landscape 915×412', (tester) async {
       await pasang(
         tester,
         const DetailSirkelScreen(sirkelId: 's1'),
@@ -1370,7 +1418,7 @@ void main() {
   });
   group('Iterasi 6 (6-J2): sheet aman keyboard, ketuk luar, tema gelap', () {
     testWidgets(
-      'Laporkan di 932×430 + keyboard: kolom keterangan di atas keyboard',
+      'Laporkan di 915×412 + keyboard: kolom keterangan di atas keyboard',
       (tester) async {
         await pasang(
           tester,
@@ -1382,11 +1430,8 @@ void main() {
         await tester.tap(find.text(SirkelStrings.laporkan));
         await tester.pumpAndSettle();
 
-        // Keyboard tiruan setinggi 250 px logis.
-        tester.view.viewInsets = FakeViewPadding(
-          bottom: 250 * tester.view.devicePixelRatio,
-        );
-        addTearDown(tester.view.resetViewInsets);
+        // Keyboard tiruan + padding sistem seperti HP nyata (7.5).
+        aturKeyboardTiruan(tester);
         await tester.pumpAndSettle();
         // Sheet padat: kalimat penjelasan disembunyikan.
         expect(find.text(SirkelStrings.laporkanPesan), findsNothing);
@@ -1407,7 +1452,10 @@ void main() {
         expect(tester.widget<EditableText>(teks).focusNode.hasFocus, isTrue);
         final kotak = tester.getRect(teks);
         expect(kotak.top, greaterThanOrEqualTo(0));
-        expect(kotak.center.dy, lessThanOrEqualTo(hpLandscape.height - 250));
+        expect(
+          kotak.center.dy,
+          lessThanOrEqualTo(hpLandscape.height - tinggiKeyboardLandscape),
+        );
         // Tombol Kirim laporan tetap bisa dicapai dengan menggulir.
         final kirim = find.widgetWithText(
           FilledButton,
@@ -1417,7 +1465,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.getRect(kirim).bottom,
-          lessThanOrEqualTo(hpLandscape.height - 250),
+          lessThanOrEqualTo(hpLandscape.height - tinggiKeyboardLandscape),
         );
         expect(tester.takeException(), isNull);
       },
@@ -1873,7 +1921,7 @@ void main() {
     });
 
     testWidgets(
-      'denah landscape 932×430: denah kiri, info kanan, tanpa error',
+      'denah landscape 915×412: denah kiri, info kanan, tanpa error',
       (tester) async {
         await pasangDetail(tester, 's2', ukuran: hpLandscape);
         await ketukLihatDenah(tester);
@@ -2138,7 +2186,7 @@ void main() {
       return calon.firstWhere((mk) => !ada.contains(mk));
     }
 
-    testWidgets('FAB Buat sirkel melayang untuk mentor di 360, 932, 1280', (
+    testWidgets('FAB Buat sirkel melayang untuk mentor di 360, 915, 1280', (
       tester,
     ) async {
       for (final ukuran in [hpPortrait, hpLandscape, desktop]) {
@@ -2556,6 +2604,7 @@ void main() {
         siapkan: (tester) async {
           await tester.tap(find.byTooltip(JelajahStrings.tooltipFilter));
           await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsOneWidget);
         },
       );
       await ujiKeyboard(
@@ -2620,6 +2669,11 @@ void main() {
           await tester.tap(find.text(SirkelStrings.gabung));
           await tester.pumpAndSettle();
           expect(find.text(SirkelStrings.bentrokJudul), findsOneWidget);
+          // 7-J5: AlertDialog bisa digulir (aman di HP landscape).
+          expect(
+            tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+            isTrue,
+          );
         },
       );
       // Keluar sirkel s1 → dialog konfirmasi.
@@ -2630,6 +2684,10 @@ void main() {
           await tester.tap(find.text(SirkelStrings.keluarSirkel));
           await tester.pumpAndSettle();
           expect(find.text(SirkelStrings.keluarPesan), findsOneWidget);
+          expect(
+            tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+            isTrue,
+          );
         },
       );
     });
@@ -2640,22 +2698,28 @@ void main() {
       await ujiRender(
         tester,
         () => const DetailSirkelScreen(sirkelId: 's1'),
-        siapkan: (tester) =>
-            ketukTerlihat(tester, find.text(SirkelStrings.lihat)),
+        siapkan: (tester) async {
+          await ketukTerlihat(tester, find.text(SirkelStrings.lihat));
+          expect(find.byType(BottomSheet), findsOneWidget);
+        },
       );
       await ujiRender(
         tester,
         () => const DetailSirkelScreen(sirkelId: 's1'),
-        siapkan: (tester) => ketukTerlihat(
-          tester,
-          find.text(DummyData.cariSirkel('s1')!.mentor.nama),
-        ),
+        siapkan: (tester) async {
+          await ketukTerlihat(
+            tester,
+            find.text(DummyData.cariSirkel('s1')!.mentor.nama),
+          );
+          expect(find.byType(BottomSheet), findsOneWidget);
+        },
       );
       Future<void> bukaLaporkan(WidgetTester tester) async {
         await tester.tap(find.byTooltip(SirkelStrings.lainnya));
         await tester.pumpAndSettle();
         await tester.tap(find.text(SirkelStrings.laporkan));
         await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
       }
 
       await ujiRender(
@@ -2673,6 +2737,58 @@ void main() {
         siapkan: bukaLaporkan,
       );
     });
+
+    testWidgets(
+      '7-J5: showSheetPilihan — isi panjang utuh, bisa digulir, aturan sheet',
+      (tester) async {
+        const jumlah = 12;
+        await ujiRender(
+          tester,
+          () => Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showSheetPilihan<int>(
+                    context,
+                    builder: (sheetContext) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < jumlah; i++)
+                          ListTile(
+                            title: Text('Pilihan $i'),
+                            subtitle: const Text('Keterangan singkat'),
+                            onTap: () => Navigator.of(sheetContext).pop(i),
+                          ),
+                      ],
+                    ),
+                  ),
+                  child: const Text('buka'),
+                ),
+              ),
+            ),
+          ),
+          siapkan: (tester) async {
+            await tester.tap(find.text('buka'));
+            await tester.pumpAndSettle();
+            final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+            expect(sheet.showDragHandle, isTrue);
+            expect(sheet.constraints?.maxWidth, AppSizes.sheetMaxWidth);
+            // useSafeArea: sheet tidak menutupi status bar.
+            final kotak = tester.getRect(find.byType(BottomSheet));
+            final view = tester.view;
+            expect(
+              kotak.top,
+              greaterThanOrEqualTo(view.padding.top / view.devicePixelRatio),
+            );
+            // Seluruh isi bisa digulir: pilihan terakhir bisa dicapai & diketuk.
+            final terakhir = find.text('Pilihan ${jumlah - 1}');
+            await tester.ensureVisible(terakhir);
+            await tester.pumpAndSettle();
+            expect(terakhir.hitTestable(), findsOneWidget);
+          },
+        );
+      },
+    );
 
     testWidgets('Denah lokasi (offline s2)', (tester) async {
       await ujiRender(

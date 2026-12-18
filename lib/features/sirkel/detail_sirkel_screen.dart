@@ -305,6 +305,7 @@ Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       icon: const Icon(Icons.event_busy),
       title: const Text(SirkelStrings.bentrokJudul),
       content: Text(
@@ -333,6 +334,7 @@ Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
       return AlertDialog(
+        scrollable: true,
         title: Text(SirkelStrings.keluarJudul(sirkel.judul)),
         content: const Text(SirkelStrings.keluarPesan),
         actions: [

@@ -1,3 +1,5 @@
+import '../../core/constants/app_strings.dart';
+
 /// Teks statis layar Masuk dan Daftar.
 class AuthStrings {
   AuthStrings._();
@@ -30,13 +32,16 @@ class AuthStrings {
   static const daftarSubjudul = 'Satu langkah lagi untuk menemukan sirkelmu.';
   static const labelNama = 'Nama lengkap';
   static const labelNim = 'NIM';
+  // 7.5b: Sirkel khusus mahasiswa S1.
+  static const helperNim = 'NIM mahasiswa S1, 9 digit';
   static String ringkasAkademik(
     String prodi,
     int angkatan,
     int semester,
     int jumlahKrs,
   ) =>
-      '$prodi · Angkatan $angkatan · Semester $semester · '
+      // 7.5b: semester 9–14 tampil "Tingkat akhir" (AppStrings.labelSemester).
+      '$prodi · Angkatan $angkatan · ${AppStrings.labelSemester(semester)} · '
       '$jumlahKrs mata kuliah KRS';
   static const infoMentor =
       'Ingin jadi mentor? Ajukan dari Profil setelah mendaftar.';
@@ -54,6 +59,11 @@ class AuthStrings {
 
   /// Poin ketentuan (judul, isi). Ikonnya ada di KetentuanScreen, urutannya sama.
   static const poinKetentuan = [
+    // 7.5b: Sirkel khusus mahasiswa S1.
+    (
+      'Sirkel untuk mahasiswa S1',
+      'Mata kuliah dan mentor mengikuti kurikulum S1.',
+    ),
     (
       'Data akademik',
       'NIM, KRS, dan transkrip hanya dipakai untuk mencocokkan mata kuliah dan memverifikasi mentor.',

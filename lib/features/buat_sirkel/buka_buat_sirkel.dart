@@ -30,6 +30,7 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
   final ajukan = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       title: const Text(BuatSirkelStrings.khususMentorJudul),
       content: const Text(BuatSirkelStrings.khususMentorPesan),
       actions: [
@@ -56,6 +57,7 @@ Future<void> _infoDitinjau(BuildContext context) {
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       title: const Text(BuatSirkelStrings.ditinjauJudul),
       content: const Text(BuatSirkelStrings.ditinjauPesan),
       actions: [

@@ -75,6 +75,14 @@ class TentangScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.bodyMedium,
                 ),
+                // 7.5b: Sirkel khusus mahasiswa S1.
+                Text(
+                  PengaturanStrings.untukS1,
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: AppSizes.xl),
                 bagian(
                   Icons.lightbulb_outline,

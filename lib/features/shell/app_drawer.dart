@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../profil/keluar_akun.dart';
@@ -111,45 +112,41 @@ Future<void> showPilihanPanduanSheet(
   BuildContext context, {
   required MainShellState shell,
 }) async {
-  final pilihan = await showModalBottomSheet<bool>(
-    context: context,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSizes.m),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSizes.l,
-                0,
-                AppSizes.l,
-                AppSizes.s,
-              ),
-              child: Text(
-                ShellStrings.panduan,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
+  // 7-C5: showSheetPilihan (isScrollControlled + isi bisa digulir); dulu
+  // tinggi sheet dibatasi ±9/16 layar sehingga terpotong di HP landscape.
+  final pilihan = await showSheetPilihan<bool>(
+    context,
+    builder: (sheetContext) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSizes.m),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.l,
+              0,
+              AppSizes.l,
+              AppSizes.s,
             ),
-            ListTile(
-              leading: const Icon(Icons.touch_app_outlined),
-              title: const Text(ShellStrings.turInteraktif),
-              subtitle: const Text(ShellStrings.turInteraktifSub),
-              onTap: () => Navigator.of(sheetContext).pop(true),
+            child: Text(
+              ShellStrings.panduan,
+              style: Theme.of(sheetContext).textTheme.titleMedium,
             ),
-            ListTile(
-              leading: const Icon(Icons.auto_stories_outlined),
-              title: const Text(ShellStrings.panduanBergambar),
-              subtitle: const Text(ShellStrings.panduanBergambarSub),
-              onTap: () => Navigator.of(sheetContext).pop(false),
-            ),
-          ],
-        ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.touch_app_outlined),
+            title: const Text(ShellStrings.turInteraktif),
+            subtitle: const Text(ShellStrings.turInteraktifSub),
+            onTap: () => Navigator.of(sheetContext).pop(true),
+          ),
+          ListTile(
+            leading: const Icon(Icons.auto_stories_outlined),
+            title: const Text(ShellStrings.panduanBergambar),
+            subtitle: const Text(ShellStrings.panduanBergambarSub),
+            onTap: () => Navigator.of(sheetContext).pop(false),
+          ),
+        ],
       ),
     ),
   );

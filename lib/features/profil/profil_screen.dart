@@ -77,6 +77,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final unduh = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.workspace_premium),
         title: const Text(ProfilStrings.sertifikat),
         content: Text(

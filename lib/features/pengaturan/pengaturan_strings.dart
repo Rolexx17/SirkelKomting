@@ -56,6 +56,12 @@ class PengaturanStrings {
       'Setelah sesi selesai, buka Sirkel saya tab Riwayat lalu ketuk Beri '
           'nilai.',
     ),
+    // 7.5b: Sirkel khusus mahasiswa S1.
+    (
+      'Apakah Sirkel bisa dipakai mahasiswa S2/S3?',
+      'Saat ini belum. Sirkel khusus mahasiswa S1: mata kuliah dan mentor '
+          'mengikuti kurikulum S1.',
+    ),
   ];
 
   // Panduan pengguna baru (7-C2)
@@ -100,6 +106,7 @@ class PengaturanStrings {
   static const judulTentang = 'Tentang Sirkel';
   static String versi(String v) => 'Versi $v';
   static const versiAplikasi = '1.0.0';
+  static const untukS1 = 'Untuk mahasiswa S1';
   static const masalahJudul = 'Kenapa Sirkel?';
   static const masalahIsi =
       'Banyak mahasiswa tertinggal di mata kuliah tertentu tetapi sungkan '

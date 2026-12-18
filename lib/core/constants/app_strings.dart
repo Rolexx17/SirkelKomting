@@ -1,3 +1,5 @@
+import '../../data/models/data_akademik.dart';
+
 /// Teks global aplikasi. Teks khusus satu layar disimpan di `<fitur>_strings.dart`.
 class AppStrings {
   AppStrings._();
@@ -9,4 +11,13 @@ class AppStrings {
   // Tooltip tombol mata di kolom kata sandi (AppTextField).
   static const tampilkanSandi = 'Tampilkan kata sandi';
   static const sembunyikanSandi = 'Sembunyikan kata sandi';
+
+  // 7.5b: semester berjalan pengguna. Semester 1–8 → "Semester N"; semester
+  // 9–14 (melewati kurikulum S1) → "Tingkat akhir". Semester mata kuliah atau
+  // materi tidak memakai helper ini.
+  static const tingkatAkhir = 'Tingkat akhir';
+  static String labelSemester(int semester) =>
+      DataAkademik.semesterTingkatAkhir(semester)
+      ? tingkatAkhir
+      : 'Semester $semester';
 }

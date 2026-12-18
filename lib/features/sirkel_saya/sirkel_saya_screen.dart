@@ -76,7 +76,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   );
 
   /// EmptyState tab Diikuti/Riwayat: ditengahkan dan bisa digulir agar aksi
-  /// tetap terjangkau di HP landscape 932×430.
+  /// tetap terjangkau di HP landscape 915×412 (Pixel 8).
   Widget _kosong({
     required String judul,
     required String pesan,

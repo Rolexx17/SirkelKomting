@@ -33,6 +33,7 @@ class KetentuanScreen extends StatelessWidget {
   /// Ikon tiap poin, urutannya sama dengan [AuthStrings.poinKetentuan].
   static const _ikon = [
     Icons.school_outlined,
+    Icons.badge_outlined,
     Icons.volunteer_activism_outlined,
     Icons.handshake_outlined,
     Icons.location_on_outlined,
