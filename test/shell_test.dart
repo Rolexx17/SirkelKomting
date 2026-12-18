@@ -6,6 +6,7 @@ import 'package:sirkel_mobile/app.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
+import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
@@ -14,10 +15,14 @@ import 'package:sirkel_mobile/features/auth/masuk_screen.dart';
 import 'package:sirkel_mobile/features/beranda/beranda_screen.dart';
 import 'package:sirkel_mobile/features/beranda/beranda_strings.dart';
 import 'package:sirkel_mobile/features/beranda/widgets/hari_ini_card.dart';
+import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
+import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/notifikasi/notifikasi_screen.dart';
 import 'package:sirkel_mobile/features/notifikasi/notifikasi_strings.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/bantuan_screen.dart';
+import 'package:sirkel_mobile/features/pengaturan/panduan_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/pengaturan_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/pengaturan_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
@@ -32,16 +37,21 @@ import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
+import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
+import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
+import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/sesi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
+import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
 import 'package:sirkel_mobile/state/pengaturan_provider.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
+import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
 /// Judul tab Jelajah (Bagian 10 brief); tampil hanya bila tab Jelajah aktif.
 const _judulJelajah = 'Jelajah sirkel';
@@ -204,6 +214,57 @@ Future<void> _bukaSheetSesi(WidgetTester tester, String sirkelId) async {
   await tester.pumpAndSettle();
 }
 
+/// 7-C1: SirkelProvider uji tanpa sirkel di mata kuliah KRS pengguna aktif,
+/// sehingga rekomendasi Beranda kosong.
+class _SirkelTanpaRekomendasi extends SirkelProvider {
+  @override
+  List<Sirkel> mendatang([DateTime? sekarang]) => [
+    for (final s in super.mendatang(sekarang))
+      if (!DummyData.mataKuliahKrs.contains(s.mataKuliah)) s,
+  ];
+}
+
+/// 7-C1/7-C2: mendaftarkan akun uji TI angkatan 2024 (semester dihitung dari
+/// data; Des 2026 = semester 5) dan menjadikannya pengguna aktif.
+void daftarAkunTi2024() => expect(
+  DummyData.daftarAkun(
+    nama: 'Uji Informatika',
+    nim: '241100123',
+    email: 'ti2024.uji@kampus.ac.id',
+    kataSandi: 'rahasia1',
+  ),
+  HasilDaftar.berhasil,
+);
+
+/// 7-C1: jumlah sirkel mendatang dan materi [mk] (sumber kebenaran = data).
+int jumlahSirkelMk(String mk) =>
+    DummyData.sirkelMendatang().where((s) => s.mataKuliah == mk).length;
+int jumlahMateriMk(String mk) =>
+    DummyData.semuaMateri.where((m) => m.mataKuliah == mk).length;
+
+/// 7-C1: menggeser carousel "Mata kuliahmu" sampai kartu [mk] terlihat, lalu
+/// mengetuknya (CarouselView membangun item secara lazy).
+Future<void> ketukKartuMataKuliah(WidgetTester tester, String mk) async {
+  final carousel = find.byType(CarouselView);
+  await tester.ensureVisible(carousel);
+  await tester.pumpAndSettle();
+  final item = find.descendant(of: carousel, matching: find.text(mk));
+  bool terlihat() {
+    if (item.evaluate().isEmpty) return false;
+    final kotak = tester.getRect(carousel);
+    final x = tester.getCenter(item).dx;
+    return x > kotak.left + 8 && x < kotak.right - 40;
+  }
+
+  for (var i = 0; i < 20 && !terlihat(); i++) {
+    await tester.drag(carousel, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+  }
+  // Ketukan diterima lapisan InkWell milik CarouselView yang menutupi item.
+  await tester.tap(item, warnIfMissed: false);
+  await tester.pumpAndSettle();
+}
+
 /// 6.5b: LabelStatus memakai satu Text.rich (ikon + teks), sehingga
 /// `find.text` tidak cocok; label dicari lewat teks yang ditampilkannya.
 Finder labelStatus(String teks) =>
@@ -326,6 +387,11 @@ void main() {
         // Ketukan diterima lapisan InkWell milik CarouselView yang menutupi item,
         // jadi peringatan "tidak mengenai Text" dimatikan.
         await tester.tap(item, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        // 7-C1: kartu membuka sheet; "Lihat sirkel (N)" → Jelajah terfilter.
+        await tester.tap(
+          find.text(BerandaStrings.lihatSirkel(jumlahSirkelMk(mataKuliah))),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text(_judulJelajah), findsOneWidget);
@@ -2104,6 +2170,399 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-C1): kartu Mata kuliahmu tanpa jalan buntu', () {
+    Future<MainShellState> pasangShellMk(WidgetTester tester) async {
+      await pasangShell(tester, const Size(360, 800));
+      return tester.state<MainShellState>(find.byType(MainShell));
+    }
+
+    testWidgets('akun TI 241100123: ringkasan kartu cocok dengan data', (
+      tester,
+    ) async {
+      daftarAkunTi2024();
+      await pasangShellMk(tester);
+      final carousel = find.byType(CarouselView);
+      for (final mk in DummyData.mataKuliahKrs.take(2)) {
+        final n = jumlahSirkelMk(mk);
+        final m = jumlahMateriMk(mk);
+        final harapan = n == 0 && m == 0
+            ? BerandaStrings.belumAdaSirkel
+            : BerandaStrings.ringkasanMataKuliah(n, m);
+        final kartu = find
+            .ancestor(
+              of: find.descendant(of: carousel, matching: find.text(mk)),
+              matching: find.byType(Column),
+            )
+            .first;
+        expect(
+          find.descendant(of: kartu, matching: find.text(harapan)),
+          findsOneWidget,
+          reason: mk,
+        );
+      }
+    });
+
+    testWidgets(
+      'mata kuliah bersirkel: sheet → Lihat sirkel → Jelajah ber-InputChip; '
+      'Lihat materi → tab Materi dengan DropdownMenu terisi',
+      (tester) async {
+        daftarAkunTi2024();
+        final mk = DummyData.mataKuliahKrs.firstWhere(
+          (m) => jumlahSirkelMk(m) > 0 && jumlahMateriMk(m) > 0,
+        );
+        final shell = await pasangShellMk(tester);
+
+        await ketukKartuMataKuliah(tester, mk);
+        expect(find.text(BerandaStrings.lihatMateri), findsOneWidget);
+        await tester.tap(
+          find.text(BerandaStrings.lihatSirkel(jumlahSirkelMk(mk))),
+        );
+        await tester.pumpAndSettle();
+        expect(shell.indexAktif, MainShell.tabJelajah);
+        expect(find.widgetWithText(InputChip, mk), findsOneWidget);
+        final kartu = tester.widgetList<SirkelCard>(
+          find.descendant(
+            of: find.byType(JelajahScreen),
+            matching: find.byType(SirkelCard),
+          ),
+        );
+        expect(kartu, isNotEmpty);
+        for (final k in kartu) {
+          expect(k.sirkel.mataKuliah, mk);
+        }
+
+        // Kembali ke Beranda, lalu "Lihat materi".
+        shell.pindahTab(MainShell.tabBeranda);
+        await tester.pumpAndSettle();
+        await ketukKartuMataKuliah(tester, mk);
+        await tester.tap(find.text(BerandaStrings.lihatMateri));
+        await tester.pumpAndSettle();
+        expect(shell.indexAktif, MainShell.tabMateri);
+        final materi = providerDari<MateriProvider>(tester);
+        expect(materi.filterMataKuliah, mk);
+        expect(materi.hanyaKrs, isFalse);
+        // Ruang Materi sudah terbangun di IndexedStack, tetapi kolomnya ikut
+        // terisi dari filter provider.
+        final dropdown = tester.widget<DropdownMenu<String>>(
+          find.descendant(
+            of: find.byType(RuangMateriScreen),
+            matching: find.byType(DropdownMenu<String>),
+          ),
+        );
+        expect(dropdown.controller?.text, mk);
+        final kartuMateri = tester.widgetList<MateriCard>(
+          find.descendant(
+            of: find.byType(RuangMateriScreen),
+            matching: find.byType(MateriCard),
+          ),
+        );
+        expect(kartuMateri, isNotEmpty);
+        for (final k in kartuMateri) {
+          expect(k.materi.mataKuliah, mk);
+        }
+      },
+    );
+
+    testWidgets(
+      'mata kuliah tanpa sirkel & materi: pesan + "Jelajahi sirkel lain" '
+      '(aksi peran sesuai syarat)',
+      (tester) async {
+        daftarAkunTi2024();
+        final mk = DummyData.mataKuliahKrs.firstWhere(
+          (m) => jumlahSirkelMk(m) == 0 && jumlahMateriMk(m) == 0,
+        );
+        final shell = await pasangShellMk(tester);
+        await ketukKartuMataKuliah(tester, mk);
+
+        expect(find.text(BerandaStrings.mataKuliahKosongPesan), findsOneWidget);
+        expect(find.text(BerandaStrings.lihatMateri), findsNothing);
+        // Aksi tambahan hanya bila lolos syarat mentor mata kuliah itu.
+        final lolos = DummyData.cekSyaratMentor(mk).lolos;
+        expect(
+          find.widgetWithText(TextButton, JelajahStrings.jadiMentor),
+          lolos ? findsOneWidget : findsNothing,
+        );
+
+        await tester.tap(
+          find.widgetWithText(
+            OutlinedButton,
+            BerandaStrings.jelajahiSirkelLain,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(shell.indexAktif, MainShell.tabJelajah);
+        expect(find.byType(InputChip), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(JelajahScreen),
+            matching: find.byType(SirkelCard),
+          ),
+          findsWidgets,
+        );
+      },
+    );
+
+    testWidgets('rekomendasi kosong (data uji) → "Lihat semua sirkel"', (
+      tester,
+    ) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          ChangeNotifierProvider<SirkelProvider>(
+            create: (_) => _SirkelTanpaRekomendasi(),
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const MainShell(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final aksi = find.widgetWithText(
+        OutlinedButton,
+        BerandaStrings.lihatSemuaSirkel,
+      );
+      expect(find.text(BerandaStrings.rekomendasiKosongJudul), findsOneWidget);
+      await tester.ensureVisible(aksi);
+      await tester.pumpAndSettle();
+      await tester.tap(aksi);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabJelajah,
+      );
+      expect(find.text(_judulJelajah), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 7 (7-C2): panduan pengguna baru', () {
+    Future<MainShellState> pasangLengkap(
+      WidgetTester tester, {
+      Size ukuran = const Size(360, 800),
+    }) async {
+      aturUkuran(tester, ukuran);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.state<MainShellState>(find.byType(MainShell));
+    }
+
+    Future<void> bukaPilihanPanduan(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(ShellStrings.menu).first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: find.text(ShellStrings.panduan),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    int halamanPanduan(WidgetTester tester) => tester
+        .widget<PageIndicator>(
+          find.descendant(
+            of: find.byType(PanduanScreen),
+            matching: find.byType(PageIndicator),
+          ),
+        )
+        .currentIndex;
+
+    testWidgets('Drawer → Panduan aplikasi: dua pilihan; "Panduan bergambar" '
+        'membuka /panduan', (tester) async {
+      await pasangLengkap(tester);
+      await bukaPilihanPanduan(tester);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text(ShellStrings.turInteraktif), findsOneWidget);
+      expect(find.text(ShellStrings.panduanBergambar), findsOneWidget);
+
+      await tester.tap(find.text(ShellStrings.panduanBergambar));
+      await tester.pumpAndSettle();
+      expect(find.byType(PanduanScreen), findsOneWidget);
+      expect(find.text(PengaturanStrings.judulPanduan), findsOneWidget);
+    });
+
+    testWidgets('Drawer → "Tur interaktif" memulai tur', (tester) async {
+      await pasangLengkap(tester);
+      await bukaPilihanPanduan(tester);
+      await tester.tap(find.text(ShellStrings.turInteraktif));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(TurStrings.sambutanJudul), findsOneWidget);
+    });
+
+    testWidgets('navigasi 5 langkah + indikator; Selesai menutup panduan', (
+      tester,
+    ) async {
+      await pasangLengkap(tester);
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.panduan);
+      await tester.pumpAndSettle();
+
+      final jumlah = PengaturanStrings.langkahPanduanIsi.length;
+      expect(jumlah, 5);
+      Finder sebelumnya() =>
+          find.widgetWithText(TextButton, PengaturanStrings.sebelumnya);
+      expect(tester.widget<TextButton>(sebelumnya()).onPressed, isNull);
+      for (var i = 0; i < jumlah; i++) {
+        expect(halamanPanduan(tester), i);
+        expect(
+          find.text(PengaturanStrings.langkahPanduanIsi[i].$1),
+          findsOneWidget,
+        );
+        if (i < jumlah - 1) {
+          await tester.tap(
+            find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(
+        find.widgetWithText(FilledButton, PengaturanStrings.selesai),
+        findsOneWidget,
+      );
+      await tester.tap(sebelumnya());
+      await tester.pumpAndSettle();
+      expect(halamanPanduan(tester), jumlah - 2);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, PengaturanStrings.selesai),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PanduanScreen), findsNothing);
+    });
+
+    testWidgets('"Coba sekarang" di langkah 2 membuka tab Jelajah', (
+      tester,
+    ) async {
+      final shell = await pasangLengkap(tester);
+      await bukaPilihanPanduan(tester);
+      await tester.tap(find.text(ShellStrings.panduanBergambar));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+      );
+      await tester.pumpAndSettle();
+      expect(halamanPanduan(tester), 1);
+
+      final coba = find.descendant(
+        of: find.byType(PanduanScreen),
+        matching: find.text(PengaturanStrings.cobaSekarang),
+      );
+      // PageView hanya membangun halaman yang terlihat (dan sekitarnya).
+      await tester.tap(coba.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byType(PanduanScreen), findsNothing);
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      expect(find.text(_judulJelajah), findsOneWidget);
+    });
+
+    testWidgets('Bantuan → "Panduan pengguna baru" membuka Panduan', (
+      tester,
+    ) async {
+      await pasangLengkap(tester);
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.bantuan);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(PengaturanStrings.panduanBaru));
+      await tester.pumpAndSettle();
+      expect(find.byType(PanduanScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'kartu sambutan: akun baru setelah tur, hilang setelah ditutup; tidak '
+      'untuk Nadia',
+      (tester) async {
+        await pasangLengkap(tester);
+        expect(find.text(BerandaStrings.panduanSambutan), findsNothing);
+
+        // Daftar lewat AuthProvider: selama tur (akunBaru) kartu belum tampil.
+        final auth = providerDari<AuthProvider>(tester);
+        final daftar = auth.daftar(
+          nama: 'Uji Informatika',
+          nim: '241100123',
+          email: 'ti2024.uji@kampus.ac.id',
+          kataSandi: 'rahasia1',
+        );
+        await tester.pump(auth.jedaProses);
+        expect(await daftar, HasilDaftar.berhasil);
+        await tester.pumpAndSettle();
+        expect(auth.akunBaru, isTrue);
+        expect(find.text(BerandaStrings.panduanSambutan), findsNothing);
+
+        auth.selesaiTur();
+        await tester.pumpAndSettle();
+        expect(find.text(BerandaStrings.panduanSambutan), findsOneWidget);
+
+        await tester.tap(find.byTooltip(BerandaStrings.tutupPanduan));
+        await tester.pumpAndSettle();
+        expect(find.text(BerandaStrings.panduanSambutan), findsNothing);
+        expect(auth.tampilKartuPanduan, isFalse);
+      },
+    );
+
+    testWidgets(
+      'kartu sambutan: "Lihat panduan" membuka /panduan lalu hilang',
+      (tester) async {
+        daftarAkunTi2024();
+        await pasangLengkap(tester);
+        expect(find.text(BerandaStrings.panduanSambutan), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(TextButton, BerandaStrings.lihatPanduan),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(PanduanScreen), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text(BerandaStrings.panduanSambutan), findsNothing);
+      },
+    );
+  });
+
+  group('Iterasi 7 (7-C3): Consumer & Selector Notifikasi', () {
+    testWidgets('lonceng = Selector<NotifikasiProvider, bool>, chip = '
+        'Consumer<NotifikasiProvider>; tandai semua menghilangkan badge', (
+      tester,
+    ) async {
+      await pasangShell(tester, const Size(360, 800));
+      expect(
+        find.byWidgetPredicate((w) => w is Selector<NotifikasiProvider, bool>),
+        findsOneWidget,
+      );
+      expect(badgeTampil(tester), isTrue);
+
+      await tester.tap(find.byIcon(Icons.notifications_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate((w) => w is Consumer<NotifikasiProvider>),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip(NotifikasiStrings.tandaiSemuaDibaca));
+      await tester.pumpAndSettle();
+      // Badge.count chip hilang semua setelah ditandai dibaca.
+      expect(
+        tester
+            .widgetList<Badge>(find.byType(Badge))
+            .where((b) => b.isLabelVisible),
+        isEmpty,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(badgeTampil(tester), isFalse);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Shell (NavigationBar/Rail) di keempat tab + Drawer', (
       tester,
@@ -2153,6 +2612,80 @@ void main() {
 
     testWidgets('Notifikasi', (tester) async {
       await _ujiRender(tester, () => const NotifikasiScreen());
+    });
+
+    testWidgets('7-C1: sheet Mata kuliahmu (ada sirkel & kosong)', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const MainShell(),
+        siapkan: (tester) async {
+          final mk = DummyData.mataKuliahKrs.firstWhere(
+            (m) => jumlahSirkelMk(m) > 0,
+          );
+          await ketukKartuMataKuliah(tester, mk);
+          expect(find.byType(BottomSheet), findsOneWidget);
+        },
+      );
+      await _ujiRender(
+        tester,
+        () => const MainShell(),
+        sebelum: daftarAkunTi2024,
+        siapkan: (tester) async {
+          final mk = DummyData.mataKuliahKrs.firstWhere(
+            (m) => jumlahSirkelMk(m) == 0 && jumlahMateriMk(m) == 0,
+          );
+          await ketukKartuMataKuliah(tester, mk);
+          expect(
+            find.text(BerandaStrings.mataKuliahKosongPesan),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('7-C2: Panduan pengguna (5 langkah) & sheet pilihan', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const PanduanScreen(),
+        siapkan: (tester) async {
+          for (var i = 1; i < PengaturanStrings.langkahPanduanIsi.length; i++) {
+            await tester.tap(
+              find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'langkah ${i + 1}');
+          }
+        },
+      );
+      await _ujiRender(
+        tester,
+        () => const MainShell(),
+        siapkan: (tester) async {
+          await tester.tap(find.byTooltip(ShellStrings.menu).first);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: find.byType(NavigationDrawer),
+              matching: find.text(ShellStrings.panduan),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(ShellStrings.panduanBergambar), findsOneWidget);
+        },
+      );
+      // Kartu sambutan akun baru di Beranda.
+      await _ujiRender(
+        tester,
+        () => const MainShell(),
+        sebelum: daftarAkunTi2024,
+        siapkan: (tester) async {
+          expect(find.text(BerandaStrings.panduanSambutan), findsOneWidget);
+        },
+      );
     });
 
     testWidgets('Sirkel Saya: tab Jadwal, Diikuti, Riwayat', (tester) async {

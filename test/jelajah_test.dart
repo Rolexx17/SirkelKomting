@@ -12,6 +12,7 @@ import 'package:sirkel_mobile/data/dummy/sirkel_data.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
+import 'package:sirkel_mobile/features/beranda/beranda_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
@@ -2238,6 +2239,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(item, warnIfMissed: false);
         await tester.pumpAndSettle();
+        // 7-C1: kartu membuka sheet; "Lihat sirkel (N)" → Jelajah terfilter.
+        final jumlah = DummyData.sirkelMendatang()
+            .where((s) => s.mataKuliah == mk)
+            .length;
+        await tester.tap(find.text(BerandaStrings.lihatSirkel(jumlah)));
+        await tester.pumpAndSettle();
 
         expect(find.widgetWithText(InputChip, mk), findsOneWidget);
         final kartu = tester.widgetList<SirkelCard>(
@@ -2362,6 +2369,61 @@ void main() {
           isEmpty,
         );
         expect(find.byType(SirkelCard), findsWidgets);
+      },
+    );
+  });
+
+  group('Iterasi 7 (7-J3): Selector di Detail Sirkel', () {
+    testWidgets(
+      'Detail memakai Selector<SirkelProvider, (int, int, bool)>; gabung & '
+      'keluar memperbarui "Anggota (n/kuota)" dan sisa kursi',
+      (tester) async {
+        // Sirkel mendatang yang belum diikuti, masih ada kursi, tidak bentrok.
+        final sirkel = DummyData.sirkelMendatang().firstWhere(
+          (s) =>
+              !DummyData.sudahGabung(s.id) &&
+              s.sisaKursi > 1 &&
+              DummyData.cariBentrok(s) == null,
+        );
+        await pasang(tester, DetailSirkelScreen(sirkelId: sirkel.id));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Selector<SirkelProvider, (int, int, bool)>,
+          ),
+          findsWidgets,
+        );
+        final awal = sirkel.anggota.length;
+        final anggota = find.text(SirkelStrings.anggota(awal, sirkel.kuota));
+        await tester.ensureVisible(anggota);
+        await tester.pumpAndSettle();
+        expect(anggota, findsOneWidget);
+        expect(
+          find.text(SirkelStrings.sisaKursi(sirkel.sisaKursi)),
+          findsOneWidget,
+        );
+
+        sirkelDari(tester).gabung(sirkel.id);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(SirkelStrings.anggota(awal + 1, sirkel.kuota)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(SirkelStrings.sisaKursi(sirkel.sisaKursi - 1)),
+          findsOneWidget,
+        );
+        expect(find.text(SirkelStrings.keluarSirkel), findsOneWidget);
+
+        sirkelDari(tester).keluar(sirkel.id);
+        await tester.pumpAndSettle();
+        expect(anggota, findsOneWidget);
+        expect(
+          find.text(SirkelStrings.sisaKursi(sirkel.sisaKursi)),
+          findsOneWidget,
+        );
+        expect(find.text(SirkelStrings.gabung), findsOneWidget);
       },
     );
   });
