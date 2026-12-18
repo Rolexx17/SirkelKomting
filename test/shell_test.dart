@@ -39,6 +39,7 @@ import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
 import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
@@ -2563,6 +2564,80 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7.3b): keadaan kosong Notifikasi beraksi', () {
+    testWidgets('kategori kosong → "Lihat semua notifikasi" memilih Semua', (
+      tester,
+    ) async {
+      // Data uji: akun baru dengan satu notifikasi kategori Akun saja.
+      daftarAkunTi2024();
+      DummyData.tambahNotifikasi(
+        teks: 'Lencana baru: **Sesi Pertama**.',
+        jenis: JenisNotifikasi.lencana,
+      );
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const NotifikasiScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      ChoiceChip chip(KategoriNotifikasi k) => tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, NotifikasiStrings.labelKategori(k)),
+      );
+      await tester.tap(
+        find.widgetWithText(
+          ChoiceChip,
+          NotifikasiStrings.labelKategori(KategoriNotifikasi.sesi),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(NotifikasiStrings.kategoriKosongJudul), findsOneWidget);
+      expect(chip(KategoriNotifikasi.sesi).selected, isTrue);
+
+      await tester.tap(
+        find.widgetWithText(
+          OutlinedButton,
+          NotifikasiStrings.lihatSemuaNotifikasi,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(chip(KategoriNotifikasi.semua).selected, isTrue);
+      expect(find.text(NotifikasiStrings.kategoriKosongJudul), findsNothing);
+      expect(find.textContaining('Sesi Pertama'), findsOneWidget);
+    });
+
+    testWidgets('semua kosong → "Jelajahi sirkel" membuka tab Jelajah', (
+      tester,
+    ) async {
+      // Data uji: akun baru tanpa sirkel → tanpa pengingat & kabar apa pun.
+      daftarAkunTi2024();
+      expect(DummyData.notifikasi, isEmpty);
+      await pasangShell(tester, const Size(360, 800));
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+
+      await tester.tap(find.byIcon(Icons.notifications_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text(NotifikasiStrings.kosongJudul), findsOneWidget);
+      // Aksi utama OutlinedButton, tanpa FilledButton di EmptyState.
+      expect(
+        find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.byType(FilledButton),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, NotifikasiStrings.jelajahiSirkel),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NotifikasiScreen), findsNothing);
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      expect(find.text(_judulJelajah), findsOneWidget);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Shell (NavigationBar/Rail) di keempat tab + Drawer', (
       tester,
@@ -2612,6 +2687,15 @@ void main() {
 
     testWidgets('Notifikasi', (tester) async {
       await _ujiRender(tester, () => const NotifikasiScreen());
+      // 7.3b: keadaan kosong dengan aksi "Jelajahi sirkel" (akun baru).
+      await _ujiRender(
+        tester,
+        () => const NotifikasiScreen(),
+        sebelum: daftarAkunTi2024,
+        siapkan: (tester) async {
+          expect(find.text(NotifikasiStrings.jelajahiSirkel), findsOneWidget);
+        },
+      );
     });
 
     testWidgets('7-C1: sheet Mata kuliahmu (ada sirkel & kosong)', (

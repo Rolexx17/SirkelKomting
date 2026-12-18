@@ -276,6 +276,17 @@ Future<void> _ujiKeyboard(
 void _jadikanMentor() =>
     DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
 
+/// 7.3b: Andi (TI 2023, semester lanjut) menjadi mentor Kalkulus I lalu
+/// melepasnya, sehingga ia mentor tanpa mata kuliah terverifikasi.
+void _mentorTanpaMataKuliah() {
+  DummyData.aktifkanAkunUntukTes(AkunData.kakakTingkat.email);
+  DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+  expect(
+    DummyData.lepasMataKuliahMentor('Kalkulus I'),
+    HasilLepasMataKuliah.berhasil,
+  );
+}
+
 /// Mata kuliah transkrip pengguna aktif yang lolos syarat mentor, dihitung
 /// sama seperti layar Pengajuan mentor (DummyData.cekSyaratMentor per mata
 /// kuliah).
@@ -3025,6 +3036,107 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7.3b): Buat Sirkel tanpa mata kuliah terverifikasi', () {
+    testWidgets(
+      'mentor tanpa mata kuliah: EmptyState + "Kelola mata kuliah", tanpa '
+      'Terbitkan; setelah tambahan terverifikasi form tampil',
+      (tester) async {
+        _mentorTanpaMataKuliah();
+        expect(DummyData.statusMentor, StatusMentor.mentor);
+        expect(DummyData.mataKuliahMentorAktif, isEmpty);
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: const BuatSirkelScreen(),
+              routes: {
+                AppRoutes.pengajuanMentor: (_) => const PengajuanMentorScreen(),
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+          findsOneWidget,
+        );
+        expect(find.text(BuatSirkelStrings.terbitkan), findsNothing);
+        expect(find.byType(BarAksiBawah), findsNothing);
+        expect(find.byType(Form), findsNothing);
+
+        await tester.tap(
+          find.widgetWithText(
+            OutlinedButton,
+            BuatSirkelStrings.kelolaMataKuliah,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.widgetWithText(AppBar, ProfilStrings.kelolaMataKuliah),
+          findsOneWidget,
+        );
+
+        // Kalkulus I (yang dilepas) diajukan lagi dari mode kelola.
+        final mk = find.widgetWithText(CheckboxListTile, 'Kalkulus I');
+        await tester.ensureVisible(mk);
+        await tester.pumpAndSettle();
+        await tester.tap(mk);
+        await tester.pumpAndSettle();
+        final ajukan = find.widgetWithText(
+          FilledButton,
+          ProfilStrings.ajukanJumlah(1),
+        );
+        await tester.ensureVisible(ajukan);
+        await tester.pumpAndSettle();
+        await tester.tap(ajukan);
+        await tester.pumpAndSettle();
+
+        // Kembali ke Buat Sirkel: masih menunggu tinjauan → tetap EmptyState.
+        expect(find.byType(PengajuanMentorScreen), findsNothing);
+        expect(
+          find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+          findsOneWidget,
+        );
+
+        // 30 detik kemudian terverifikasi → form tampil tanpa membuka ulang.
+        await tester.pump(DummyData.lamaPeninjauanMentor);
+        await tester.pumpAndSettle();
+        expect(find.text(BuatSirkelStrings.tanpaMataKuliahJudul), findsNothing);
+        expect(find.byType(Form), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BarAksiBawah),
+            matching: find.text(BuatSirkelStrings.terbitkan),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('peserta yang membuka form langsung tetap melihat form', (
+      tester,
+    ) async {
+      // Status selain mentor tidak diubah oleh 7.3b (pintu masuknya dijaga
+      // bukaBuatSirkel); EmptyState khusus mentor tanpa mata kuliah.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(find.text(BuatSirkelStrings.tanpaMataKuliahJudul), findsNothing);
+      expect(find.byType(Form), findsOneWidget);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Ruang Materi (Semua & KRS saya, + keyboard dropdown)', (
       tester,
@@ -3067,6 +3179,23 @@ void main() {
           await tester.tap(find.text(MateriStrings.mulaiBaca));
           await tester.pumpAndSettle();
           expect(find.byType(PembacaMateriScreen), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('7.3b: Buat Sirkel mentor tanpa mata kuliah (EmptyState)', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const BuatSirkelScreen(),
+        sebelum: _mentorTanpaMataKuliah,
+        siapkan: (tester) async {
+          expect(
+            find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+            findsOneWidget,
+          );
+          expect(find.byType(BarAksiBawah), findsNothing);
         },
       );
     });
