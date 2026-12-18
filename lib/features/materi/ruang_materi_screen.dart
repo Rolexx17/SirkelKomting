@@ -377,7 +377,10 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   }
 
   /// P11 (Menu): DropdownMenu yang bisa diketik untuk mencari mata kuliah
-  /// (enableFilter + requestFocusOnTap). Memilih mata kuliah mematikan "KRS saya".
+  /// (enableFilter). Kolom bisa difokuskan saat diketuk karena memakai
+  /// [_fokusDropdown] sendiri; saat difokuskan dan keyboard tampil, kolom
+  /// digulir ke atas dan tinggi menu dihitung dari ruang nyata di atas
+  /// keyboard (7.1b). Memilih mata kuliah mematikan "KRS saya".
   Widget _dropdown(List<String> mataKuliah, {required double lebar}) {
     final media = MediaQuery.of(context);
     final view = View.of(context);
@@ -419,7 +422,6 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
           label: const Text(MateriStrings.labelMataKuliah),
           leadingIcon: const Icon(Icons.menu_book_outlined),
           enableFilter: true,
-          requestFocusOnTap: true,
           // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
           // tidak digeser lagi oleh EditableText saat mengetik (geseran
           // halaman menutup menu).
