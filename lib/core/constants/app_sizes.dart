@@ -15,8 +15,16 @@ class AppSizes {
       xxl = 32.0;
   static const pagePadding = 20.0;
 
-  // Radius: chip/input 8, kartu 16, kartu besar 24, sheet & dialog 28.
-  static const radiusS = 8.0, radiusM = 16.0, radiusL = 24.0, radiusXL = 28.0;
+  // Radius (8-J1, clean-playful): label kecil 8, kartu 24, sheet & dialog 28.
+  // radiusM naik 16 → 24 sehingga semua kartu ikut membulat; chip, tombol, dan
+  // kolom cari memakai StadiumBorder (pil) dari tema.
+  static const radiusS = 8.0, radiusM = 24.0, radiusL = 24.0, radiusXL = 28.0;
+
+  /// Kartu sorotan (sesi berikutnya, ajakan mentor), sama dengan sheet & dialog.
+  static const radiusSorotan = 28.0;
+
+  /// Kolom input outlined (dan SnackBar).
+  static const radiusInput = 16.0;
 
   static const buttonHeight = 48.0;
   static const avatarS = 24.0, avatarM = 44.0, avatarL = 96.0;

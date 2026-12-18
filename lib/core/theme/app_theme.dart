@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
+import 'warna_sirkel.dart';
 
-/// Tema Material 3 aplikasi Sirkel: semua warna diturunkan dari satu seed color.
+/// Tema Material 3 aplikasi Sirkel: semua warna diturunkan dari satu seed color,
+/// ditambah [WarnaSirkel] (warna aksen dari logo) sebagai ThemeExtension.
+///
+/// 8-J1 (gaya clean-playful): tanpa gradasi dan tanpa bayangan (elevation 0);
+/// daya tarik dari blok warna, tipografi ExtraBold, sudut 24–28, dan bentuk pil.
 class AppTheme {
   AppTheme._();
 
@@ -16,7 +21,7 @@ class AppTheme {
     // P4: fromSeed menurunkan seluruh peran warna (primary, container, surface, dst.)
     // dari satu warna dasar, sehingga widget cukup membaca colorScheme.
     final scheme = ColorScheme.fromSeed(seedColor: seedColor);
-    return _build(scheme);
+    return _build(scheme, WarnaSirkel.terang(scheme));
   }
 
   /// Tema gelap: seed yang sama dengan brightness gelap, tema komponen sama
@@ -27,10 +32,10 @@ class AppTheme {
       seedColor: seedColor,
       brightness: Brightness.dark,
     );
-    return _build(scheme);
+    return _build(scheme, WarnaSirkel.gelap(scheme));
   }
 
-  static ThemeData _build(ColorScheme scheme) {
+  static ThemeData _build(ColorScheme scheme, WarnaSirkel warna) {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -43,6 +48,8 @@ class AppTheme {
       colorScheme: scheme,
       fontFamily: fontFamily,
       textTheme: tt,
+      // 8-J1: warna tambahan dari logo, dibaca widget lewat `context.warna`.
+      extensions: <ThemeExtension<dynamic>>[warna],
       scaffoldBackgroundColor: scheme.surface,
       appBarTheme: AppBarThemeData(
         backgroundColor: scheme.surface,
@@ -76,17 +83,18 @@ class AppTheme {
           textStyle: tt.labelLarge,
         ),
       ),
+      // Input tetap outlined berikon awalan; sudut 16 (lebih lembut dari 8).
       inputDecorationTheme: InputDecorationThemeData(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
+          borderRadius: BorderRadius.circular(AppSizes.radiusInput),
           borderSide: BorderSide(color: scheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
+          borderRadius: BorderRadius.circular(AppSizes.radiusInput),
           borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
+          borderRadius: BorderRadius.circular(AppSizes.radiusInput),
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
         contentPadding: const EdgeInsets.symmetric(
@@ -94,11 +102,8 @@ class AppTheme {
           vertical: AppSizes.m,
         ),
       ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
-        ),
-      ),
+      // Chip berbentuk pil (StadiumBorder) seperti tombol.
+      chipTheme: const ChipThemeData(shape: StadiumBorder()),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
         elevation: 0,
@@ -108,17 +113,49 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppSizes.radiusM),
         ),
       ),
+      // Indikator tab terpilih = pil primary dengan ikon onPrimary dan label
+      // tebal, sehingga posisi pengguna terlihat jelas (8-J1).
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainer,
-        indicatorColor: scheme.secondaryContainer,
-        labelTextStyle: WidgetStatePropertyAll(tt.labelMedium),
+        elevation: 0,
+        indicatorColor: scheme.primary,
+        indicatorShape: const StadiumBorder(),
+        // 8.1c: fromMap (bukan resolveWith) agar bisa dibandingkan dengan ==.
+        // resolveWith membungkus closure baru setiap AppTheme dibuat, sehingga
+        // dua tema yang sama dianggap berbeda dan animasi tema berjalan.
+        iconTheme: WidgetStateProperty<IconThemeData?>.fromMap({
+          WidgetState.selected: IconThemeData(color: scheme.onPrimary),
+          WidgetState.any: IconThemeData(color: scheme.onSurfaceVariant),
+        }),
+        labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap({
+          WidgetState.selected: tt.labelMedium?.copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w800,
+          ),
+          WidgetState.any: tt.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surface,
-        indicatorColor: scheme.secondaryContainer,
+        elevation: 0,
+        indicatorColor: scheme.primary,
+        indicatorShape: const StadiumBorder(),
+        selectedIconTheme: IconThemeData(color: scheme.onPrimary),
+        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        selectedLabelTextStyle: tt.labelMedium?.copyWith(
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w800,
+        ),
+        unselectedLabelTextStyle: tt.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
+      // Kolom cari berbentuk pil.
       searchBarTheme: SearchBarThemeData(
         elevation: const WidgetStatePropertyAll(0),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
         backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
         constraints: const BoxConstraints(minHeight: AppSizes.searchBarHeight),
         padding: const WidgetStatePropertyAll(
@@ -128,13 +165,38 @@ class AppTheme {
           tt.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ),
+      // Dasar: Von Restorff — FAB (Buat sirkel) adalah aksi utama yang jarang,
+      // jadi memakai kuning aksen logo agar menonjol dari elemen indigo lain.
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: scheme.primaryContainer,
-        foregroundColor: scheme.onPrimaryContainer,
-        extendedTextStyle: tt.titleSmall,
+        backgroundColor: warna.aksen,
+        foregroundColor: warna.onAksen,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: const StadiumBorder(),
+        extendedTextStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(shape: const StadiumBorder()),
+      ),
+      // TabBar pil: indikator tab terpilih berupa pil primaryContainer.
+      tabBarTheme: TabBarThemeData(
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        labelColor: scheme.onPrimaryContainer,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        labelStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        unselectedLabelStyle: tt.titleSmall,
+        indicator: ShapeDecoration(
+          color: scheme.primaryContainer,
+          shape: const StadiumBorder(),
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerLow,
+        elevation: 0,
+        modalElevation: 0,
         showDragHandle: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
@@ -144,37 +206,58 @@ class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusXL),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusS),
+          borderRadius: BorderRadius.circular(AppSizes.radiusInput),
         ),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
     );
   }
 
-  // Skala tipografi Plus Jakarta Sans sesuai tabel Bagian 9 (ukuran/tinggi baris, bobot).
+  /// Jarak huruf judul: −2% dari ukuran huruf (judul ExtraBold lebih rapat).
+  static double _rapat(double ukuran) => ukuran * -0.02;
+
+  // Skala tipografi Plus Jakarta Sans (8-J1): judul ExtraBold (w800) dengan
+  // jarak huruf −2%, label kecil kapital (eyebrow MATA KULIAH) w700 renggang.
   static TextTheme _textTheme(TextTheme t) {
     return t.copyWith(
+      displaySmall: t.displaySmall?.copyWith(
+        fontSize: 36,
+        height: 40 / 36,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _rapat(36),
+      ),
+      headlineMedium: t.headlineMedium?.copyWith(
+        fontSize: 28,
+        height: 34 / 28,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _rapat(28),
+      ),
       headlineSmall: t.headlineSmall?.copyWith(
         fontSize: 24,
-        height: 32 / 24,
-        fontWeight: FontWeight.w700,
+        height: 30 / 24,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _rapat(24),
       ),
       titleLarge: t.titleLarge?.copyWith(
         fontSize: 22,
         height: 28 / 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _rapat(22),
       ),
       titleMedium: t.titleMedium?.copyWith(
         fontSize: 16,
-        height: 24 / 16,
-        fontWeight: FontWeight.w600,
+        height: 22 / 16,
+        fontWeight: FontWeight.w700,
+        letterSpacing: _rapat(16),
       ),
       titleSmall: t.titleSmall?.copyWith(
         fontSize: 14,
@@ -200,6 +283,12 @@ class AppTheme {
         fontSize: 12,
         height: 16 / 12,
         fontWeight: FontWeight.w600,
+      ),
+      labelSmall: t.labelSmall?.copyWith(
+        fontSize: 11,
+        height: 16 / 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
       ),
     );
   }
