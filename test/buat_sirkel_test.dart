@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +33,7 @@ import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
+import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
@@ -176,11 +179,14 @@ final _routesRender = <String, WidgetBuilder>{
 /// gelap. Sebelum dipasang data direset lalu [sebelum] dipanggil (misalnya
 /// menjadikan mentor); sesudahnya [siapkan] dijalankan (misalnya membuka
 /// sheet). Setiap kombinasi harus tanpa exception (BOTTOM/RIGHT OVERFLOWED).
+/// 7.4b: [label] (opsional) ikut disebut di pesan kegagalan, misalnya id
+/// materi dan bagian, agar langsung terlihat layar mana yang bermasalah.
 Future<void> _ujiRender(
   WidgetTester tester,
   Widget Function() bangun, {
   Future<void> Function(WidgetTester tester)? siapkan,
   VoidCallback? sebelum,
+  String? label,
 }) async {
   addTearDown(tester.view.reset);
   for (final ukuran in _ukuranRender) {
@@ -215,7 +221,9 @@ Future<void> _ujiRender(
       expect(
         tester.takeException(),
         isNull,
-        reason: '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
+        reason:
+            '${label == null ? '' : '$label · '}'
+            '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
       );
     }
   }
@@ -294,6 +302,31 @@ List<String> lolosSyaratMentor() => [
   for (final mk in DummyData.akademikAktif().transkrip.keys)
     if (DummyData.cekSyaratMentor(mk).lolos) mk,
 ];
+
+/// 7-E4: materi dan indeks bagian dengan nilai [ukuran] terbesar di seluruh
+/// data (misalnya tabel dengan kolom terbanyak atau kode terpanjang), agar
+/// uji render tidak menulis id/judul materi secara tetap.
+(Materi, int) materiTerbesar(int Function(BagianMateri bagian) ukuran) {
+  Materi? terpilih;
+  var indeks = 0;
+  var maks = -1;
+  for (final m in DummyData.semuaMateri) {
+    for (final (i, b) in m.bagian.indexed) {
+      final u = ukuran(b);
+      if (u > maks) {
+        maks = u;
+        terpilih = m;
+        indeks = i;
+      }
+    }
+  }
+  return (terpilih!, indeks);
+}
+
+/// Panjang baris terpanjang dan jumlah baris potongan kode [b] (0 bila tanpa kode).
+int barisKodeTerpanjang(BagianMateri b) =>
+    b.kode?.isi.split('\n').map((l) => l.length).reduce(math.max) ?? 0;
+int jumlahBarisKode(BagianMateri b) => b.kode?.isi.split('\n').length ?? 0;
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -3137,6 +3170,87 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-E4): audit akhir — materi tidak ditemukan', () {
+    Finder tombolKembali() =>
+        find.widgetWithText(OutlinedButton, MateriStrings.kembaliKeRuangMateri);
+
+    /// MainShell (Nadia) 360×800 dengan route materi terdaftar.
+    Future<void> pasangShell(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {
+              AppRoutes.detailMateri: (_) => const DetailMateriScreen(),
+              AppRoutes.pembacaMateri: (_) => const PembacaMateriRute(),
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Mengetuk "Kembali ke Ruang Materi" lalu memastikan tab Materi aktif.
+    Future<void> kembaliKeMateri(WidgetTester tester) async {
+      expect(find.text(MateriStrings.tidakDitemukan), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.byType(FilledButton),
+        ),
+        findsNothing,
+      );
+      await tester.tap(tombolKembali());
+      await tester.pumpAndSettle();
+      expect(find.text(MateriStrings.tidakDitemukan), findsNothing);
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabMateri,
+      );
+    }
+
+    testWidgets('Detail Materi (id tidak ada) → tab Materi', (tester) async {
+      await pasangShell(tester);
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.detailMateri, arguments: 'tidak-ada');
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+
+    testWidgets('Pembaca (id tidak ada) → tab Materi', (tester) async {
+      await pasangShell(tester);
+      Navigator.of(tester.element(find.byType(MainShell))).pushNamed(
+        AppRoutes.pembacaMateri,
+        arguments: const PembacaMateriArgumen('tidak-ada'),
+      );
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+
+    testWidgets('tanpa halaman sebelumnya: diganti MainShell di tab Materi', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const DetailMateriScreen(materiId: 'tidak-ada'),
+            routes: {AppRoutes.home: AppRoutes.routes[AppRoutes.home]!},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Ruang Materi (Semua & KRS saya, + keyboard dropdown)', (
       tester,
@@ -3181,6 +3295,91 @@ void main() {
           expect(find.byType(PembacaMateriScreen), findsOneWidget);
         },
       );
+      // 7-E4: Pembaca tanpa materi (id tidak ada) dengan aksi kembali.
+      await _ujiRender(
+        tester,
+        () => const PembacaMateriRute(),
+        siapkan: (tester) async {
+          expect(find.text(MateriStrings.kembaliKeRuangMateri), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('7-E4: Pembaca materi bertabel lebar & berkode panjang', (
+      tester,
+    ) async {
+      // Dipilih dari data: tabel dengan kolom terbanyak, kode dengan baris
+      // terbanyak, dan kode dengan baris terpanjang. Tabel & kode digeser
+      // mendatar sehingga tidak ada RIGHT OVERFLOWED di 360 px.
+      final pilihan = [
+        materiTerbesar((b) => b.tabel?.kolom.length ?? 0),
+        materiTerbesar(jumlahBarisKode),
+        materiTerbesar(barisKodeTerpanjang),
+      ];
+      for (final (materi, bagian) in pilihan) {
+        await _ujiRender(
+          tester,
+          () => PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+          label: '${materi.id} bagian ${bagian + 1}',
+          siapkan: (tester) async {
+            expect(find.byType(PembacaMateriScreen), findsOneWidget);
+          },
+        );
+      }
+    });
+
+    testWidgets('7.4b: thumbnail Pembaca tanpa overflow saat carousel digeser '
+        '(item tepi menyempit)', (tester) async {
+      // Materi 4 bagian dibuka di bagian terakhir (carousel melompat ke ujung),
+      // lalu carousel digeser sedikit demi sedikit agar item tepi melewati
+      // berbagai lebar, termasuk yang sangat sempit.
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian == 4,
+      );
+      addTearDown(tester.view.reset);
+      for (final ukuran in const [
+        Size(360, 800),
+        Size(768, 1024),
+        Size(1280, 800),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        DummyData.resetUntukTes();
+        tester.view.physicalSize = ukuran;
+        tester.view.devicePixelRatio = 1.0;
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: pasangDenganProvider(
+              MaterialApp(
+                theme: AppTheme.light(),
+                routes: _routesRender,
+                home: PembacaMateriScreen(
+                  materi: materi,
+                  bagianAwal: materi.jumlahBagian - 1,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final nama =
+            '${materi.id} ${ukuran.width.toInt()}×'
+            '${ukuran.height.toInt()}';
+        expect(tester.takeException(), isNull, reason: nama);
+
+        final carousel = find.byType(CarouselView);
+        expect(carousel, findsOneWidget, reason: nama);
+        for (final arah in const [Offset(12, 0), Offset(-12, 0)]) {
+          for (var i = 0; i < 10; i++) {
+            await tester.drag(carousel, arah);
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: '$nama geser $i');
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: nama);
+        }
+      }
     });
 
     testWidgets('7.3b: Buat Sirkel mentor tanpa mata kuliah (EmptyState)', (

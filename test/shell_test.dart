@@ -431,6 +431,14 @@ void main() {
         // Iterasi 5: tidak ada lagi "Tampilkan semua"; diganti tombol sesi berikutnya.
         expect(find.text('Tampilkan semua'), findsNothing);
         expect(find.textContaining('Sesi berikutnya:'), findsOneWidget);
+        // 7.4b: aksi tunggal EmptyState = OutlinedButton.
+        expect(
+          find.ancestor(
+            of: find.textContaining('Sesi berikutnya:'),
+            matching: find.byType(OutlinedButton),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -2638,6 +2646,103 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-C4): audit akhir — Sirkel Saya tanpa jalan buntu', () {
+    /// MainShell (akun aktif) dengan Sirkel Saya dibuka di atasnya, seperti
+    /// dari Beranda atau Drawer. 7.4b: state MainShell diambil SEBELUM push,
+    /// karena route di bawah route buram offstage dan finder bawaan
+    /// melewatinya.
+    Future<MainShellState> bukaSirkelSaya(WidgetTester tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {AppRoutes.sirkelSaya: (_) => const SirkelSayaScreen()},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      Navigator.of(shell.context).pushNamed(AppRoutes.sirkelSaya);
+      await tester.pumpAndSettle();
+      expect(find.byType(SirkelSayaScreen), findsOneWidget);
+      return shell;
+    }
+
+    /// Mengetuk "Cari sirkel" lalu memastikan Sirkel Saya tertutup dan tab
+    /// Jelajah aktif.
+    Future<void> cariSirkelMembukaJelajah(
+      WidgetTester tester,
+      MainShellState shell,
+    ) async {
+      final tombol = find.widgetWithText(
+        OutlinedButton,
+        SirkelSayaStrings.cariSirkel,
+      );
+      expect(tombol, findsOneWidget);
+      await _ketuk(tester, tombol);
+      expect(find.byType(SirkelSayaScreen), findsNothing);
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      expect(find.text(_judulJelajah), findsOneWidget);
+    }
+
+    testWidgets('akun baru: Jadwal kosong → "Cari sirkel" membuka Jelajah', (
+      tester,
+    ) async {
+      daftarAkunTi2024();
+      final shell = await bukaSirkelSaya(tester);
+      expect(find.text(SirkelSayaStrings.jadwalKosongJudul), findsOneWidget);
+      await cariSirkelMembukaJelajah(tester, shell);
+    });
+
+    testWidgets('akun baru: Diikuti kosong → "Cari sirkel" membuka Jelajah', (
+      tester,
+    ) async {
+      daftarAkunTi2024();
+      final shell = await bukaSirkelSaya(tester);
+      await tester.tap(find.text(SirkelSayaStrings.diikuti(0)));
+      await tester.pumpAndSettle();
+      expect(find.text(SirkelSayaStrings.sirkelKosongJudul), findsOneWidget);
+      await cariSirkelMembukaJelajah(tester, shell);
+    });
+
+    testWidgets(
+      'akun baru: Riwayat kosong & jadwal kosong → "Cari sirkel" membuka '
+      'Jelajah',
+      (tester) async {
+        daftarAkunTi2024();
+        final shell = await bukaSirkelSaya(tester);
+        await bukaTabRiwayat(tester);
+        expect(find.text(SirkelSayaStrings.riwayatKosongJudul), findsOneWidget);
+        expect(find.text(SirkelSayaStrings.lihatJadwal), findsNothing);
+        await cariSirkelMembukaJelajah(tester, shell);
+      },
+    );
+
+    testWidgets('Riwayat kosong tetapi ada jadwal → "Lihat jadwal" ke tab '
+        'Jadwal', (tester) async {
+      // Data uji: akun baru gabung satu sirkel mendatang (belum ada riwayat).
+      daftarAkunTi2024();
+      final sirkel = DummyData.sirkelMendatang().firstWhere((s) => !s.penuh);
+      expect(DummyData.gabung(sirkel.id), HasilGabung.berhasil);
+      await bukaSirkelSaya(tester);
+      await bukaTabRiwayat(tester);
+      expect(find.text(SirkelSayaStrings.riwayatKosongJudul), findsOneWidget);
+      expect(find.text(SirkelSayaStrings.cariSirkel), findsNothing);
+
+      await _ketuk(
+        tester,
+        find.widgetWithText(OutlinedButton, SirkelSayaStrings.lihatJadwal),
+      );
+      final tab = DefaultTabController.of(
+        tester.element(find.byType(TabBarView)),
+      );
+      expect(tab.index, 0);
+      expect(find.byType(SirkelSayaScreen), findsOneWidget);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Shell (NavigationBar/Rail) di keempat tab + Drawer', (
       tester,
@@ -2787,6 +2892,19 @@ void main() {
         () => const SirkelSayaScreen(),
         siapkan: bukaTabRiwayat,
       );
+      // 7-C4: akun baru tanpa sirkel → ketiga tab kosong dengan aksi.
+      for (final tab in ['Jadwal', 'Diikuti (', 'Riwayat (']) {
+        await _ujiRender(
+          tester,
+          () => const SirkelSayaScreen(),
+          sebelum: daftarAkunTi2024,
+          siapkan: (tester) async {
+            await tester.tap(find.textContaining(tab).first);
+            await tester.pumpAndSettle();
+            expect(find.text(SirkelSayaStrings.cariSirkel), findsWidgets);
+          },
+        );
+      }
     });
 
     testWidgets('sheet sesi online & offline', (tester) async {

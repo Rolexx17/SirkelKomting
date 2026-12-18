@@ -2425,6 +2425,63 @@ void main() {
     );
   });
 
+  group('Iterasi 7 (7-R4): audit akhir — Simpanan tanpa jalan buntu', () {
+    /// MainShell (Nadia) dengan Simpanan dibuka di atasnya, seperti dari
+    /// menu Profil atau Drawer.
+    Future<void> bukaSimpananDariShell(WidgetTester tester) async {
+      await pasang(tester, const MainShell());
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.simpanan);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpananScreen), findsOneWidget);
+    }
+
+    int tabAktif(WidgetTester tester) =>
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif;
+
+    testWidgets('tab Sirkel kosong: "Jelajahi sirkel" membuka tab Jelajah', (
+      tester,
+    ) async {
+      await bukaSimpananDariShell(tester);
+      expect(find.text(ProfilStrings.sirkelKosongJudul), findsOneWidget);
+      await ketuk(
+        tester,
+        find.widgetWithText(OutlinedButton, ProfilStrings.jelajahiSirkel),
+      );
+      expect(find.byType(SimpananScreen), findsNothing);
+      expect(tabAktif(tester), MainShell.tabJelajah);
+    });
+
+    testWidgets('tab Materi kosong: "Lihat materi" membuka tab Materi', (
+      tester,
+    ) async {
+      await bukaSimpananDariShell(tester);
+      await ketuk(tester, find.text(ProfilStrings.tabMateri(0)));
+      expect(find.text(ProfilStrings.materiKosongJudul), findsOneWidget);
+      await ketuk(
+        tester,
+        find.widgetWithText(OutlinedButton, ProfilStrings.lihatMateri),
+      );
+      expect(find.byType(SimpananScreen), findsNothing);
+      expect(tabAktif(tester), MainShell.tabMateri);
+    });
+
+    testWidgets('tanpa MainShell di bawahnya: aksi membuka halaman utama', (
+      tester,
+    ) async {
+      // Simpanan sebagai halaman pertama (tidak bisa kembali): halaman diganti
+      // route /home (di test ini penanda Beranda).
+      await pasang(tester, const SimpananScreen());
+      await ketuk(
+        tester,
+        find.widgetWithText(OutlinedButton, ProfilStrings.jelajahiSirkel),
+      );
+      expect(find.byType(SimpananScreen), findsNothing);
+      expect(find.text(_tandaBeranda), findsOneWidget);
+    });
+  });
+
   group('6.5: render', () {
     testWidgets('Splash, Onboarding, Masuk, Daftar (+ keyboard)', (
       tester,
@@ -2648,6 +2705,39 @@ void main() {
           await tester.tap(lepas);
           await tester.pumpAndSettle();
           expect(find.byType(AlertDialog), findsOneWidget);
+        },
+      );
+      // 7-R4: dialog "Mengerti" (Raka masih memandu sirkel mendatang).
+      late String mkRaka;
+      await _ujiRender(
+        tester,
+        () => const PengajuanMentorScreen(
+          argumen: PengajuanMentorArgumen(kelola: true),
+        ),
+        sebelum: () {
+          DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+          final sekarang = DateTime.now();
+          mkRaka = DummyData.semuaSirkel
+              .firstWhere(
+                (s) =>
+                    s.mentor.id == AkunData.raka.id &&
+                    !s.sudahSelesai(sekarang),
+              )
+              .mataKuliah;
+        },
+        siapkan: (tester) async {
+          final lepas = find.descendant(
+            of: find.widgetWithText(ListTile, mkRaka),
+            matching: find.widgetWithText(TextButton, ProfilStrings.lepas),
+          );
+          await tester.ensureVisible(lepas);
+          await tester.pumpAndSettle();
+          await tester.tap(lepas);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(ProfilStrings.tidakBisaLepasJudul(mkRaka)),
+            findsOneWidget,
+          );
         },
       );
     });
