@@ -60,6 +60,12 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   double? _tinggiMenuKeyboard;
   bool _sedangMenyejajarkan = false;
 
+  /// 7-C1: provider yang didengarkan dan filter mata kuliah yang sedang
+  /// tampil di DropdownMenu, agar perubahan filter dari luar (kartu "Mata
+  /// kuliahmu" di Beranda → MainShell.bukaMateri) ikut mengisi kolom.
+  late final MateriProvider _materi;
+  String? _filterTampil;
+
   @override
   void initState() {
     super.initState();
@@ -67,12 +73,25 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     _fokusDropdown.addListener(_jadwalkanSejajar);
     // Filter disimpan global di MateriProvider, jadi saat tab dibuka lagi
     // kolom dropdown diisi ulang dengan mata kuliah yang masih aktif.
-    _mataKuliahController.text =
-        context.read<MateriProvider>().filterMataKuliah ?? '';
+    _materi = context.read<MateriProvider>()..addListener(_ikutiFilter);
+    _filterTampil = _materi.filterMataKuliah;
+    _mataKuliahController.text = _filterTampil ?? '';
+  }
+
+  /// Filter diganti dari luar layar ini (Ruang Materi tetap terbangun di
+  /// IndexedStack): isi DropdownMenu diganti dan grid masuk dengan fade.
+  /// Dipanggil listener provider, jadi tidak pernah terjadi saat build.
+  void _ikutiFilter() {
+    final filter = _materi.filterMataKuliah;
+    if (filter == _filterTampil || !mounted) return;
+    _filterTampil = filter;
+    _mataKuliahController.text = filter ?? '';
+    setState(() => _versiGrid++);
   }
 
   @override
   void dispose() {
+    _materi.removeListener(_ikutiFilter);
     WidgetsBinding.instance.removeObserver(this);
     _fokusDropdown
       ..removeListener(_jadwalkanSejajar)
@@ -175,6 +194,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
 
   /// Filter global diganti, lalu grid baru masuk dengan fade. null = "Semua".
   void _pilih(String? mk) {
+    _filterTampil = mk;
     context.read<MateriProvider>().aturFilter(mk);
     if (mk == null) {
       _mataKuliahController.clear();
@@ -183,6 +203,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   }
 
   void _pilihKrs(bool aktif) {
+    _filterTampil = null;
     context.read<MateriProvider>().aturHanyaKrs(aktif);
     _mataKuliahController.clear();
     setState(() => _versiGrid++);
