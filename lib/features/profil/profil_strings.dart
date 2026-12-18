@@ -198,6 +198,9 @@ class ProfilStrings {
   static const sirkelKosongPesan = 'Ketuk ikon simpan di Detail Sirkel.';
   static const materiKosongJudul = 'Belum ada materi tersimpan';
   static const materiKosongPesan = 'Ketuk Simpan di Detail Materi.';
+  // 7-R4: aksi lanjutan tab Simpanan yang kosong.
+  static const jelajahiSirkel = 'Jelajahi sirkel';
+  static const lihatMateri = 'Lihat materi';
   static const petunjukGeser =
       'Geser kartu ke kiri untuk menghapus dari simpanan.';
   static const sirkelDihapus = 'Sirkel dihapus dari simpanan';

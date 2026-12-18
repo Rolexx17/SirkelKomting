@@ -12,6 +12,7 @@ import '../../shared/widgets/sirkel_card.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../materi/detail_materi_screen.dart';
+import '../shell/main_shell.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import 'profil_strings.dart';
 
@@ -144,6 +145,12 @@ class _SimpananScreenState extends State<SimpananScreen> {
                 kosong: sirkel.isEmpty,
                 kosongJudul: ProfilStrings.sirkelKosongJudul,
                 kosongPesan: ProfilStrings.sirkelKosongPesan,
+                kosongAksi: ProfilStrings.jelajahiSirkel,
+                onKosongAksi: () => MainShell.kembaliKeShell(
+                  context,
+                  (shell) => shell.bukaJelajah(),
+                  tabCadangan: MainShell.tabJelajah,
+                ),
                 grid: () => _gridSirkel(context, sirkel),
               ),
               _isiTab(
@@ -151,6 +158,12 @@ class _SimpananScreenState extends State<SimpananScreen> {
                 kosong: materi.isEmpty,
                 kosongJudul: ProfilStrings.materiKosongJudul,
                 kosongPesan: ProfilStrings.materiKosongPesan,
+                kosongAksi: ProfilStrings.lihatMateri,
+                onKosongAksi: () => MainShell.kembaliKeShell(
+                  context,
+                  (shell) => shell.bukaMateri(),
+                  tabCadangan: MainShell.tabMateri,
+                ),
                 grid: () => _gridMateri(context, materi),
               ),
             ],
@@ -162,12 +175,15 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
   /// Isi satu tab: petunjuk geser + grid, atau EmptyState bila kosong.
   /// P6: CustomScrollView agar petunjuk dan grid tergulir bersama (aman di HP
-  /// landscape yang tingginya ±430).
+  /// landscape yang tingginya ±430). 7-R4: EmptyState selalu punya aksi
+  /// lanjutan ([kosongAksi]) yang kembali ke tab terkait di MainShell.
   Widget _isiTab(
     BuildContext context, {
     required bool kosong,
     required String kosongJudul,
     required String kosongPesan,
+    required String kosongAksi,
+    required VoidCallback onKosongAksi,
     required Widget Function() grid,
   }) {
     if (kosong) {
@@ -178,7 +194,14 @@ class _SimpananScreenState extends State<SimpananScreen> {
             hasScrollBody: false,
             child: Padding(
               padding: const EdgeInsets.all(AppSizes.pagePadding),
-              child: EmptyState(title: kosongJudul, message: kosongPesan),
+              child: EmptyState(
+                title: kosongJudul,
+                message: kosongPesan,
+                action: OutlinedButton(
+                  onPressed: onKosongAksi,
+                  child: Text(kosongAksi),
+                ),
+              ),
             ),
           ),
         ],
