@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/constants/app_strings.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
@@ -12,6 +14,7 @@ import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/section_header.dart';
+import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
@@ -146,7 +149,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             final lebarKartu = berdampingan
                 ? (lebarKonten - AppSizes.xl) / 2
                 : lebarKonten;
-            final statistik = _kartuStatistik(progres);
+            final statistik = _kartuStatistik();
             final lencana = _bagianLencana(
               progres,
               lebarKartu - _paddingKartu * 2,
@@ -168,13 +171,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       // 6-R6: judul halaman seperti tab Jelajah dan Materi.
                       Text(
                         ProfilStrings.judul,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: AppSizes.m),
-                      _kepala(pengguna, statusMentor),
-                      // Manfaat mentor tepat di bawah kepala profil.
+                      _kepala(pengguna, statusMentor, progres),
+                      // 8-R2: peserta → kartu sorotan ajakan mentor; mentor →
+                      // kartu sorotan status mentor + Manfaat mentor.
+                      if (statusMentor == StatusMentor.peserta) ...[
+                        const SizedBox(height: AppSizes.xl),
+                        _kartuAjakanMentor(),
+                      ],
                       if (mentor) ...[
                         const SizedBox(height: AppSizes.xl),
+                        _kartuStatusMentor(),
+                        const SizedBox(height: AppSizes.m),
                         _kartuManfaatMentor(pengguna.id),
                       ],
                       const SizedBox(height: AppSizes.xl),
@@ -210,8 +221,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   /// [pengguna] dan [statusMentor] dibaca dari AuthProvider di build, jadi
   /// perubahan dari Ubah profil atau pengajuan mentor langsung tampil.
-  Widget _kepala(AppUser pengguna, StatusMentor statusMentor) {
+  ///
+  /// 8-R2: avatar dalam cincin bersegmen (satu ruas per lencana, ruas terisi
+  /// = lencana didapat, warna bergiliran seperti logo), nama ExtraBold, prodi
+  /// · semester, dan label peran.
+  Widget _kepala(
+    AppUser pengguna,
+    StatusMentor statusMentor,
+    List<ProgresLencana> progres,
+  ) {
     final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
     final text = Theme.of(context).textTheme;
     // switch expression: satu status → jenis label status bersama (6-R6).
     // Warna & ikon diambil dari LabelStatus, sama dengan Drawer dan pengajuan.
@@ -226,24 +246,43 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ProfilStrings.peranMentor,
       ),
     };
+    final didapat = progres.where((p) => p.didapat).length;
+    final semester = context.read<AuthProvider>().akademik.semester;
 
     return Column(
       children: [
         // Akun baru (avatar kosong) tampil sebagai inisial nama.
+        // Dasar: identitas dari logo + Self-Determination Theory (kompeten)
+        // — cincin 3 warna logo terisi sesuai lencana yang sudah didapat.
         UserAvatar(
           imagePath: pengguna.avatar,
-          size: AppSizes.avatarL,
+          size: _ukuranAvatarCincin,
           nama: pengguna.nama,
+          cincin: CincinAvatar(
+            nilai: progres.isEmpty ? 0 : didapat / progres.length,
+            segmen: progres.length,
+            tebal: _tebalCincinAvatar,
+            jarak: _jarakCincinAvatar,
+            warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
+            warnaLatar: scheme.surfaceContainerHigh,
+            semanticsLabel: ProfilStrings.lencanaTerkumpul(
+              didapat,
+              progres.length,
+            ),
+          ),
         ),
         const SizedBox(height: AppSizes.m),
         Text(
           pengguna.nama,
           textAlign: TextAlign.center,
-          style: text.titleLarge,
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: AppSizes.xs),
         Text(
-          ProfilStrings.prodiAngkatan(pengguna.prodi, pengguna.angkatan),
+          ProfilStrings.prodiSemester(
+            pengguna.prodi,
+            AppStrings.labelSemester(semester),
+          ),
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -257,42 +296,89 @@ class _ProfilScreenState extends State<ProfilScreen> {
           teks: labelPeran,
           gaya: text.labelLarge,
         ),
-        // Keterangan pendek hanya bila perlu (menunggu / mentor).
-        if (statusMentor != StatusMentor.peserta) ...[
+        // Keterangan pendek "Sedang diverifikasi" (menunggu). Keterangan
+        // mentor ("Membimbing …") ada di kartu status mentor (8-R2).
+        if (statusMentor == StatusMentor.menunggu) ...[
           const SizedBox(height: AppSizes.xs),
           _barisStatus(statusMentor),
         ],
         const SizedBox(height: AppSizes.m),
-        // Peserta: tombol tonal "Jadi mentor" di samping Ubah profil.
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: AppSizes.s,
-          runSpacing: AppSizes.s,
-          children: [
-            OutlinedButton.icon(
-              onPressed: _ubahProfil,
-              icon: const Icon(Icons.edit),
-              label: const Text(ProfilStrings.ubahProfil),
-            ),
-            if (statusMentor == StatusMentor.peserta)
-              // Key dipakai tur pengenalan (langkah terakhir "Jadi mentor").
-              KeyedSubtree(
-                key: TurKunci.jadiMentor,
-                child: FilledButton.tonalIcon(
-                  onPressed: _jadiMentor,
-                  icon: const Icon(Icons.school),
-                  label: const Text(ProfilStrings.jadiMentor),
-                ),
-              ),
-            if (statusMentor == StatusMentor.mentor)
-              OutlinedButton.icon(
-                onPressed: _kelolaMataKuliah,
-                icon: const Icon(Icons.edit_note),
-                label: const Text(ProfilStrings.kelolaMataKuliah),
-              ),
-          ],
+        OutlinedButton.icon(
+          onPressed: _ubahProfil,
+          icon: const Icon(Icons.edit),
+          label: const Text(ProfilStrings.ubahProfil),
         ),
       ],
+    );
+  }
+
+  /// 8-R2: kartu sorotan untuk peserta — ajakan jadi mentor sebaya dengan
+  /// tombol aksen. Aksi tetap pengajuan mentor yang sudah ada.
+  ///
+  /// Dasar: Von Restorff — aksi jarang tetapi penting memakai warna aksen
+  /// kuning agar menonjol; Self-Determination Theory (kompeten & terhubung)
+  /// — manfaatnya ditulis singkat, pilihan tetap di pengguna.
+  Widget _kartuAjakanMentor() {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme;
+    return _KartuSorotan(
+      judul: ProfilStrings.ajakanMentorJudul,
+      isi: Text(
+        ProfilStrings.ajakanMentorManfaat,
+        style: text.bodyMedium?.copyWith(color: warna.onSorotan),
+      ),
+      // Key dipakai tur pengenalan (langkah terakhir "Jadi mentor").
+      aksi: KeyedSubtree(
+        key: TurKunci.jadiMentor,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: warna.aksen,
+            foregroundColor: warna.onAksen,
+          ),
+          onPressed: _jadiMentor,
+          icon: const Icon(Icons.school),
+          label: const Text(ProfilStrings.jadiMentor),
+        ),
+      ),
+    );
+  }
+
+  /// 8-R2: kartu sorotan untuk mentor — mata kuliah yang dibimbing, mata
+  /// kuliah tambahan yang masih ditinjau, dan tombol aksen Kelola mata kuliah.
+  Widget _kartuStatusMentor() {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final menunggu = auth.mataKuliahMenunggu;
+    return _KartuSorotan(
+      judul: ProfilStrings.statusMentorJudul,
+      isi: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            ProfilStrings.membimbing(auth.mataKuliahTerverifikasi),
+            style: text.bodyMedium?.copyWith(color: warna.onSorotan),
+          ),
+          // 7-R3: mata kuliah tambahan yang masih ditinjau.
+          if (menunggu.isNotEmpty) ...[
+            const SizedBox(height: AppSizes.xs),
+            LabelStatus(
+              JenisStatus.menunggu,
+              teks: ProfilStrings.menungguMataKuliah(menunggu),
+              warna: warna.onSorotan,
+            ),
+          ],
+        ],
+      ),
+      aksi: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: warna.aksen,
+          foregroundColor: warna.onAksen,
+        ),
+        onPressed: _kelolaMataKuliah,
+        icon: const Icon(Icons.edit_note),
+        label: const Text(ProfilStrings.kelolaMataKuliah),
+      ),
     );
   }
 
@@ -329,37 +415,61 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  Widget _kartuStatistik(List<ProgresLencana> progres) {
-    return Card(
-      shape: _bentukKartu,
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSizes.l),
-        // Center: saat tingginya disamakan dengan kartu lencana, isi tetap di tengah.
-        child: Center(
-          child: Row(
-            children: [
-              _kolomStatistik(
-                '${DummyData.sirkelDiikuti.length}',
-                ProfilStrings.statSirkel,
-                angka: DummyData.sirkelDiikuti.length,
-              ),
-              _pemisah(),
-              _kolomStatistik(
-                formatJam(DummyData.jumlahJamBelajar),
-                ProfilStrings.statJamBelajar,
-                angka: DummyData.jumlahJamBelajar,
-              ),
-              _pemisah(),
-              _kolomStatistik(
-                '${progres.where((p) => p.didapat).length}',
-                ProfilStrings.statLencana,
-                angka: progres.where((p) => p.didapat).length,
-              ),
-            ],
+  /// 8-R2: tiga ubin bento — sirkel diikuti, jam belajar, materi disimpan.
+  /// Angkanya sama dengan masukan perhitungan lencana
+  /// (`progresLencanaSaatIni`): sirkel yang sedang diikuti, jam belajar, dan
+  /// materi tersimpan. Angka berhitung naik singkat saat Profil tampil.
+  Widget _kartuStatistik() {
+    final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
+    final sirkel = DummyData.jadwalPengguna().length;
+    final jam = DummyData.jumlahJamBelajar;
+    final materi = DummyData.materiTersimpan.length;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: UbinStat(
+              label: ProfilStrings.statSirkel,
+              nilai: _angkaNaik('$sirkel', sirkel),
+              warnaLatar: scheme.primaryContainer,
+              warnaTeks: scheme.onPrimaryContainer,
+            ),
           ),
-        ),
+          const SizedBox(width: AppSizes.s),
+          Expanded(
+            child: UbinStat(
+              label: ProfilStrings.statJamBelajar,
+              nilai: _angkaNaik(formatJam(jam), jam),
+              warnaLatar: warna.aksenContainer,
+              warnaTeks: warna.onAksenContainer,
+            ),
+          ),
+          const SizedBox(width: AppSizes.s),
+          Expanded(
+            child: UbinStat(
+              label: ProfilStrings.statMateriDisimpan,
+              nilai: _angkaNaik('$materi', materi),
+              warnaLatar: scheme.surfaceContainerLow,
+              warnaTeks: scheme.onSurface,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  /// Angka yang berhitung naik dari 0 ke [akhir] saat pertama tampil (dan ke
+  /// nilai baru bila berubah); di akhir animasi tampil [nilai] persis.
+  Widget _angkaNaik(String nilai, num akhir) {
+    final target = akhir.toDouble();
+    // Umpan balik: angka statistik berhitung naik singkat saat tampil.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: target),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurva,
+      builder: (context, v, _) => Text(v == target ? nilai : '${v.round()}'),
     );
   }
 
@@ -480,7 +590,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
   /// dekat tercapai). Jumlah kolom mengikuti [lebarIsi]: 3 di ponsel, 4–6 di
   /// layar lebar; kotak ikon 48–72. Ketuk lencana untuk syarat dan progresnya.
   Widget _bagianLencana(List<ProgresLencana> progres, double lebarIsi) {
-    final scheme = Theme.of(context).colorScheme;
     final kolom = LencanaItem.kolomUntukLebar(lebarIsi);
     final ukuran = LencanaItem.ukuranUntukSel(lebarIsi / kolom);
     final daftar = progres.take(kolom).toList();
@@ -507,13 +616,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     child: LencanaItem(
                       progres: item,
                       ukuranKotak: ukuran,
-                      latar: LencanaItem.warnaKe(scheme, i).$1,
-                      warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
+                      latar: LencanaItem.warnaKe(context, i).$1,
+                      warnaIkon: LencanaItem.warnaKe(context, i).$2,
                       onTap: () => showDetailLencanaSheet(
                         context,
                         progres: item,
-                        latar: LencanaItem.warnaKe(scheme, i).$1,
-                        warnaIkon: LencanaItem.warnaKe(scheme, i).$2,
+                        latar: LencanaItem.warnaKe(context, i).$1,
+                        warnaIkon: LencanaItem.warnaKe(context, i).$2,
                       ),
                     ),
                   ),
@@ -527,6 +636,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   static const _paddingKartu = AppSizes.m;
 
+  /// 8-R2: avatar kepala 92 di dalam cincin bersegmen (tebal 5, jarak 3).
+  static const _ukuranAvatarFoto = 92.0;
+  static const _tebalCincinAvatar = 5.0;
+  static const _jarakCincinAvatar = 3.0;
+  static const _ukuranAvatarCincin =
+      _ukuranAvatarFoto + (_tebalCincinAvatar + _jarakCincinAvatar) * 2;
+
   Future<void> _bukaSemuaLencana() => showSemuaLencanaSheet(context);
 
   Widget _menu() {
@@ -534,8 +650,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final jumlahSimpanan =
         DummyData.sirkelTersimpan.length + DummyData.materiTersimpan.length;
 
+    // 8-R2: menu dalam satu kartu bergrup (sudut 24) dengan pemisah warna
+    // permukaan; Keluar berwarna error.
     return Card(
       shape: _bentukKartu,
+      margin: EdgeInsets.zero,
       child: Column(
         children: [
           ListTile(
@@ -544,7 +663,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: _bukaSirkelSaya,
           ),
-          const Divider(indent: AppSizes.m, endIndent: AppSizes.m),
+          Divider(
+            indent: AppSizes.m,
+            endIndent: AppSizes.m,
+            color: scheme.surfaceContainerHigh,
+          ),
           ListTile(
             leading: const Icon(Icons.bookmarks_outlined),
             title: const Text(ProfilStrings.menuSimpanan),
@@ -562,7 +685,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             onTap: _bukaSimpanan,
           ),
-          const Divider(indent: AppSizes.m, endIndent: AppSizes.m),
+          Divider(
+            indent: AppSizes.m,
+            endIndent: AppSizes.m,
+            color: scheme.surfaceContainerHigh,
+          ),
           ListTile(
             leading: const Icon(Icons.logout),
             iconColor: scheme.error,
@@ -570,6 +697,49 @@ class _ProfilScreenState extends State<ProfilScreen> {
             title: const Text(ProfilStrings.keluar),
             onTap: _keluar,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 8-R2: kartu sorotan Profil (latar `sorotan`, sudut 28): judul ExtraBold,
+/// isi, lalu satu tombol aksi.
+class _KartuSorotan extends StatelessWidget {
+  const _KartuSorotan({
+    required this.judul,
+    required this.isi,
+    required this.aksi,
+  });
+
+  final String judul;
+  final Widget isi;
+  final Widget aksi;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSizes.l),
+      decoration: BoxDecoration(
+        color: warna.sorotan,
+        borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            judul,
+            style: text.titleLarge?.copyWith(
+              color: warna.onSorotan,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSizes.xs),
+          isi,
+          const SizedBox(height: AppSizes.m),
+          aksi,
         ],
       ),
     );

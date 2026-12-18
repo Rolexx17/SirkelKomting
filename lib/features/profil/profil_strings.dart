@@ -6,13 +6,21 @@ class ProfilStrings {
   static const peranPeserta = 'Peserta';
   static const peranMentor = 'Mentor';
   static const peranMenunggu = 'Menunggu tinjauan';
-  static String prodiAngkatan(String prodi, String angkatan) =>
-      '$prodi · $angkatan';
+
+  /// 8-R2: kepala Profil, contoh "Sistem Informasi · Semester 1".
+  static String prodiSemester(String prodi, String semester) =>
+      '$prodi · $semester';
+
+  // 8-R2: kartu sorotan peserta (ajakan mentor) & mentor (status)
+  static const ajakanMentorJudul = 'Jago di satu mata kuliah?';
+  static const ajakanMentorManfaat =
+      'Bantu adik tingkat, kumpulkan jam membimbing, dan dapatkan sertifikat mentor.';
+  static const statusMentorJudul = 'Kamu mentor sebaya';
 
   // Statistik (angkanya dibaca dari DummyData)
   static const statSirkel = 'Sirkel';
   static const statJamBelajar = 'Jam belajar';
-  static const statLencana = 'Lencana';
+  static const statMateriDisimpan = 'Materi disimpan';
 
   // Lencana
   static const lencanaJudul = 'Lencana';
@@ -21,6 +29,10 @@ class ProfilStrings {
   static String lencanaTerkumpul(int didapat, int total) =>
       '$didapat dari $total lencana didapat';
   static String progres(int nilai, int target) => '$nilai/$target';
+
+  /// 8-R2: label pembaca layar cincin lencana belum didapat.
+  static String semantikProgresLencana(String nama, int nilai, int target) =>
+      'Lencana $nama: $nilai dari $target';
   static const didapat = 'Sudah didapat';
   static const belumDidapat = 'Belum didapat';
   static const syaratLabel = 'Syarat';
