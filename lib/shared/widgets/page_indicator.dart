@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 
-/// Titik penanda halaman. Titik aktif melebar 24 px (primary), lainnya 8 px (outlineVariant).
+/// Titik penanda halaman. Titik aktif berupa pil memanjang 28 px (primary),
+/// lainnya titik 8 px (outlineVariant); lebar beranimasi saat halaman pindah.
 class PageIndicator extends StatelessWidget {
   const PageIndicator({
     super.key,
@@ -14,6 +15,9 @@ class PageIndicator extends StatelessWidget {
 
   final int count;
   final int currentIndex;
+
+  /// 8-R1: lebar pil titik aktif (semula 24).
+  static const lebarAktif = 28.0;
 
   /// Label pembaca layar, misalnya "Langkah 2 dari 6" (7-R2). null = titik
   /// tidak diberi label (dekoratif, seperti di Onboarding).
@@ -32,11 +36,12 @@ class PageIndicator extends StatelessWidget {
           duration: AppMotion.durasi(context, AppMotion.sedang),
           curve: AppMotion.kurva,
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.xs),
-          width: aktif ? AppSizes.xl : AppSizes.s,
+          width: aktif ? lebarAktif : AppSizes.s,
           height: AppSizes.s,
-          decoration: BoxDecoration(
+          // Pil (StadiumBorder) seperti chip dan tombol Iterasi 8.
+          decoration: ShapeDecoration(
             color: aktif ? scheme.primary : scheme.outlineVariant,
-            borderRadius: const BorderRadius.all(Radius.circular(AppSizes.xs)),
+            shape: const StadiumBorder(),
           ),
         );
       }),

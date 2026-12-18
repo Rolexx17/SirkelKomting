@@ -8,6 +8,9 @@ class AppStrings {
   static const tagline = 'Belajar bareng, nggak ada yang ketinggalan.';
   static const sdgLabel = 'Mendukung SDG 4 · Pendidikan Berkualitas';
 
+  /// Label pembaca layar LogoSirkel (8-R1).
+  static const logoSirkel = 'Logo Sirkel';
+
   // Tooltip tombol mata di kolom kata sandi (AppTextField).
   static const tampilkanSandi = 'Tampilkan kata sandi';
   static const sembunyikanSandi = 'Sembunyikan kata sandi';
