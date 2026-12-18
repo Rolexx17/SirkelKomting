@@ -157,6 +157,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   label: AuthStrings.labelNim,
                   icon: Icons.badge_outlined,
                   controller: _nimController,
+                  helperText: AuthStrings.helperNim,
                   keyboardType: TextInputType.number,
                   maxLength: AuthValidator.panjangNim,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],

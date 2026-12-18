@@ -26,6 +26,9 @@ Future<void> showDetailLencanaSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    // 7-R5: tinggi mengikuti isi (tidak dibatasi 9/16 layar); isi sudah
+    // SingleChildScrollView sehingga utuh di HP landscape 915×412.
+    isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),

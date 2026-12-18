@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/constants/app_strings.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/data_akademik.dart';
@@ -265,6 +266,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     final ya = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(ProfilStrings.lepasJudul(mk)),
         content: const Text(ProfilStrings.lepasIsi),
         actions: [
@@ -295,6 +297,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   Future<void> _infoTidakBisaLepas(String mk) => showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       icon: const Icon(Icons.info_outline),
       title: Text(ProfilStrings.tidakBisaLepasJudul(mk)),
       content: const Text(ProfilStrings.tidakBisaLepasIsi),
@@ -455,9 +458,12 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                     ProfilStrings.labelAngkatan,
                     '${akademik.angkatan}',
                   ),
+                  // 7.5b: semester 9–14 → "Tingkat akhir".
                   _BarisData(
                     ProfilStrings.labelSemester,
-                    '${akademik.semester}',
+                    akademik.tingkatAkhir
+                        ? AppStrings.tingkatAkhir
+                        : '${akademik.semester}',
                   ),
                   _BarisData(
                     ProfilStrings.labelIpk,
@@ -964,6 +970,7 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
     return PopScope(
       canPop: false,
       child: AlertDialog(
+        scrollable: true,
         content: Row(
           children: [
             const SizedBox.square(

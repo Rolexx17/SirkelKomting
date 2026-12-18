@@ -14,6 +14,7 @@ Future<bool> konfirmasiKeluarAkun(BuildContext context) async {
   final ya = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       icon: const Icon(Icons.logout),
       title: const Text(ProfilStrings.keluarJudul),
       content: const Text(ProfilStrings.keluarIsi),
