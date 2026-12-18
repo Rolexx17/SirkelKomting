@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart" alt="Dart">
   <img src="https://img.shields.io/badge/Material-3-757575?logo=materialdesign" alt="Material 3">
   <img src="https://img.shields.io/badge/state-Provider-6E56CF" alt="Provider">
-  <img src="https://img.shields.io/badge/tests-460-brightgreen" alt="460 test">
+  <img src="https://img.shields.io/badge/tests-488-brightgreen" alt="488 test">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
 </p>
 
@@ -78,6 +78,33 @@ Tim **SirkelKomting**, mata kuliah Mobile Front-End (Flutter).
 | Tablet | HP landscape |
 |---|---|
 | <img src="docs/screenshots/tablet.png" width="420" alt="Tampilan tablet"> | <img src="docs/screenshots/landscape.png" width="420" alt="Tampilan HP landscape"> |
+
+### Sistem desain
+
+Gaya tampilan *clean-playful*: tanpa gradasi dan tanpa bayangan; tampilan dibangun dari blok warna, tipografi tebal, sudut membulat, dan animasi kecil yang berhenti sendiri.
+
+| Bagian | Isi |
+|---|---|
+| **Warna** | Diturunkan dari logo Sirkel (cincin 3 ruas indigo · kuning · ungu muda). Indigo menjadi seed `ColorScheme.fromSeed`; kuning dan ungu muda disimpan di `WarnaSirkel` (`ThemeExtension`, `core/theme/warna_sirkel.dart`) dan dibaca lewat `context.warna`: `aksen` (kuning, untuk aksi utama yang jarang seperti FAB Buat sirkel), `aksenContainer`, `lembut` & `lembutContainer` (ungu muda), `sorotan` (kartu sorotan). Setiap pasangan teks–latar berkontras minimal 4,5:1 di tema terang dan gelap |
+| **Tipografi** | Plus Jakarta Sans. Judul ExtraBold (w800) dengan jarak huruf −2%: `displaySmall` 36, `headlineMedium` 28, `headlineSmall` 24, `titleLarge` 22; `titleMedium` 16 w700; `labelSmall` 11 w700 renggang untuk label kapital kecil (mis. nama mata kuliah di atas judul) |
+| **Bentuk** | Kartu bersudut 24 (`AppSizes.radiusM`), kartu sorotan/sheet/dialog 28, kolom isian 16; chip, tombol, kolom cari, TabBar, dan indikator navigasi berbentuk pil; semua elevation 0 |
+| **Gerak** (`AppMotion`) | Masuk bertahap (memudar + geser 12 px, jeda 40 ms per item, maks 6), efek tekan (skala 0,97), cincin progres terisi 900 ms, kurva pegas `easeOutBack`, konfeti sekali 700 ms. Semua berhenti sendiri dan menjadi 0 ms bila pengaturan **kurangi gerak** aktif |
+
+Widget bersama untuk sistem desain ini (`lib/shared/widgets/`):
+
+| Widget | Kegunaan | Pemilik |
+|---|---|---|
+| `KetukMengecil` | Efek tekan pada kartu yang bisa diketuk; memakai `Listener` sehingga `onTap` di dalamnya tetap berjalan | Justin |
+| `MasukBertahap` / `ItemMasukBertahap` | Isi layar muncul bertahap saat pertama tampil | Justin |
+| `LogoSirkel` | Logo digambar dengan `CustomPainter`, bisa tergambar beruas saat tampil | Richie |
+| `CincinProgres` | Cincin progres (utuh atau bersegmen) dengan isi di tengah, untuk progres nyata: hitung mundur sesi, lencana, bagian materi | Richie |
+| `PageIndicator` | Titik halaman; titik aktif berupa pil memanjang | Richie |
+| `UbinStat` | Ubin angka (label, nilai besar, keterangan) untuk ringkasan progres | Cherish |
+| `UserAvatar` (`cincin`), `AvatarStack`, `SectionHeader` | Avatar bercincin progres, deretan avatar berbingkai warna latar, judul bagian | Cherish |
+| `Konfeti` | Ledakan konfeti sekali untuk momen berhasil | Ethan |
+| `EmptyState` + `IlustrasiKursi` | Keadaan kosong dengan ilustrasi lingkaran kursi yang digambar dari kode (ikut warna tema) | Ethan |
+
+Navigasi utama memakai ikon outlined untuk tab yang tidak terpilih dan ikon terisi untuk tab terpilih, di atas indikator pil berwarna primary.
 
 ## ✨ Fitur
 
@@ -176,7 +203,7 @@ flowchart LR
 |---|---|
 | **Tampilan seragam** | Widget bersama untuk label status (`LabelStatus`: Penuh, Selesai, Sedang berlangsung, Terverifikasi, Menunggu tinjauan), bar aksi bawah (`BarAksiBawah`), tombol aksi sesi (`TombolAksiSesi`), kolom isian berikon (`AppTextField`), dan keadaan kosong (`EmptyState`); format tanggal & jam dari satu sumber (`waktu_data.dart`); halaman ber-AppBar berjudul |
 | **Aman keyboard** | Sheet berisi kolom memakai `showSheetForm`/`SheetFormBody`, sehingga kolom yang difokuskan tetap terlihat di atas keyboard, juga di HP landscape; ketuk area kosong menutup keyboard |
-| **Tema gelap** | `AppTheme.dark()` dengan seed yang sama; ilustrasi diberi bingkai dari colorScheme (`BingkaiIlustrasi`) agar tidak terlalu kontras |
+| **Tema gelap** | `AppTheme.dark()` dengan seed yang sama dan `WarnaSirkel` versi gelap; ilustrasi PNG (onboarding, dialog Gabung) diberi bingkai dari colorScheme (`BingkaiIlustrasi`) agar tidak terlalu kontras, sedangkan ilustrasi yang digambar dari kode (`IlustrasiKursi`, `LogoSirkel`) langsung mengikuti warna tema |
 
 ### Detail interaksi & animasi
 
@@ -269,7 +296,8 @@ Layar membaca state dengan `context.watch`/`context.select`, `Selector`, atau `C
 | Komponen | Dipakai untuk | Layar / file | Pemilik |
 |---|---|---|---|
 | `LayoutBuilder` / `MediaQuery` | Breakpoint 600/840, HP landscape, jumlah kolom grid & lencana | `core/utils/responsive.dart`, `shell/main_shell.dart`, `jelajah/*`, `profil/*`, `materi/*` | Ethan, Cherish, Justin, Richie |
-| `ColorScheme.fromSeed` | Tema terang & gelap dari satu warna dasar | `core/theme/app_theme.dart` | Justin |
+| `ColorScheme.fromSeed` + `ThemeExtension` | Tema terang & gelap dari satu warna dasar, ditambah warna aksen dari logo (`WarnaSirkel`, `context.warna`) | `core/theme/app_theme.dart`, `core/theme/warna_sirkel.dart` | Justin |
+| `CustomPainter` (bentuk dari kode) | Logo, cincin progres, ilustrasi lingkaran kursi, konfeti | `shared/widgets/logo_sirkel.dart`, `cincin_progres.dart`, `ilustrasi_kursi.dart`, `konfeti.dart` | Richie, Ethan |
 | `Hero`, animasi implisit (`AnimatedSwitcher`, `AnimatedSize`, `TweenAnimationBuilder`, dll.) | Umpan balik gerak dengan durasi dari `AppMotion` | `core/constants/app_motion.dart`, layar terkait | Justin (pola bersama), semua |
 | `CustomPainter` + `InteractiveViewer` | Denah gedung yang bisa di-zoom | `sirkel/denah_painter.dart`, `sirkel/denah_screen.dart` | Justin |
 | `CarouselView` | Carousel mata kuliah Beranda; thumbnail bagian Pembaca | `beranda/beranda_screen.dart`, `materi/pembaca_materi_screen.dart` | Cherish, Ethan |
@@ -351,12 +379,12 @@ flutter test
 
 | File test | Pemilik | Jumlah | Yang diuji |
 |---|---|---|---|
-| `test/auth_test.dart` | Richie | 107 | Masuk hanya akun terdaftar, Daftar (NIM/email unik, spinner, tautan & halaman Ketentuan penggunaan), layar akun aman keyboard, pengajuan mentor 2 tahap & status berubah tepat waktu, kelola mata kuliah mentor (tambah → menunggu → terverifikasi, lepas, ditolak bila masih memandu, dari Jelajah), tur pengenalan (kartu sambutan, Kembali, indikator titik, denyut terbatas, kartu ringkasan; HP & layar lebar), Onboarding, Profil (label status, manfaat mentor), lencana, Simpanan TabBar (tab kosong → Jelajah/Materi) & dialog Keluar, dialog verifikasi pengajuan, "Tingkat akhir" di Daftar, helper NIM & poin Ketentuan S1, bingkai ilustrasi tema gelap, uji render 4 ukuran × tema terang/gelap |
-| `test/shell_test.dart` | Cherish | 104 | MultiProvider & Pengaturan, Drawer/Pengaturan/Bantuan/Tentang, Panduan pengguna (sheet pilihan, 5 langkah, Coba sekarang, kartu sambutan akun baru), Beranda (kartu Mata kuliahmu → sheet Lihat sirkel/Lihat materi, akun semester 5, rekomendasi kosong beraksi, rail tanpa tombol Buat sirkel, sheet → denah), Selector lonceng & Consumer chip Notifikasi, Sirkel Saya TabBar & jadwal per tanggal (tab kosong akun baru → Cari sirkel/Lihat jadwal), sheet sesi, sheet Panduan aplikasi utuh di HP landscape, FAQ S2/S3 & Tentang S1, penilaian aman keyboard, Notifikasi, aksi sesi bersama (`TombolAksiSesi`), uji render 4 ukuran × tema terang/gelap |
-| `test/jelajah_test.dart` | Justin | 115 | SirkelProvider (gabung/keluar/bentrok/penuh/lewat), Selector Detail Sirkel, Jelajah per tanggal, FAB Buat sirkel di semua ukuran, chip satu baris, filter mata kuliah (InputChip, dari Beranda akun semester 5), keadaan kosong dengan aksi, Filter (tanggal, jam, kursi), Detail Sirkel (SliverAppBar, mentor terverifikasi, profil mentor, laporkan, sirkel tidak ditemukan → Kembali ke Jelajah), dialog Gabung, denah, sheet aman keyboard, `showSheetPilihan`, tema gelap, `LabelStatus` (juga di lebar sempit), `BarAksiBawah`, `AppMotion`, uji render 4 ukuran × tema terang/gelap |
-| `test/buat_sirkel_test.dart` | Ethan | 134 | Kurikulum & pemetaan NIM, akun terdaftar, KRS/transkrip/IPK, label semester "Tingkat akhir", syarat mentor, sirkel per tanggal & bentrok, sirkel semester 1–8 per prodi (mentor sudah lulus, tanpa sesi tumpang tindih, akun uji semester 5 & 7), notifikasi otomatis, Buat Sirkel (DatePicker, TimePicker termasuk render di HP landscape, durasi, bentrok), materi konten asli semester 1–8 (id `m-<kode>`, kode di materi pemrograman), MateriProvider, "KRS saya" akun semester 5 & 7, selesai dibaca, DropdownMenu Ruang Materi, Detail Materi & Pembaca (route `/pembaca-materi`; materi tidak ditemukan → Kembali ke Ruang Materi; tabel lebar & kode panjang, thumbnail carousel tanpa overflow saat digeser), uji render 4 ukuran × tema terang/gelap |
+| `test/auth_test.dart` | Richie | 113 | Masuk hanya akun terdaftar, Daftar (NIM/email unik, spinner, tautan & halaman Ketentuan penggunaan), layar akun aman keyboard, pengajuan mentor 2 tahap & status berubah tepat waktu, kelola mata kuliah mentor (tambah → menunggu → terverifikasi, lepas, ditolak bila masih memandu, dari Jelajah), tur pengenalan (kartu sambutan, Kembali, indikator titik, denyut terbatas, kartu ringkasan; HP & layar lebar), Onboarding, Profil (label status, manfaat mentor), lencana, Simpanan TabBar (tab kosong → Jelajah/Materi) & dialog Keluar, dialog verifikasi pengajuan, "Tingkat akhir" di Daftar, helper NIM & poin Ketentuan S1, bingkai ilustrasi tema gelap, `LogoSirkel` (ruas tergambar berurutan), `CincinProgres` (setengah lingkaran, animasi nilai, segmen), `PageIndicator` pil, uji render 4 ukuran × tema terang/gelap |
+| `test/shell_test.dart` | Cherish | 110 | MultiProvider & Pengaturan, Drawer/Pengaturan/Bantuan/Tentang, Panduan pengguna (sheet pilihan, 5 langkah, Coba sekarang, kartu sambutan akun baru), Beranda (kartu Mata kuliahmu → sheet Lihat sirkel/Lihat materi, akun semester 5, rekomendasi kosong beraksi, rail tanpa tombol Buat sirkel, sheet → denah), Selector lonceng & Consumer chip Notifikasi, Sirkel Saya TabBar & jadwal per tanggal (tab kosong akun baru → Cari sirkel/Lihat jadwal), sheet sesi, sheet Panduan aplikasi utuh di HP landscape, FAQ S2/S3 & Tentang S1, penilaian aman keyboard, Notifikasi, aksi sesi bersama (`TombolAksiSesi`), ikon navigasi outlined/terisi, `UbinStat`, `UserAvatar` bercincin, `AvatarStack`, `SectionHeader`, uji render 4 ukuran × tema terang/gelap |
+| `test/jelajah_test.dart` | Justin | 125 | SirkelProvider (gabung/keluar/bentrok/penuh/lewat), Selector Detail Sirkel, Jelajah per tanggal, FAB Buat sirkel di semua ukuran, chip satu baris, filter mata kuliah (InputChip, dari Beranda akun semester 5), keadaan kosong dengan aksi, Filter (tanggal, jam, kursi), Detail Sirkel (SliverAppBar, mentor terverifikasi, profil mentor, laporkan, sirkel tidak ditemukan → Kembali ke Jelajah), dialog Gabung, denah, sheet aman keyboard, `showSheetPilihan`, tema gelap, `LabelStatus` (juga di lebar sempit), `BarAksiBawah`, `AppMotion`, `WarnaSirkel` (kedua tema, kontras ≥ 4,5:1), `KetukMengecil`, `MasukBertahap`, uji render 4 ukuran × tema terang/gelap |
+| `test/buat_sirkel_test.dart` | Ethan | 140 | Kurikulum & pemetaan NIM, akun terdaftar, KRS/transkrip/IPK, label semester "Tingkat akhir", syarat mentor, sirkel per tanggal & bentrok, sirkel semester 1–8 per prodi (mentor sudah lulus, tanpa sesi tumpang tindih, akun uji semester 5 & 7), notifikasi otomatis, Buat Sirkel (DatePicker, TimePicker termasuk render di HP landscape, durasi, bentrok), materi konten asli semester 1–8 (id `m-<kode>`, kode di materi pemrograman), MateriProvider (termasuk getter progres baca), "KRS saya" akun semester 5 & 7, selesai dibaca, DropdownMenu Ruang Materi, Detail Materi & Pembaca (route `/pembaca-materi`; materi tidak ditemukan → Kembali ke Ruang Materi; tabel lebar & kode panjang, thumbnail carousel tanpa overflow saat digeser), `Konfeti`, `EmptyState` dengan `IlustrasiKursi`, uji render 4 ukuran × tema terang/gelap |
 
-Total **460 test** (dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan). Uji render memasang setiap layar, sheet, dan dialog (dibuka lewat tombolnya, seperti di aplikasi) di 4 ukuran × tema terang & gelap dan gagal bila ada *BOTTOM/RIGHT OVERFLOWED*. Ukuran HP mengikuti perangkat nyata: 360×800 dan 915×412 (Pixel 8 landscape) dengan padding sistem atas & bawah 24 (status bar dan nav bar); tablet 768×1024 dan desktop 1280×800 tanpa padding. Layar berisi kolom juga diuji di 915×412 dengan keyboard tiruan. Tinggi keyboard tiruan mendekati Gboard di Pixel 8: 300 di HP potret dan 200 di HP landscape; selama keyboard tampil padding bawah (nav bar) tertutup keyboard.
+Total **488 test** (dihitung dari blok `test`/`testWidgets`, termasuk test yang dibuat dalam perulangan). Uji render memasang setiap layar, sheet, dan dialog (dibuka lewat tombolnya, seperti di aplikasi) di 4 ukuran × tema terang & gelap dan gagal bila ada *BOTTOM/RIGHT OVERFLOWED*. Ukuran HP mengikuti perangkat nyata: 360×800 dan 915×412 (Pixel 8 landscape) dengan padding sistem atas & bawah 24 (status bar dan nav bar); tablet 768×1024 dan desktop 1280×800 tanpa padding. Layar berisi kolom juga diuji di 915×412 dengan keyboard tiruan. Tinggi keyboard tiruan mendekati Gboard di Pixel 8: 300 di HP potret dan 200 di HP landscape; selama keyboard tampil padding bawah (nav bar) tertutup keyboard.
 
 Setiap test memanggil `DummyData.resetUntukTes()` di `setUp`, sehingga data selalu mulai dari kondisi awal. Tanggal sirkel contoh dibuat relatif terhadap waktu reset, jadi hasil test tidak bergantung pada tanggal test dijalankan. Test layar dipasang lewat helper `pasangDenganProvider` (semua provider aplikasi, Nadia sudah masuk).
 
