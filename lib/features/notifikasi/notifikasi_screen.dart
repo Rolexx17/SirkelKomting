@@ -85,17 +85,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
   /// 7.3b: "Jelajahi sirkel" saat belum ada notifikasi sama sekali: kembali ke
   /// MainShell (menutup Notifikasi) lalu membuka tab Jelajah tanpa filter.
-  void _jelajahiSirkel() {
-    final navigator = Navigator.of(context);
-    final shell = MainShell.terpasang;
-    if (shell == null || !shell.mounted) {
-      navigator.maybePop();
-      return;
-    }
-    final ruteShell = ModalRoute.of(shell.context);
-    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
-    shell.bukaJelajah();
-  }
+  /// 7.4: memakai helper bersama MainShell.kembaliKeShell.
+  void _jelajahiSirkel() =>
+      MainShell.kembaliKeShell(context, (shell) => shell.bukaJelajah());
 
   /// 7.3b: "Lihat semua notifikasi" saat kategori terpilih kosong.
   void _lihatSemua() => setState(() => _kategori = KategoriNotifikasi.semua);

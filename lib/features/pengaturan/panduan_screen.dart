@@ -78,15 +78,8 @@ class _PanduanScreenState extends State<PanduanScreen> {
 
   /// "Coba sekarang": kembali ke MainShell (menutup panduan dan halaman di
   /// atas MainShell, misalnya Bantuan), lalu membuka layar tujuan.
-  void _coba(_Tujuan tujuan) {
-    final navigator = Navigator.of(context);
-    final shell = MainShell.terpasang;
-    if (shell == null || !shell.mounted) {
-      navigator.pop();
-      return;
-    }
-    final ruteShell = ModalRoute.of(shell.context);
-    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
+  /// 7.4: memakai helper bersama MainShell.kembaliKeShell.
+  void _coba(_Tujuan tujuan) => MainShell.kembaliKeShell(context, (shell) {
     final status = shell.context.read<AuthProvider>().statusMentor;
     switch (tujuan) {
       case _Tujuan.beranda:
@@ -106,7 +99,7 @@ class _PanduanScreenState extends State<PanduanScreen> {
           bukaKelolaMataKuliah(shell.context);
         }
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
+import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
@@ -36,6 +37,32 @@ class MainShell extends StatefulWidget {
   /// ada. Dipakai halaman di luar pohon MainShell, misalnya Panduan pengguna
   /// (7-C2), untuk kembali ke tab tertentu lewat "Coba sekarang".
   static MainShellState? get terpasang => MainShellState._terpasang;
+
+  /// 7.4: dari halaman route di atas MainShell (Notifikasi, Simpanan, Sirkel
+  /// Saya, Detail, Panduan), tutup halaman-halaman itu lalu jalankan [aksi]
+  /// pada MainShell, misalnya `(shell) => shell.bukaJelajah()`.
+  /// Bila MainShell tidak terpasang (halaman dibuka langsung): kembali satu
+  /// halaman bila bisa; bila tidak bisa, halaman diganti MainShell di tab
+  /// [tabCadangan] (null = tetap di halaman ini).
+  static void kembaliKeShell(
+    BuildContext context,
+    void Function(MainShellState shell) aksi, {
+    int? tabCadangan,
+  }) {
+    final navigator = Navigator.of(context);
+    final shell = terpasang;
+    if (shell == null || !shell.mounted) {
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else if (tabCadangan != null) {
+        navigator.pushReplacementNamed(AppRoutes.home, arguments: tabCadangan);
+      }
+      return;
+    }
+    final ruteShell = ModalRoute.of(shell.context);
+    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
+    aksi(shell);
+  }
 
   @override
   State<MainShell> createState() => MainShellState();

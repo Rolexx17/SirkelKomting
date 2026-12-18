@@ -72,4 +72,7 @@ class SirkelSayaStrings {
   static const jadwalKosongPesan = 'Gabung sirkel untuk melihat jadwal sesimu.';
   static const sirkelKosongJudul = 'Belum ikut sirkel';
   static const sirkelKosongPesan = 'Temukan sirkel di tab Jelajah.';
+  // 7-C4: aksi lanjutan keadaan kosong (tidak ada jalan buntu).
+  static const cariSirkel = 'Cari sirkel';
+  static const lihatJadwal = 'Lihat jadwal';
 }

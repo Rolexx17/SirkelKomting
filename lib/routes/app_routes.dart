@@ -63,7 +63,14 @@ class AppRoutes {
     onboarding: (_) => const OnboardingScreen(),
     masuk: (_) => const MasukScreen(),
     daftar: (_) => const DaftarScreen(),
-    home: (_) => const MainShell(),
+    // 7.4: argumen int (opsional) = tab awal, dipakai MainShell.kembaliKeShell
+    // bila halaman tanpa MainShell di bawahnya perlu kembali ke tab tertentu.
+    home: (context) => MainShell(
+      initialIndex: switch (ModalRoute.of(context)?.settings.arguments) {
+        final int tab when tab >= 0 && tab <= MainShell.tabProfil => tab,
+        _ => MainShell.tabBeranda,
+      },
+    ),
     notifikasi: (_) => const NotifikasiScreen(),
     sirkelSaya: (_) => const SirkelSayaScreen(),
     detailSirkel: (_) => const DetailSirkelScreen(),
