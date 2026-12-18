@@ -116,32 +116,79 @@ class _MataKuliahSheet extends StatelessWidget {
                 ),
               ],
             ] else ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.groups_outlined),
-                title: Text(BerandaStrings.lihatSirkel(jumlahSirkel)),
-                subtitle: jumlahSirkel == 0
-                    ? const Text(BerandaStrings.belumAdaSirkel)
-                    : null,
-                trailing: const Icon(Icons.chevron_right),
-                enabled: jumlahSirkel > 0,
-                onTap: () => pilih(const LihatSirkel()),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.menu_book_outlined),
-                title: const Text(BerandaStrings.lihatMateri),
-                subtitle: jumlahMateri == 0
-                    ? const Text(BerandaStrings.belumAdaMateri)
-                    : null,
-                trailing: const Icon(Icons.chevron_right),
-                enabled: jumlahMateri > 0,
-                onTap: () => pilih(const LihatMateri()),
+              // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
+              // dalam lingkaran tonal.
+              Material(
+                color: scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.m,
+                      ),
+                      leading: const _IkonTonal(Icons.groups_outlined),
+                      title: Text(BerandaStrings.lihatSirkel(jumlahSirkel)),
+                      subtitle: jumlahSirkel == 0
+                          ? const Text(BerandaStrings.belumAdaSirkel)
+                          : null,
+                      trailing: const Icon(Icons.chevron_right),
+                      enabled: jumlahSirkel > 0,
+                      onTap: () => pilih(const LihatSirkel()),
+                    ),
+                    Divider(
+                      height: 1,
+                      indent: AppSizes.m,
+                      endIndent: AppSizes.m,
+                      color: scheme.surfaceContainerHigh,
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.m,
+                      ),
+                      leading: const _IkonTonal(Icons.menu_book_outlined),
+                      title: const Text(BerandaStrings.lihatMateri),
+                      subtitle: jumlahMateri == 0
+                          ? const Text(BerandaStrings.belumAdaMateri)
+                          : null,
+                      trailing: const Icon(Icons.chevron_right),
+                      enabled: jumlahMateri > 0,
+                      onTap: () => pilih(const LihatMateri()),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Ikon pilihan sheet di dalam lingkaran primaryContainer (8-C2).
+class _IkonTonal extends StatelessWidget {
+  const _IkonTonal(this.ikon);
+
+  final IconData ikon;
+
+  static const _ukuran = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: _ukuran,
+      height: _ukuran,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(ikon, color: scheme.onPrimaryContainer),
     );
   }
 }

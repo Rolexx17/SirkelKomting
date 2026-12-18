@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sesi.dart';
@@ -11,9 +12,11 @@ import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
@@ -21,6 +24,7 @@ import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../jelajah/aksi_mata_kuliah.dart';
 import '../notifikasi/notifikasi_screen.dart';
+import '../profil/lencana_progres.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
 import '../shell/shell_strings.dart';
@@ -56,6 +60,16 @@ class BerandaScreen extends StatefulWidget {
     return BerandaStrings.labelTanggal(formatTanggal(waktu));
   }
 
+  /// 8-C2: lencana terdekat yang belum didapat dari [progres] (hasil
+  /// `progresLencanaSaatIni()` sudah diurutkan: didapat dulu, lalu yang belum
+  /// didapat dari rasio terbesar). null = semua lencana sudah didapat.
+  static ProgresLencana? lencanaBerikutnya(List<ProgresLencana> progres) {
+    for (final p in progres) {
+      if (!p.didapat) return p;
+    }
+    return null;
+  }
+
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
@@ -69,7 +83,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _ukuranTitikBadge = 6.0;
   static const _lebarItemMinMk = 100.0;
   static const _tinggiSampulMk = 84.0;
-  static const _radiusSampulMk = 14.0;
+
+  /// 8-C2: sudut kartu carousel mata kuliah (lebih kecil dari kartu 24 karena
+  /// kartunya kecil).
+  static const _radiusKartuMk = 20.0;
+
+  /// 8-C2: avatar header berbingkai cincin progres lencana.
+  static const _ukuranAvatarHeader = 48.0;
+  static const _tebalCincinAvatar = 3.0;
+  static const _jarakCincinAvatar = 2.0;
+
+  /// Tinggi bar progres lencana di ubin bento.
+  static const _tinggiBarLencana = 6.0;
+
+  /// Opasitas jalur bar progres lencana di atas lembutContainer.
+  static const _opasitasJalurBar = 0.24;
 
   /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
   static const _tinggiNamaMk = 20.0;
@@ -183,8 +211,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // KeyedSubtree: posisi kartu sesi & mata kuliah dibaca tur pengenalan.
             if (kartuSesi != null) ...[
               KeyedSubtree(key: TurKunci.berandaSesi, child: kartuSesi),
-              const SizedBox(height: AppSizes.xl),
+              const SizedBox(height: AppSizes.sm),
             ],
+            // 8-C2: bento 2 ubin progres nyata pengguna.
+            _bento(context),
+            const SizedBox(height: AppSizes.xl),
             KeyedSubtree(
               key: TurKunci.berandaMataKuliah,
               child: _carouselMataKuliah(context),
@@ -198,8 +229,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(AppSizes.pagePadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            // 8-C2: isi Beranda masuk bertahap saat pertama tampil.
+            child: MasukBertahap(
               children: [
                 _header(context),
                 const SizedBox(height: AppSizes.xl),
@@ -241,6 +272,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final pengguna = context.watch<AuthProvider>().pengguna;
     if (pengguna == null) return const SizedBox.shrink();
     final namaDepan = pengguna.nama.split(' ').first;
+    // 8-C2: cincin aksen di avatar = progres lencana terdekat yang belum
+    // didapat (semua didapat → cincin penuh).
+    final berikut = BerandaScreen.lencanaBerikutnya(progresLencanaSaatIni());
 
     return Row(
       children: [
@@ -255,10 +289,25 @@ class _BerandaScreenState extends State<BerandaScreen> {
           const SizedBox(width: AppSizes.xs),
         ],
         // Akun baru tanpa foto → UserAvatar menampilkan inisial dari nama.
+        // Dasar: goal-gradient — cincin menunjukkan seberapa dekat lencana
+        // berikutnya.
         UserAvatar(
           imagePath: pengguna.avatar,
-          size: AppSizes.avatarM,
+          size: _ukuranAvatarHeader,
           nama: pengguna.nama,
+          cincin: CincinAvatar(
+            nilai: berikut?.rasio ?? 1,
+            tebal: _tebalCincinAvatar,
+            jarak: _jarakCincinAvatar,
+            warna: context.warna.aksen,
+            semanticsLabel: berikut == null
+                ? BerandaStrings.semuaLencana
+                : BerandaStrings.semantikCincinLencana(
+                    berikut.lencana.nama,
+                    berikut.nilaiTampil,
+                    berikut.target,
+                  ),
+          ),
         ),
         const SizedBox(width: AppSizes.sm),
         Expanded(
@@ -273,7 +322,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 namaDepan,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleLarge,
+                style: text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -285,6 +336,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
           builder: (context, adaBelumDibaca, _) => IconButton(
             tooltip: BerandaStrings.tooltipNotifikasi,
             onPressed: _bukaNotifikasi,
+            // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              fixedSize: const Size.square(AppSizes.circleButton),
+            ),
             // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
             // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
             icon: TweenAnimationBuilder<double>(
@@ -301,6 +357,110 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 8-C2: bento dua ubin di bawah kartu sorotan — "Materi tuntas" (ketuk →
+  /// tab Materi) dan "Lencana berikutnya" (ketuk → tab Profil). Semua angka
+  /// dari data yang sudah ada (MateriProvider, progres lencana).
+  ///
+  /// Dasar: Self-Determination Theory (rasa kompeten) + goal-gradient —
+  /// progres nyata terlihat, dan lencana terdekat ditulis "Tinggal N lagi!".
+  /// Tanpa streak atau hitungan palsu (tanpa dark pattern).
+  Widget _bento(BuildContext context) {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme;
+    final materi = context.watch<MateriProvider>();
+    final tuntas = materi.jumlahSelesaiDibaca;
+    final dibuka = materi.jumlahPernahDibuka;
+    final berikut = BerandaScreen.lencanaBerikutnya(progresLencanaSaatIni());
+    final shell = MainShell.maybeOf(context);
+
+    final ubinMateri = UbinStat(
+      label: BerandaStrings.materiTuntas,
+      // "3 / 5": angka tuntas besar, jumlah dibuka lebih kecil.
+      nilai: dibuka == 0
+          ? '0'
+          : Text.rich(
+              TextSpan(
+                text: '$tuntas',
+                children: [
+                  TextSpan(
+                    text: BerandaStrings.materiDariDibuka(dibuka),
+                    style: text.titleMedium?.copyWith(
+                      color: warna.onAksenContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      keterangan: dibuka == 0
+          ? BerandaStrings.ajakMateriPertama
+          : BerandaStrings.dariMateriDibuka,
+      warnaLatar: warna.aksenContainer,
+      warnaTeks: warna.onAksenContainer,
+      onTap: () => shell?.pindahTab(MainShell.tabMateri),
+    );
+
+    final ubinLencana = UbinStat(
+      label: BerandaStrings.lencanaBerikutnya,
+      nilai: Text(
+        berikut?.lencana.nama ?? BerandaStrings.semuaLencana,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: text.titleMedium?.copyWith(
+          color: warna.onLembutContainer,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      warnaLatar: warna.lembutContainer,
+      warnaTeks: warna.onLembutContainer,
+      onTap: () => shell?.pindahTab(MainShell.tabProfil),
+      child: berikut == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(
+                  value: berikut.rasio,
+                  minHeight: _tinggiBarLencana,
+                  borderRadius: BorderRadius.circular(_tinggiBarLencana / 2),
+                  color: warna.lembut,
+                  backgroundColor: warna.lembut.withValues(
+                    alpha: _opasitasJalurBar,
+                  ),
+                  semanticsLabel: BerandaStrings.semantikCincinLencana(
+                    berikut.lencana.nama,
+                    berikut.nilaiTampil,
+                    berikut.target,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.xs),
+                Text(
+                  BerandaStrings.tinggalLagi(berikut.target - berikut.nilai),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium?.copyWith(
+                    color: warna.onLembutContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+    );
+
+    // Dua ubin sejajar dengan tinggi sama di semua ukuran (kolom kiri di
+    // layar lebar).
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: ubinMateri),
+          const SizedBox(width: AppSizes.sm),
+          Expanded(child: ubinLencana),
+        ],
+      ),
     );
   }
 
@@ -355,7 +515,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               shrinkExtent: _lebarItemMinMk,
               backgroundColor: scheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_radiusSampulMk),
+                borderRadius: BorderRadius.circular(_radiusKartuMk),
               ),
               // 7-C1: kartu membuka sheet "Lihat sirkel / Lihat materi"
               // (tanpa jalan buntu), bukan langsung Jelajah yang bisa kosong.
@@ -383,7 +543,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
                               mk,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: text.bodyMedium,
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             Text(
                               _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
@@ -414,11 +576,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// ilustrasi). "Lihat panduan" membuka /panduan; × menutupnya. Keduanya
   /// menyembunyikan kartu untuk akun ini.
   Widget _kartuPanduan(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
     final text = Theme.of(context).textTheme;
 
+    // 8-C2: latar aksenContainer (warna logo), sudut 24 dari tema kartu.
     return Card(
       margin: EdgeInsets.zero,
+      color: warna.aksenContainer,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSizes.m,
@@ -428,15 +592,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
         ),
         child: Row(
           children: [
-            Icon(Icons.auto_stories_outlined, color: scheme.primary),
+            Icon(Icons.auto_stories_outlined, color: warna.onAksenContainer),
             const SizedBox(width: AppSizes.sm),
             Expanded(
               child: Text(
                 BerandaStrings.panduanSambutan,
-                style: text.bodyMedium,
+                style: text.bodyMedium?.copyWith(color: warna.onAksenContainer),
               ),
             ),
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: warna.onAksenContainer,
+              ),
               onPressed: () {
                 context.read<AuthProvider>().tutupKartuPanduan();
                 _buka(AppRoutes.panduan);
@@ -445,6 +612,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
             IconButton(
               tooltip: BerandaStrings.tutupPanduan,
+              color: warna.onAksenContainer,
               icon: const Icon(Icons.close),
               onPressed: () => context.read<AuthProvider>().tutupKartuPanduan(),
             ),
@@ -521,6 +689,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         // 7-C1: rekomendasi kosong tetap memberi aksi lanjutan.
         if (daftar.isEmpty)
           EmptyState(
+            ikon: Icons.groups_outlined,
             title: BerandaStrings.rekomendasiKosongJudul,
             message: BerandaStrings.rekomendasiKosongPesan,
             ringkas: true,
