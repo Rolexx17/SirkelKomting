@@ -16,8 +16,10 @@ import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../jelajah/aksi_mata_kuliah.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
@@ -28,6 +30,7 @@ import '../tur/tur_kunci.dart';
 import 'beranda_strings.dart';
 import 'widgets/atur_mata_kuliah_sheet.dart';
 import 'widgets/hari_ini_card.dart';
+import 'widgets/mata_kuliah_sheet.dart';
 
 /// Tab Beranda: sapaan, kartu sesi berikutnya, carousel mata kuliah, jadwal
 /// terdekat (layar lebar), dan rekomendasi sirkel. Navigasi bawah dipegang MainShell.
@@ -71,6 +74,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
   static const _tinggiNamaMk = 20.0;
 
+  /// 7-C1: tinggi satu baris ringkasan "N sirkel · M materi" (bodySmall 12/16).
+  static const _tinggiRingkasanMk = 16.0;
+
   /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
   /// (data akademik), lalu bisa disaring lewat sheet "Atur".
   late List<String> _mataKuliah;
@@ -94,6 +100,30 @@ class _BerandaScreenState extends State<BerandaScreen> {
     // Notifikasi lencana menutup layar dengan hasil "profil" → pindah ke tab Profil.
     if (hasil == NotifikasiScreen.hasilBukaProfil) {
       MainShell.maybeOf(context)?.pindahTab(MainShell.tabProfil);
+    }
+  }
+
+  /// 7-C1: kartu "Mata kuliahmu" diketuk → sheet "Lihat sirkel (N)" / "Lihat
+  /// materi", atau (bila keduanya kosong) "Jelajahi sirkel lain" + aksi sesuai
+  /// peran. Pilihan dijalankan setelah sheet ditutup.
+  Future<void> _bukaMataKuliah(String mk, int sirkel, int materi) async {
+    final pilihan = await showMataKuliahSheet(
+      context,
+      mataKuliah: mk,
+      jumlahSirkel: sirkel,
+      jumlahMateri: materi,
+    );
+    if (pilihan == null || !mounted) return;
+    final shell = MainShell.maybeOf(context);
+    switch (pilihan) {
+      case LihatSirkel():
+        shell?.bukaJelajah(mataKuliah: mk);
+      case LihatMateri():
+        shell?.bukaMateri(mataKuliah: mk);
+      case JelajahiSirkelLain():
+        shell?.bukaJelajah();
+      case AksiPeran(:final aksi):
+        await jalankanAksiMataKuliah(context, aksi, mk);
     }
   }
 
@@ -145,6 +175,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
               : null;
 
           final kiri = <Widget>[
+            // 7-C2: kartu sambutan kecil untuk akun baru setelah tur selesai.
+            if (context.watch<AuthProvider>().tampilKartuPanduan) ...[
+              _kartuPanduan(context),
+              const SizedBox(height: AppSizes.l),
+            ],
             // KeyedSubtree: posisi kartu sesi & mata kuliah dibaca tur pengenalan.
             if (kartuSesi != null) ...[
               KeyedSubtree(key: TurKunci.berandaSesi, child: kartuSesi),
@@ -206,9 +241,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final pengguna = context.watch<AuthProvider>().pengguna;
     if (pengguna == null) return const SizedBox.shrink();
     final namaDepan = pengguna.nama.split(' ').first;
-    final adaBelumDibaca = context.select<NotifikasiProvider, bool>(
-      (n) => n.adaBelumDibaca,
-    );
 
     return Row(
       children: [
@@ -246,21 +278,26 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ],
           ),
         ),
-        IconButton(
-          tooltip: BerandaStrings.tooltipNotifikasi,
-          onPressed: _bukaNotifikasi,
-          // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
-          // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
-          icon: TweenAnimationBuilder<double>(
-            tween: Tween(end: adaBelumDibaca ? 1 : 0),
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            curve: AppMotion.kurva,
-            builder: (context, t, ikon) => Badge(
-              isLabelVisible: t > 0,
-              smallSize: _ukuranTitikBadge * t,
-              child: ikon,
+        // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
+        // dibaca berubah (bukan seluruh header/Beranda).
+        Selector<NotifikasiProvider, bool>(
+          selector: (_, n) => n.adaBelumDibaca,
+          builder: (context, adaBelumDibaca, _) => IconButton(
+            tooltip: BerandaStrings.tooltipNotifikasi,
+            onPressed: _bukaNotifikasi,
+            // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
+            // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
+            icon: TweenAnimationBuilder<double>(
+              tween: Tween(end: adaBelumDibaca ? 1 : 0),
+              duration: AppMotion.durasi(context, AppMotion.sedang),
+              curve: AppMotion.kurva,
+              builder: (context, t, ikon) => Badge(
+                isLabelVisible: t > 0,
+                smallSize: _ukuranTitikBadge * t,
+                child: ikon,
+              ),
+              child: const Icon(Icons.notifications_outlined),
             ),
-            child: const Icon(Icons.notifications_outlined),
           ),
         ),
       ],
@@ -272,11 +309,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final text = Theme.of(context).textTheme;
 
     // P7: tinggi carousel ikut skala teks pengguna agar nama mata kuliah tidak terpotong.
-    // Tinggi = sampul + nama + padding teks (atas-bawah) + padding bawaan item CarouselView (4 + 4).
-    final tinggiNama = MediaQuery.textScalerOf(context).scale(_tinggiNamaMk);
+    // Tinggi = sampul + nama + ringkasan (7-C1) + padding teks (atas-bawah) +
+    // padding bawaan item CarouselView (4 + 4).
+    final skala = MediaQuery.textScalerOf(context);
+    final tinggiTeks =
+        skala.scale(_tinggiNamaMk) + skala.scale(_tinggiRingkasanMk);
     final tinggiCarousel =
-        _tinggiSampulMk + tinggiNama + AppSizes.s * 2 + AppSizes.xs * 2;
+        _tinggiSampulMk + tinggiTeks + AppSizes.s * 2 + AppSizes.xs * 2;
     final krsKosong = context.watch<AuthProvider>().akademik.krs.isEmpty;
+
+    // 7-C1: jumlah sirkel mendatang & materi per mata kuliah (ringkasan kartu
+    // dan isi sheet). Didengarkan agar ikut berubah saat sirkel baru dibuat.
+    final sirkelProvider = context.watch<SirkelProvider>();
+    final materiProvider = context.watch<MateriProvider>();
+    final mendatang = sirkelProvider.mendatang();
+    int jumlahSirkel(String mk) =>
+        mendatang.where((s) => s.mataKuliah == mk).length;
+    int jumlahMateri(String mk) =>
+        materiProvider.semua.where((m) => m.mataKuliah == mk).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -307,9 +357,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(_radiusSampulMk),
               ),
-              onTap: (i) =>
-                  MainShell.maybeOf(context)
-                      ?.bukaJelajah(kataKunci: _mataKuliah[i]),
+              // 7-C1: kartu membuka sheet "Lihat sirkel / Lihat materi"
+              // (tanpa jalan buntu), bukan langsung Jelajah yang bisa kosong.
+              onTap: (i) {
+                final mk = _mataKuliah[i];
+                _bukaMataKuliah(mk, jumlahSirkel(mk), jumlahMateri(mk));
+              },
               children: [
                 for (final mk in _mataKuliah)
                   Column(
@@ -323,11 +376,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(AppSizes.s),
-                        child: Text(
-                          mk,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              mk,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodyMedium,
+                            ),
+                            Text(
+                              _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -336,6 +402,55 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  /// "N sirkel · M materi", atau "Belum ada sirkel" bila keduanya 0.
+  static String _ringkasan(int sirkel, int materi) => sirkel == 0 && materi == 0
+      ? BerandaStrings.belumAdaSirkel
+      : BerandaStrings.ringkasanMataKuliah(sirkel, materi);
+
+  /// 7-C2: kartu kecil "Baru di Sirkel? Lihat panduan singkat" (tanpa
+  /// ilustrasi). "Lihat panduan" membuka /panduan; × menutupnya. Keduanya
+  /// menyembunyikan kartu untuk akun ini.
+  Widget _kartuPanduan(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.m,
+          AppSizes.xs,
+          AppSizes.xs,
+          AppSizes.xs,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.auto_stories_outlined, color: scheme.primary),
+            const SizedBox(width: AppSizes.sm),
+            Expanded(
+              child: Text(
+                BerandaStrings.panduanSambutan,
+                style: text.bodyMedium,
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                context.read<AuthProvider>().tutupKartuPanduan();
+                _buka(AppRoutes.panduan);
+              },
+              child: const Text(BerandaStrings.lihatPanduan),
+            ),
+            IconButton(
+              tooltip: BerandaStrings.tutupPanduan,
+              icon: const Icon(Icons.close),
+              onPressed: () => context.read<AuthProvider>().tutupKartuPanduan(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -403,11 +518,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
               MainShell.maybeOf(context)?.pindahTab(MainShell.tabJelajah),
         ),
         const SizedBox(height: AppSizes.s),
+        // 7-C1: rekomendasi kosong tetap memberi aksi lanjutan.
         if (daftar.isEmpty)
-          const EmptyState(
+          EmptyState(
             title: BerandaStrings.rekomendasiKosongJudul,
             message: BerandaStrings.rekomendasiKosongPesan,
             ringkas: true,
+            action: OutlinedButton(
+              onPressed: () => MainShell.maybeOf(context)?.bukaJelajah(),
+              child: const Text(BerandaStrings.lihatSemuaSirkel),
+            ),
           ),
         // P6 + P7: kartu disusun per baris berisi [kolom] kartu (Row + Expanded),
         // sehingga tinggi baris mengikuti isi kartu dan tidak bisa overflow.

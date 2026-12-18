@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../features/auth/daftar_screen.dart';
+import '../features/auth/ketentuan_screen.dart';
 import '../features/auth/masuk_screen.dart';
 import '../features/buat_sirkel/buat_sirkel_screen.dart';
 import '../features/materi/detail_materi_screen.dart';
@@ -8,6 +9,7 @@ import '../features/materi/pembaca_materi_screen.dart';
 import '../features/notifikasi/notifikasi_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/pengaturan/bantuan_screen.dart';
+import '../features/pengaturan/panduan_screen.dart';
 import '../features/pengaturan/pengaturan_screen.dart';
 import '../features/pengaturan/tentang_screen.dart';
 import '../features/profil/pengajuan_mentor_screen.dart';
@@ -46,6 +48,12 @@ class AppRoutes {
   static const bantuan = '/bantuan';
   static const tentang = '/tentang';
 
+  /// Ketentuan penggunaan (7-R1); argumen `KetentuanArgumen` (dari Daftar atau bukan).
+  static const ketentuan = '/ketentuan';
+
+  /// Panduan pengguna baru bergambar (7-C2).
+  static const panduan = '/panduan';
+
   // Navigasi dengan argumen: detailSirkel dan detailMateri dibuka dengan
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
   // lalu layar tujuan membacanya lewat `ModalRoute.of(context)?.settings.arguments`.
@@ -55,7 +63,14 @@ class AppRoutes {
     onboarding: (_) => const OnboardingScreen(),
     masuk: (_) => const MasukScreen(),
     daftar: (_) => const DaftarScreen(),
-    home: (_) => const MainShell(),
+    // 7.4: argumen int (opsional) = tab awal, dipakai MainShell.kembaliKeShell
+    // bila halaman tanpa MainShell di bawahnya perlu kembali ke tab tertentu.
+    home: (context) => MainShell(
+      initialIndex: switch (ModalRoute.of(context)?.settings.arguments) {
+        final int tab when tab >= 0 && tab <= MainShell.tabProfil => tab,
+        _ => MainShell.tabBeranda,
+      },
+    ),
     notifikasi: (_) => const NotifikasiScreen(),
     sirkelSaya: (_) => const SirkelSayaScreen(),
     detailSirkel: (_) => const DetailSirkelScreen(),
@@ -68,5 +83,7 @@ class AppRoutes {
     pengaturan: (_) => const PengaturanScreen(),
     bantuan: (_) => const BantuanScreen(),
     tentang: (_) => const TentangScreen(),
+    ketentuan: (_) => const KetentuanScreen(),
+    panduan: (_) => const PanduanScreen(),
   };
 }

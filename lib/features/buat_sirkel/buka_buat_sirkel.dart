@@ -7,7 +7,7 @@ import '../../state/auth_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 
-/// Pintu masuk Buat Sirkel, dipakai FAB Jelajah (ponsel) dan FAB NavigationRail.
+/// Pintu masuk Buat Sirkel, dipakai FAB Jelajah (semua ukuran layar, 7-J1).
 /// Hanya mentor yang sudah disetujui yang dibawa ke form. Peserta diajak
 /// mengajukan diri, dan yang pengajuannya masih ditinjau diberi tahu statusnya.
 /// Mengembalikan true bila form Buat Sirkel dibuka.

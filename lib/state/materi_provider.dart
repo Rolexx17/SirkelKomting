@@ -4,7 +4,7 @@ import '../data/dummy/dummy_data.dart';
 import '../data/models/materi.dart';
 
 /// State global materi: daftar, filter (mata kuliah atau "KRS saya"), simpanan,
-/// dan progres baca.
+/// progres baca, dan status selesai dibaca.
 class MateriProvider extends ChangeNotifier {
   String? _filter;
   bool _hanyaKrs = false;
@@ -88,6 +88,16 @@ class MateriProvider extends ChangeNotifier {
 
   /// true bila materi pernah dibuka di Pembaca ("Lanjut baca" di Detail Materi).
   bool pernahDibuka(String id) => DummyData.materiPernahDibuka(id);
+
+  /// true bila materi sudah selesai dibaca (tombol Selesai di bagian terakhir).
+  bool selesaiDibaca(String id) => DummyData.materiSelesaiDibaca(id);
+
+  /// Menandai materi selesai dibaca (7-E3); diabaikan bila sudah ditandai.
+  void tandaiSelesai(String id) {
+    if (DummyData.tandaiMateriSelesai(id)) {
+      notifyListeners();
+    }
+  }
 
   void catatBagian(String id, int bagian) {
     // Pembukaan pertama di bagian 0 tetap dicatat agar tombol berganti

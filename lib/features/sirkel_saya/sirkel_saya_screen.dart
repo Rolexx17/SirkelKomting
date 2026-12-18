@@ -11,6 +11,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/sirkel_provider.dart';
+import '../shell/main_shell.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import 'jadwal_util.dart';
 import 'sirkel_saya_strings.dart';
@@ -59,6 +60,33 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     await Navigator.of(context)
         .pushNamed(AppRoutes.detailSirkel, arguments: argumen);
   }
+
+  /// 7-C4: "Cari sirkel" dari keadaan kosong. Sirkel Saya adalah route di atas
+  /// MainShell, jadi halaman ditutup lalu tab Jelajah dibuka tanpa filter.
+  void _cariSirkel() => MainShell.kembaliKeShell(
+    context,
+    (shell) => shell.bukaJelajah(),
+    tabCadangan: MainShell.tabJelajah,
+  );
+
+  /// Tombol aksi utama EmptyState "Cari sirkel" (OutlinedButton).
+  Widget _tombolCariSirkel() => OutlinedButton(
+    onPressed: _cariSirkel,
+    child: const Text(SirkelSayaStrings.cariSirkel),
+  );
+
+  /// EmptyState tab Diikuti/Riwayat: ditengahkan dan bisa digulir agar aksi
+  /// tetap terjangkau di HP landscape 932×430.
+  Widget _kosong({
+    required String judul,
+    required String pesan,
+    required Widget aksi,
+  }) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSizes.pagePadding),
+      child: EmptyState(title: judul, message: pesan, action: aksi),
+    ),
+  );
 
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
@@ -331,10 +359,12 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                     _kartuSesi(s, sekarang, terdekat: identical(s, terdekat)),
                   ]
                 else if (sesi.isEmpty)
-                  const EmptyState(
+                  // 7-C4: belum ada sesi sama sekali → aksi "Cari sirkel".
+                  EmptyState(
                     title: SirkelSayaStrings.jadwalKosongJudul,
                     message: SirkelSayaStrings.jadwalKosongPesan,
                     ringkas: true,
+                    action: _tombolCariSirkel(),
                   )
                 else
                   // Tombol "Sesi berikutnya" memakai slot action EmptyState (jarak seragam).
@@ -343,9 +373,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                     title: SirkelSayaStrings.tidakAdaSesiJudul,
                     message: SirkelSayaStrings.tidakAdaSesiPesan,
                     ringkas: true,
+                    // 7-C4: tanggal sesudah sesi terakhir → "Cari sirkel".
                     action: berikutnya == null
-                        ? null
-                        : TextButton(
+                        ? _tombolCariSirkel()
+                        // 7.4b: aksi utama EmptyState = OutlinedButton.
+                        : OutlinedButton(
                             onPressed: () => _lompatKe(berikutnya, terpilih),
                             child: Text(
                               SirkelSayaStrings.sesiBerikutnya(
@@ -529,12 +561,10 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   Widget _tabDiikuti(List<Sirkel> diikuti) {
     if (diikuti.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSizes.pagePadding),
-        child: EmptyState(
-          title: SirkelSayaStrings.sirkelKosongJudul,
-          message: SirkelSayaStrings.sirkelKosongPesan,
-        ),
+      return _kosong(
+        judul: SirkelSayaStrings.sirkelKosongJudul,
+        pesan: SirkelSayaStrings.sirkelKosongPesan,
+        aksi: _tombolCariSirkel(),
       );
     }
     final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
@@ -570,12 +600,28 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     DateTime sekarang,
   ) {
     if (riwayat.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSizes.pagePadding),
-        child: EmptyState(
-          title: SirkelSayaStrings.riwayatKosongJudul,
-          message: SirkelSayaStrings.riwayatKosongPesan,
-        ),
+      // 7-C4: "Lihat jadwal" pindah ke tab Jadwal bila ada sesi mendatang;
+      // bila jadwal juga kosong, "Cari sirkel" ke Jelajah. Builder dipakai
+      // agar DefaultTabController (di bawah context layar) bisa ditemukan.
+      final adaJadwal = Provider.of<SirkelProvider>(
+        context,
+        listen: false,
+      ).jadwal(sekarang).isNotEmpty;
+      return _kosong(
+        judul: SirkelSayaStrings.riwayatKosongJudul,
+        pesan: SirkelSayaStrings.riwayatKosongPesan,
+        aksi: adaJadwal
+            ? Builder(
+                builder: (context) => OutlinedButton(
+                  onPressed: () => DefaultTabController.of(context).animateTo(
+                    0,
+                    duration: AppMotion.durasi(context, AppMotion.sedang),
+                    curve: AppMotion.kurva,
+                  ),
+                  child: const Text(SirkelSayaStrings.lihatJadwal),
+                ),
+              )
+            : _tombolCariSirkel(),
       );
     }
     final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);

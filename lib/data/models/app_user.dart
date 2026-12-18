@@ -1,6 +1,15 @@
 /// Status pengguna sebagai mentor: peserta biasa, sedang mengajukan, atau sudah mentor.
 enum StatusMentor { peserta, menunggu, mentor }
 
+/// 7-R3: status satu mata kuliah bimbingan mentor. Terverifikasi = boleh dibuat
+/// sirkelnya; menunggu = pengajuan tambahan sedang ditinjau; dilepas = mentor
+/// berhenti memandu mata kuliah itu (boleh diajukan lagi).
+enum StatusMataKuliahMentor { terverifikasi, menunggu, dilepas }
+
+/// 7-R3: hasil melepas mata kuliah bimbingan. [masihMemandu] = ditolak karena
+/// mentor masih memandu sirkel mendatang mata kuliah itu.
+enum HasilLepasMataKuliah { berhasil, masihMemandu, tidakAda }
+
 /// Data seorang pengguna Sirkel (peserta atau mentor).
 class AppUser {
   const AppUser({

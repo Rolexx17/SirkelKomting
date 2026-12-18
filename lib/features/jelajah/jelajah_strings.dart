@@ -19,6 +19,18 @@ class JelajahStrings {
   static const kosongHariIniPesan =
       'Matikan chip Hari ini untuk melihat semua sirkel.';
   static const buatSirkel = 'Buat sirkel';
+
+  // 7-J2: filter mata kuliah sebagai InputChip & EmptyState kontekstual.
+  static const hapusFilterMataKuliah = 'Hapus filter mata kuliah';
+  static String kosongMataKuliahJudul(String mataKuliah) =>
+      'Belum ada sirkel $mataKuliah';
+  static const kosongMataKuliahPesan =
+      'Belum ada sesi mendatang untuk mata kuliah ini.';
+  static const lihatSemuaSirkel = 'Lihat semua sirkel';
+  static const jadiMentor = 'Jadi mentor';
+  static const tambahMataKuliah = 'Tambah mata kuliah';
+  static const lihatSemuaTanggal = 'Lihat semua tanggal';
+  static const aturUlangFilter = 'Atur ulang filter';
   static const riwayatJudul = 'Pencarian terakhir';
   static const hapusRiwayat = 'Hapus dari riwayat';
   static String jumlahHasil(int n) => '$n sirkel';

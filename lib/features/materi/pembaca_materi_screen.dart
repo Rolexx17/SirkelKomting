@@ -6,10 +6,10 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
-import '../../shared/widgets/empty_state.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'widgets/isi_bagian_materi.dart';
+import 'widgets/materi_tidak_ditemukan.dart';
 
 /// Argumen route `/pembaca-materi`: id materi dan bagian yang langsung dibuka.
 class PembacaMateriArgumen {
@@ -49,18 +49,7 @@ class PembacaMateriRute extends StatelessWidget {
     final materi = context.select<MateriProvider, Materi?>(
       (p) => arg == null ? null : p.cari(arg.materiId),
     );
-    if (arg == null || materi == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text(MateriStrings.judulDetail)),
-        body: const Padding(
-          padding: EdgeInsets.all(AppSizes.pagePadding),
-          child: EmptyState(
-            title: MateriStrings.tidakDitemukan,
-            message: MateriStrings.tidakDitemukanPesan,
-          ),
-        ),
-      );
-    }
+    if (arg == null || materi == null) return const MateriTidakDitemukan();
     return PembacaMateriScreen(materi: materi, bagianAwal: arg.bagianAwal);
   }
 }
@@ -133,6 +122,22 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     );
   }
 
+  /// 7-E3: "Selesai" di bagian terakhir mencatat bagian itu, menandai materi
+  /// selesai dibaca, menutup Pembaca, lalu memberi umpan balik SnackBar.
+  void _selesai() {
+    context.read<MateriProvider>()
+      ..catatBagian(_materi.id, _bagian)
+      ..tandaiSelesai(_materi.id);
+    // Messenger diambil sebelum pop; SnackBar tampil di layar sebelumnya.
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text(MateriStrings.materiSelesaiDibaca)),
+      );
+  }
+
   void _saatBagianBerubah(int i) {
     setState(() => _bagian = i);
     // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
@@ -176,6 +181,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
                 rentang.awal,
                 rentang.akhir,
               ),
+              // 7.4b: satu baris agar judul + subjudul selalu muat di toolbar.
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
@@ -245,9 +253,10 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
             const SizedBox(width: AppSizes.m),
             Expanded(
               child: FilledButton(
-                // Di bagian terakhir tombol menjadi "Selesai" dan menutup pembaca.
+                // Di bagian terakhir tombol menjadi "Selesai": menandai materi
+                // selesai dibaca lalu menutup pembaca.
                 onPressed: _bagianTerakhir
-                    ? () => Navigator.pop(context)
+                    ? _selesai
                     : () => _keBagian(_bagian + 1),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -303,7 +312,17 @@ class _Thumbnail extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: text.labelMedium?.copyWith(color: warnaTeks)),
+            // 7.4b: label satu baris. Item tepi CarouselView menyempit saat
+            // digeser; tanpa batas ini "Bagian N" terlipat beberapa baris dan
+            // melebihi tinggi isi thumbnail (80 − 2×4 − 2×8 = 56 px). Judul
+            // Flexible mengisi sisa tinggi (maks 2 baris).
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(color: warnaTeks),
+            ),
             Flexible(
               child: Text(
                 judul,

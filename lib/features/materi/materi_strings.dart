@@ -8,12 +8,12 @@ class MateriStrings {
   static const semua = 'Semua';
   static const krsSaya = 'KRS saya';
 
-  /// Chip ringkas, contoh: "+41 lainnya".
-  static String chipLainnya(int n) => '+$n lainnya';
-  static const lebihSedikit = 'Tampilkan lebih sedikit';
+  /// DropdownMenu mata kuliah (7-E3): bisa diketik untuk mencari.
+  static const labelMataKuliah = 'Mata kuliah';
   static const kosongJudul = 'Belum ada materi';
   static const kosongPesan = 'Materi untuk mata kuliah ini belum tersedia.';
   static const kosongKrsPesan = 'Belum ada materi untuk mata kuliah KRS-mu.';
+  static const lihatSemuaMateri = 'Lihat semua materi';
 
   // Detail Materi
   static const judulDetail = 'Detail materi';
@@ -32,12 +32,22 @@ class MateriStrings {
   /// Info singkat di MateriCard, contoh: "PDF · 12 hlm · 9 mnt".
   static String infoKartu(String format, int halaman, int menit) =>
       '$format · $halaman hlm · $menit mnt';
+
+  /// Info MateriCard untuk materi yang sudah selesai dibaca (tanpa waktu
+  /// baca), contoh: "PDF · 12 hlm".
+  static String infoKartuSelesai(String format, int halaman) =>
+      '$format · $halaman hlm';
   static const tersimpan = 'Tersimpan';
   static const tooltipSimpan = 'Simpan materi';
   static const tooltipBatalSimpan = 'Hapus dari simpanan';
   static const disimpan = 'Materi disimpan';
   static const dihapusDariSimpanan = 'Materi dihapus dari simpanan';
   static const mulaiBaca = 'Mulai baca';
+
+  /// Status & tombol setelah materi selesai dibaca (7-E3).
+  static const selesaiDibaca = 'Selesai dibaca';
+  static const bacaLagi = 'Baca lagi';
+  static const materiSelesaiDibaca = 'Materi selesai dibaca';
 
   /// Tombol utama setelah materi pernah dibuka, contoh: "Lanjut baca (Bagian 2)".
   static String lanjutBaca(int bagian) => 'Lanjut baca (Bagian $bagian)';
@@ -50,6 +60,7 @@ class MateriStrings {
   static const tidakDitemukan = 'Materi tidak ditemukan';
   static const tidakDitemukanPesan =
       'Materi ini mungkin sudah dihapus. Silakan kembali dan pilih materi lain.';
+  static const kembaliKeRuangMateri = 'Kembali ke Ruang Materi';
 
   // Pembaca Materi
   /// Contoh: "Bagian 1 dari 4 · hlm 1–3" (atau "hlm 1" bila satu halaman).

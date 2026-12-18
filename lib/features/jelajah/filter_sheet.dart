@@ -66,6 +66,18 @@ class FilterSirkel {
     urutan: urutan,
   );
 
+  /// Salinan dengan mata kuliah baru (kosong = semua). Dipakai InputChip mata
+  /// kuliah di Jelajah (7-J2).
+  FilterSirkel denganMataKuliah(Set<String> mataKuliahBaru) => FilterSirkel(
+    mataKuliah: mataKuliahBaru,
+    mode: mode,
+    tanggal: tanggal,
+    jamDari: jamDari,
+    jamSampai: jamSampai,
+    hanyaAdaKursi: hanyaAdaKursi,
+    urutan: urutan,
+  );
+
   /// true bila [s] lolos semua syarat filter. Syarat yang kosong dilewati.
   bool cocok(Sirkel s) {
     if (mataKuliah.isNotEmpty && !mataKuliah.contains(s.mataKuliah)) {

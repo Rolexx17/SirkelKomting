@@ -5,11 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/models/app_user.dart';
+import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
 import '../beranda/beranda_screen.dart';
-import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../jelajah/jelajah_screen.dart';
 import '../materi/ruang_materi_screen.dart';
 import '../profil/profil_screen.dart';
@@ -33,6 +33,37 @@ class MainShell extends StatefulWidget {
   static MainShellState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<MainShellState>();
 
+  /// MainShell yang sedang terpasang (yang terakhir dibuat); null bila tidak
+  /// ada. Dipakai halaman di luar pohon MainShell, misalnya Panduan pengguna
+  /// (7-C2), untuk kembali ke tab tertentu lewat "Coba sekarang".
+  static MainShellState? get terpasang => MainShellState._terpasang;
+
+  /// 7.4: dari halaman route di atas MainShell (Notifikasi, Simpanan, Sirkel
+  /// Saya, Detail, Panduan), tutup halaman-halaman itu lalu jalankan [aksi]
+  /// pada MainShell, misalnya `(shell) => shell.bukaJelajah()`.
+  /// Bila MainShell tidak terpasang (halaman dibuka langsung): kembali satu
+  /// halaman bila bisa; bila tidak bisa, halaman diganti MainShell di tab
+  /// [tabCadangan] (null = tetap di halaman ini).
+  static void kembaliKeShell(
+    BuildContext context,
+    void Function(MainShellState shell) aksi, {
+    int? tabCadangan,
+  }) {
+    final navigator = Navigator.of(context);
+    final shell = terpasang;
+    if (shell == null || !shell.mounted) {
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else if (tabCadangan != null) {
+        navigator.pushReplacementNamed(AppRoutes.home, arguments: tabCadangan);
+      }
+      return;
+    }
+    final ruteShell = ModalRoute.of(shell.context);
+    navigator.popUntil((rute) => rute == ruteShell || rute.isFirst);
+    aksi(shell);
+  }
+
   @override
   State<MainShell> createState() => MainShellState();
 }
@@ -46,12 +77,15 @@ class MainShellState extends State<MainShell> {
   final _kunciIsi = GlobalKey();
 
   // Setiap kali nilainya naik, key Jelajah berubah sehingga JelajahScreen dibuat
-  // ulang dengan kata kunci baru (bukaJelajah). Data sirkel sendiri sudah
-  // diperbarui lewat SirkelProvider.
+  // ulang dengan kata kunci/mata kuliah baru (bukaJelajah). Data sirkel sendiri
+  // sudah diperbarui lewat SirkelProvider.
   int _versiJelajah = 0;
 
   /// Kata kunci awal SearchBar Jelajah saat Jelajah dibuat ulang.
   String _kataKunciJelajah = '';
+
+  /// Filter mata kuliah awal Jelajah (InputChip, 7-J2); null = tanpa filter.
+  String? _mataKuliahJelajah;
 
   static const _ikon = [
     Icons.home,
@@ -68,15 +102,20 @@ class MainShellState extends State<MainShell> {
 
   static const _ukuranLogo = 40.0;
 
-  /// Tinggi minimum rail (menu + logo + FAB + 4 tujuan berlabel). Bila layar
-  /// lebih pendek (misalnya landscape 800×360), rail digulir sehingga tidak overflow.
+  /// Tinggi minimum rail (menu + logo + 4 tujuan berlabel, dengan ruang
+  /// cadangan). Bila layar lebih pendek (misalnya landscape 800×360), rail
+  /// digulir sehingga tidak overflow. Sejak 7-J1 tombol Buat sirkel tidak lagi
+  /// di rail, tetapi FAB di Jelajah.
   static const _tinggiMinimumRail = 488.0;
 
   int get indexAktif => _index;
 
+  static MainShellState? _terpasang;
+
   @override
   void initState() {
     super.initState();
+    _terpasang = this;
     // 6-R4: akun yang baru mendaftar langsung mendapat tur pengenalan, dimulai
     // setelah frame pertama MainShell selesai digambar.
     if (context.read<AuthProvider>().akunBaru) {
@@ -93,26 +132,35 @@ class MainShellState extends State<MainShell> {
     _ => null,
   };
 
+  @override
+  void dispose() {
+    if (identical(_terpasang, this)) _terpasang = null;
+    super.dispose();
+  }
+
   void pindahTab(int index) {
     if (index == _index) return;
     setState(() => _index = index);
   }
 
-  /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci], misalnya saat
-  /// mata kuliah di carousel Beranda diketuk. Jelajah dibuat ulang agar kata kunci terpakai.
-  void bukaJelajah({String kataKunci = ''}) {
+  /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci] dan/atau filter
+  /// [mataKuliah] (InputChip), misalnya saat kartu "Mata kuliahmu" di Beranda
+  /// diketuk (7-J2). Jelajah dibuat ulang agar isian awalnya terpakai.
+  void bukaJelajah({String kataKunci = '', String? mataKuliah}) {
     setState(() {
       _kataKunciJelajah = kataKunci;
+      _mataKuliahJelajah = mataKuliah;
       _versiJelajah++;
       _index = MainShell.tabJelajah;
     });
   }
 
-  Future<void> _bukaBuatSirkel() async {
-    // bukaBuatSirkel memeriksa status mentor; form hanya terbuka untuk mentor.
-    final dibuka = await bukaBuatSirkel(context);
-    // Kata kunci dikosongkan supaya sirkel yang baru dibuat pasti terlihat.
-    if (dibuka && mounted) bukaJelajah();
+  /// 7-C1: pindah ke tab Materi dengan filter [mataKuliah] di MateriProvider
+  /// (null = semua materi). Ruang Materi mengikuti filter itu walau sudah
+  /// terbangun di IndexedStack: DropdownMenu terisi, "KRS saya" mati.
+  void bukaMateri({String? mataKuliah}) {
+    context.read<MateriProvider>().aturFilter(mataKuliah);
+    pindahTab(MainShell.tabMateri);
   }
 
   @override
@@ -128,7 +176,10 @@ class MainShellState extends State<MainShell> {
         const BerandaScreen(),
         KeyedSubtree(
           key: ValueKey(_versiJelajah),
-          child: JelajahScreen(kataKunciAwal: _kataKunciJelajah),
+          child: JelajahScreen(
+            kataKunciAwal: _kataKunciJelajah,
+            mataKuliahAwal: _mataKuliahJelajah,
+          ),
         ),
         const RuangMateriScreen(),
         const ProfilScreen(),
@@ -173,10 +224,6 @@ class MainShellState extends State<MainShell> {
   }
 
   Widget _rail({required bool tampilLabel}) {
-    // Tombol Buat sirkel hanya untuk mentor yang sudah disetujui (6-C4).
-    final mentor = context.select<AuthProvider, bool>(
-      (a) => a.statusMentor == StatusMentor.mentor,
-    );
     return SafeArea(
       right: false,
       child: LayoutBuilder(
@@ -203,17 +250,6 @@ class MainShellState extends State<MainShell> {
                   ),
                   const SizedBox(height: AppSizes.s),
                   const AppLogo(size: _ukuranLogo),
-                  // FAB "Buat sirkel" hanya relevan di tab Jelajah (mockup
-                  // 16_tablet) dan hanya untuk mentor.
-                  if (mentor && _index == MainShell.tabJelajah) ...[
-                    const SizedBox(height: AppSizes.m),
-                    FloatingActionButton(
-                      elevation: 0,
-                      tooltip: ShellStrings.buatSirkel,
-                      onPressed: _bukaBuatSirkel,
-                      child: const Icon(Icons.add),
-                    ),
-                  ],
                   const SizedBox(height: AppSizes.s),
                 ],
               ),

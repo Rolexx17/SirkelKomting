@@ -6,15 +6,18 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
+import '../../data/models/app_user.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
 
@@ -262,6 +265,14 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 7.3b: dibaca dari provider (bukan initState), jadi setelah kembali dari
+    // Kelola mata kuliah dan tambahan terverifikasi, form langsung tampil.
+    final auth = context.watch<AuthProvider>();
+    if (auth.statusMentor == StatusMentor.mentor &&
+        auth.mataKuliahTerverifikasi.isEmpty) {
+      return _tanpaMataKuliah();
+    }
+
     // P7: ≥ 840 px form di kiri dan pratinjau di kanan; selain itu satu kolom
     // dengan pratinjau di atas form.
     final lebar = context.isExpanded;
@@ -316,6 +327,37 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
         child: FilledButton(
           onPressed: _terbitkan,
           child: const Text(BuatSirkelStrings.terbitkan),
+        ),
+      ),
+    );
+  }
+
+  /// 7.3b: mentor yang sudah melepas semua mata kuliah bimbingannya (7-R3).
+  /// Tanpa jalan buntu: EmptyState + "Kelola mata kuliah"; tanpa tombol
+  /// Terbitkan karena tidak ada mata kuliah yang bisa dipilih.
+  Widget _tanpaMataKuliah() {
+    return Scaffold(
+      appBar: AppBar(title: const Text(BuatSirkelStrings.judulHalaman)),
+      body: SafeArea(
+        top: false,
+        // Bisa digulir agar aman di HP landscape.
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSizes.pagePadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.maxContentWidth,
+              ),
+              child: EmptyState(
+                title: BuatSirkelStrings.tanpaMataKuliahJudul,
+                message: BuatSirkelStrings.tanpaMataKuliahPesan,
+                action: OutlinedButton(
+                  onPressed: () => bukaKelolaMataKuliah(context),
+                  child: const Text(BuatSirkelStrings.kelolaMataKuliah),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

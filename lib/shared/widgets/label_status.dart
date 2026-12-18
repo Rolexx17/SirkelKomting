@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../features/materi/materi_strings.dart';
 import '../../features/profil/profil_strings.dart';
 import '../../features/sirkel/sirkel_strings.dart';
 
 /// Status yang tampil sebagai label di beberapa layar (kartu sirkel, Detail
-/// Sirkel, Profil, Drawer, pengajuan mentor).
+/// Sirkel, Profil, Drawer, pengajuan mentor, materi).
 enum JenisStatus {
   penuh,
   selesai,
@@ -13,6 +14,9 @@ enum JenisStatus {
   terverifikasi,
   menunggu,
   peserta,
+
+  /// Materi sudah selesai dibaca (MateriCard & Detail Materi, 7-E3).
+  selesaiBaca,
 }
 
 /// Warna dan ikon tetap tiap status. Satu sumber untuk semua layar, jadi
@@ -39,6 +43,7 @@ enum JenisStatus {
     warna: scheme.onSurfaceVariant,
     ikon: Icons.person_outline,
   ),
+  JenisStatus.selesaiBaca => (warna: scheme.primary, ikon: Icons.task_alt),
 };
 
 /// Label status statis (ikon kecil + teks, tanpa bentuk chip agar tidak tampak
@@ -63,6 +68,7 @@ class LabelStatus extends StatelessWidget {
     JenisStatus.terverifikasi => ProfilStrings.terverifikasi,
     JenisStatus.menunggu => ProfilStrings.peranMenunggu,
     JenisStatus.peserta => ProfilStrings.peranPeserta,
+    JenisStatus.selesaiBaca => MateriStrings.selesaiDibaca,
   };
 
   /// Teks yang tampil: [teks] bila diisi, selain itu [teksBawaan].

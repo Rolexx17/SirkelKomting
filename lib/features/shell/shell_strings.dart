@@ -6,7 +6,6 @@ class ShellStrings {
   static const jelajah = 'Jelajah';
   static const materi = 'Materi';
   static const profil = 'Profil';
-  static const buatSirkel = 'Buat sirkel';
   static const menu = 'Menu';
 
   // Drawer
@@ -14,6 +13,10 @@ class ShellStrings {
   static const simpanan = 'Simpanan';
   static const pengaturan = 'Pengaturan';
   static const panduan = 'Panduan aplikasi';
+  static const turInteraktif = 'Tur interaktif';
+  static const turInteraktifSub = 'Sorotan langsung di layar aplikasi';
+  static const panduanBergambar = 'Panduan bergambar';
+  static const panduanBergambarSub = 'Lima langkah singkat dengan contoh';
   static const bantuan = 'Bantuan & FAQ';
   static const tentang = 'Tentang Sirkel';
   static const keluar = 'Keluar';

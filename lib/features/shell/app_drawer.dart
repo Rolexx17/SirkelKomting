@@ -43,7 +43,8 @@ class AppDrawer extends StatelessWidget {
       case _pengaturan:
         navigator.pushNamed(AppRoutes.pengaturan);
       case _panduan:
-        mulaiTur(ctx, shell: shell);
+        // 7-C2: pilih tur interaktif atau panduan bergambar.
+        showPilihanPanduanSheet(ctx, shell: shell);
       case _bantuan:
         navigator.pushNamed(AppRoutes.bantuan);
       case _tentang:
@@ -100,6 +101,63 @@ class AppDrawer extends StatelessWidget {
         const SizedBox(height: AppSizes.m),
       ],
     );
+  }
+}
+
+/// 7-C2: sheet kecil "Panduan aplikasi" berisi dua pilihan: tur interaktif
+/// (sorotan di layar, [mulaiTur]) atau panduan bergambar (route
+/// [AppRoutes.panduan]).
+Future<void> showPilihanPanduanSheet(
+  BuildContext context, {
+  required MainShellState shell,
+}) async {
+  final pilihan = await showModalBottomSheet<bool>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSizes.m),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.l,
+                0,
+                AppSizes.l,
+                AppSizes.s,
+              ),
+              child: Text(
+                ShellStrings.panduan,
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.touch_app_outlined),
+              title: const Text(ShellStrings.turInteraktif),
+              subtitle: const Text(ShellStrings.turInteraktifSub),
+              onTap: () => Navigator.of(sheetContext).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_stories_outlined),
+              title: const Text(ShellStrings.panduanBergambar),
+              subtitle: const Text(ShellStrings.panduanBergambarSub),
+              onTap: () => Navigator.of(sheetContext).pop(false),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (pilihan == null || !context.mounted) return;
+  if (pilihan) {
+    await mulaiTur(context, shell: shell);
+  } else {
+    await Navigator.of(context).pushNamed(AppRoutes.panduan);
   }
 }
 

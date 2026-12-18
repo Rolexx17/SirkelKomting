@@ -105,6 +105,7 @@ class SirkelStrings {
   static const tidakDitemukan = 'Sirkel tidak ditemukan';
   static const tidakDitemukanPesan =
       'Sirkel ini mungkin sudah dihapus. Silakan kembali dan pilih sirkel lain.';
+  static const kembaliKeJelajah = 'Kembali ke Jelajah';
 
   // Dialog Gabung Berhasil
   static const gabungJudul = 'Kamu resmi gabung!';

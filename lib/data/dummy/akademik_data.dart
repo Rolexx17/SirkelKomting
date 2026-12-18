@@ -57,15 +57,21 @@ class AkademikData {
 
     final prodi = prodiNim(bersih);
     final semester = semesterNim(bersih, waktu);
-    // Semester 8 ke atas = tingkat akhir: KRS semester 8, transkrip semester 1–7.
+    // Semester 8 ke atas = tingkat akhir: KRS semester 8.
     final semesterKrs = semester > KurikulumData.semesterAkhir
         ? KurikulumData.semesterAkhir
         : semester;
+    // Transkrip = semester yang sudah dilewati: 1 s.d. semester berjalan − 1,
+    // paling banyak semester 1–8 (7-E1). Jadi semester 9 ke atas sudah bernilai
+    // di mata kuliah semester 8 (seminar prodi, Skripsi) dan bisa menjadi mentornya.
+    final semesterDitempuh = semester > KurikulumData.semesterAkhir
+        ? KurikulumData.semesterAkhir
+        : semester - 1;
 
     final transkrip = <String, String>{};
     var bobotTotal = 0.0;
     var sksTotal = 0;
-    for (var s = 1; s < semesterKrs; s++) {
+    for (var s = 1; s <= semesterDitempuh; s++) {
       for (final mk in KurikulumData.mataKuliahSemester(prodi, s)) {
         final nilai =
             nilaiTetap[mk.nama] ?? nilaiDeterministik(bersih, mk.kode);

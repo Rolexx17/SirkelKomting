@@ -13,6 +13,12 @@ class BuatSirkelStrings {
 
   static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah diverifikasi.';
 
+  // 7.3b: mentor tanpa mata kuliah terverifikasi
+  static const tanpaMataKuliahJudul = 'Belum ada mata kuliah yang kamu bimbing';
+  static const tanpaMataKuliahPesan =
+      'Tambahkan mata kuliah bernilai minimal A- untuk membuat sirkel.';
+  static const kelolaMataKuliah = 'Kelola mata kuliah';
+
   static const judulSirkel = 'Judul sirkel';
   static const judulWajib = 'Judul sirkel wajib diisi';
 

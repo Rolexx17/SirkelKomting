@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
@@ -20,6 +24,7 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
+import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
@@ -28,6 +33,7 @@ import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
+import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
@@ -37,6 +43,7 @@ import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
+import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
@@ -55,6 +62,53 @@ const nimMahasiswaBaru = '261200123';
 
 /// Acuan waktu tetap untuk test syarat semester: Senin, 7 Desember 2026.
 final desember2026 = DateTime(2026, 12, 7, 9);
+
+/// 7: akun uji daftar baru semester lanjut (TI angkatan 2024 dan Manajemen
+/// angkatan 2023). Semesternya dihitung dari data akademik, tidak ditulis tetap.
+const akunUjiLanjut = [
+  (nama: 'Uji Informatika', nim: '241100123', email: 'ti2024.uji@kampus.ac.id'),
+  (nama: 'Uji Manajemen', nim: '232100045', email: 'mn2023.uji@kampus.ac.id'),
+];
+
+/// Mendaftarkan akun uji [akun] (menjadi pengguna aktif).
+void daftarAkunUji(({String nama, String nim, String email}) akun) {
+  final hasil = DummyData.daftarAkun(
+    nama: akun.nama,
+    nim: akun.nim,
+    email: akun.email,
+    kataSandi: 'rahasia1',
+  );
+  expect(hasil, HasilDaftar.berhasil, reason: akun.nim);
+}
+
+/// 7-E2: MateriProvider uji yang daftar materinya tidak memuat mata kuliah KRS
+/// pengguna aktif, agar keadaan kosong "KRS saya" tetap bisa diuji setelah
+/// semua mata kuliah bersirkel punya materi.
+class _MateriTanpaKrs extends MateriProvider {
+  @override
+  List<Materi> get semua => [
+    for (final m in super.semua)
+      if (!DummyData.mataKuliahKrs.contains(m.mataKuliah)) m,
+  ];
+}
+
+/// 7-E1: mata kuliah kurikulum yang dipandu sirkel [s], dicari lewat prodi
+/// mentornya; mata kuliah bernama sama di prodi lain tidak ikut terhitung.
+MataKuliah mataKuliahSirkel(Sirkel s) =>
+    KurikulumData.cari(s.mataKuliah, prodi: s.mentor.prodi)!;
+
+/// Rekomendasi Beranda pengguna aktif dengan logika yang sama seperti Beranda:
+/// sirkel mendatang di mata kuliah KRS, belum diikuti, dan belum penuh.
+List<Sirkel> rekomendasiBeranda() {
+  final krs = DummyData.mataKuliahKrs;
+  return [
+    for (final s in DummyData.sirkelMendatang())
+      if (krs.contains(s.mataKuliah) &&
+          !DummyData.sudahGabung(s.id) &&
+          !s.penuh)
+        s,
+  ];
+}
 
 /// Membungkus [widget] dengan semua provider aplikasi. Bawaan: Nadia sudah masuk.
 Widget pasangDenganProvider(Widget widget, {bool sudahMasuk = true}) =>
@@ -125,11 +179,14 @@ final _routesRender = <String, WidgetBuilder>{
 /// gelap. Sebelum dipasang data direset lalu [sebelum] dipanggil (misalnya
 /// menjadikan mentor); sesudahnya [siapkan] dijalankan (misalnya membuka
 /// sheet). Setiap kombinasi harus tanpa exception (BOTTOM/RIGHT OVERFLOWED).
+/// 7.4b: [label] (opsional) ikut disebut di pesan kegagalan, misalnya id
+/// materi dan bagian, agar langsung terlihat layar mana yang bermasalah.
 Future<void> _ujiRender(
   WidgetTester tester,
   Widget Function() bangun, {
   Future<void> Function(WidgetTester tester)? siapkan,
   VoidCallback? sebelum,
+  String? label,
 }) async {
   addTearDown(tester.view.reset);
   for (final ukuran in _ukuranRender) {
@@ -164,7 +221,9 @@ Future<void> _ujiRender(
       expect(
         tester.takeException(),
         isNull,
-        reason: '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
+        reason:
+            '${label == null ? '' : '$label · '}'
+            '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
       );
     }
   }
@@ -225,6 +284,17 @@ Future<void> _ujiKeyboard(
 void _jadikanMentor() =>
     DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
 
+/// 7.3b: Andi (TI 2023, semester lanjut) menjadi mentor Kalkulus I lalu
+/// melepasnya, sehingga ia mentor tanpa mata kuliah terverifikasi.
+void _mentorTanpaMataKuliah() {
+  DummyData.aktifkanAkunUntukTes(AkunData.kakakTingkat.email);
+  DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+  expect(
+    DummyData.lepasMataKuliahMentor('Kalkulus I'),
+    HasilLepasMataKuliah.berhasil,
+  );
+}
+
 /// Mata kuliah transkrip pengguna aktif yang lolos syarat mentor, dihitung
 /// sama seperti layar Pengajuan mentor (DummyData.cekSyaratMentor per mata
 /// kuliah).
@@ -232,6 +302,31 @@ List<String> lolosSyaratMentor() => [
   for (final mk in DummyData.akademikAktif().transkrip.keys)
     if (DummyData.cekSyaratMentor(mk).lolos) mk,
 ];
+
+/// 7-E4: materi dan indeks bagian dengan nilai [ukuran] terbesar di seluruh
+/// data (misalnya tabel dengan kolom terbanyak atau kode terpanjang), agar
+/// uji render tidak menulis id/judul materi secara tetap.
+(Materi, int) materiTerbesar(int Function(BagianMateri bagian) ukuran) {
+  Materi? terpilih;
+  var indeks = 0;
+  var maks = -1;
+  for (final m in DummyData.semuaMateri) {
+    for (final (i, b) in m.bagian.indexed) {
+      final u = ukuran(b);
+      if (u > maks) {
+        maks = u;
+        terpilih = m;
+        indeks = i;
+      }
+    }
+  }
+  return (terpilih!, indeks);
+}
+
+/// Panjang baris terpanjang dan jumlah baris potongan kode [b] (0 bila tanpa kode).
+int barisKodeTerpanjang(BagianMateri b) =>
+    b.kode?.isi.split('\n').map((l) => l.length).reduce(math.max) ?? 0;
+int jumlahBarisKode(BagianMateri b) => b.kode?.isi.split('\n').length ?? 0;
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -2163,6 +2258,7 @@ void main() {
       expect(semua.map((m) => m.id).toSet(), hasLength(semua.length));
       final mkMateri = [for (final m in semua) m.mataKuliah];
       expect(mkMateri.toSet(), hasLength(mkMateri.length));
+      // 7-E2: berlaku untuk semua mata kuliah bersirkel, semester 1–8.
       for (final mk in DummyData.daftarMataKuliah) {
         expect(mkMateri, contains(mk), reason: mk);
       }
@@ -2302,40 +2398,249 @@ void main() {
     });
 
     testWidgets(
-      'chip "KRS saya" memfilter grid; chip ringkas 8 + "+N lainnya"',
+      'chip "KRS saya" memfilter grid; DropdownMenu bisa diketik & mematikan KRS saya',
       (tester) async {
         await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
-        final jumlahMk = DummyData.semuaMateri
-            .map((m) => m.mataKuliah)
-            .toSet()
-            .length;
-        final lainnya = find.text(MateriStrings.chipLainnya(jumlahMk - 8));
-        expect(lainnya, findsOneWidget);
-
-        await tester.tap(
-          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        // 7-E3: chip ringkas "+N lainnya" diganti DropdownMenu mata kuliah.
+        expect(find.byType(ActionChip), findsNothing);
+        expect(find.byType(DropdownMenu<String>), findsOneWidget);
+        // 360×800: kartu materi pertama terlihat utuh tanpa menggulir.
+        expect(
+          tester.getRect(find.byType(MateriCard).first).bottom,
+          lessThanOrEqualTo(800),
         );
-        await tester.pumpAndSettle();
+        Finder chip(String label) => find.widgetWithText(FilterChip, label);
 
+        await tester.tap(chip(MateriStrings.krsSaya));
+        await tester.pumpAndSettle();
         final krs = DummyData.mataKuliahKrs;
         final kartu = tester.widgetList<MateriCard>(find.byType(MateriCard));
         expect(kartu, isNotEmpty);
         for (final k in kartu) {
           expect(krs, contains(k.materi.mataKuliah));
         }
-        final chipKrs = tester.widget<FilterChip>(
-          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        expect(
+          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          isTrue,
         );
-        expect(chipKrs.selected, isTrue);
 
-        // "+N lainnya" membuka semua chip, lalu bisa diringkas lagi.
-        await tester.ensureVisible(lainnya);
+        // Ketik sebagian nama → pilih → hanya materi mata kuliah itu.
+        final kolom = find
+            .descendant(
+              of: find.byType(DropdownMenu<String>),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.tap(kolom);
         await tester.pumpAndSettle();
-        await tester.tap(lainnya);
+        await tester.enterText(kolom, 'statis');
         await tester.pumpAndSettle();
-        expect(find.text(MateriStrings.lebihSedikit), findsOneWidget);
+        final entri = find
+            .widgetWithText(MenuItemButton, 'Statistika')
+            .hitTestable();
+        expect(entri, findsWidgets);
+        await tester.tap(entri.first);
+        await tester.pumpAndSettle();
+
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(RuangMateriScreen)),
+          listen: false,
+        );
+        expect(provider.filterMataKuliah, 'Statistika');
+        expect(provider.hanyaKrs, isFalse);
+        expect(
+          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          isFalse,
+        );
+        final hasil = tester.widgetList<MateriCard>(find.byType(MateriCard));
+        expect(hasil, isNotEmpty);
+        for (final k in hasil) {
+          expect(k.materi.mataKuliah, 'Statistika');
+        }
+
+        // "Semua" mengosongkan dropdown.
+        await tester.tap(chip(MateriStrings.semua));
+        await tester.pumpAndSettle();
+        expect(provider.tanpaFilter, isTrue);
+        expect(tester.widget<TextField>(kolom).controller?.text, isEmpty);
       },
     );
+
+    // 7-E2: setelah materi semester 5–8 dibuat, akun semester lanjut punya
+    // materi di "KRS saya" (semester dihitung dari data akademik).
+    for (final akun in akunUjiLanjut) {
+      testWidgets('akun ${akun.nim}: "KRS saya" berisi materi KRS akun itu', (
+        tester,
+      ) async {
+        daftarAkunUji(akun);
+        final krs = DummyData.mataKuliahKrs;
+        expect(
+          DummyData.semuaMateri.where((m) => krs.contains(m.mataKuliah)),
+          isNotEmpty,
+        );
+        await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
+        await tester.tap(
+          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+        );
+        await tester.pumpAndSettle();
+
+        final kartu = tester.widgetList<MateriCard>(find.byType(MateriCard));
+        expect(kartu, isNotEmpty);
+        for (final k in kartu) {
+          expect(krs, contains(k.materi.mataKuliah), reason: k.materi.id);
+        }
+        expect(find.text(MateriStrings.kosongKrsPesan), findsNothing);
+      });
+    }
+
+    testWidgets('"KRS saya" tanpa materi → EmptyState "Lihat semua materi"', (
+      tester,
+    ) async {
+      // 7-E2: semua mata kuliah bersirkel kini bermateri, jadi keadaan kosong
+      // diuji dengan MateriProvider uji yang menyaring materi KRS akun ini.
+      daftarAkunUji(akunUjiLanjut.first);
+      await pasangHp(
+        tester,
+        ChangeNotifierProvider<MateriProvider>(
+          create: (_) => _MateriTanpaKrs(),
+          child: const Scaffold(body: RuangMateriScreen()),
+        ),
+      );
+      final provider = Provider.of<MateriProvider>(
+        tester.element(find.byType(RuangMateriScreen)),
+        listen: false,
+      );
+      expect(provider, isA<_MateriTanpaKrs>());
+
+      await tester.tap(find.widgetWithText(FilterChip, MateriStrings.krsSaya));
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriCard), findsNothing);
+      expect(find.text(MateriStrings.kosongKrsPesan), findsOneWidget);
+
+      final aksi = find.widgetWithText(
+        OutlinedButton,
+        MateriStrings.lihatSemuaMateri,
+      );
+      await tester.ensureVisible(aksi);
+      await tester.pumpAndSettle();
+      await tester.tap(aksi);
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriCard), findsWidgets);
+      expect(provider.tanpaFilter, isTrue);
+    });
+
+    test(
+      '7-E2: materi mata kuliah pemrograman semester lanjut memuat kode',
+      () {
+        const mataKuliahBerkode = [
+          'Kecerdasan Buatan',
+          'Sistem Terdistribusi',
+          'Pembelajaran Mesin',
+          'Komputasi Awan',
+          'Sistem Tertanam',
+          'Pengolahan Sinyal Digital',
+          'Business Intelligence',
+        ];
+        for (final mk in mataKuliahBerkode) {
+          final materi = DummyData.semuaMateri.where((m) => m.mataKuliah == mk);
+          expect(materi, hasLength(1), reason: mk);
+          expect(materi.single.adaKode, isTrue, reason: mk);
+        }
+        final bi = DummyData.semuaMateri.singleWhere(
+          (m) => m.mataKuliah == 'Business Intelligence',
+        );
+        expect(
+          bi.bagian.where((b) => b.kode != null).map((b) => b.kode!.bahasa),
+          contains('SQL'),
+        );
+      },
+    );
+
+    test('7-E2: id materi berpola m-<kode mk> dan prodi sesuai kurikulum', () {
+      // Id m1–m4 dipertahankan sejak awal; materi lain memakai kode kurikulum.
+      const idLama = {'m1', 'm2', 'm3', 'm4'};
+      for (final m in DummyData.semuaMateri) {
+        final mk = KurikulumData.semua.where(
+          (k) => k.nama == m.mataKuliah && k.prodi == m.prodi,
+        );
+        expect(mk, hasLength(1), reason: '${m.id}: ${m.prodi}');
+        if (idLama.contains(m.id)) continue;
+        expect(m.id, 'm-${mk.single.kode.toLowerCase()}', reason: m.mataKuliah);
+      }
+    });
+
+    testWidgets(
+      'Selesai di bagian terakhir: materi selesai dibaca, SnackBar, Detail "Baca lagi"',
+      (tester) async {
+        final m1 = DummyData.cariMateri('m1')!;
+        final akhir = m1.jumlahBagian - 1;
+        // Pembaca langsung dibuka di bagian terakhir lewat "Lanjut baca".
+        DummyData.catatBagianMateri(m1.id, akhir);
+        await pasangHp(tester, const DetailMateriScreen(materiId: 'm1'));
+        Finder labelSelesai() => find.byWidgetPredicate(
+          (w) =>
+              w is LabelStatus && w.teksTampil == MateriStrings.selesaiDibaca,
+        );
+        expect(labelSelesai(), findsNothing);
+
+        await tester.tap(find.text(MateriStrings.lanjutBaca(akhir + 1)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(MateriStrings.selesai));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PembacaMateriScreen), findsNothing);
+        expect(find.text(MateriStrings.materiSelesaiDibaca), findsOneWidget);
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(DetailMateriScreen)),
+          listen: false,
+        );
+        expect(provider.selesaiDibaca(m1.id), isTrue);
+        expect(provider.bagianTerakhir(m1.id), akhir);
+
+        // Detail: label selesai, semua bagian bercentang, tanpa "Terakhir dibaca".
+        expect(labelSelesai(), findsOneWidget);
+        expect(find.byIcon(Icons.check), findsNWidgets(m1.bagian.length));
+        expect(find.text(MateriStrings.terakhirDibaca), findsNothing);
+
+        // "Baca lagi" membuka Bagian 1; status selesai tetap tersimpan.
+        await tester.tap(find.text(MateriStrings.bacaLagi));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Bagian 1 dari ${m1.jumlahBagian}'),
+          findsOneWidget,
+        );
+        expect(provider.selesaiDibaca(m1.id), isTrue);
+      },
+    );
+
+    testWidgets('MateriCard: label "Selesai dibaca" kecil tanpa overflow', (
+      tester,
+    ) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      DummyData.tandaiMateriSelesai(m1.id);
+      await pasangHp(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            // Selebar kartu grid 2 kolom di HP 360 px.
+            child: SizedBox(
+              width: 150,
+              height: MateriCard.tinggiSampul + MateriCard.tinggiIsi,
+              child: MateriCard(materi: m1),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is LabelStatus && w.teksTampil == MateriStrings.selesaiDibaca,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('progres baca: "Mulai baca" → "Lanjut baca (Bagian 2)"', (
       tester,
@@ -2597,9 +2902,366 @@ void main() {
     });
   });
 
+  group('Iterasi 7 (7-E1): sirkel semester 1–8 untuk semua prodi', () {
+    test(
+      'setiap prodi × semester 1–8: ≥2 sirkel mendatang yang masih ada kursi',
+      () {
+        // Sirkel penuh tidak dihitung, jadi syarat "minimal satu masih ada
+        // kursi" juga terpenuhi.
+        final terbuka = DummyData.sirkelMendatang().where((s) => !s.penuh);
+        for (final prodi in KurikulumData.daftarProdi) {
+          for (var smt = 1; smt <= KurikulumData.semesterAkhir; smt++) {
+            // Mata kuliah prodi + mata kuliah umum semester itu (dicocokkan lewat kode).
+            final kode = {
+              for (final mk in KurikulumData.mataKuliahSemester(prodi, smt))
+                mk.kode,
+            };
+            final cocok = terbuka.where(
+              (s) => kode.contains(mataKuliahSirkel(s).kode),
+            );
+            expect(
+              cocok.length,
+              greaterThanOrEqualTo(2),
+              reason: '$prodi semester $smt',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'setiap sirkel: mentor sudah lulus mata kuliahnya dengan nilai A/A-',
+      () {
+        for (final s in DummyData.semuaSirkel) {
+          final mk = mataKuliahSirkel(s);
+          final alasan = '${s.id} ${s.mataKuliah} (${s.mentor.nama})';
+          expect(
+            [s.mentor.prodi, MataKuliah.prodiUmum],
+            contains(mk.prodi),
+            reason: alasan,
+          );
+          final akademik = DummyData.cariDataAkademik(s.mentor.nim)!;
+          expect(akademik.semester, greaterThan(mk.semester), reason: alasan);
+          expect(
+            ['A', 'A-'],
+            contains(akademik.transkrip[s.mataKuliah]),
+            reason: alasan,
+          );
+          // Semester 7–8 (termasuk Kerja Praktik & Skripsi): angkatan ≤ 2022.
+          if (mk.semester >= 7) {
+            expect(
+              int.parse(s.mentor.angkatan),
+              lessThanOrEqualTo(2022),
+              reason: alasan,
+            );
+          }
+        }
+      },
+    );
+
+    test('mentor angkatan 2022 di setiap prodi; NIM & email unik', () {
+      for (final prodi in KurikulumData.daftarProdi) {
+        expect(
+          AkunData.semuaPengguna.any(
+            (p) =>
+                p.isMentor &&
+                p.prodi == prodi &&
+                int.parse(p.angkatan) <= 2022 &&
+                AkademikData.prodiNim(p.nim) == prodi,
+          ),
+          isTrue,
+          reason: prodi,
+        );
+      }
+      final nim = AkunData.semuaPengguna.map((p) => p.nim).toSet();
+      expect(nim, hasLength(AkunData.semuaPengguna.length));
+      for (final p in AkunData.semuaPengguna.where((p) => p.isMentor)) {
+        expect(
+          DummyData.masuk(p.email, DummyData.kataSandiContoh),
+          HasilMasuk.berhasil,
+        );
+      }
+    });
+
+    test('tidak ada mentor dengan dua sesi yang tumpang tindih', () {
+      final daftar = DummyData.semuaSirkel;
+      for (var i = 0; i < daftar.length; i++) {
+        for (var j = i + 1; j < daftar.length; j++) {
+          final a = daftar[i];
+          final b = daftar[j];
+          if (a.mentor.id != b.mentor.id) continue;
+          final tumpang =
+              a.waktuMulai.isBefore(b.waktuSelesai) &&
+              b.waktuMulai.isBefore(a.waktuSelesai);
+          expect(tumpang, isFalse, reason: '${a.id} × ${b.id}');
+        }
+      }
+    });
+
+    test(
+      'sirkel baru semester 5–8 mendatang, tidak penuh, sebagian hampir penuh',
+      () {
+        final sekarang = DateTime.now();
+        final lanjut = DummyData.semuaSirkel
+            .where((s) => mataKuliahSirkel(s).semester >= 5)
+            .toList();
+        expect(lanjut, isNotEmpty);
+        for (final s in lanjut) {
+          expect(s.sudahSelesai(sekarang), isFalse, reason: s.id);
+          expect(s.penuh, isFalse, reason: s.id);
+          expect(s.id, 'g-${mataKuliahSirkel(s).kode.toLowerCase()}');
+        }
+        expect(lanjut.where((s) => s.sisaKursi <= 2), isNotEmpty);
+        expect(lanjut.map((s) => s.mode).toSet(), ModeBelajar.values.toSet());
+      },
+    );
+
+    test(
+      'akun uji semester lanjut: Jelajah per mata kuliah KRS & rekomendasi',
+      () {
+        for (final akun in akunUjiLanjut) {
+          DummyData.resetUntukTes();
+          daftarAkunUji(akun);
+          final akademik = DummyData.akademikAktif();
+          expect(
+            akademik.semester,
+            AkademikData.semesterNim(akun.nim, DateTime.now()),
+          );
+          expect(akademik.semester, greaterThanOrEqualTo(5), reason: akun.nim);
+
+          final mendatang = DummyData.sirkelMendatang();
+          final bersirkel = {for (final s in mendatang) s.mataKuliah};
+          final krsBersirkel = akademik.krs.where(bersirkel.contains).toList();
+          expect(krsBersirkel, isNotEmpty, reason: akun.nim);
+          for (final mk in krsBersirkel) {
+            final hasil = saringSirkel(
+              mendatang,
+              filter: FilterSirkel(mataKuliah: {mk}),
+            );
+            expect(hasil, isNotEmpty, reason: '${akun.nim} $mk');
+          }
+          expect(rekomendasiBeranda(), isNotEmpty, reason: akun.nim);
+        }
+      },
+    );
+
+    test('Nadia tetap; Andi punya sirkel di KRS-nya tetapi bukan peserta', () {
+      // Rekomendasi Beranda Nadia (maks 3) tetap r1, r2, s6; jadwalnya tetap.
+      expect(rekomendasiBeranda().take(3).map((s) => s.id).toList(), [
+        ...SirkelData.idRekomendasiNadia,
+        's6',
+      ]);
+      expect(
+        DummyData.jadwalPengguna().map((s) => s.sirkelId),
+        unorderedEquals(['s1', 's2', 's3']),
+      );
+
+      masukSebagaiKakakTingkat();
+      for (final s in DummyData.semuaSirkel) {
+        expect(
+          s.anggota.any((a) => a.id == AkunData.kakakTingkat.id),
+          isFalse,
+          reason: s.id,
+        );
+      }
+      expect(DummyData.sirkelDiikuti, isEmpty);
+      expect(rekomendasiBeranda(), isNotEmpty);
+    });
+  });
+
+  group('Iterasi 7 (7.3b): Buat Sirkel tanpa mata kuliah terverifikasi', () {
+    testWidgets(
+      'mentor tanpa mata kuliah: EmptyState + "Kelola mata kuliah", tanpa '
+      'Terbitkan; setelah tambahan terverifikasi form tampil',
+      (tester) async {
+        _mentorTanpaMataKuliah();
+        expect(DummyData.statusMentor, StatusMentor.mentor);
+        expect(DummyData.mataKuliahMentorAktif, isEmpty);
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: const BuatSirkelScreen(),
+              routes: {
+                AppRoutes.pengajuanMentor: (_) => const PengajuanMentorScreen(),
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+          findsOneWidget,
+        );
+        expect(find.text(BuatSirkelStrings.terbitkan), findsNothing);
+        expect(find.byType(BarAksiBawah), findsNothing);
+        expect(find.byType(Form), findsNothing);
+
+        await tester.tap(
+          find.widgetWithText(
+            OutlinedButton,
+            BuatSirkelStrings.kelolaMataKuliah,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.widgetWithText(AppBar, ProfilStrings.kelolaMataKuliah),
+          findsOneWidget,
+        );
+
+        // Kalkulus I (yang dilepas) diajukan lagi dari mode kelola.
+        final mk = find.widgetWithText(CheckboxListTile, 'Kalkulus I');
+        await tester.ensureVisible(mk);
+        await tester.pumpAndSettle();
+        await tester.tap(mk);
+        await tester.pumpAndSettle();
+        final ajukan = find.widgetWithText(
+          FilledButton,
+          ProfilStrings.ajukanJumlah(1),
+        );
+        await tester.ensureVisible(ajukan);
+        await tester.pumpAndSettle();
+        await tester.tap(ajukan);
+        await tester.pumpAndSettle();
+
+        // Kembali ke Buat Sirkel: masih menunggu tinjauan → tetap EmptyState.
+        expect(find.byType(PengajuanMentorScreen), findsNothing);
+        expect(
+          find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+          findsOneWidget,
+        );
+
+        // 30 detik kemudian terverifikasi → form tampil tanpa membuka ulang.
+        await tester.pump(DummyData.lamaPeninjauanMentor);
+        await tester.pumpAndSettle();
+        expect(find.text(BuatSirkelStrings.tanpaMataKuliahJudul), findsNothing);
+        expect(find.byType(Form), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BarAksiBawah),
+            matching: find.text(BuatSirkelStrings.terbitkan),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('peserta yang membuka form langsung tetap melihat form', (
+      tester,
+    ) async {
+      // Status selain mentor tidak diubah oleh 7.3b (pintu masuknya dijaga
+      // bukaBuatSirkel); EmptyState khusus mentor tanpa mata kuliah.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(DummyData.statusMentor, StatusMentor.peserta);
+      expect(find.text(BuatSirkelStrings.tanpaMataKuliahJudul), findsNothing);
+      expect(find.byType(Form), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 7 (7-E4): audit akhir — materi tidak ditemukan', () {
+    Finder tombolKembali() =>
+        find.widgetWithText(OutlinedButton, MateriStrings.kembaliKeRuangMateri);
+
+    /// MainShell (Nadia) 360×800 dengan route materi terdaftar.
+    Future<void> pasangShell(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {
+              AppRoutes.detailMateri: (_) => const DetailMateriScreen(),
+              AppRoutes.pembacaMateri: (_) => const PembacaMateriRute(),
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Mengetuk "Kembali ke Ruang Materi" lalu memastikan tab Materi aktif.
+    Future<void> kembaliKeMateri(WidgetTester tester) async {
+      expect(find.text(MateriStrings.tidakDitemukan), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.byType(FilledButton),
+        ),
+        findsNothing,
+      );
+      await tester.tap(tombolKembali());
+      await tester.pumpAndSettle();
+      expect(find.text(MateriStrings.tidakDitemukan), findsNothing);
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabMateri,
+      );
+    }
+
+    testWidgets('Detail Materi (id tidak ada) → tab Materi', (tester) async {
+      await pasangShell(tester);
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.detailMateri, arguments: 'tidak-ada');
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+
+    testWidgets('Pembaca (id tidak ada) → tab Materi', (tester) async {
+      await pasangShell(tester);
+      Navigator.of(tester.element(find.byType(MainShell))).pushNamed(
+        AppRoutes.pembacaMateri,
+        arguments: const PembacaMateriArgumen('tidak-ada'),
+      );
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+
+    testWidgets('tanpa halaman sebelumnya: diganti MainShell di tab Materi', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const DetailMateriScreen(materiId: 'tidak-ada'),
+            routes: {AppRoutes.home: AppRoutes.routes[AppRoutes.home]!},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await kembaliKeMateri(tester);
+    });
+  });
+
   group('6.5: render', () {
-    testWidgets('Ruang Materi (Semua & KRS saya)', (tester) async {
+    testWidgets('Ruang Materi (Semua & KRS saya, + keyboard dropdown)', (
+      tester,
+    ) async {
       await _ujiRender(tester, () => const Scaffold(body: RuangMateriScreen()));
+      // 7-E3: DropdownMenu mata kuliah difokuskan dengan keyboard terbuka.
+      await _ujiKeyboard(
+        tester,
+        () => const Scaffold(body: RuangMateriScreen()),
+        find.byType(DropdownMenu<String>),
+      );
       await _ujiRender(
         tester,
         () => const Scaffold(body: RuangMateriScreen()),
@@ -2618,6 +3280,12 @@ void main() {
         tester,
         () => const DetailMateriScreen(materiId: 'tidak-ada'),
       );
+      // 7-E3: materi selesai dibaca (label, semua centang, "Baca lagi").
+      await _ujiRender(
+        tester,
+        () => const DetailMateriScreen(materiId: 'm1'),
+        sebelum: () => DummyData.tandaiMateriSelesai('m1'),
+      );
       await _ujiRender(
         tester,
         () => const DetailMateriScreen(materiId: 'm1'),
@@ -2625,6 +3293,108 @@ void main() {
           await tester.tap(find.text(MateriStrings.mulaiBaca));
           await tester.pumpAndSettle();
           expect(find.byType(PembacaMateriScreen), findsOneWidget);
+        },
+      );
+      // 7-E4: Pembaca tanpa materi (id tidak ada) dengan aksi kembali.
+      await _ujiRender(
+        tester,
+        () => const PembacaMateriRute(),
+        siapkan: (tester) async {
+          expect(find.text(MateriStrings.kembaliKeRuangMateri), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('7-E4: Pembaca materi bertabel lebar & berkode panjang', (
+      tester,
+    ) async {
+      // Dipilih dari data: tabel dengan kolom terbanyak, kode dengan baris
+      // terbanyak, dan kode dengan baris terpanjang. Tabel & kode digeser
+      // mendatar sehingga tidak ada RIGHT OVERFLOWED di 360 px.
+      final pilihan = [
+        materiTerbesar((b) => b.tabel?.kolom.length ?? 0),
+        materiTerbesar(jumlahBarisKode),
+        materiTerbesar(barisKodeTerpanjang),
+      ];
+      for (final (materi, bagian) in pilihan) {
+        await _ujiRender(
+          tester,
+          () => PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+          label: '${materi.id} bagian ${bagian + 1}',
+          siapkan: (tester) async {
+            expect(find.byType(PembacaMateriScreen), findsOneWidget);
+          },
+        );
+      }
+    });
+
+    testWidgets('7.4b: thumbnail Pembaca tanpa overflow saat carousel digeser '
+        '(item tepi menyempit)', (tester) async {
+      // Materi 4 bagian dibuka di bagian terakhir (carousel melompat ke ujung),
+      // lalu carousel digeser sedikit demi sedikit agar item tepi melewati
+      // berbagai lebar, termasuk yang sangat sempit.
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian == 4,
+      );
+      addTearDown(tester.view.reset);
+      for (final ukuran in const [
+        Size(360, 800),
+        Size(768, 1024),
+        Size(1280, 800),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        DummyData.resetUntukTes();
+        tester.view.physicalSize = ukuran;
+        tester.view.devicePixelRatio = 1.0;
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: pasangDenganProvider(
+              MaterialApp(
+                theme: AppTheme.light(),
+                routes: _routesRender,
+                home: PembacaMateriScreen(
+                  materi: materi,
+                  bagianAwal: materi.jumlahBagian - 1,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final nama =
+            '${materi.id} ${ukuran.width.toInt()}×'
+            '${ukuran.height.toInt()}';
+        expect(tester.takeException(), isNull, reason: nama);
+
+        final carousel = find.byType(CarouselView);
+        expect(carousel, findsOneWidget, reason: nama);
+        for (final arah in const [Offset(12, 0), Offset(-12, 0)]) {
+          for (var i = 0; i < 10; i++) {
+            await tester.drag(carousel, arah);
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: '$nama geser $i');
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: nama);
+        }
+      }
+    });
+
+    testWidgets('7.3b: Buat Sirkel mentor tanpa mata kuliah (EmptyState)', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const BuatSirkelScreen(),
+        sebelum: _mentorTanpaMataKuliah,
+        siapkan: (tester) async {
+          expect(
+            find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+            findsOneWidget,
+          );
+          expect(find.byType(BarAksiBawah), findsNothing);
         },
       );
     });
@@ -2664,5 +3434,187 @@ void main() {
         sebelum: _jadikanMentor,
       );
     });
+  });
+
+  // 7.1b: grup ini sengaja paling akhir di file, karena test kartu memuat
+  // font aplikasi dan font itu tetap terdaftar untuk test sesudahnya.
+  group('Iterasi 7 (7.1b): menu dropdown di atas keyboard & kartu selesai', () {
+    testWidgets(
+      '932×430 + keyboard: entri menu di atas keyboard, ≥2 terlihat, memilih memfilter',
+      (tester) async {
+        const ukuran = Size(932, 430);
+        const tinggiKeyboard = 250.0;
+        tester.view.physicalSize = ukuran;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              builder: KetukTutupKeyboard.builder,
+              home: const Scaffold(body: RuangMateriScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: tinggiKeyboard * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final kolom = find
+            .descendant(
+              of: find.byType(DropdownMenu<String>),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.tap(kolom);
+        await tester.pumpAndSettle();
+        await tester.enterText(kolom, 'Manajemen');
+        await tester.pumpAndSettle();
+
+        const atasKeyboard = 430 - tinggiKeyboard;
+        // Kolom digulir ke sisi atas area terlihat, di atas keyboard.
+        expect(tester.getRect(kolom).bottom, lessThanOrEqualTo(atasKeyboard));
+        final entri = find.byType(MenuItemButton).hitTestable();
+        final jumlah = entri.evaluate().length;
+        expect(jumlah, greaterThanOrEqualTo(2));
+        for (var i = 0; i < jumlah; i++) {
+          expect(
+            tester.getRect(entri.at(i)).bottom,
+            lessThanOrEqualTo(atasKeyboard),
+            reason: 'entri ke-$i',
+          );
+        }
+
+        final label = tester
+            .widget<Text>(
+              find.descendant(of: entri.first, matching: find.byType(Text)),
+            )
+            .data!;
+        expect(label.toLowerCase(), contains('manajemen'));
+        await tester.tap(entri.first);
+        await tester.pumpAndSettle();
+        final provider = Provider.of<MateriProvider>(
+          tester.element(find.byType(RuangMateriScreen)),
+          listen: false,
+        );
+        expect(provider.filterMataKuliah, label);
+        expect(provider.terfilter, isNotEmpty);
+        expect(provider.terfilter.every((m) => m.mataKuliah == label), isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'kartu selesai: label di sampul, info "format · halaman" utuh (360 & 1280)',
+      (tester) async {
+        // Font aplikasi dimuat agar lebar teks sama dengan di perangkat (font
+        // bawaan test jauh lebih lebar, sehingga teks apa pun terpotong).
+        await tester.runAsync(() async {
+          final font = FontLoader(AppTheme.fontFamily);
+          for (final berat in [
+            'Regular',
+            'Medium',
+            'SemiBold',
+            'Bold',
+            'ExtraBold',
+          ]) {
+            font.addFont(
+              rootBundle.load('assets/fonts/PlusJakartaSans-$berat.ttf'),
+            );
+          }
+          await font.load();
+        });
+
+        final selesai = DummyData.semuaMateri[0];
+        final belum = DummyData.semuaMateri[1];
+        Finder kartu(String id) =>
+            find.byWidgetPredicate((w) => w is MateriCard && w.materi.id == id);
+        RenderParagraph paragraf(Finder f) =>
+            tester.renderObject<RenderParagraph>(f);
+
+        for (final ukuran in [const Size(360, 800), const Size(1280, 800)]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          DummyData.resetUntukTes();
+          DummyData.tandaiMateriSelesai(selesai.id);
+          tester.view.physicalSize = ukuran;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: pasangDenganProvider(
+                MaterialApp(
+                  theme: AppTheme.light(),
+                  home: const Scaffold(body: RuangMateriScreen()),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final alasan = '${ukuran.width.toInt()}';
+
+          // Materi selesai: info tanpa waktu baca, satu baris tanpa elipsis.
+          final info = find.descendant(
+            of: kartu(selesai.id),
+            matching: find.text(
+              MateriStrings.infoKartuSelesai(selesai.format, selesai.halaman),
+            ),
+          );
+          expect(info, findsOneWidget, reason: alasan);
+          expect(paragraf(info).didExceedMaxLines, isFalse, reason: alasan);
+
+          // Label di atas sampul, utuh di dalam kartu.
+          final label = find.descendant(
+            of: kartu(selesai.id),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is LabelStatus &&
+                  w.teksTampil == MateriStrings.selesaiDibaca,
+            ),
+          );
+          expect(label, findsOneWidget, reason: alasan);
+          final kotakKartu = tester.getRect(kartu(selesai.id));
+          final kotakLabel = tester.getRect(label);
+          expect(
+            kotakLabel.right,
+            lessThanOrEqualTo(kotakKartu.right),
+            reason: alasan,
+          );
+          expect(
+            kotakLabel.bottom,
+            lessThanOrEqualTo(kotakKartu.top + MateriCard.tinggiSampul),
+            reason: alasan,
+          );
+          expect(
+            paragraf(
+              // Satu Text.rich (ikon WidgetSpan memakai RichText sendiri).
+              find.descendant(of: label, matching: find.byType(Text)),
+            ).didExceedMaxLines,
+            isFalse,
+            reason: alasan,
+          );
+
+          // Materi belum selesai tetap menampilkan waktu baca.
+          expect(
+            find.descendant(
+              of: kartu(belum.id),
+              matching: find.text(
+                MateriStrings.infoKartu(
+                  belum.format,
+                  belum.halaman,
+                  belum.menitBaca,
+                ),
+              ),
+            ),
+            findsOneWidget,
+            reason: alasan,
+          );
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      },
+    );
   });
 }

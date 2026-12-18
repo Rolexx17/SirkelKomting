@@ -19,6 +19,7 @@ import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../shell/main_shell.dart';
 import 'anggota_sheet.dart';
 import 'denah_screen.dart';
 import 'gabung_dialog.dart';
@@ -178,12 +179,21 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sirkelProvider = context.watch<SirkelProvider>();
+    // 7-J3: build utama tidak lagi memakai context.watch<SirkelProvider>().
+    // Data yang tetap selama halaman terbuka (judul, mentor, jadwal) dibaca
+    // tanpa mendengarkan; bagian yang berubah saat gabung/keluar memakai
+    // Selector di [_PantauAnggota], dan status simpan memakai context.select.
+    final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
     final id = _id;
+    // P10: context.select — halaman dibangun ulang hanya saat status simpan
+    // sirkel ini berubah (ikon Simpan di AppBar). Dipanggil sebelum cabang
+    // "tidak ditemukan" agar selalu terdaftar di setiap build.
+    final disimpan = context.select<SirkelProvider, bool>(
+      (p) => id != null && p.disimpan(id),
+    );
     final sirkel = id == null ? null : sirkelProvider.cari(id);
     if (sirkel == null) return const _TidakDitemukan();
 
-    final sudahGabung = sirkelProvider.sudahGabung(sirkel.id);
     final mentorSendiri = sirkelProvider.adalahMentor(sirkel.id);
 
     // P7: hanya di HP landscape header dipendekkan agar tidak memakan lebih
@@ -203,7 +213,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
             tinggi: _tinggiHeader,
             heroTag: _heroTag(sirkel.id),
             ciut: _ciut,
-            disimpan: sirkelProvider.disimpan(sirkel.id),
+            disimpan: disimpan,
             onSimpan: () => _toggleSimpan(sirkel.id),
             onLaporkan: () => showLaporanSheet(context, sirkel.id),
           ),
@@ -219,14 +229,17 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
                   padding: const EdgeInsets.all(AppSizes.pagePadding),
                   child: _Konten(
                     sirkel: sirkel,
-                    sudahGabung: sudahGabung,
                     mentorSendiri: mentorSendiri,
                     baruGabung: _baruGabung,
                     avatarKeluar: _avatarKeluar,
                     onAvatarHilang: () {
                       if (mounted) setState(() => _avatarKeluar = null);
                     },
-                    onLihatAnggota: () => showAnggotaSheet(context, sirkel),
+                    // Data anggota terbaru dibaca saat sheet dibuka.
+                    onLihatAnggota: () => showAnggotaSheet(
+                      context,
+                      sirkelProvider.cari(sirkel.id) ?? sirkel,
+                    ),
                     onLihatMentor: () =>
                         showProfilMentorSheet(context, sirkel.mentor),
                   ),
@@ -236,13 +249,52 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _BarBawah(
-        sirkel: sirkel,
-        sudahGabung: sudahGabung,
-        mentorSendiri: mentorSendiri,
-        onGabung: () => _gabung(sirkel),
-        onKeluar: () => _keluar(sirkel),
+      bottomNavigationBar: _PantauAnggota(
+        sirkelId: sirkel.id,
+        builder: (context, terbaru, diikuti) => _BarBawah(
+          sirkel: terbaru,
+          sudahGabung: diikuti,
+          mentorSendiri: mentorSendiri,
+          onGabung: () => _gabung(terbaru),
+          onKeluar: () => _keluar(terbaru),
+        ),
       ),
+    );
+  }
+}
+
+/// 7-J3: membaca jumlah anggota, sisa kursi, dan status gabung sirkel
+/// [sirkelId] lewat Selector, lalu membangun [builder] dengan objek sirkel
+/// terbaru dan status ikut ([diikuti]).
+class _PantauAnggota extends StatelessWidget {
+  const _PantauAnggota({required this.sirkelId, required this.builder});
+
+  final String sirkelId;
+  final Widget Function(BuildContext context, Sirkel sirkel, bool diikuti)
+  builder;
+
+  @override
+  Widget build(BuildContext context) {
+    // P10: Selector — hanya bagian ini (judul Anggota, avatar, sisa kursi,
+    // tombol Gabung/Keluar) yang dibangun ulang saat gabung/keluar; bagian
+    // lain Detail tidak ikut dibangun ulang. Nilai record dibandingkan per isi.
+    return Selector<SirkelProvider, (int anggota, int sisa, bool diikuti)>(
+      selector: (_, p) {
+        final s = p.cari(sirkelId);
+        return (
+          s?.anggota.length ?? 0,
+          s?.sisaKursi ?? 0,
+          p.sudahGabung(sirkelId),
+        );
+      },
+      builder: (context, status, _) {
+        final sirkel = Provider.of<SirkelProvider>(
+          context,
+          listen: false,
+        ).cari(sirkelId);
+        if (sirkel == null) return const SizedBox.shrink();
+        return builder(context, sirkel, status.$3);
+      },
     );
   }
 }
@@ -429,7 +481,6 @@ class _LatarIkon extends StatelessWidget {
 class _Konten extends StatelessWidget {
   const _Konten({
     required this.sirkel,
-    required this.sudahGabung,
     required this.mentorSendiri,
     required this.baruGabung,
     required this.avatarKeluar,
@@ -439,7 +490,6 @@ class _Konten extends StatelessWidget {
   });
 
   final Sirkel sirkel;
-  final bool sudahGabung;
   final bool mentorSendiri;
   final bool baruGabung;
 
@@ -456,7 +506,6 @@ class _Konten extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final online = sirkel.mode == ModeBelajar.online;
-    final idPengguna = context.watch<AuthProvider>().pengguna?.id;
     final sekarang = DateTime.now();
 
     return Column(
@@ -516,25 +565,47 @@ class _Konten extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSizes.m),
-                InfoRow(
-                  icon: online ? Icons.videocam : Icons.place,
-                  label: SirkelStrings.lokasi,
-                  value: sirkel.lokasi,
-                  subtitle: _keteranganLokasi(online),
-                  // Sirkel offline: buka denah gedung dengan ruang tujuan (6-J4).
-                  trailing: online
-                      ? null
-                      : TextButton.icon(
-                          onPressed: () => bukaDenah(context, sirkel),
-                          icon: const Icon(Icons.map_outlined),
-                          label: const Text(SirkelStrings.lihatDenah),
-                        ),
+                // Keterangan tautan online berubah saat gabung/keluar.
+                _PantauAnggota(
+                  sirkelId: sirkel.id,
+                  builder: (context, _, diikuti) => InfoRow(
+                    icon: online ? Icons.videocam : Icons.place,
+                    label: SirkelStrings.lokasi,
+                    value: sirkel.lokasi,
+                    subtitle: _keteranganLokasi(online, diikuti),
+                    // Sirkel offline: buka denah gedung dengan ruang tujuan (6-J4).
+                    trailing: online
+                        ? null
+                        : TextButton.icon(
+                            onPressed: () => bukaDenah(context, sirkel),
+                            icon: const Icon(Icons.map_outlined),
+                            label: const Text(SirkelStrings.lihatDenah),
+                          ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: AppSizes.xl),
+        _PantauAnggota(
+          sirkelId: sirkel.id,
+          builder: (context, terbaru, _) => _bagianAnggota(context, terbaru),
+        ),
+      ],
+    );
+  }
+
+  /// Judul "Anggota (n/kuota)" dan avatar anggota dari data [sirkel] terbaru
+  /// (dibangun ulang lewat Selector saat gabung/keluar).
+  Widget _bagianAnggota(BuildContext context, Sirkel sirkel) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final idPengguna = context.watch<AuthProvider>().pengguna?.id;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         SectionHeader(
           title: SirkelStrings.anggota(sirkel.anggota.length, sirkel.kuota),
           actionLabel: SirkelStrings.lihat,
@@ -629,7 +700,7 @@ class _Konten extends StatelessWidget {
   }
 
   // Offline: cukup "Di area kampus". Online: keterangan tautan sesuai peran.
-  String? _keteranganLokasi(bool online) {
+  String? _keteranganLokasi(bool online, bool sudahGabung) {
     if (!online) return SirkelStrings.areaKampus;
     if (mentorSendiri) return SirkelStrings.tautanUntukMentor;
     return sudahGabung
@@ -877,12 +948,25 @@ class _TidakDitemukan extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text(SirkelStrings.judulDetail)),
-      // 6-J5: tampilan kosong seragam lewat EmptyState.
-      body: const Padding(
-        padding: EdgeInsets.all(AppSizes.pagePadding),
-        child: EmptyState(
-          title: SirkelStrings.tidakDitemukan,
-          message: SirkelStrings.tidakDitemukanPesan,
+      // 6-J5: tampilan kosong seragam lewat EmptyState. 7-J4: aksi "Kembali ke
+      // Jelajah" menutup halaman di atas MainShell lalu membuka tab Jelajah
+      // (filter yang sedang dipakai tetap); tanpa MainShell di bawahnya,
+      // kembali satu halaman atau diganti MainShell di tab Jelajah.
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSizes.pagePadding),
+          child: EmptyState(
+            title: SirkelStrings.tidakDitemukan,
+            message: SirkelStrings.tidakDitemukanPesan,
+            action: OutlinedButton(
+              onPressed: () => MainShell.kembaliKeShell(
+                context,
+                (shell) => shell.pindahTab(MainShell.tabJelajah),
+                tabCadangan: MainShell.tabJelajah,
+              ),
+              child: const Text(SirkelStrings.kembaliKeJelajah),
+            ),
+          ),
         ),
       ),
     );
