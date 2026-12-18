@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/page_indicator.dart';
 import '../../state/auth_provider.dart';
 import '../shell/main_shell.dart';
 import 'tur_kunci.dart';
@@ -35,13 +40,15 @@ class _RuteTur extends PageRouteBuilder<void> {
       );
 }
 
-/// Elemen yang disorot beserta penjelasannya.
+/// Elemen yang disorot beserta penjelasannya: judul, satu kalimat manfaat,
+/// dan petunjuk aksi ("Ketuk kolom cari untuk lanjut").
 class _TargetTur {
-  const _TargetTur(this.kunci, this.judul, this.isi);
+  const _TargetTur(this.kunci, this.judul, this.isi, this.petunjuk);
 
   final GlobalKey kunci;
   final String judul;
   final String isi;
+  final String petunjuk;
 }
 
 /// Satu langkah tur. Target pertama yang sedang terpasang di layar yang dipakai
@@ -59,7 +66,7 @@ class _LangkahTur {
 }
 
 /// Enam langkah fitur utama: sesi di Beranda, cari, filter, kartu sirkel,
-/// tab Materi, dan Jadi mentor di Profil.
+/// tab Materi, dan Jadi mentor (peserta) atau tab Profil (mentor).
 List<_LangkahTur> get _daftarLangkah => [
   _LangkahTur(
     tab: MainShell.tabBeranda,
@@ -68,11 +75,13 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.berandaSesi,
         TurStrings.sesiJudul,
         TurStrings.sesiIsi,
+        TurStrings.sesiPetunjuk,
       ),
       _TargetTur(
         TurKunci.berandaMataKuliah,
         TurStrings.mataKuliahJudul,
         TurStrings.mataKuliahIsi,
+        TurStrings.mataKuliahPetunjuk,
       ),
     ],
   ),
@@ -83,6 +92,7 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.cariJelajah,
         TurStrings.cariJudul,
         TurStrings.cariIsi,
+        TurStrings.cariPetunjuk,
       ),
     ],
   ),
@@ -93,6 +103,7 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.filterJelajah,
         TurStrings.filterJudul,
         TurStrings.filterIsi,
+        TurStrings.filterPetunjuk,
       ),
     ],
   ),
@@ -103,6 +114,7 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.kartuSirkel,
         TurStrings.kartuJudul,
         TurStrings.kartuIsi,
+        TurStrings.kartuPetunjuk,
       ),
     ],
   ),
@@ -113,11 +125,13 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.navMateri,
         TurStrings.materiJudul,
         TurStrings.materiIsi,
+        TurStrings.materiPetunjuk,
       ),
       _TargetTur(
         TurKunci.navMateriRail,
         TurStrings.materiJudul,
         TurStrings.materiIsi,
+        TurStrings.materiPetunjuk,
       ),
     ],
   ),
@@ -128,19 +142,25 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.jadiMentor,
         TurStrings.mentorJudul,
         TurStrings.mentorIsi,
+        TurStrings.mentorPetunjuk,
       ),
       _TargetTur(
         TurKunci.navProfil,
         TurStrings.profilJudul,
         TurStrings.profilIsi,
+        TurStrings.profilPetunjuk,
       ),
     ],
   ),
 ];
 
+/// Bagian tur: kartu sambutan → 6 langkah bersorot → kartu ringkasan.
+enum _Fase { sambutan, langkah, ringkasan }
+
 /// Lapisan tur: tirai gelap dengan lubang sorotan + kartu penjelasan singkat.
 /// Tidak ada tombol Lewati; pengguna maju dengan mengetuk elemen yang disorot
-/// (atau tombol Lanjut bila elemennya tidak sedang tampil).
+/// (atau tombol Lanjut bila elemennya tidak sedang tampil), dan bisa mundur
+/// lewat tombol Kembali mulai langkah 2 (7-R2).
 class _TurPengenalan extends StatefulWidget {
   const _TurPengenalan({required this.shell});
 
@@ -151,9 +171,10 @@ class _TurPengenalan extends StatefulWidget {
 }
 
 class _TurPengenalanState extends State<_TurPengenalan>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _langkah = _daftarLangkah;
   int _ke = 0;
+  _Fase _fase = _Fase.sambutan;
 
   /// Kotak sorotan di koordinat lapisan ini; null = elemen tidak ditemukan.
   Rect? _sorotan;
@@ -162,32 +183,70 @@ class _TurPengenalanState extends State<_TurPengenalan>
   /// Jarak lubang sorotan dari tepi elemen.
   static const _jarakSorotan = AppSizes.s;
 
+  /// 7-R2: denyut garis tepi sorotan, TERBATAS 2 kali per langkah lalu diam
+  /// (bukan animasi berulang tanpa henti). 0 = diam.
+  late final AnimationController _denyut = AnimationController(vsync: this);
+
+  /// Lama satu denyut (2 × [AppMotion.panjang]); dua denyut per langkah.
+  static const _lamaSatuDenyut = Duration(milliseconds: 700);
+  static const _jumlahDenyut = 2;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Pindah tab (setState MainShell) tidak boleh terjadi saat build route ini,
-    // jadi langkah pertama dimulai setelah frame pertama.
+    // Tab Beranda dibuka di belakang kartu sambutan. Pindah tab (setState
+    // MainShell) tidak boleh terjadi saat build route ini, jadi setelah frame
+    // pertama.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _masukLangkah(0);
+      if (mounted) widget.shell.pindahTab(MainShell.tabBeranda);
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _denyut.dispose();
     super.dispose();
   }
 
   // Ukuran layar berubah (rotasi, jendela) → posisi sorotan dihitung ulang.
   @override
-  void didChangeMetrics() => _jadwalkanUkur();
+  void didChangeMetrics() {
+    if (_fase == _Fase.langkah) _jadwalkanUkur();
+  }
+
+  /// "Mulai tur" di kartu sambutan.
+  void _mulai() {
+    setState(() {
+      _fase = _Fase.langkah;
+      _masukLangkah(0);
+    });
+  }
 
   void _masukLangkah(int ke) {
     _ke = ke;
     final tab = _langkah[ke].tab;
     if (tab != null) widget.shell.pindahTab(tab);
     _jadwalkanUkur(gulir: true);
+  }
+
+  /// Tab tempat langkah [ke] tampil: tab langkah itu, atau tab langkah
+  /// sebelumnya bila langkah itu tidak membuka tab sendiri.
+  int _tabLangkah(int ke) {
+    for (var i = ke; i >= 0; i--) {
+      final tab = _langkah[i].tab;
+      if (tab != null) return tab;
+    }
+    return MainShell.tabBeranda;
+  }
+
+  /// "Kembali": langkah sebelumnya beserta tab-nya.
+  void _mundur() {
+    if (_ke == 0) return;
+    final ke = _ke - 1;
+    widget.shell.pindahTab(_tabLangkah(ke));
+    setState(() => _masukLangkah(ke));
   }
 
   /// Target pertama langkah ini yang sedang terpasang di layar.
@@ -200,7 +259,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 
   /// Mengukur posisi elemen setelah frame selesai digambar (tab sudah
-  /// berpindah). [gulir] = gulir elemen ke tengah layar lebih dulu.
+  /// berpindah). [gulir] = langkah baru: gulir elemen ke tengah layar lebih
+  /// dulu, lalu sorotan berdenyut.
   void _jadwalkanUkur({bool gulir = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -211,10 +271,24 @@ class _TurPengenalanState extends State<_TurPengenalan>
       _ukur();
       // Sekali lagi setelah guliran diterapkan pada frame berikutnya.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _ukur();
+        if (!mounted) return;
+        _ukur();
+        if (gulir) _mulaiDenyut();
       });
     });
     WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// Dua denyut lalu berhenti; tanpa denyut bila animasi dimatikan.
+  void _mulaiDenyut() {
+    final lama = AppMotion.durasi(context, _lamaSatuDenyut * _jumlahDenyut);
+    if (lama == Duration.zero || _sorotan == null) {
+      _denyut.value = 0;
+      return;
+    }
+    _denyut
+      ..duration = lama
+      ..forward(from: 0);
   }
 
   /// Kotak [kunci] di koordinat lapisan ini; null bila tidak terpasang.
@@ -226,6 +300,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 
   void _ukur() {
+    if (_fase != _Fase.langkah) return;
     final target = _targetTerpasang();
     final lapisan = context.findRenderObject();
     Rect? kotak;
@@ -248,6 +323,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
 
   /// Ketukan di dalam lubang sorotan = mengetuk elemennya → langkah berikutnya.
   void _ketuk(TapUpDetails detail) {
+    if (_fase != _Fase.langkah) return;
     final kotak = _sorotan;
     if (kotak != null && kotak.contains(detail.localPosition)) _maju();
   }
@@ -256,26 +332,28 @@ class _TurPengenalanState extends State<_TurPengenalan>
     final tab = _langkah[_ke].tabSaatDiketuk;
     if (tab != null) widget.shell.pindahTab(tab);
     if (_ke == _langkah.length - 1) {
-      _selesai();
+      // Langkah terakhir → kartu ringkasan (tirai penuh tanpa sorotan).
+      _denyut.value = 0;
+      setState(() {
+        _fase = _Fase.ringkasan;
+        _sorotan = null;
+        _target = null;
+      });
       return;
     }
     setState(() => _masukLangkah(_ke + 1));
   }
 
+  /// "Mulai belajar" di kartu ringkasan: tur ditutup, akunBaru = false.
   void _selesai() {
     context.read<AuthProvider>().selesaiTur();
     widget.shell.pindahTab(MainShell.tabBeranda);
-    // Messenger diambil sebelum route tur ditutup; SnackBar tampil di MainShell.
-    final messenger = ScaffoldMessenger.of(widget.shell.context);
     Navigator.of(context).pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(TurStrings.siapBelajar)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final sorotan = _sorotan;
+    final sorotan = _fase == _Fase.langkah ? _sorotan : null;
 
     return PopScope(
       // Tombol kembali Android tidak menutup tur.
@@ -303,20 +381,24 @@ class _TurPengenalanState extends State<_TurPengenalan>
     );
   }
 
-  /// Tirai dengan lubang di [lubang] (null = tanpa lubang) + kartu penjelasan.
+  /// Tirai dengan lubang di [lubang] (null = tanpa lubang) + kartu fase aktif.
   Widget _lapisan(BuildContext context, Rect? lubang) {
     final scheme = Theme.of(context).colorScheme;
-    final target = _target ?? _langkah[_ke].target.first;
     final terang = Theme.of(context).brightness == Brightness.light;
 
     return Stack(
       children: [
         Positioned.fill(
-          child: CustomPaint(
-            painter: _PelukisSorotan(
-              lubang: lubang,
-              tirai: scheme.scrim.withValues(alpha: 0.72),
-              garis: terang ? scheme.inversePrimary : scheme.primary,
+          // Hanya tirai yang digambar ulang selama denyut berjalan.
+          child: AnimatedBuilder(
+            animation: _denyut,
+            builder: (context, _) => CustomPaint(
+              painter: _PelukisSorotan(
+                lubang: lubang,
+                tirai: scheme.scrim.withValues(alpha: 0.72),
+                garis: terang ? scheme.inversePrimary : scheme.primary,
+                denyut: _nilaiDenyut(_denyut.value),
+              ),
             ),
           ),
         ),
@@ -326,102 +408,260 @@ class _TurPengenalanState extends State<_TurPengenalan>
               sorotan: lubang,
               aman: MediaQuery.paddingOf(context),
             ),
-            child: _KartuTur(
-              langkah: TurStrings.langkah(_ke + 1, _langkah.length),
-              judul: target.judul,
-              isi: target.isi,
-              adaSorotan: _sorotan != null,
-              terakhir: _ke == _langkah.length - 1,
-              onLanjut: _maju,
-            ),
+            child: _kartu(),
           ),
         ),
       ],
     );
   }
+
+  /// Progres controller 0→1 menjadi [_jumlahDenyut] gelombang 0→1→0.
+  static double _nilaiDenyut(double t) =>
+      (1 - math.cos(2 * math.pi * _jumlahDenyut * t)) / 2;
+
+  Widget _kartu() {
+    switch (_fase) {
+      case _Fase.sambutan:
+        return _KartuSambutan(onMulai: _mulai);
+      case _Fase.ringkasan:
+        return _KartuRingkasan(onSelesai: _selesai);
+      case _Fase.langkah:
+        final target = _target ?? _langkah[_ke].target.first;
+        return _KartuTur(
+          ke: _ke,
+          total: _langkah.length,
+          judul: target.judul,
+          isi: target.isi,
+          petunjuk: target.petunjuk,
+          adaSorotan: _sorotan != null,
+          onLanjut: _maju,
+          onKembali: _ke > 0 ? _mundur : null,
+        );
+    }
+  }
 }
 
-/// Kartu penjelasan: indikator langkah, judul, satu kalimat, dan petunjuk ketuk.
-class _KartuTur extends StatelessWidget {
-  const _KartuTur({
-    required this.langkah,
-    required this.judul,
-    required this.isi,
-    required this.adaSorotan,
-    required this.terakhir,
-    required this.onLanjut,
-  });
+/// Bingkai kartu tur: latar surfaceContainerHigh bersudut besar. Isinya bisa
+/// digulir bila layar sangat pendek (HP landscape).
+class _BingkaiKartu extends StatelessWidget {
+  const _BingkaiKartu({required this.child});
 
-  final String langkah;
-  final String judul;
-  final String isi;
-  final bool adaSorotan;
-  final bool terakhir;
-  final VoidCallback onLanjut;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(AppSizes.radiusL),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 7-R2: kartu sambutan sebelum langkah 1 (tanpa sorotan): ilustrasi, judul,
+/// apa itu Sirkel, dan tombol "Mulai tur".
+class _KartuSambutan extends StatelessWidget {
+  const _KartuSambutan({required this.onMulai});
+
+  final VoidCallback onMulai;
+
+  /// Tinggi ilustrasi di potret; di layar pendek dikecilkan.
+  static const _tinggiIlustrasi = 140.0;
+  static const _tinggiIlustrasiPendek = 72.0;
+  static const _batasLayarPendek = 560.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final pendek = MediaQuery.sizeOf(context).height < _batasLayarPendek;
+    final tinggi = pendek ? _tinggiIlustrasiPendek : _tinggiIlustrasi;
+
+    return _BingkaiKartu(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: BingkaiIlustrasi(
+              ringkas: pendek,
+              child: Image.asset(
+                AppAssets.onboarding1,
+                height: tinggi,
+                errorBuilder: (context, error, stackTrace) => Icon(
+                  Icons.groups_outlined,
+                  size: tinggi,
+                  color: scheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSizes.m),
+          Text(
+            TurStrings.sambutanJudul,
+            textAlign: TextAlign.center,
+            style: text.titleLarge,
+          ),
+          const SizedBox(height: AppSizes.xs),
+          Text(
+            TurStrings.sambutanIsi,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSizes.m),
+          FilledButton(
+            onPressed: onMulai,
+            child: const Text(TurStrings.mulaiTur),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 7-R2: kartu penutup berisi 3 poin berikon dan tombol "Mulai belajar".
+class _KartuRingkasan extends StatelessWidget {
+  const _KartuRingkasan({required this.onSelesai});
+
+  final VoidCallback onSelesai;
+
+  static const _poin = [
+    (Icons.search, TurStrings.ringkasanCari),
+    (Icons.event_available_outlined, TurStrings.ringkasanJadwal),
+    (Icons.menu_book_outlined, TurStrings.ringkasanMateri),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(AppSizes.radiusL),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.m),
-        // Umpan balik: isi kartu berganti dengan fade setiap pindah langkah.
-        child: AnimatedSwitcher(
-          duration: AppMotion.durasi(context, AppMotion.pendek),
-          child: Column(
-            key: ValueKey(langkah),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                langkah,
-                style: text.labelMedium?.copyWith(color: scheme.primary),
+    return _BingkaiKartu(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(TurStrings.ringkasanJudul, style: text.titleLarge),
+          const SizedBox(height: AppSizes.sm),
+          for (final (ikon, teks) in _poin)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+              child: Row(
+                children: [
+                  Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                  const SizedBox(width: AppSizes.sm),
+                  Expanded(child: Text(teks, style: text.bodyLarge)),
+                ],
               ),
-              const SizedBox(height: AppSizes.xs),
-              Text(judul, style: text.titleMedium),
-              const SizedBox(height: AppSizes.xs),
-              Text(
-                isi,
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+            ),
+          const SizedBox(height: AppSizes.m),
+          FilledButton(
+            onPressed: onSelesai,
+            child: const Text(TurStrings.mulaiBelajar),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, petunjuk aksi
+/// (atau tombol Lanjut bila elemen tidak tampil), dan tombol Kembali.
+class _KartuTur extends StatelessWidget {
+  const _KartuTur({
+    required this.ke,
+    required this.total,
+    required this.judul,
+    required this.isi,
+    required this.petunjuk,
+    required this.adaSorotan,
+    required this.onLanjut,
+    required this.onKembali,
+  });
+
+  final int ke;
+  final int total;
+  final String judul;
+  final String isi;
+  final String petunjuk;
+  final bool adaSorotan;
+  final VoidCallback onLanjut;
+
+  /// null di langkah 1 (tombol Kembali tidak tampil).
+  final VoidCallback? onKembali;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return _BingkaiKartu(
+      // Umpan balik: isi kartu berganti dengan fade setiap pindah langkah.
+      child: AnimatedSwitcher(
+        duration: AppMotion.durasi(context, AppMotion.pendek),
+        child: Column(
+          key: ValueKey(ke),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Indikator titik (pengganti teks "2/6"), dengan label pembaca layar.
+            PageIndicator(
+              count: total,
+              currentIndex: ke,
+              semanticsLabel: TurStrings.langkah(ke + 1, total),
+            ),
+            const SizedBox(height: AppSizes.sm),
+            Text(judul, style: text.titleMedium),
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              isi,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSizes.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: adaSorotan
+                      ? Row(
+                          children: [
+                            Icon(
+                              Icons.touch_app,
+                              size: AppSizes.iconS,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: AppSizes.xs),
+                            Flexible(
+                              child: Text(
+                                petunjuk,
+                                style: text.labelLarge?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-              const SizedBox(height: AppSizes.sm),
-              if (adaSorotan)
-                Row(
-                  children: [
-                    Icon(
-                      Icons.touch_app,
-                      size: AppSizes.iconS,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: AppSizes.xs),
-                    Flexible(
-                      child: Text(
-                        TurStrings.ketukSorotan,
-                        style: text.labelLarge?.copyWith(color: scheme.primary),
-                      ),
-                    ),
-                  ],
-                )
-              else
+                if (onKembali case final kembali?)
+                  TextButton(
+                    onPressed: kembali,
+                    child: const Text(TurStrings.kembali),
+                  ),
                 // Elemen tidak sedang tampil (misalnya daftar kosong): maju
                 // lewat tombol agar tur tetap bisa diselesaikan.
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
+                if (!adaSorotan) ...[
+                  const SizedBox(width: AppSizes.s),
+                  FilledButton(
                     onPressed: onLanjut,
-                    child: Text(
-                      terakhir ? TurStrings.selesai : TurStrings.lanjut,
-                    ),
+                    child: const Text(TurStrings.lanjut),
                   ),
-                ),
-            ],
-          ),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -435,13 +675,20 @@ class _PelukisSorotan extends CustomPainter {
     required this.lubang,
     required this.tirai,
     required this.garis,
+    this.denyut = 0,
   });
 
   final Rect? lubang;
   final Color tirai;
   final Color garis;
 
+  /// 0–1: kekuatan denyut garis tepi (7-R2). 0 = garis biasa.
+  final double denyut;
+
   static const _tebalGaris = 2.0;
+
+  /// Tambahan tebal dan jarak cincin luar saat denyut di puncaknya.
+  static const _tambahDenyut = 4.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -463,16 +710,27 @@ class _PelukisSorotan extends CustomPainter {
       bulat,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = _tebalGaris
+        ..strokeWidth = _tebalGaris + _tambahDenyut / 2 * denyut
         ..color = garis,
     );
+    // Cincin luar yang membesar & memudar mengikuti denyut.
+    if (denyut > 0) {
+      canvas.drawRRect(
+        bulat.inflate(_tambahDenyut * denyut),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _tebalGaris
+          ..color = garis.withValues(alpha: 0.6 * denyut),
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _PelukisSorotan oldDelegate) =>
       oldDelegate.lubang != lubang ||
       oldDelegate.tirai != tirai ||
-      oldDelegate.garis != garis;
+      oldDelegate.garis != garis ||
+      oldDelegate.denyut != denyut;
 }
 
 /// Menaruh kartu di bawah sorotan bila muat, lalu di atasnya, lalu di sisi

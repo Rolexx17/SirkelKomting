@@ -9,16 +9,21 @@ class PageIndicator extends StatelessWidget {
     super.key,
     required this.count,
     required this.currentIndex,
+    this.semanticsLabel,
   });
 
   final int count;
   final int currentIndex;
 
+  /// Label pembaca layar, misalnya "Langkah 2 dari 6" (7-R2). null = titik
+  /// tidak diberi label (dekoratif, seperti di Onboarding).
+  final String? semanticsLabel;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Row(
+    final titik = Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(count, (i) {
         final aktif = i == currentIndex;
@@ -35,6 +40,13 @@ class PageIndicator extends StatelessWidget {
           ),
         );
       }),
+    );
+    final label = semanticsLabel;
+    if (label == null) return titik;
+    return Semantics(
+      container: true,
+      label: label,
+      child: ExcludeSemantics(child: titik),
     );
   }
 }
