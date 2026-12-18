@@ -49,7 +49,14 @@ enum JenisStatus {
 /// Label status statis (ikon kecil + teks, tanpa bentuk chip agar tidak tampak
 /// seperti tombol). Warna dan ikon diambil dari [gayaStatus].
 class LabelStatus extends StatelessWidget {
-  const LabelStatus(this.jenis, {super.key, this.teks, this.gaya});
+  const LabelStatus(
+    this.jenis, {
+    super.key,
+    this.teks,
+    this.gaya,
+    this.warna,
+    this.maxBaris = _maksBaris,
+  });
 
   final JenisStatus jenis;
 
@@ -59,6 +66,11 @@ class LabelStatus extends StatelessWidget {
 
   /// Gaya dasar teks (warnanya diganti warna status). null = labelMedium.
   final TextStyle? gaya;
+
+  /// 8-J2: pengganti warna status untuk ikon & teks bila label diletakkan di
+  /// atas latar berwarna (mis. kartu sorotan Beranda), agar kontras tetap
+  /// ≥ 4,5:1. null = warna dari [gayaStatus].
+  final Color? warna;
 
   /// Teks bawaan tiap status.
   static String teksBawaan(JenisStatus jenis) => switch (jenis) {
@@ -74,12 +86,17 @@ class LabelStatus extends StatelessWidget {
   /// Teks yang tampil: [teks] bila diisi, selain itu [teksBawaan].
   String get teksTampil => teks ?? teksBawaan(jenis);
 
-  /// Paling banyak dua baris; sisanya elipsis.
+  /// Bawaan paling banyak dua baris; sisanya elipsis.
   static const _maksBaris = 2;
+
+  /// 8.2b: jumlah baris maksimum (mis. 1 untuk pil di sampul SirkelCard).
+  final int maxBaris;
 
   @override
   Widget build(BuildContext context) {
-    final (:warna, :ikon) = gayaStatus(Theme.of(context).colorScheme, jenis);
+    final gayaBawaan = gayaStatus(Theme.of(context).colorScheme, jenis);
+    final warna = this.warna ?? gayaBawaan.warna;
+    final ikon = gayaBawaan.ikon;
     final dasar = gaya ?? Theme.of(context).textTheme.labelMedium;
     // 6.5b: satu Text.rich (ikon sebagai WidgetSpan + teks). Di lebar terbatas
     // (misalnya Expanded di samping tombol) teks terlipat atau elipsis; di
@@ -95,7 +112,7 @@ class LabelStatus extends StatelessWidget {
           TextSpan(text: teksTampil),
         ],
       ),
-      maxLines: _maksBaris,
+      maxLines: maxBaris,
       overflow: TextOverflow.ellipsis,
       style: dasar?.copyWith(color: warna),
     );

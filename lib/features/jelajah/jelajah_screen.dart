@@ -10,6 +10,7 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
@@ -299,6 +300,12 @@ class _JelajahScreenState extends State<JelajahScreen> {
         (compactCard ? AppSizes.coverCardCompact : AppSizes.coverCard) +
         AppSizes.sirkelCardBody * skalaTeks;
 
+    // 8.2b: ruang bawah untuk FAB (mentor). Body memakai SafeArea
+    // bottom: false, sedangkan FAB diletakkan Scaffold di atas padding sistem
+    // bawah (nav bar), jadi padding itu ikut ditambahkan. Di dalam MainShell
+    // padding ini 0 karena sudah dipakai NavigationBar.
+    final ruangFab = AppSizes.fabSpace + MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
       // (ponsel, landscape, tablet, desktop), hanya untuk mentor. NavigationRail
@@ -323,14 +330,28 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 AppSizes.pagePadding,
                 AppSizes.m,
               ),
-              sliver: SliverToBoxAdapter(child: _buildHeader(context)),
+              // 8-J2: isi pertama tampil bertahap (header → chip → jumlah →
+              // kartu awal).
+              sliver: SliverToBoxAdapter(
+                child: ItemMasukBertahap(
+                  indeks: 0,
+                  child: _buildHeader(context),
+                ),
+              ),
             ),
             // Riwayat hanya tampil saat kolom pencarian kosong.
             if (_cari.text.trim().isEmpty &&
                 sirkelProvider.riwayatPencarian.isNotEmpty)
               SliverToBoxAdapter(child: _buildRiwayat(context)),
-            SliverToBoxAdapter(child: _buildChips()),
-            SliverToBoxAdapter(child: _buildJumlah(context, hasil.length)),
+            SliverToBoxAdapter(
+              child: ItemMasukBertahap(indeks: 1, child: _buildChips(context)),
+            ),
+            SliverToBoxAdapter(
+              child: ItemMasukBertahap(
+                indeks: 2,
+                child: _buildJumlah(context, hasil.length),
+              ),
+            ),
             if (hasil.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -340,7 +361,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     AppSizes.pagePadding,
                     AppSizes.pagePadding,
                     AppSizes.pagePadding,
-                    mentor ? AppSizes.fabSpace : AppSizes.pagePadding,
+                    mentor ? ruangFab : AppSizes.pagePadding,
                   ),
                   child: _kosong(mendatang, kosongKarenaChipWaktu),
                 ),
@@ -352,7 +373,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   0,
                   AppSizes.pagePadding,
                   // Ruang untuk FAB agar kartu terakhir tidak tertutup.
-                  mentor ? AppSizes.fabSpace : AppSizes.pagePadding,
+                  mentor ? ruangFab : AppSizes.pagePadding,
                 ),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -363,7 +384,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   ),
                   delegate: SliverChildBuilderDelegate((context, i) {
                     final tag = SirkelCard.tagSampul('jelajah', hasil[i].id);
-                    final kartu = _MasukHalus(
+                    final Widget kartu = _MasukHalus(
                       // Key berganti setiap hasil berubah → kartu masuk ulang.
                       key: ValueKey((_versiHasil, hasil[i].id)),
                       aktif: _versiHasil > 0,
@@ -386,10 +407,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
                         },
                       ),
                     );
+                    // 8-J2: saat Jelajah baru dibuka, kartu-kartu awal ikut
+                    // masuk bertahap setelah header (kartu berikutnya langsung).
+                    final masuk = _versiHasil == 0 && i < AppMotion.maksBertahap
+                        ? ItemMasukBertahap(indeks: i + 3, child: kartu)
+                        : kartu;
                     // Kartu pertama disorot tur pengenalan (langkah "Gabung sirkel").
                     return i == 0
-                        ? KeyedSubtree(key: TurKunci.kartuSirkel, child: kartu)
-                        : kartu;
+                        ? KeyedSubtree(key: TurKunci.kartuSirkel, child: masuk)
+                        : masuk;
                   }, childCount: hasil.length),
                 ),
               ),
@@ -400,9 +426,21 @@ class _JelajahScreenState extends State<JelajahScreen> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final judul = Text(
-      JelajahStrings.judul,
-      style: Theme.of(context).textTheme.titleLarge,
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final judul = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          JelajahStrings.judul,
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        Text(
+          JelajahStrings.subjudul,
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
     );
     // GlobalKey kolom cari & tombol filter dipakai tur pengenalan.
     final cari = SearchBar(
@@ -410,26 +448,41 @@ class _JelajahScreenState extends State<JelajahScreen> {
       controller: _cari,
       hintText: JelajahStrings.cariHint,
       leading: const Icon(Icons.search),
-      trailing: [
-        IconButton(
-          key: TurKunci.filterJelajah,
-          tooltip: JelajahStrings.tooltipFilter,
-          icon: const Icon(Icons.tune),
-          onPressed: _bukaFilter,
-        ),
-      ],
       // Pencarian langsung: setiap ketikan membangun ulang daftar.
       onChanged: (_) => _ubahHasil(() {}),
       onSubmitted: (_) => setState(_catatPencarian),
     );
+    // 8-J2: tombol filter bulat tonal di samping kolom cari, dengan Badge
+    // jumlah filter aktif (dibaca dari FilterSirkel.jumlahAktif).
+    final jumlahFilter = _filter.jumlahAktif;
+    final filter = Badge.count(
+      count: jumlahFilter,
+      isLabelVisible: jumlahFilter > 0,
+      child: IconButton.filledTonal(
+        key: TurKunci.filterJelajah,
+        tooltip: JelajahStrings.tooltipFilter,
+        icon: const Icon(Icons.tune),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(AppSizes.searchBarHeight),
+        ),
+        onPressed: _bukaFilter,
+      ),
+    );
+    final barisCari = Row(
+      children: [
+        Expanded(child: cari),
+        const SizedBox(width: AppSizes.s),
+        filter,
+      ],
+    );
 
-    // P7: di layar lebar judul dan SearchBar sejajar (mockup 16_tablet).
+    // P7: di layar lebar judul dan baris cari sejajar (mockup 16_tablet).
     if (!context.isCompact) {
       return Row(
         children: [
           Expanded(child: judul),
           const SizedBox(width: AppSizes.l),
-          Expanded(child: cari),
+          Expanded(child: barisCari),
         ],
       );
     }
@@ -438,7 +491,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
       children: [
         judul,
         const SizedBox(height: AppSizes.m),
-        cari,
+        barisCari,
       ],
     );
   }
@@ -486,26 +539,53 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// Jumlah hasil di bawah chip. Umpan balik: angka berganti dengan fade
   /// setiap pilihan pengguna mengubah hasil.
   Widget _buildJumlah(BuildContext context, int jumlah) {
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
-        AppSizes.sm,
-        AppSizes.pagePadding,
-        AppSizes.sm,
+        AppSizes.xs,
+        AppSizes.s,
+        AppSizes.xs,
       ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: AnimatedSwitcher(
-          duration: AppMotion.durasi(context, AppMotion.pendek),
-          child: Text(
-            JelajahStrings.jumlahHasil(jumlah),
-            key: ValueKey(jumlah),
-            style: text.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+      child: Row(
+        children: [
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: AppMotion.durasi(context, AppMotion.pendek),
+              layoutBuilder: (anak, sebelumnya) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...sebelumnya, ?anak],
+              ),
+              child: Text(
+                JelajahStrings.jumlahHasil(jumlah),
+                key: ValueKey(jumlah),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
-        ),
+          // 8-J2: urutan yang sedang dipakai; ketuk membuka sheet Filter
+          // (bagian Urutkan ada di sana). 8.2b: disembunyikan bila hasil
+          // kosong (tidak ada yang diurutkan).
+          if (jumlah > 0)
+            Flexible(
+              child: TextButton.icon(
+                onPressed: _bukaFilter,
+                icon: const Icon(Icons.swap_vert),
+                label: Text(
+                  JelajahStrings.urutanAktif(
+                    JelajahStrings.labelUrutan(_filter.urutan),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -522,6 +602,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     if (mataKuliah != null &&
         !mendatang.any((s) => s.mataKuliah == mataKuliah)) {
       return EmptyState(
+        ikon: Icons.menu_book,
         title: JelajahStrings.kosongMataKuliahJudul(mataKuliah),
         message: JelajahStrings.kosongMataKuliahPesan,
         action: _aksiKosong(
@@ -533,6 +614,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     }
     if (kosongKarenaChipWaktu) {
       return EmptyState(
+        ikon: Icons.event_busy,
         title: _hariIni
             ? JelajahStrings.kosongHariIniJudul
             : JelajahStrings.kosongMingguIniJudul,
@@ -546,6 +628,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
       );
     }
     return EmptyState(
+      ikon: Icons.search_off,
       title: JelajahStrings.kosongJudul,
       message: JelajahStrings.kosongPesan,
       action: _aksiKosong(JelajahStrings.aturUlangFilter, _aturUlangSemua),
@@ -582,7 +665,8 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// 7-J2: InputChip mata kuliah (dari sheet Filter atau Beranda) lalu chip
   /// cepat dalam SATU baris yang bisa digeser horizontal (pola chip
   /// Notifikasi), sehingga tidak terlipat dua baris di 360 px.
-  Widget _buildChips() {
+  Widget _buildChips(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
@@ -590,9 +674,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
         spacing: AppSizes.s,
         children: [
           for (final mk in urutAbjad(_filter.mataKuliah))
+            // 8-J2: filter mata kuliah aktif berlatar primary agar jelas
+            // sedang menyaring.
             InputChip(
-              avatar: const Icon(Icons.menu_book),
+              avatar: Icon(Icons.menu_book, color: scheme.onPrimary),
               label: Text(mk),
+              labelStyle: TextStyle(color: scheme.onPrimary),
+              backgroundColor: scheme.primary,
+              deleteIconColor: scheme.onPrimary,
+              side: BorderSide.none,
               onDeleted: () => _hapusMataKuliah(mk),
               deleteButtonTooltipMessage: JelajahStrings.hapusFilterMataKuliah,
             ),

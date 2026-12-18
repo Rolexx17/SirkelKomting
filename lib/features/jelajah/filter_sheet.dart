@@ -55,6 +55,17 @@ class FilterSirkel {
       rentangJamAktif ||
       hanyaAdaKursi;
 
+  /// 8-J2: jumlah filter aktif untuk Badge tombol filter Jelajah (getter
+  /// turunan, hanya-baca): setiap mata kuliah terpilih dihitung satu, lalu
+  /// mode, tanggal, rentang jam, dan "hanya yang masih ada kursi" masing-masing
+  /// satu. Urutan tidak dihitung karena bukan penyaring.
+  int get jumlahAktif =>
+      mataKuliah.length +
+      (mode != null ? 1 : 0) +
+      (tanggal != null ? 1 : 0) +
+      (rentangJamAktif ? 1 : 0) +
+      (hanyaAdaKursi ? 1 : 0);
+
   /// Salinan dengan mode baru (null = semua mode). Dipakai chip Online/Offline di Jelajah.
   FilterSirkel denganMode(ModeBelajar? modeBaru) => FilterSirkel(
     mataKuliah: mataKuliah,

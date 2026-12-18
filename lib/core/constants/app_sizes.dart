@@ -41,7 +41,10 @@ class AppSizes {
   static const coverCardCompact = 96.0;
 
   /// Tinggi bagian teks SirkelCard (tanpa sampul), dipakai menghitung tinggi sel grid.
-  static const sirkelCardBody = 144.0;
+  /// 8-J2: 144 → 180 (judul maks 2 baris + bar keterisian):
+  /// 12 + eyebrow 16 + 4 + judul 2×22 + 8 + mentor 24 + 8 + jadwal 24 + 12 +
+  /// bar 6 + 16 = 174, ditambah cadangan 6.
+  static const sirkelCardBody = 180.0;
   static const detailHeader = 220.0;
 
   /// P7: tinggi header Detail saat HP landscape (tinggi layar ±360–430 px).
@@ -52,5 +55,8 @@ class AppSizes {
   static const tinggiMaksHpLandscape = 600.0;
   static const sheetMaxWidth = 640.0;
   static const fabSpace = 88.0;
-  static const gabungIlustrasiW = 180.0, gabungIlustrasiH = 146.0;
+
+  /// 8-J2: diameter LingkaranKursi di dialog Gabung (menggantikan ukuran
+  /// ilustrasi PNG 180 × 146).
+  static const gabungLingkaran = 180.0;
 }

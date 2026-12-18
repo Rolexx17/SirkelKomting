@@ -3,16 +3,19 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/constants/app_strings.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
-import '../../data/models/app_user.dart';
+import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
-import '../../shared/widgets/info_row.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -28,6 +31,11 @@ import 'profil_mentor_sheet.dart';
 import 'sirkel_layout.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
+import 'widgets/lingkaran_kursi.dart';
+
+/// 8-J2: tinggi tepi lembar isi yang menumpuk di atas sampul (sudut atas 28),
+/// sehingga isi Detail tampak seperti lembar yang ditarik ke atas sampul.
+const _tumpukLembar = AppSizes.xl;
 
 /// Argumen route Detail Sirkel bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -75,13 +83,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
         : SirkelCard.tagSampul('detail', id);
   }
 
-  /// true sesaat setelah pengguna bergabung di layar ini; avatarnya di baris
-  /// anggota lalu muncul dengan fade + scale.
+  /// true sesaat setelah pengguna bergabung di layar ini; kursinya di
+  /// LingkaranKursi lalu "mendarat" berbingkai aksen (8-J2). Saat keluar,
+  /// kursi itu berganti kembali menjadi kursi kosong dengan animasi skala.
   bool _baruGabung = false;
-
-  /// Pengguna yang baru keluar: data sudah dihapus seketika, tetapi avatarnya
-  /// ditahan sebentar di baris anggota untuk animasi memudar + mengecil.
-  AppUser? _avatarKeluar;
 
   /// Gulir halaman; dipakai untuk tahu kapan header sampul sudah diciutkan.
   final _gulir = ScrollController();
@@ -106,8 +111,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   }
 
   /// setState hanya saat status ciut berubah, bukan setiap piksel gulir.
+  /// Tinggi AppBar saat diciutkan = toolbar + tepi lembar ([_tumpukLembar]).
   void _cekCiut() {
-    final ciut = _gulir.offset >= _tinggiHeader - kToolbarHeight;
+    final ciut =
+        _gulir.offset >= _tinggiHeader - kToolbarHeight - _tumpukLembar;
     if (ciut != _ciut) setState(() => _ciut = ciut);
   }
 
@@ -130,10 +137,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     final hasil = sirkelProvider.gabung(sirkel.id);
     switch (hasil) {
       case HasilGabung.berhasil:
-        setState(() {
-          _baruGabung = true;
-          _avatarKeluar = null;
-        });
+        setState(() => _baruGabung = true);
         await showGabungDialog(
           context,
           sirkelProvider.cari(sirkel.id) ?? sirkel,
@@ -153,17 +157,11 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   Future<void> _keluar(Sirkel sirkel) async {
     final yakin = await _konfirmasiKeluar(context, sirkel);
     if (yakin != true || !mounted) return;
-    // Pengguna dihapus dari anggota & sirkel diikuti → sesinya hilang dari jadwal.
-    final pengguna = context.read<AuthProvider>().pengguna;
+    // Pengguna dihapus dari anggota & sirkel diikuti → sesinya hilang dari
+    // jadwal. Kursinya di LingkaranKursi berganti menjadi kursi kosong
+    // (animasi skala, 0 ms bila animasi dimatikan).
     context.read<SirkelProvider>().keluar(sirkel.id);
-    // Avatar hanya ditahan bila animasi aktif (bila "kurangi gerak" aktif,
-    // avatar langsung hilang).
-    final animasiAktif =
-        AppMotion.durasi(context, AppMotion.panjang) > Duration.zero;
-    setState(() {
-      _baruGabung = false;
-      _avatarKeluar = animasiAktif ? pengguna : null;
-    });
+    setState(() => _baruGabung = false);
     _snack(SirkelStrings.keluarBerhasil);
   }
 
@@ -226,15 +224,18 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
                   maxWidth: AppSizes.maxContentWidth,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSizes.pagePadding),
+                  // Atas lebih rapat: tepi lembar (24) di bawah sampul sudah
+                  // memberi jarak.
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSizes.pagePadding,
+                    AppSizes.xs,
+                    AppSizes.pagePadding,
+                    AppSizes.pagePadding,
+                  ),
                   child: _Konten(
                     sirkel: sirkel,
                     mentorSendiri: mentorSendiri,
                     baruGabung: _baruGabung,
-                    avatarKeluar: _avatarKeluar,
-                    onAvatarHilang: () {
-                      if (mounted) setState(() => _avatarKeluar = null);
-                    },
                     // Data anggota terbaru dibaca saat sheet dibuka.
                     onLihatAnggota: () => showAnggotaSheet(
                       context,
@@ -434,6 +435,11 @@ class _AppBarSampul extends StatelessWidget {
         ),
         const SizedBox(width: AppSizes.s),
       ],
+      // 8-J2: tepi atas lembar isi (sudut 28) menumpuk 24 px di atas sampul.
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(_tumpukLembar),
+        child: _TepiLembar(),
+      ),
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
         // Sampul kartu yang diketuk terbang ke sini (Hero).
@@ -445,6 +451,26 @@ class _AppBarSampul extends StatelessWidget {
             height: double.infinity,
             radius: 0,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tepi atas lembar isi Detail: pita setinggi [_tumpukLembar] berwarna
+/// surface dengan sudut atas [AppSizes.radiusSorotan], diletakkan di bagian
+/// bawah SliverAppBar sehingga menumpuk di atas sampul.
+class _TepiLembar extends StatelessWidget {
+  const _TepiLembar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: _tumpukLembar,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppSizes.radiusSorotan),
         ),
       ),
     );
@@ -485,8 +511,6 @@ class _Konten extends StatelessWidget {
     required this.sirkel,
     required this.mentorSendiri,
     required this.baruGabung,
-    required this.avatarKeluar,
-    required this.onAvatarHilang,
     required this.onLihatAnggota,
     required this.onLihatMentor,
   });
@@ -494,14 +518,11 @@ class _Konten extends StatelessWidget {
   final Sirkel sirkel;
   final bool mentorSendiri;
   final bool baruGabung;
-
-  /// Avatar pengguna yang baru keluar (ditahan selama animasi), atau null.
-  final AppUser? avatarKeluar;
-
-  /// Dipanggil setelah animasi avatar keluar selesai.
-  final VoidCallback onAvatarHilang;
   final VoidCallback onLihatAnggota;
   final VoidCallback onLihatMentor;
+
+  /// Diameter maksimum LingkaranKursi di Detail.
+  static const _ukuranLingkaran = 220.0;
 
   @override
   Widget build(BuildContext context) {
@@ -509,37 +530,103 @@ class _Konten extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final online = sirkel.mode == ModeBelajar.online;
     final sekarang = DateTime.now();
+    // Eyebrow "MATA KULIAH · SEMESTER N" (semester dari kurikulum; bila mata
+    // kuliah tidak ada di kurikulum cukup nama mata kuliah).
+    final semester = KurikulumData.cari(sirkel.mataKuliah)?.semester;
+    final eyebrow = semester == null
+        ? sirkel.mataKuliah
+        : SirkelStrings.mataKuliahSemester(
+            sirkel.mataKuliah,
+            AppStrings.labelSemester(semester),
+          );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final jadwal = _UbinInfo(
+      icon: Icons.calendar_today_outlined,
+      label: SirkelStrings.jadwal,
+      value: jadwalPanjang(sirkel),
+      // Keterangan relatif: "3 hari lagi", "Hari ini", "Sedang berlangsung",
+      // "Sudah selesai".
+      subtitle: keteranganWaktu(sirkel, sekarang),
+      warnaSubtitle: warnaTahap(scheme, tahapSesi(sirkel, sekarang)),
+    );
+    // Keterangan tautan online berubah saat gabung/keluar.
+    final lokasi = _PantauAnggota(
+      sirkelId: sirkel.id,
+      builder: (context, _, diikuti) => _UbinInfo(
+        icon: online ? Icons.videocam : Icons.place,
+        label: SirkelStrings.lokasi,
+        value: sirkel.lokasi,
+        subtitle: _keteranganLokasi(online, diikuti),
+        // Sirkel offline: buka denah gedung dengan ruang tujuan (6-J4).
+        aksi: online
+            ? null
+            : TextButton.icon(
+                onPressed: () => bukaDenah(context, sirkel),
+                icon: const Icon(Icons.map_outlined),
+                label: const Text(SirkelStrings.lihatDenah),
+              ),
+      ),
+    );
+
+    // Isi tampil bertahap saat halaman dibuka (8-J2).
+    return MasukBertahap(
       children: [
-        Text(
-          sirkel.mataKuliah.toUpperCase(),
-          style: text.labelMedium?.copyWith(color: scheme.primary),
-        ),
-        const SizedBox(height: AppSizes.xs),
-        Text(sirkel.judul, style: text.headlineSmall),
-        const SizedBox(height: AppSizes.sm),
-        // Label statis (bukan Chip yang tampak seperti tombol): ModeBadge + level.
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Versi polos agar rata kiri dengan judul.
-            ModeBadge(mode: sirkel.mode, polos: true),
-            const SizedBox(width: AppSizes.sm),
-            Icon(
-              Icons.signal_cellular_alt,
-              size: AppSizes.iconS,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSizes.xs),
             Text(
-              sirkel.level,
-              style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+              eyebrow.toUpperCase(),
+              style: text.labelSmall?.copyWith(color: scheme.primary),
+            ),
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              sirkel.judul,
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSizes.sm),
+            // Label statis (bukan Chip yang tampak seperti tombol): ModeBadge +
+            // level.
+            Row(
+              children: [
+                // Versi polos agar rata kiri dengan judul.
+                ModeBadge(mode: sirkel.mode, polos: true),
+                const SizedBox(width: AppSizes.sm),
+                Icon(
+                  Icons.signal_cellular_alt,
+                  size: AppSizes.iconS,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSizes.xs),
+                Text(
+                  sirkel.level,
+                  style: text.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: AppSizes.l),
+        const SizedBox(height: AppSizes.xl),
+        _PantauAnggota(
+          sirkelId: sirkel.id,
+          builder: (context, terbaru, diikuti) =>
+              _bagianAnggota(context, terbaru, diikuti),
+        ),
+        const SizedBox(height: AppSizes.xl),
         _KartuMentor(sirkel: sirkel, onTap: onLihatMentor),
+        const SizedBox(height: AppSizes.m),
+        // Jadwal & lokasi sebagai dua ubin bersebelahan dengan tinggi sama.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: jadwal),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(child: lokasi),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSizes.xl),
         Text(SirkelStrings.tentang, style: text.titleMedium),
         const SizedBox(height: AppSizes.s),
@@ -547,66 +634,27 @@ class _Konten extends StatelessWidget {
           sirkel.deskripsi,
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: AppSizes.l),
-        // P4: Card bergaya sama dengan kartu mentor, jadi semua blok info seragam.
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.m),
-            child: Column(
-              children: [
-                // Tanggal lengkap + keterangan relatif ("3 hari lagi", "Hari
-                // ini", "Sedang berlangsung", "Sudah selesai").
-                InfoRow(
-                  icon: Icons.calendar_today_outlined,
-                  label: SirkelStrings.jadwal,
-                  value: jadwalPanjang(sirkel),
-                  subtitle: keteranganWaktu(sirkel, sekarang),
-                  warnaSubtitle: warnaTahap(
-                    scheme,
-                    tahapSesi(sirkel, sekarang),
-                  ),
-                ),
-                const SizedBox(height: AppSizes.m),
-                // Keterangan tautan online berubah saat gabung/keluar.
-                _PantauAnggota(
-                  sirkelId: sirkel.id,
-                  builder: (context, _, diikuti) => InfoRow(
-                    icon: online ? Icons.videocam : Icons.place,
-                    label: SirkelStrings.lokasi,
-                    value: sirkel.lokasi,
-                    subtitle: _keteranganLokasi(online, diikuti),
-                    // Sirkel offline: buka denah gedung dengan ruang tujuan (6-J4).
-                    trailing: online
-                        ? null
-                        : TextButton.icon(
-                            onPressed: () => bukaDenah(context, sirkel),
-                            icon: const Icon(Icons.map_outlined),
-                            label: const Text(SirkelStrings.lihatDenah),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSizes.xl),
-        _PantauAnggota(
-          sirkelId: sirkel.id,
-          builder: (context, terbaru, _) => _bagianAnggota(context, terbaru),
-        ),
       ],
     );
   }
 
-  /// Judul "Anggota (n/kuota)" dan avatar anggota dari data [sirkel] terbaru
-  /// (dibangun ulang lewat Selector saat gabung/keluar).
-  Widget _bagianAnggota(BuildContext context, Sirkel sirkel) {
+  /// Judul "Anggota (n/kuota)", LingkaranKursi dari data [sirkel] terbaru, dan
+  /// keterangan kursi kosong (dibangun ulang lewat Selector saat gabung/keluar).
+  Widget _bagianAnggota(BuildContext context, Sirkel sirkel, bool diikuti) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final idPengguna = context.watch<AuthProvider>().pengguna?.id;
+    final indeksPengguna = sirkel.anggota.indexWhere((a) => a.id == idPengguna);
+    // Ajakan hanya untuk yang masih bisa gabung (bukan mentor, belum ikut,
+    // masih ada kursi, sesi belum selesai).
+    final bisaGabung =
+        !mentorSendiri &&
+        !diikuti &&
+        !sirkel.penuh &&
+        !sirkel.sudahSelesai(DateTime.now());
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
           title: SirkelStrings.anggota(sirkel.anggota.length, sirkel.kuota),
@@ -614,90 +662,42 @@ class _Konten extends StatelessWidget {
           onAction: onLihatAnggota,
         ),
         const SizedBox(height: AppSizes.sm),
-        if (sirkel.anggota.isEmpty && avatarKeluar == null)
-          Text(
-            SirkelStrings.belumAdaAnggota,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        // P6: Wrap agar avatar anggota pindah baris otomatis bila tidak muat.
-        // Umpan balik: tinggi baris anggota menyesuaikan halus saat gabung/keluar.
-        AnimatedSize(
-          duration: AppMotion.durasi(context, AppMotion.sedang),
-          curve: AppMotion.kurva,
-          alignment: Alignment.topLeft,
-          child: Wrap(
-            spacing: AppSizes.m,
-            runSpacing: AppSizes.m,
-            children: [
-              for (final a in sirkel.anggota)
-                _munculBila(
-                  context,
-                  aktif: baruGabung && a.id == idPengguna,
-                  child: _itemAnggota(text, a),
-                ),
-              // Umpan balik: avatar pengguna yang keluar memudar + mengecil
-              // (kebalikan animasi gabung), lalu dilepas dari baris.
-              if (avatarKeluar case final a?)
-                TweenAnimationBuilder<double>(
-                  key: ValueKey('keluar-${a.id}'),
-                  tween: Tween(begin: 1, end: 0),
-                  duration: AppMotion.durasi(context, AppMotion.panjang),
-                  curve: AppMotion.kurva,
-                  onEnd: onAvatarHilang,
-                  builder: (context, t, child) => Opacity(
-                    opacity: t,
-                    child: Transform.scale(scale: t, child: child),
-                  ),
-                  child: _itemAnggota(text, a),
-                ),
-            ],
+        Center(
+          child: LayoutBuilder(
+            builder: (context, constraints) => LingkaranKursi(
+              kuota: sirkel.kuota,
+              anggota: sirkel.anggota,
+              ukuran: constraints.maxWidth < _ukuranLingkaran
+                  ? constraints.maxWidth
+                  : _ukuranLingkaran,
+              // Kursi pengguna yang baru gabung di layar ini "mendarat".
+              sorotIndeks: baruGabung && indeksPengguna >= 0
+                  ? indeksPengguna
+                  : null,
+              // Ketuk lingkaran = "Lihat" (daftar anggota).
+              onTap: onLihatAnggota,
+            ),
           ),
         ),
-      ],
-    );
-  }
-
-  /// Satu anggota: avatar + nama depan.
-  Widget _itemAnggota(TextTheme text, AppUser a) {
-    return SizedBox(
-      width: AppSizes.avatarAnggota + AppSizes.m,
-      child: Column(
-        children: [
-          UserAvatar(
-            imagePath: a.avatar,
-            nama: a.nama,
-            size: AppSizes.avatarAnggota,
-          ),
-          const SizedBox(height: AppSizes.xs),
+        if (sirkel.sisaKursi > 0) ...[
+          const SizedBox(height: AppSizes.sm),
           Text(
-            a.nama.split(' ').first,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            SirkelStrings.kursiKosong(sirkel.sisaKursi),
             textAlign: TextAlign.center,
-            style: text.bodySmall,
+            style: text.titleSmall,
           ),
         ],
-      ),
-    );
-  }
-
-  /// Umpan balik: avatar pengguna yang baru bergabung muncul dengan fade + scale.
-  /// Anggota lain (dan saat halaman baru dibuka) tampil langsung tanpa animasi.
-  Widget _munculBila(
-    BuildContext context, {
-    required bool aktif,
-    required Widget child,
-  }) {
-    if (!aktif) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.durasi(context, AppMotion.panjang),
-      curve: AppMotion.kurva,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.scale(scale: t, child: child),
-      ),
-      child: child,
+        if (bisaGabung) ...[
+          const SizedBox(height: AppSizes.xs),
+          // Dasar: show, don't tell — kursi kosong yang digambar putus-putus
+          // menunjukkan tempat pengguna di sirkel ini.
+          Text(
+            SirkelStrings.ajakanKursi,
+            textAlign: TextAlign.center,
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ],
     );
   }
 
@@ -711,8 +711,87 @@ class _Konten extends StatelessWidget {
   }
 }
 
-/// Kartu mentor: identitas, baris kepercayaan (terverifikasi + nilai, rating
-/// dari ulasan). Ketuk untuk membuka profil mentor.
+/// Ubin info Detail (8-J2): ikon dalam lingkaran tonal, label kecil, nilai,
+/// keterangan opsional, dan aksi opsional di bawahnya (mis. "Lihat denah").
+class _UbinInfo extends StatelessWidget {
+  const _UbinInfo({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.subtitle,
+    this.warnaSubtitle,
+    this.aksi,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? subtitle;
+  final Color? warnaSubtitle;
+  final Widget? aksi;
+
+  static const _ukuranIkon = 36.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final keterangan = subtitle;
+    final tombol = aksi;
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: _ukuranIkon,
+              height: _ukuranIkon,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: AppSizes.iconS + AppSizes.xs,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: AppSizes.s),
+            Text(
+              label,
+              style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            Text(
+              value,
+              style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (keterangan != null)
+              Text(
+                keterangan,
+                style: text.bodySmall?.copyWith(
+                  color: warnaSubtitle ?? scheme.onSurfaceVariant,
+                ),
+              ),
+            if (tombol != null) ...[
+              const Spacer(),
+              const SizedBox(height: AppSizes.xs),
+              tombol,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu mentor tonal: identitas, label Terverifikasi (pil aksenContainer)
+/// + nilai, dan rating dari ulasan. Ketuk untuk membuka profil mentor.
 class _KartuMentor extends StatelessWidget {
   const _KartuMentor({required this.sirkel, required this.onTap});
 
@@ -722,6 +801,7 @@ class _KartuMentor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
     final text = Theme.of(context).textTheme;
     final mentor = sirkel.mentor;
     // Rating = rata-rata ulasan, sama dengan urutan "Rating mentor" di Jelajah.
@@ -731,65 +811,90 @@ class _KartuMentor extends StatelessWidget {
     final nilai = DummyData.nilaiMataKuliah(mentor.id, sirkel.mataKuliah);
     final kecil = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.m),
-          child: Row(
-            children: [
-              UserAvatar(
-                imagePath: mentor.avatar,
-                nama: mentor.nama,
-                size: AppSizes.avatarM,
-              ),
-              const SizedBox(width: AppSizes.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(mentor.nama, style: text.titleSmall),
-                    Text(
-                      SirkelStrings.prodiAngkatan(
-                        mentor.prodi,
-                        mentor.angkatan,
-                      ),
-                      style: kecil,
-                    ),
-                    if (terverifikasi && nilai != null) ...[
-                      const SizedBox(height: AppSizes.xs),
-                      _BarisIkon(
-                        ikon: Icons.verified,
-                        warnaIkon: scheme.primary,
-                        teks: SirkelStrings.terverifikasi(
-                          nilai,
-                          sirkel.mataKuliah,
-                        ),
-                        gaya: text.labelMedium?.copyWith(color: scheme.primary),
-                      ),
-                    ],
-                    if (rating != null) ...[
-                      const SizedBox(height: AppSizes.xs),
-                      _BarisIkon(
-                        ikon: Icons.star_rounded,
-                        warnaIkon: scheme.tertiary,
-                        teks: SirkelStrings.ratingUlasan(
-                          SirkelStrings.angkaRating(rating),
-                          DummyData.jumlahUlasan(mentor.id),
-                        ),
-                        gaya: kecil,
-                      ),
-                    ],
-                  ],
+    return KetukMengecil(
+      child: Card(
+        color: scheme.surfaceContainerHigh,
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.m),
+            child: Row(
+              children: [
+                UserAvatar(
+                  imagePath: mentor.avatar,
+                  nama: mentor.nama,
+                  size: AppSizes.avatarM,
                 ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                semanticLabel: SirkelStrings.lihatProfilMentor,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
+                const SizedBox(width: AppSizes.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        mentor.nama,
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        SirkelStrings.prodiAngkatan(
+                          mentor.prodi,
+                          mentor.angkatan,
+                        ),
+                        style: kecil,
+                      ),
+                      if (terverifikasi && nilai != null) ...[
+                        const SizedBox(height: AppSizes.s),
+                        // Label Terverifikasi berlatar aksenContainer (warna
+                        // dari logo) agar kepercayaan pada mentor menonjol.
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSizes.s,
+                            vertical: AppSizes.xs,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: warna.aksenContainer,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: _BarisIkon(
+                            ikon: Icons.verified,
+                            warnaIkon: warna.onAksenContainer,
+                            teks: SirkelStrings.terverifikasi(
+                              nilai,
+                              sirkel.mataKuliah,
+                            ),
+                            gaya: text.labelMedium?.copyWith(
+                              color: warna.onAksenContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            ringkas: true,
+                          ),
+                        ),
+                      ],
+                      if (rating != null) ...[
+                        const SizedBox(height: AppSizes.xs),
+                        _BarisIkon(
+                          ikon: Icons.star_rounded,
+                          warnaIkon: scheme.tertiary,
+                          teks: SirkelStrings.ratingUlasan(
+                            SirkelStrings.angkaRating(rating),
+                            DummyData.jumlahUlasan(mentor.id),
+                          ),
+                          gaya: kecil,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  semanticLabel: SirkelStrings.lihatProfilMentor,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -804,6 +909,7 @@ class _BarisIkon extends StatelessWidget {
     required this.warnaIkon,
     required this.teks,
     this.gaya,
+    this.ringkas = false,
   });
 
   final IconData ikon;
@@ -811,20 +917,23 @@ class _BarisIkon extends StatelessWidget {
   final String teks;
   final TextStyle? gaya;
 
+  /// true = selebar isinya (di dalam pil), bukan selebar induk.
+  final bool ringkas;
+
   @override
   Widget build(BuildContext context) {
+    final tulisan = Text(
+      teks,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: gaya,
+    );
     return Row(
+      mainAxisSize: ringkas ? MainAxisSize.min : MainAxisSize.max,
       children: [
         Icon(ikon, size: AppSizes.iconS, color: warnaIkon),
         const SizedBox(width: AppSizes.xs),
-        Expanded(
-          child: Text(
-            teks,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: gaya,
-          ),
-        ),
+        if (ringkas) Flexible(child: tulisan) else Expanded(child: tulisan),
       ],
     );
   }
@@ -862,7 +971,8 @@ class _BarBawah extends StatelessWidget {
         ? SirkelStrings.kamuMentor
         : sudahGabung
         ? SirkelStrings.kamuAnggota
-        : SirkelStrings.kuota;
+        // 8-J2: sirkel gratis ditulis jelas di samping sisa kursi.
+        : SirkelStrings.gratis;
 
     // 6-J5: susunan & padding bar mengikuti BarAksiBawah (acuan bersama).
     return BarAksiBawah(
