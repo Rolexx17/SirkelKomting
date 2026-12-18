@@ -9,6 +9,7 @@ import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/cover_image.dart';
 import '../../../shared/widgets/info_row.dart';
 import '../../../shared/widgets/label_status.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../sirkel/denah_screen.dart';
 import '../jadwal_util.dart';
@@ -26,12 +27,11 @@ Future<void> showSesiSheet(
   required Sirkel sirkel,
   required Sesi sesi,
 }) async {
-  final lanjut = await showModalBottomSheet<_Lanjut>(
-    context: context,
-    // Tinggi mengikuti isi dan bisa digulir (aman di landscape 932×430).
-    isScrollControlled: true,
-    // P7: lebar maksimum sama dengan sheet lain (6-C6).
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  // 7-C5: showSheetPilihan = isScrollControlled + useSafeArea + drag handle +
+  // lebar maks; seluruh isi sheet berada di area gulir (aman di HP landscape
+  // 915×412 dengan status bar & nav bar).
+  final lanjut = await showSheetPilihan<_Lanjut>(
+    context,
     builder: (_) => _SesiSheet(sirkel: sirkel, sesi: sesi),
   );
   if (!context.mounted) return;
@@ -106,136 +106,132 @@ class _SesiSheetState extends State<_SesiSheet> {
     final bisaMasuk = bisaMasukSesi(mulai, sekarang);
     final tombolAktif = !online || bisaMasuk;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSizes.pagePadding,
-          0,
-          AppSizes.pagePadding,
-          AppSizes.pagePadding,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CoverImage(
-                  path: sirkel.cover,
-                  width: _ukuranSampul,
-                  height: _ukuranSampul,
-                  radius: AppSizes.sm,
-                ),
-                const SizedBox(width: AppSizes.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sirkel.mataKuliah.toUpperCase(),
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.primary,
+    // Gulir & SafeArea bawah disediakan showSheetPilihan.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        0,
+        AppSizes.pagePadding,
+        AppSizes.pagePadding,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CoverImage(
+                path: sirkel.cover,
+                width: _ukuranSampul,
+                height: _ukuranSampul,
+                radius: AppSizes.sm,
+              ),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sirkel.mataKuliah.toUpperCase(),
+                      style: text.labelMedium?.copyWith(color: scheme.primary),
+                    ),
+                    Text(
+                      sirkel.judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium,
+                    ),
+                    const SizedBox(height: AppSizes.xs),
+                    // Hierarki baku: mata kuliah → judul → mentor (tanpa kata "Mentor").
+                    Row(
+                      children: [
+                        UserAvatar(
+                          imagePath: sirkel.mentor.avatar,
+                          nama: sirkel.mentor.nama,
+                          size: _ukuranAvatar,
                         ),
-                      ),
-                      Text(
-                        sirkel.judul,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleMedium,
-                      ),
-                      const SizedBox(height: AppSizes.xs),
-                      // Hierarki baku: mata kuliah → judul → mentor (tanpa kata "Mentor").
-                      Row(
-                        children: [
-                          UserAvatar(
-                            imagePath: sirkel.mentor.avatar,
-                            nama: sirkel.mentor.nama,
-                            size: _ukuranAvatar,
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          Expanded(
-                            child: Text(
-                              sirkel.mentor.nama,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                        const SizedBox(width: AppSizes.s),
+                        Expanded(
+                          child: Text(
+                            sirkel.mentor.nama,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSizes.l),
-            InfoRow(
-              icon: Icons.schedule,
-              label: SirkelSayaStrings.waktu,
-              // Format sama dengan jadwal Detail Sirkel (waktu_data.dart).
-              value: SirkelSayaStrings.waktuSesi(
-                formatTanggalPanjang(mulai),
-                formatRentangJam(mulai, widget.sesi.waktuSelesai),
-              ),
-              subtitle: teksMulai(mulai, sekarang),
-              // "Sedang berlangsung" berwarna label status bersama (tertiary).
-              warnaSubtitle: sesiBerlangsung(mulai, sekarang)
-                  ? gayaStatus(scheme, JenisStatus.berlangsung).warna
-                  : null,
-            ),
-            const SizedBox(height: AppSizes.m),
-            InfoRow(
-              icon: online ? Icons.videocam : Icons.place,
-              label: SirkelSayaStrings.lokasi,
-              value: sirkel.lokasi,
-              subtitle: online ? tautan : null,
-            ),
-            if (online)
-              Padding(
-                padding: const EdgeInsets.only(left: _indentInfo),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => _salin(tautan),
-                    icon: Icon(_disalin ? Icons.check : Icons.copy),
-                    label: Text(
-                      _disalin
-                          ? SirkelSayaStrings.tautanDisalin
-                          : SirkelSayaStrings.salinTautan,
+                        ),
+                      ],
                     ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSizes.l),
+          InfoRow(
+            icon: Icons.schedule,
+            label: SirkelSayaStrings.waktu,
+            // Format sama dengan jadwal Detail Sirkel (waktu_data.dart).
+            value: SirkelSayaStrings.waktuSesi(
+              formatTanggalPanjang(mulai),
+              formatRentangJam(mulai, widget.sesi.waktuSelesai),
+            ),
+            subtitle: teksMulai(mulai, sekarang),
+            // "Sedang berlangsung" berwarna label status bersama (tertiary).
+            warnaSubtitle: sesiBerlangsung(mulai, sekarang)
+                ? gayaStatus(scheme, JenisStatus.berlangsung).warna
+                : null,
+          ),
+          const SizedBox(height: AppSizes.m),
+          InfoRow(
+            icon: online ? Icons.videocam : Icons.place,
+            label: SirkelSayaStrings.lokasi,
+            value: sirkel.lokasi,
+            subtitle: online ? tautan : null,
+          ),
+          if (online)
+            Padding(
+              padding: const EdgeInsets.only(left: _indentInfo),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _salin(tautan),
+                  icon: Icon(_disalin ? Icons.check : Icons.copy),
+                  label: Text(
+                    _disalin
+                        ? SirkelSayaStrings.tautanDisalin
+                        : SirkelSayaStrings.salinTautan,
                   ),
                 ),
               ),
-            const SizedBox(height: AppSizes.xl),
-            // Online → "Masuk sesi" (rapat); offline → "Lihat denah" (6-J4).
-            FilledButton.icon(
-              onPressed: tombolAktif ? () => _masuk(online: online) : null,
-              icon: Icon(online ? Icons.videocam : Icons.map_outlined),
-              label: Text(
-                online
-                    ? SirkelSayaStrings.masukSesi
-                    : SirkelSayaStrings.lihatDenah,
+            ),
+          const SizedBox(height: AppSizes.xl),
+          // Online → "Masuk sesi" (rapat); offline → "Lihat denah" (6-J4).
+          FilledButton.icon(
+            onPressed: tombolAktif ? () => _masuk(online: online) : null,
+            icon: Icon(online ? Icons.videocam : Icons.map_outlined),
+            label: Text(
+              online
+                  ? SirkelSayaStrings.masukSesi
+                  : SirkelSayaStrings.lihatDenah,
+            ),
+          ),
+          if (!tombolAktif)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSizes.xs),
+              child: Text(
+                SirkelSayaStrings.bantuanMasuk(batasMasukAwal.inMinutes),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
-            if (!tombolAktif)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSizes.xs),
-                child: Text(
-                  SirkelSayaStrings.bantuanMasuk(batasMasukAwal.inMinutes),
-                  textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            const SizedBox(height: AppSizes.s),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
-              child: const Text(SirkelSayaStrings.lihatDetailSirkel),
-            ),
-          ],
-        ),
+          const SizedBox(height: AppSizes.s),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
+            child: const Text(SirkelSayaStrings.lihatDetailSirkel),
+          ),
+        ],
       ),
     );
   }

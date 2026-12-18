@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../beranda_strings.dart';
 
 /// Membuka bottom sheet "Atur mata kuliah". Mengembalikan pilihan baru (urut
@@ -10,15 +11,11 @@ Future<List<String>?> showAturMataKuliahSheet(
   required List<String> semua,
   required List<String> terpilih,
 }) {
-  return showModalBottomSheet<List<String>>(
-    context: context,
-    // Tinggi sheet mengikuti isi dan boleh digulir (aman di landscape 800×360).
-    isScrollControlled: true,
-    // 6-C6: di bawah status bar dan lebar maksimum sama dengan sheet lain.
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (context) =>
-        _AturMataKuliahSheet(semua: semua, terpilih: terpilih),
+  // 7-C5 (7.5b): showSheetPilihan = isScrollControlled + useSafeArea + drag
+  // handle + lebar maks; seluruh isi bisa digulir.
+  return showSheetPilihan<List<String>>(
+    context,
+    builder: (_) => _AturMataKuliahSheet(semua: semua, terpilih: terpilih),
   );
 }
 
@@ -50,50 +47,50 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSizes.pagePadding,
-          0,
-          AppSizes.pagePadding,
-          AppSizes.pagePadding,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(BerandaStrings.aturJudul, style: text.titleLarge),
-            const SizedBox(height: AppSizes.xs),
-            Text(
-              BerandaStrings.aturPesan,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSizes.m),
-            // P6: Wrap memindahkan chip ke baris baru bila tidak muat.
-            Wrap(
-              spacing: AppSizes.s,
-              runSpacing: AppSizes.s,
-              children: [
-                for (final mk in widget.semua)
-                  FilterChip(
-                    label: Text(mk),
-                    selected: _pilihan.contains(mk),
-                    onSelected: (pilih) => _ubah(mk, pilih),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSizes.xl),
-            FilledButton(
-              // Validasi: minimal satu mata kuliah; tombol nonaktif bila kosong.
-              onPressed: _pilihan.isEmpty
-                  ? null
-                  : () => Navigator.of(context).pop([
-                      for (final mk in widget.semua)
-                        if (_pilihan.contains(mk)) mk,
-                    ]),
-              child: const Text(BerandaStrings.simpan),
-            ),
-          ],
-        ),
+    // Gulir & SafeArea bawah disediakan showSheetPilihan.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        0,
+        AppSizes.pagePadding,
+        AppSizes.pagePadding,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(BerandaStrings.aturJudul, style: text.titleLarge),
+          const SizedBox(height: AppSizes.xs),
+          Text(
+            BerandaStrings.aturPesan,
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSizes.m),
+          // P6: Wrap memindahkan chip ke baris baru bila tidak muat.
+          Wrap(
+            spacing: AppSizes.s,
+            runSpacing: AppSizes.s,
+            children: [
+              for (final mk in widget.semua)
+                FilterChip(
+                  label: Text(mk),
+                  selected: _pilihan.contains(mk),
+                  onSelected: (pilih) => _ubah(mk, pilih),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSizes.xl),
+          FilledButton(
+            // Validasi: minimal satu mata kuliah; tombol nonaktif bila kosong.
+            onPressed: _pilihan.isEmpty
+                ? null
+                : () => Navigator.of(context).pop([
+                    for (final mk in widget.semua)
+                      if (_pilihan.contains(mk)) mk,
+                  ]),
+            child: const Text(BerandaStrings.simpan),
+          ),
+        ],
       ),
     );
   }
