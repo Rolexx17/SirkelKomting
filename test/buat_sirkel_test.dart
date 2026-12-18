@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/utils/responsive.dart';
@@ -40,11 +41,12 @@ import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
-import 'package:sirkel_mobile/shared/widgets/bingkai_ilustrasi.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
+import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
+import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
@@ -2925,35 +2927,35 @@ void main() {
       expect(find.byType(EmptyState), findsOneWidget);
     });
 
-    testWidgets('EmptyState: ilustrasi berbingkai hanya di tema gelap', (
-      tester,
-    ) async {
-      Future<Iterable<DecoratedBox>> bingkai(ThemeMode mode) async {
-        await tester.pumpWidget(
-          KeyedSubtree(
-            key: UniqueKey(),
-            child: MaterialApp(
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
-              themeMode: mode,
-              home: const Scaffold(
-                body: EmptyState(title: 'Kosong', message: 'Belum ada isi.'),
+    // 8-E1: ilustrasi PNG + BingkaiIlustrasi diganti IlustrasiKursi yang
+    // digambar dari warna tema, jadi tidak perlu bingkai khusus tema gelap.
+    testWidgets(
+      'EmptyState: IlustrasiKursi (tanpa gambar PNG) terang & gelap',
+      (tester) async {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: MaterialApp(
+                theme: AppTheme.light(),
+                darkTheme: AppTheme.dark(),
+                themeMode: mode,
+                home: const Scaffold(
+                  body: EmptyState(title: 'Kosong', message: 'Belum ada isi.'),
+                ),
               ),
             ),
-          ),
-        );
-        expect(find.byType(BingkaiIlustrasi), findsOneWidget);
-        return tester.widgetList<DecoratedBox>(
-          find.descendant(
-            of: find.byType(BingkaiIlustrasi),
-            matching: find.byType(DecoratedBox),
-          ),
-        );
-      }
-
-      expect(await bingkai(ThemeMode.light), isEmpty);
-      expect(await bingkai(ThemeMode.dark), hasLength(1));
-    });
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byType(IlustrasiKursi),
+            findsOneWidget,
+            reason: mode.name,
+          );
+          expect(find.byType(Image), findsNothing, reason: mode.name);
+        }
+      },
+    );
   });
 
   group('Iterasi 7 (7-E1): sirkel semester 1–8 untuk semua prodi', () {
@@ -3574,6 +3576,180 @@ void main() {
 
   // 7.1b: grup ini sengaja paling akhir di file, karena test kartu memuat
   // font aplikasi dan font itu tetap terdaftar untuk test sesudahnya.
+  group(
+    'Iterasi 8 (8-E1): Konfeti, EmptyState IlustrasiKursi, getter baca',
+    () {
+      /// Memasang [isi] dengan tema terang; [animasiMati] meniru pengaturan
+      /// "kurangi gerak".
+      Future<void> pasangIsi(
+        WidgetTester tester,
+        Widget isi, {
+        bool animasiMati = false,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: animasiMati
+                ? (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(disableAnimations: true),
+                    child: child!,
+                  )
+                : null,
+            home: Scaffold(body: Center(child: isi)),
+          ),
+        );
+      }
+
+      final pelukisKonfeti = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is PelukisKonfeti,
+      );
+
+      testWidgets(
+        'Konfeti meledak sekali lalu hilang (pumpAndSettle selesai)',
+        (tester) async {
+          await pasangIsi(
+            tester,
+            const Konfeti(child: SizedBox(width: 200, height: 200)),
+          );
+          await tester.pump(AppMotion.konfeti ~/ 3);
+          expect(pelukisKonfeti, findsOneWidget);
+          final painter =
+              tester.widget<CustomPaint>(pelukisKonfeti).painter!
+                  as PelukisKonfeti;
+          expect(painter.kemajuan, greaterThan(0));
+          expect(painter.jumlah, 24);
+
+          await tester.pumpAndSettle();
+          expect(pelukisKonfeti, findsNothing);
+          expect(tester.hasRunningAnimations, isFalse);
+          // Tidak menangkap sentuhan dan tidak dibacakan.
+          expect(
+            find.descendant(
+              of: find.byType(Konfeti),
+              matching: find.byType(IgnorePointer),
+            ),
+            findsWidgets,
+          );
+        },
+      );
+
+      testWidgets('Konfeti tidak menggambar bila animasi dimatikan', (
+        tester,
+      ) async {
+        await pasangIsi(
+          tester,
+          const Konfeti(child: SizedBox(width: 200, height: 200)),
+          animasiMati: true,
+        );
+        expect(pelukisKonfeti, findsNothing);
+        await tester.pump(AppMotion.konfeti ~/ 3);
+        expect(pelukisKonfeti, findsNothing);
+        expect(tester.hasRunningAnimations, isFalse);
+      });
+
+      testWidgets('EmptyState: judul, pesan, aksi & IlustrasiKursi berikon', (
+        tester,
+      ) async {
+        await pasangIsi(
+          tester,
+          EmptyState(
+            title: 'Belum ada sirkel',
+            message: 'Coba ubah filter.',
+            ikon: Icons.search,
+            action: OutlinedButton(onPressed: () {}, child: const Text('Aksi')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Belum ada sirkel'), findsOneWidget);
+        expect(find.text('Coba ubah filter.'), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, 'Aksi'), findsOneWidget);
+        final ilustrasi = tester.widget<IlustrasiKursi>(
+          find.byType(IlustrasiKursi),
+        );
+        expect(ilustrasi.ikon, Icons.search);
+        expect(
+          find.descendant(
+            of: find.byType(IlustrasiKursi),
+            matching: find.byIcon(Icons.search),
+          ),
+          findsOneWidget,
+        );
+        // Ilustrasi berputar masuk lalu diam di 0°.
+        final putar = tester.widget<Transform>(
+          find
+              .descendant(
+                of: find.byType(IlustrasiKursi),
+                matching: find.byType(Transform),
+              )
+              .first,
+        );
+        expect(putar.transform, Matrix4.identity());
+        expect(PelukisKursi.indeksTerisi, hasLength(3));
+      });
+
+      testWidgets('EmptyState ringkas: ilustrasi kecil', (tester) async {
+        await pasangIsi(
+          tester,
+          const EmptyState(title: 'Kosong', message: 'Isi', ringkas: true),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(IlustrasiKursi)), const Size(48, 48));
+      });
+
+      testWidgets('EmptyState render 4 ukuran × 2 tema', (tester) async {
+        await _ujiRender(
+          tester,
+          () => Scaffold(
+            appBar: AppBar(title: const Text('Uji')),
+            body: EmptyState(
+              title: 'Belum ada sirkel di mata kuliah ini',
+              message: 'Coba lihat semua sirkel atau buat sirkel baru.',
+              action: OutlinedButton(
+                onPressed: () {},
+                child: const Text('Lihat semua sirkel'),
+              ),
+            ),
+          ),
+          label: 'EmptyState',
+        );
+      });
+
+      test('getter baca mengikuti catatBagian & tandaiSelesai', () {
+        final provider = MateriProvider();
+        final materi = provider.semua.firstWhere(
+          (m) => !provider.pernahDibuka(m.id) && m.jumlahBagian >= 3,
+        );
+        final selesaiAwal = provider.jumlahSelesaiDibaca;
+        final dibukaAwal = provider.jumlahPernahDibuka;
+        // Cocok dengan hitungan langsung dari data.
+        expect(
+          selesaiAwal,
+          provider.semua.where((m) => provider.selesaiDibaca(m.id)).length,
+        );
+        expect(provider.rasioBaca(materi.id), 0);
+        expect(provider.rasioBaca('tidak-ada'), 0);
+
+        provider.catatBagian(materi.id, 0);
+        expect(provider.jumlahPernahDibuka, dibukaAwal + 1);
+        expect(provider.rasioBaca(materi.id), 0);
+
+        provider.catatBagian(materi.id, 2);
+        expect(provider.rasioBaca(materi.id), 2 / materi.jumlahBagian);
+        expect(provider.jumlahSelesaiDibaca, selesaiAwal);
+
+        provider.tandaiSelesai(materi.id);
+        expect(provider.rasioBaca(materi.id), 1);
+        expect(provider.jumlahSelesaiDibaca, selesaiAwal + 1);
+        expect(provider.jumlahPernahDibuka, dibukaAwal + 1);
+        expect(
+          provider.jumlahSelesaiDibaca,
+          lessThanOrEqualTo(provider.jumlahPernahDibuka),
+        );
+      });
+    },
+  );
+
   group('Iterasi 7 (7.1b): menu dropdown di atas keyboard & kartu selesai', () {
     testWidgets(
       '915×412 + keyboard: entri menu di atas keyboard, ≥2 terlihat, memilih memfilter',

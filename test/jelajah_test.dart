@@ -5,6 +5,7 @@ import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_sizes.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/models/akun.dart';
@@ -30,8 +31,10 @@ import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
+import 'package:sirkel_mobile/shared/widgets/masuk_bertahap.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sheet_form.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
@@ -2800,6 +2803,263 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('Iterasi 8 (8-J1): tema, WarnaSirkel, dan gerak bersama', () {
+    /// Rasio kontras WCAG dua warna (luminansi relatif).
+    double kontras(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final terang = la > lb ? la : lb;
+      final gelap = la > lb ? lb : la;
+      return (terang + 0.05) / (gelap + 0.05);
+    }
+
+    /// Memasang [isi] dengan tema terang; [animasiMati] meniru pengaturan
+    /// "kurangi gerak" (MediaQuery.disableAnimations).
+    Future<void> pasangIsi(
+      WidgetTester tester,
+      Widget isi, {
+      bool animasiMati = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: animasiMati
+              ? (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: true),
+                  child: child!,
+                )
+              : null,
+          home: Scaffold(body: isi),
+        ),
+      );
+    }
+
+    test(
+      'tema terang & gelap mendaftarkan WarnaSirkel; sorotan dari skema',
+      () {
+        final terang = AppTheme.light();
+        final gelap = AppTheme.dark();
+        final wTerang = terang.extension<WarnaSirkel>();
+        final wGelap = gelap.extension<WarnaSirkel>();
+        expect(wTerang, isNotNull);
+        expect(wGelap, isNotNull);
+        expect(wTerang!.sorotan, terang.colorScheme.primary);
+        expect(wTerang.onSorotan, terang.colorScheme.onPrimary);
+        expect(wGelap!.sorotan, gelap.colorScheme.primaryContainer);
+        expect(wGelap.onSorotan, gelap.colorScheme.onPrimaryContainer);
+        // Aksen terang & gelap berbeda (gelap sedikit lebih terang).
+        expect(wTerang.aksen, isNot(wGelap.aksen));
+      },
+    );
+
+    test('kontras teks on* terhadap latarnya ≥ 4,5 di terang & gelap', () {
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final w = tema.extension<WarnaSirkel>()!;
+        final pasangan = {
+          'aksen': (w.onAksen, w.aksen),
+          'aksenContainer': (w.onAksenContainer, w.aksenContainer),
+          'lembutContainer': (w.onLembutContainer, w.lembutContainer),
+          'sorotan': (w.onSorotan, w.sorotan),
+        };
+        for (final MapEntry(key: nama, value: (teks, latar))
+            in pasangan.entries) {
+          expect(
+            kontras(teks, latar),
+            greaterThanOrEqualTo(4.5),
+            reason: '$nama ${tema.brightness.name}',
+          );
+        }
+      }
+    });
+
+    test('lerp WarnaSirkel di t = 0 dan t = 1 sama dengan ujungnya', () {
+      final a = AppTheme.light().extension<WarnaSirkel>()!;
+      final b = AppTheme.dark().extension<WarnaSirkel>()!;
+      expect(a.lerp(b, 0).aksen, a.aksen);
+      expect(a.lerp(b, 1).aksen, b.aksen);
+      expect(a.copyWith(aksen: b.aksen).aksen, b.aksen);
+    });
+
+    testWidgets('context.warna membaca WarnaSirkel tema aktif', (tester) async {
+      WarnaSirkel? dibaca;
+      await pasangIsi(
+        tester,
+        Builder(
+          builder: (context) {
+            dibaca = context.warna;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      final harapan = AppTheme.light().extension<WarnaSirkel>()!;
+      expect(dibaca?.aksen, harapan.aksen);
+      expect(dibaca?.lembutContainer, harapan.lembutContainer);
+      expect(dibaca?.sorotan, harapan.sorotan);
+    });
+
+    test('FAB memakai warna aksen (Von Restorff), kartu radius 24', () {
+      final tema = AppTheme.light();
+      final w = tema.extension<WarnaSirkel>()!;
+      expect(tema.floatingActionButtonTheme.backgroundColor, w.aksen);
+      expect(tema.floatingActionButtonTheme.foregroundColor, w.onAksen);
+      final bentuk = tema.cardTheme.shape! as RoundedRectangleBorder;
+      expect(bentuk.borderRadius, BorderRadius.circular(AppSizes.radiusM));
+      expect(AppSizes.radiusM, 24);
+      expect(tema.chipTheme.shape, isA<StadiumBorder>());
+      expect(tema.navigationBarTheme.indicatorColor, tema.colorScheme.primary);
+      expect(tema.textTheme.titleLarge?.fontWeight, FontWeight.w800);
+    });
+
+    testWidgets('KetukMengecil: mengecil saat ditekan, onTap tetap jalan', (
+      tester,
+    ) async {
+      var diketuk = 0;
+      await pasangIsi(
+        tester,
+        Center(
+          child: KetukMengecil(
+            child: InkWell(
+              onTap: () => diketuk++,
+              child: const SizedBox(
+                width: 200,
+                height: 80,
+                child: Text('kartu'),
+              ),
+            ),
+          ),
+        ),
+      );
+      AnimatedScale skala() => tester.widget<AnimatedScale>(
+        find.descendant(
+          of: find.byType(KetukMengecil),
+          matching: find.byType(AnimatedScale),
+        ),
+      );
+      expect(skala().scale, 1);
+
+      final jari = await tester.startGesture(
+        tester.getCenter(find.text('kartu')),
+      );
+      await tester.pump();
+      expect(skala().scale, AppMotion.skalaTekan);
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(skala().scale, 1);
+      expect(diketuk, 1);
+
+      // Ketukan biasa tetap sampai ke InkWell (Listener tidak merebutnya).
+      await tester.tap(find.text('kartu'));
+      await tester.pumpAndSettle();
+      expect(diketuk, 2);
+      expect(skala().scale, 1);
+    });
+
+    testWidgets('KetukMengecil enabled: false tidak memasang efek', (
+      tester,
+    ) async {
+      await pasangIsi(
+        tester,
+        const KetukMengecil(enabled: false, child: Text('kartu')),
+      );
+      expect(find.byType(AnimatedScale), findsNothing);
+      expect(find.text('kartu'), findsOneWidget);
+    });
+
+    List<double> opasitas(WidgetTester tester) => [
+      for (final f in tester.widgetList<FadeTransition>(
+        find.descendant(
+          of: find.byType(ItemMasukBertahap),
+          matching: find.byType(FadeTransition),
+        ),
+      ))
+        f.opacity.value,
+    ];
+
+    testWidgets('MasukBertahap: mulai transparan, selesai semua opasitas 1', (
+      tester,
+    ) async {
+      await pasangIsi(
+        tester,
+        SingleChildScrollView(
+          child: MasukBertahap(
+            children: [for (var i = 0; i < 8; i++) Text('item $i')],
+          ),
+        ),
+      );
+      expect(find.byType(ItemMasukBertahap), findsNWidgets(8));
+      expect(opasitas(tester).first, 0);
+      await tester.pumpAndSettle();
+      expect(opasitas(tester), everyElement(1.0));
+      // Item terakhir sudah di tempatnya (geser 12 px selesai).
+      expect(
+        tester.getTopLeft(find.text('item 7')).dy,
+        tester.getBottomLeft(find.text('item 6')).dy,
+      );
+    });
+
+    testWidgets('MasukBertahap tidak diulang saat rebuild', (tester) async {
+      Widget susun(String akhiran) => MasukBertahap.builder(
+        itemCount: 3,
+        itemBuilder: (context, i) => Text('item $i$akhiran'),
+      );
+      await pasangIsi(tester, susun(''));
+      await tester.pumpAndSettle();
+      await pasangIsi(tester, susun('!'));
+      await tester.pump();
+      expect(find.text('item 0!'), findsOneWidget);
+      expect(opasitas(tester), everyElement(1.0));
+    });
+
+    // 8.1c: tema yang isinya sama harus setara (==), agar MaterialApp tidak
+    // menjalankan animasi tema setiap kali dibangun ulang.
+    test(
+      'AppTheme.light()/dark() dibuat ulang tetap setara (== & hashCode)',
+      () {
+        expect(AppTheme.light(), AppTheme.light());
+        expect(AppTheme.light().hashCode, AppTheme.light().hashCode);
+        expect(AppTheme.dark(), AppTheme.dark());
+        expect(AppTheme.dark().hashCode, AppTheme.dark().hashCode);
+        expect(AppTheme.light(), isNot(AppTheme.dark()));
+      },
+    );
+
+    test('WarnaSirkel: warna sama setara, satu warna beda tidak setara', () {
+      final skema = AppTheme.light().colorScheme;
+      final a = WarnaSirkel.terang(skema);
+      final b = WarnaSirkel.terang(skema);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      final beda = a.copyWith(aksen: a.onAksen);
+      expect(beda, isNot(a));
+      expect(a.copyWith(onSorotan: a.sorotan), isNot(a));
+    });
+
+    testWidgets('MaterialApp dipasang ulang dengan AppTheme.light() baru: '
+        'tanpa animasi tema', (tester) async {
+      Widget aplikasi() => MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(body: SizedBox.shrink()),
+      );
+      await tester.pumpWidget(aplikasi());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(aplikasi());
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('MasukBertahap langsung tampil bila animasi dimatikan', (
+      tester,
+    ) async {
+      await pasangIsi(
+        tester,
+        MasukBertahap(children: [for (var i = 0; i < 4; i++) Text('item $i')]),
+        animasiMati: true,
+      );
+      expect(opasitas(tester), everyElement(1.0));
+      expect(tester.hasRunningAnimations, isFalse);
     });
   });
 }

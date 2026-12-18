@@ -39,13 +39,18 @@ import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
 import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/avatar_stack.dart';
+import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
+import 'package:sirkel_mobile/shared/widgets/section_header.dart';
 import 'package:sirkel_mobile/shared/widgets/sesi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
+import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
 import 'package:sirkel_mobile/state/materi_provider.dart';
@@ -3091,5 +3096,185 @@ void main() {
       );
       await _ujiRender(tester, () => const TentangScreen());
     });
+  });
+
+  group('Iterasi 8 (8-C1): navigasi, UbinStat, avatar, SectionHeader', () {
+    /// Memasang [isi] dengan tema terang (tanpa provider).
+    Future<void> pasangIsi(WidgetTester tester, Widget isi) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(body: Center(child: isi)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder diNav(Type tipe, IconData ikon) =>
+        find.descendant(of: find.byType(tipe), matching: find.byIcon(ikon));
+
+    testWidgets('NavigationBar: tab terpilih ikon terisi, lainnya outlined', (
+      tester,
+    ) async {
+      await pasangShell(tester, const Size(360, 800));
+      expect(diNav(NavigationBar, Icons.home), findsOneWidget);
+      expect(diNav(NavigationBar, Icons.home_outlined), findsNothing);
+      for (final ikon in const [
+        Icons.explore_outlined,
+        Icons.menu_book_outlined,
+        Icons.person_outline,
+      ]) {
+        expect(diNav(NavigationBar, ikon), findsOneWidget);
+      }
+      expect(find.byType(IkonNavTerpilih), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(ShellStrings.jelajah),
+        ),
+      );
+      // Animasi skala ikon terpilih berhenti sendiri.
+      await tester.pumpAndSettle();
+      expect(diNav(NavigationBar, Icons.explore), findsOneWidget);
+      expect(diNav(NavigationBar, Icons.explore_outlined), findsNothing);
+      expect(diNav(NavigationBar, Icons.home_outlined), findsOneWidget);
+      expect(diNav(NavigationBar, Icons.home), findsNothing);
+
+      // Indikator pil primary dari tema.
+      final tema = Theme.of(tester.element(find.byType(NavigationBar)));
+      expect(tema.navigationBarTheme.indicatorColor, tema.colorScheme.primary);
+    });
+
+    testWidgets('NavigationRail (1280×800): ikon terpilih terisi', (
+      tester,
+    ) async {
+      await pasangShell(tester, const Size(1280, 800));
+      expect(diNav(NavigationRail, Icons.home), findsOneWidget);
+      expect(diNav(NavigationRail, Icons.explore_outlined), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('UbinStat: label, nilai, keterangan; bisa diketuk', (
+      tester,
+    ) async {
+      var diketuk = 0;
+      await pasangIsi(
+        tester,
+        SizedBox(
+          width: 180,
+          child: UbinStat(
+            label: 'Materi tuntas',
+            nilai: '3',
+            keterangan: 'dari materi yang kamu buka',
+            onTap: () => diketuk++,
+          ),
+        ),
+      );
+      expect(find.text('Materi tuntas'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('dari materi yang kamu buka'), findsOneWidget);
+      expect(find.byType(KetukMengecil), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(UbinStat),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.button ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byType(UbinStat));
+      await tester.pumpAndSettle();
+      expect(diketuk, 1);
+
+      // Nilai berupa widget; tanpa onTap tidak ada efek tekan.
+      await pasangIsi(
+        tester,
+        const SizedBox(
+          width: 180,
+          child: UbinStat(
+            label: 'Lencana',
+            nilai: Text.rich(TextSpan(text: '2 / 5')),
+            child: LinearProgressIndicator(value: 0.4),
+          ),
+        ),
+      );
+      expect(find.text('2 / 5'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(KetukMengecil), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('UserAvatar dengan cincin memuat CincinProgres, ukuran tetap', (
+      tester,
+    ) async {
+      await pasangIsi(
+        tester,
+        const UserAvatar(
+          imagePath: '',
+          nama: 'Nadia Putri',
+          size: 56,
+          cincin: CincinAvatar(nilai: 0.6, semanticsLabel: 'Progres lencana'),
+        ),
+      );
+      expect(find.byType(CincinProgres), findsOneWidget);
+      expect(find.text('NP'), findsOneWidget);
+      expect(tester.getSize(find.byType(UserAvatar)), const Size(56, 56));
+      final cincin = tester.widget<CincinProgres>(find.byType(CincinProgres));
+      expect(cincin.nilai, 0.6);
+    });
+
+    testWidgets('AvatarStack: tumpang 10 px, "+N" di surfaceContainerHigh', (
+      tester,
+    ) async {
+      await pasangIsi(
+        tester,
+        const AvatarStack(images: ['', ''], size: 28, extra: 3),
+      );
+      // 3 lingkaran (2 avatar + "+3"), langkah 28 − 10 = 18.
+      expect(tester.getSize(find.byType(AvatarStack)).width, 28 + 18 * 2);
+      expect(find.text('+3'), findsOneWidget);
+      final skema = AppTheme.light().colorScheme;
+      final plus = tester.widget<CircleAvatar>(
+        find.ancestor(of: find.text('+3'), matching: find.byType(CircleAvatar)),
+      );
+      expect(plus.backgroundColor, skema.surfaceContainerHigh);
+    });
+
+    testWidgets(
+      'SectionHeader: judul titleLarge, subjudul di bawah, aksi ≥ 48',
+      (tester) async {
+        var diketuk = false;
+        await pasangIsi(
+          tester,
+          SectionHeader(
+            title: 'Mata kuliahmu',
+            subtitle: 'KRS 2026/2027 Ganjil',
+            actionLabel: 'Atur',
+            onAction: () => diketuk = true,
+          ),
+        );
+        final judul = tester.widget<Text>(find.text('Mata kuliahmu'));
+        expect(
+          judul.style?.fontSize,
+          AppTheme.light().textTheme.titleLarge?.fontSize,
+        );
+        expect(judul.style?.fontWeight, FontWeight.w800);
+        expect(
+          tester.getTopLeft(find.text('KRS 2026/2027 Ganjil')).dy,
+          greaterThanOrEqualTo(
+            tester.getBottomLeft(find.text('Mata kuliahmu')).dy,
+          ),
+        );
+        expect(
+          tester.getSize(find.byType(TextButton)).height,
+          greaterThanOrEqualTo(48),
+        );
+        await tester.tap(find.text('Atur'));
+        expect(diketuk, isTrue);
+      },
+    );
   });
 }
