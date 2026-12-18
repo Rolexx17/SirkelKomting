@@ -2,11 +2,17 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_assets.dart';
 import '../konten/materi_akuntansi.dart';
+import '../konten/materi_akuntansi_lanjut.dart';
 import '../konten/materi_bisnis_digital.dart';
+import '../konten/materi_bisnis_digital_lanjut.dart';
 import '../konten/materi_elektro.dart';
+import '../konten/materi_elektro_lanjut.dart';
 import '../konten/materi_informatika.dart';
+import '../konten/materi_informatika_lanjut.dart';
 import '../konten/materi_manajemen.dart';
+import '../konten/materi_manajemen_lanjut.dart';
 import '../konten/materi_sistem_informasi.dart';
+import '../konten/materi_sistem_informasi_lanjut.dart';
 import '../konten/materi_umum.dart';
 import '../models/akun.dart';
 import '../models/app_user.dart';
@@ -96,6 +102,13 @@ class DummyData {
     ...MateriManajemen.daftar,
     ...MateriAkuntansi.daftar,
     ...MateriUmum.daftar,
+    // 7-E2: materi mata kuliah semester 5–8 (berkas *_lanjut.dart).
+    ...MateriInformatikaLanjut.daftar,
+    ...MateriSistemInformasiLanjut.daftar,
+    ...MateriElektroLanjut.daftar,
+    ...MateriBisnisDigitalLanjut.daftar,
+    ...MateriManajemenLanjut.daftar,
+    ...MateriAkuntansiLanjut.daftar,
   ];
 
   // ---------------- Notifikasi ----------------
