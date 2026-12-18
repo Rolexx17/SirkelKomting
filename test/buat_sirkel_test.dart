@@ -34,6 +34,7 @@ import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
+import 'package:sirkel_mobile/features/materi/widgets/materi_tuntas_sheet.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
@@ -41,6 +42,7 @@ import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
+import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
@@ -51,6 +53,7 @@ import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
+import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
 import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
@@ -2626,8 +2629,10 @@ void main() {
     });
 
     testWidgets(
-      'Selesai di bagian terakhir: materi selesai dibaca, SnackBar, Detail "Baca lagi"',
+      '8-E2: Selesai di bagian terakhir → materi selesai + sheet Materi '
+      'tuntas; "Kembali ke materi" → Detail berlabel, "Baca lagi"',
       (tester) async {
+        // 7-E3 "Selesai → SnackBar" diganti sheet perayaan (state sama).
         final m1 = DummyData.cariMateri('m1')!;
         final akhir = m1.jumlahBagian - 1;
         // Pembaca langsung dibuka di bagian terakhir lewat "Lanjut baca".
@@ -2644,14 +2649,49 @@ void main() {
         await tester.tap(find.text(MateriStrings.selesai));
         await tester.pumpAndSettle();
 
-        expect(find.byType(PembacaMateriScreen), findsNothing);
-        expect(find.text(MateriStrings.materiSelesaiDibaca), findsOneWidget);
         final provider = Provider.of<MateriProvider>(
-          tester.element(find.byType(DetailMateriScreen)),
+          tester.element(find.byType(DetailMateriScreen, skipOffstage: false)),
           listen: false,
         );
         expect(provider.selesaiDibaca(m1.id), isTrue);
         expect(provider.bagianTerakhir(m1.id), akhir);
+        // Sheet di atas Pembaca, tanpa SnackBar.
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.byType(MateriTuntasSheet), findsOneWidget);
+        expect(find.text(MateriStrings.tuntasJudul), findsOneWidget);
+        expect(
+          find.text(MateriStrings.tuntasPesan(m1.mataKuliah)),
+          findsOneWidget,
+        );
+        Finder nilaiUbin(String label, String nilai) => find.descendant(
+          of: find.ancestor(
+            of: find.text(label),
+            matching: find.byType(UbinStat),
+          ),
+          matching: find.text(nilai),
+        );
+        expect(
+          nilaiUbin(MateriStrings.ubinBagian, '${m1.jumlahBagian}'),
+          findsOneWidget,
+        );
+        expect(
+          nilaiUbin(MateriStrings.ubinMenitBaca, '${m1.menitBaca}'),
+          findsOneWidget,
+        );
+        expect(
+          nilaiUbin(
+            MateriStrings.ubinTotalTuntas,
+            '${provider.jumlahSelesaiDibaca}',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.hasRunningAnimations, isFalse);
+
+        // "Kembali ke materi": sheet & Pembaca tertutup → Detail Materi.
+        await tester.tap(find.text(MateriStrings.kembaliKeMateri));
+        await tester.pumpAndSettle();
+        expect(find.byType(MateriTuntasSheet), findsNothing);
+        expect(find.byType(PembacaMateriScreen), findsNothing);
 
         // Detail: label selesai, semua bagian bercentang, tanpa "Terakhir dibaca".
         expect(labelSelesai(), findsOneWidget);
@@ -3750,6 +3790,242 @@ void main() {
     },
   );
 
+  group('Iterasi 8 (8-E2): Materi clean-playful & sheet Materi tuntas', () {
+    /// MainShell (Nadia) 360×800 dengan route Detail & Pembaca Materi.
+    /// [sirkel] (opsional) = SirkelProvider uji yang menggantikan milik
+    /// aplikasi.
+    Future<void> pasangShell(
+      WidgetTester tester, {
+      SirkelProvider? sirkel,
+    }) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final aplikasi = MaterialApp(
+        theme: AppTheme.light(),
+        home: const MainShell(),
+        // Hanya route yang dipakai alur ini ('/' tidak boleh ada bila home
+        // diisi).
+        routes: {
+          AppRoutes.detailMateri: AppRoutes.routes[AppRoutes.detailMateri]!,
+          AppRoutes.pembacaMateri: AppRoutes.routes[AppRoutes.pembacaMateri]!,
+        },
+      );
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          sirkel == null
+              ? aplikasi
+              : ChangeNotifierProvider<SirkelProvider>.value(
+                  value: sirkel,
+                  child: aplikasi,
+                ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Dari MainShell: buka Detail [materi] (bagian terakhir sudah dicatat),
+    /// "Lanjut baca" → Pembaca → "Selesai" → sheet Materi tuntas.
+    Future<void> selesaikanMateri(WidgetTester tester, Materi materi) async {
+      final akhir = materi.jumlahBagian - 1;
+      DummyData.catatBagianMateri(materi.id, akhir);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .pushNamed(AppRoutes.detailMateri, arguments: materi.id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(MateriStrings.lanjutBaca(akhir + 1)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(MateriStrings.selesai));
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriTuntasSheet), findsOneWidget);
+    }
+
+    bool adaSirkelMendatang(Materi m) =>
+        DummyData.sirkelMendatang().any((s) => s.mataKuliah == m.mataKuliah);
+
+    testWidgets('"Cari sirkel <mata kuliah>" → tab Jelajah ber-InputChip', (
+      tester,
+    ) async {
+      final materi = DummyData.semuaMateri.firstWhere(adaSirkelMendatang);
+      await pasangShell(tester);
+      await selesaikanMateri(tester, materi);
+
+      final tombol = find.widgetWithText(
+        FilledButton,
+        MateriStrings.cariSirkelMk(materi.mataKuliah),
+      );
+      expect(tombol, findsOneWidget);
+      await tester.tap(tombol);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MateriTuntasSheet), findsNothing);
+      expect(find.byType(PembacaMateriScreen), findsNothing);
+      expect(find.byType(DetailMateriScreen), findsNothing);
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      expect(find.widgetWithText(InputChip, materi.mataKuliah), findsOneWidget);
+      expect(
+        Provider.of<MateriProvider>(
+          tester.element(find.byType(MainShell)),
+          listen: false,
+        ).selesaiDibaca(materi.id),
+        isTrue,
+      );
+    });
+
+    testWidgets(
+      'materi tanpa sirkel mendatang → "Jelajahi sirkel" tanpa filter',
+      (tester) async {
+        // Setiap materi punya sirkel di data, jadi keadaan "belum ada sirkel
+        // mendatang" dibuat lewat provider uji (sama seperti _MateriTanpaKrs).
+        final materi = DummyData.cariMateri('m1')!;
+        final sirkel = _SirkelTanpaMendatang();
+        await pasangShell(tester, sirkel: sirkel);
+        await selesaikanMateri(tester, materi);
+
+        expect(
+          find.text(MateriStrings.cariSirkelMk(materi.mataKuliah)),
+          findsNothing,
+        );
+        await tester.tap(
+          find.widgetWithText(FilledButton, MateriStrings.jelajahiSirkel),
+        );
+        await tester.pumpAndSettle();
+        final shell = tester.state<MainShellState>(find.byType(MainShell));
+        expect(shell.indexAktif, MainShell.tabJelajah);
+        expect(find.byType(InputChip), findsNothing);
+      },
+    );
+
+    testWidgets('sheet digeser tutup = "Kembali ke materi"', (tester) async {
+      final materi = DummyData.cariMateri('m1')!;
+      await pasangShell(tester);
+      await selesaikanMateri(tester, materi);
+
+      // Menutup sheet tanpa memilih (seperti geser ke bawah / ketuk di luar).
+      Navigator.of(tester.element(find.byType(MateriTuntasSheet))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(PembacaMateriScreen), findsNothing);
+      expect(find.byType(DetailMateriScreen), findsOneWidget);
+    });
+
+    LinearProgressIndicator? barKartu(WidgetTester tester) {
+      final bar = find.descendant(
+        of: find.byType(MateriCard),
+        matching: find.byType(LinearProgressIndicator),
+      );
+      return bar.evaluate().isEmpty
+          ? null
+          : tester.widget<LinearProgressIndicator>(bar);
+    }
+
+    Future<void> pasangKartu(WidgetTester tester, Materi materi) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 160,
+                  height: MateriCard.tinggiSampul + MateriCard.tinggiIsi,
+                  child: MateriCard(materi: materi),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('bar progres MateriCard = rasioBaca (belum dibuka: tanpa bar; '
+        'baru dibuka bagian pertama: 0; selesai: tanpa bar)', (tester) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      await pasangKartu(tester, m1);
+      expect(barKartu(tester), isNull);
+
+      DummyData.catatBagianMateri(m1.id, 0);
+      await pasangKartu(tester, m1);
+      expect(barKartu(tester)!.value, 0);
+
+      DummyData.catatBagianMateri(m1.id, 1);
+      await pasangKartu(tester, m1);
+      final provider = Provider.of<MateriProvider>(
+        tester.element(find.byType(MateriCard)),
+        listen: false,
+      );
+      expect(barKartu(tester)!.value, provider.rasioBaca(m1.id));
+      expect(barKartu(tester)!.value, closeTo(1 / m1.jumlahBagian, 1e-9));
+      expect(tester.takeException(), isNull);
+
+      DummyData.tandaiMateriSelesai(m1.id);
+      await pasangKartu(tester, m1);
+      expect(barKartu(tester), isNull);
+    });
+
+    testWidgets('Detail Materi: cincin "N/M bagian" = rasioBaca, daftar isi '
+        'bercentang bulat', (tester) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      DummyData.catatBagianMateri(m1.id, 1);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const DetailMateriScreen(materiId: 'm1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cincin = tester.widget<CincinProgres>(find.byType(CincinProgres));
+      expect(cincin.nilai, closeTo(1 / m1.jumlahBagian, 1e-9));
+      expect(
+        find.text(MateriStrings.bagianDibaca(1, m1.jumlahBagian)),
+        findsOneWidget,
+      );
+      expect(
+        cincin.semanticsLabel,
+        MateriStrings.semantikBagianDibaca(1, m1.jumlahBagian),
+      );
+      // Bagian 1 sudah dilewati (centang), bagian 2 terakhir dibaca.
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.text(MateriStrings.terakhirDibaca), findsOneWidget);
+    });
+
+    testWidgets('render sheet Materi tuntas: 4 ukuran × 2 tema', (
+      tester,
+    ) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      await _ujiRender(
+        tester,
+        () => const DetailMateriScreen(materiId: 'm1'),
+        sebelum: () => DummyData.catatBagianMateri(m1.id, m1.jumlahBagian - 1),
+        siapkan: (tester) async {
+          await tester.tap(
+            find.text(MateriStrings.lanjutBaca(m1.jumlahBagian)),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(MateriStrings.selesai));
+          await tester.pumpAndSettle();
+          expect(find.byType(MateriTuntasSheet), findsOneWidget);
+        },
+      );
+      // Detail Materi yang sedang dibaca (cincin sebagian) juga dirender.
+      await _ujiRender(
+        tester,
+        () => const DetailMateriScreen(materiId: 'm1'),
+        sebelum: () => DummyData.catatBagianMateri(m1.id, 1),
+      );
+    });
+  });
+
   group('Iterasi 7 (7.1b): menu dropdown di atas keyboard & kartu selesai', () {
     testWidgets(
       '915×412 + keyboard: entri menu di atas keyboard, ≥2 terlihat, memilih memfilter',
@@ -3924,4 +4200,11 @@ void main() {
       },
     );
   });
+}
+
+/// 8-E2: SirkelProvider uji tanpa sirkel mendatang, untuk sheet Materi tuntas
+/// saat mata kuliah materi belum punya sirkel ("Jelajahi sirkel").
+class _SirkelTanpaMendatang extends SirkelProvider {
+  @override
+  List<Sirkel> mendatang([DateTime? sekarang]) => const [];
 }

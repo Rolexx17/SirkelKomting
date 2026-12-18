@@ -7,6 +7,7 @@ import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
@@ -48,6 +49,8 @@ import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/logo_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/spinner_tombol.dart';
+import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
+import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
@@ -3115,6 +3118,166 @@ void main() {
         expect(aktif, greaterThan(lain));
         expect(aktif - lain, PageIndicator.lebarAktif - 8);
       }
+    });
+  });
+  group('Iterasi 8 (8-R2): Profil & lencana clean-playful', () {
+    WarnaSirkel warnaTerang() => AppTheme.light().extension<WarnaSirkel>()!;
+
+    /// Nilai yang tampil di UbinStat berlabel [label].
+    Finder nilaiUbin(String label, String nilai) => find.descendant(
+      of: find.ancestor(of: find.text(label), matching: find.byType(UbinStat)),
+      matching: find.text(nilai),
+    );
+
+    testWidgets('cincin avatar kepala = lencana didapat ÷ total (bersegmen, '
+        'warna logo)', (tester) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      final progres = progresLencanaSaatIni();
+      final didapat = progres.where((p) => p.didapat).length;
+      final avatar = tester.widget<UserAvatar>(
+        find.byWidgetPredicate((w) => w is UserAvatar && w.cincin != null),
+      );
+      final cincin = avatar.cincin!;
+      expect(cincin.segmen, progres.length);
+      expect(cincin.nilai, didapat / progres.length);
+      expect(cincin.warnaSegmen, [
+        AppTheme.light().colorScheme.primary,
+        warnaTerang().aksen,
+        warnaTerang().lembut,
+      ]);
+      expect(
+        cincin.semanticsLabel,
+        ProfilStrings.lencanaTerkumpul(didapat, progres.length),
+      );
+      // Prodi · label semester dari data akademik.
+      final auth = Provider.of<AuthProvider>(
+        tester.element(find.byType(ProfilScreen)),
+        listen: false,
+      );
+      expect(
+        find.text(
+          ProfilStrings.prodiSemester(
+            auth.pengguna!.prodi,
+            AppStrings.labelSemester(auth.akademik.semester),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('3 ubin = masukan lencana: sirkel diikuti, jam belajar, '
+        'materi disimpan', (tester) async {
+      DummyData.toggleSimpanMateri('m1');
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      expect(
+        nilaiUbin(
+          ProfilStrings.statSirkel,
+          '${DummyData.jadwalPengguna().length}',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        nilaiUbin(
+          ProfilStrings.statJamBelajar,
+          formatJam(DummyData.jumlahJamBelajar),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        nilaiUbin(
+          ProfilStrings.statMateriDisimpan,
+          '${DummyData.materiTersimpan.length}',
+        ),
+        findsOneWidget,
+      );
+      expect(DummyData.materiTersimpan.map((m) => m.id), contains('m1'));
+    });
+
+    testWidgets('lencana belum didapat = CincinProgres lembut berisi '
+        '"nilai/target"; didapat = lingkaran berikon', (tester) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      final kolom = LencanaItem.kolomUntukLebar(320);
+      final tampil = progresLencanaSaatIni().take(kolom);
+      for (final p in tampil) {
+        final item = find.ancestor(
+          of: find.text(p.lencana.nama),
+          matching: find.byType(LencanaItem),
+        );
+        final cincin = find.descendant(
+          of: item,
+          matching: find.byType(CincinProgres),
+        );
+        if (p.didapat) {
+          expect(cincin, findsNothing, reason: p.lencana.nama);
+          expect(
+            find.descendant(of: item, matching: find.byIcon(p.lencana.ikon)),
+            findsOneWidget,
+          );
+        } else {
+          expect(cincin, findsOneWidget, reason: p.lencana.nama);
+          expect(tester.widget<CincinProgres>(cincin).nilai, p.rasio);
+          expect(
+            tester.widget<CincinProgres>(cincin).warna,
+            warnaTerang().lembut,
+          );
+          expect(
+            find.descendant(
+              of: cincin,
+              matching: find.text(
+                ProfilStrings.progres(p.nilaiTampil, p.target),
+              ),
+            ),
+            findsOneWidget,
+          );
+        }
+      }
+    });
+
+    testWidgets('peserta: kartu sorotan ajakan mentor bertombol aksen '
+        '(TurKunci.jadiMentor tetap)', (tester) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.ajakanMentorJudul), findsOneWidget);
+      expect(find.text(ProfilStrings.ajakanMentorManfaat), findsOneWidget);
+      final tombol = find.ancestor(
+        of: find.text(ProfilStrings.jadiMentor),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      expect(tombol, findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(tombol)
+            .style
+            ?.backgroundColor
+            ?.resolve(const {}),
+        warnaTerang().aksen,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(TurKunci.jadiMentor),
+          matching: find.text(ProfilStrings.jadiMentor),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(ProfilStrings.statusMentorJudul), findsNothing);
+    });
+
+    testWidgets('mentor: kartu status mentor + Kelola mata kuliah, tanpa '
+        'ajakan mentor', (tester) async {
+      masukSebagaiKakakTingkat();
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.statusMentorJudul), findsOneWidget);
+      expect(
+        find.text(ProfilStrings.membimbing(['Kalkulus I'])),
+        findsOneWidget,
+      );
+      expect(find.text(ProfilStrings.kelolaMataKuliah), findsOneWidget);
+      expect(find.text(ProfilStrings.ajakanMentorJudul), findsNothing);
     });
   });
 }

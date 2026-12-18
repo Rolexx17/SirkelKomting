@@ -26,6 +26,7 @@ import 'package:sirkel_mobile/features/pengaturan/panduan_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/pengaturan_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/pengaturan_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
+import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/shell/app_drawer.dart';
@@ -60,7 +61,12 @@ import 'package:sirkel_mobile/state/provider_aplikasi.dart';
 import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
 /// Judul tab Jelajah (Bagian 10 brief); tampil hanya bila tab Jelajah aktif.
-const _judulJelajah = 'Jelajah sirkel';
+/// 8-J2: judul menjadi "Jelajah" (sama dengan label tab), jadi dicari di
+/// dalam JelajahScreen agar tidak tertukar dengan label NavigationBar.
+Finder get _judulJelajah => find.descendant(
+  of: find.byType(JelajahScreen),
+  matching: find.text(JelajahStrings.judul),
+);
 
 /// Membungkus [widget] dengan semua provider aplikasi. Bawaan: Nadia sudah masuk.
 Widget pasangDenganProvider(Widget widget, {bool sudahMasuk = true}) =>
@@ -363,14 +369,14 @@ void main() {
       tester.widget<Badge>(find.byType(Badge)).isLabelVisible;
 
   group('MainShell', () {
-    testWidgets('menekan tab Jelajah menampilkan teks "Jelajah sirkel"', (
+    testWidgets('menekan tab Jelajah menampilkan judul Jelajah', (
       tester,
     ) async {
       await pasangShell(tester, const Size(360, 800));
 
       // Jelajah sudah dibangun di IndexedStack, tetapi belum tampil (offstage).
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.text(_judulJelajah), findsNothing);
+      expect(_judulJelajah, findsNothing);
 
       await tester.tap(
         find.descendant(
@@ -380,7 +386,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     });
 
     testWidgets('di ukuran 1000×800 yang tampil adalah NavigationRail', (
@@ -403,7 +409,7 @@ void main() {
       await tester.tap(lihatSemua);
       await tester.pumpAndSettle();
 
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     });
   });
 
@@ -449,7 +455,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(_judulJelajah), findsOneWidget);
+        expect(_judulJelajah, findsOneWidget);
         // 7-J2: filter mata kuliah (InputChip), bukan kata kunci.
         final searchBar = tester.widget<SearchBar>(find.byType(SearchBar));
         expect(searchBar.controller?.text, isEmpty);
@@ -974,7 +980,7 @@ void main() {
       );
     }
 
-    testWidgets('HariIniCard: label → mata kuliah → judul → mentor → jam', (
+    testWidgets('HariIniCard: label waktu → mata kuliah → judul → mentor', (
       tester,
     ) async {
       final s3 = DummyData.cariSirkel('s3')!;
@@ -990,14 +996,21 @@ void main() {
       );
 
       double y(String teks) => tester.getTopLeft(find.text(teks)).dy;
-      final jam = BerandaStrings.jamMode('16.00', BerandaStrings.offline);
-      expect(y(BerandaStrings.hariIni), lessThan(y('BASIS DATA')));
+      // 8-C2: jam pindah ke pil waktu di baris atas ("HARI INI · 16.00"),
+      // mentor ditulis "bareng Kak <nama>".
+      final pilWaktu = BerandaStrings.labelWaktu(
+        BerandaStrings.hariIni,
+        '16.00',
+      );
+      final mentor = BerandaStrings.barengMentor('Kevin Halim');
+      expect(y(pilWaktu), lessThan(y('BASIS DATA')));
       expect(y('BASIS DATA'), lessThan(y('Normalisasi 1NF–3NF')));
-      expect(y('Normalisasi 1NF–3NF'), lessThan(y('Kevin Halim')));
-      expect(y('Kevin Halim'), lessThan(y(jam)));
-      // Nama mentor tanpa "·" atau kata Mentor; anggota ditulis jelas.
+      expect(y('Normalisasi 1NF–3NF'), lessThan(y(mentor)));
+      expect(find.text(BerandaStrings.offline), findsOneWidget);
+      // Nama mentor tanpa "·" atau kata Mentor; Nadia anggota s3, jadi
+      // anggota ditulis "Kamu + N teman".
       expect(find.text('Normalisasi 1NF–3NF · Kevin'), findsNothing);
-      expect(find.text(BerandaStrings.jumlahAnggota(3)), findsOneWidget);
+      expect(find.text(BerandaStrings.kamuDanTeman(2)), findsOneWidget);
     });
 
     testWidgets(
@@ -2391,7 +2404,7 @@ void main() {
         tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
         MainShell.tabJelajah,
       );
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     });
   });
 
@@ -2525,7 +2538,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PanduanScreen), findsNothing);
       expect(shell.indexAktif, MainShell.tabJelajah);
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     });
 
     testWidgets('Bantuan → "Panduan pengguna baru" membuka Panduan', (
@@ -2693,7 +2706,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NotifikasiScreen), findsNothing);
       expect(shell.indexAktif, MainShell.tabJelajah);
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     });
   });
 
@@ -2735,7 +2748,7 @@ void main() {
       await _ketuk(tester, tombol);
       expect(find.byType(SirkelSayaScreen), findsNothing);
       expect(shell.indexAktif, MainShell.tabJelajah);
-      expect(find.text(_judulJelajah), findsOneWidget);
+      expect(_judulJelajah, findsOneWidget);
     }
 
     testWidgets('akun baru: Jadwal kosong → "Cari sirkel" membuka Jelajah', (
@@ -3276,5 +3289,244 @@ void main() {
         expect(diketuk, isTrue);
       },
     );
+  });
+  group('Iterasi 8 (8-C2): Beranda clean-playful', () {
+    // s3: Basis Data, offline, Nadia anggota; sesinya dipasang tetap.
+    final rabu = DateTime(2026, 11, 4, 16);
+
+    Future<void> pasangKartu(
+      WidgetTester tester, {
+      required DateTime waktu,
+      required DateTime sekarang,
+    }) async {
+      aturUkuran(tester, const Size(360, 800));
+      final s3 = DummyData.cariSirkel('s3')!;
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: HariIniCard(
+                  sirkel: s3,
+                  sesi: Sesi(sirkelId: 's3', waktu: waktu),
+                  label: BerandaScreen.labelSesi(waktu, sekarang),
+                  sekarang: sekarang,
+                  onBukaSesi: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    CincinProgres cincinKartu(WidgetTester tester) => tester.widget(
+      find.descendant(
+        of: find.byType(HariIniCard),
+        matching: find.byType(CincinProgres),
+      ),
+    );
+
+    test('nilai cincin hitung mundur: 1 − hari ÷ 7, dijepit 0,1–1', () {
+      final pagi = DateTime(2026, 11, 2, 8);
+      expect(HariIniCard.nilaiHitungMundur(DateTime(2026, 11, 2, 19), pagi), 1);
+      expect(
+        HariIniCard.nilaiHitungMundur(DateTime(2026, 11, 4, 16), pagi),
+        closeTo(1 - 2 / 7, 1e-9),
+      );
+      expect(
+        HariIniCard.nilaiHitungMundur(DateTime(2026, 11, 20, 16), pagi),
+        0.1,
+      );
+    });
+
+    testWidgets('kartu sorotan: CincinProgres, pil waktu, mata kuliah', (
+      tester,
+    ) async {
+      final sekarang = rabu.subtract(const Duration(days: 2));
+      await pasangKartu(tester, waktu: rabu, sekarang: sekarang);
+      final s3 = DummyData.cariSirkel('s3')!;
+
+      final cincin = cincinKartu(tester);
+      expect(cincin.nilai, HariIniCard.nilaiHitungMundur(rabu, sekarang));
+      expect(cincin.semanticsLabel, BerandaStrings.semantikHariLagi(2));
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text(BerandaStrings.hariLagi), findsOneWidget);
+      expect(
+        find.text(
+          BerandaStrings.labelWaktu(
+            BerandaScreen.labelSesi(rabu, sekarang),
+            formatJamMenit(rabu),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(s3.mataKuliah.toUpperCase()), findsOneWidget);
+      // Latar kartu = WarnaSirkel.sorotan (primary di tema terang).
+      final latar = tester
+          .widgetList<Container>(
+            find.descendant(
+              of: find.byType(HariIniCard),
+              matching: find.byType(Container),
+            ),
+          )
+          .first;
+      expect(
+        (latar.decoration! as BoxDecoration).color,
+        AppTheme.light().colorScheme.primary,
+      );
+    });
+
+    testWidgets('kartu sorotan: hari ini → jam + "hari ini"; berlangsung → '
+        'label status', (tester) async {
+      await pasangKartu(
+        tester,
+        waktu: rabu,
+        sekarang: rabu.subtract(const Duration(hours: 3)),
+      );
+      expect(cincinKartu(tester).nilai, 1);
+      expect(find.text(BerandaStrings.hariIniKecil), findsOneWidget);
+
+      await pasangKartu(
+        tester,
+        waktu: rabu,
+        sekarang: rabu.add(const Duration(minutes: 10)),
+      );
+      expect(labelStatus(SirkelStrings.sedangBerlangsung), findsOneWidget);
+    });
+
+    /// Ubin bento (UbinStat) berlabel [label] di Beranda.
+    Finder ubin(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(UbinStat));
+
+    Future<void> cekUbinMateri(WidgetTester tester) async {
+      final materi = providerDari<MateriProvider>(tester);
+      final dibuka = materi.jumlahPernahDibuka;
+      final harapan = dibuka == 0
+          ? '0'
+          : BerandaStrings.nilaiMateriTuntas(
+              materi.jumlahSelesaiDibaca,
+              dibuka,
+            );
+      expect(
+        find.descendant(
+          of: ubin(BerandaStrings.materiTuntas),
+          matching: find.text(harapan),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: ubin(BerandaStrings.materiTuntas),
+          matching: find.text(
+            dibuka == 0
+                ? BerandaStrings.ajakMateriPertama
+                : BerandaStrings.dariMateriDibuka,
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    for (final akunTi in [false, true]) {
+      testWidgets('ubin Materi tuntas cocok dengan MateriProvider '
+          '(${akunTi ? 'TI 241100123' : 'Nadia'}); ketuk → tab Materi', (
+        tester,
+      ) async {
+        if (akunTi) daftarAkunTi2024();
+        await pasangShell(tester, const Size(360, 800));
+        await cekUbinMateri(tester);
+
+        // Membaca materi lewat provider (perilaku Pembaca): satu selesai,
+        // satu baru dibuka → tuntas +1, dibuka +2.
+        final materi = providerDari<MateriProvider>(tester);
+        final awalSelesai = materi.jumlahSelesaiDibaca;
+        final awalDibuka = materi.jumlahPernahDibuka;
+        final daftar = materi.semua
+            .where(
+              (m) => !materi.pernahDibuka(m.id) && !materi.selesaiDibaca(m.id),
+            )
+            .take(2)
+            .toList();
+        materi
+          ..catatBagian(daftar[0].id, 0)
+          ..tandaiSelesai(daftar[0].id)
+          ..catatBagian(daftar[1].id, 0);
+        await tester.pumpAndSettle();
+        expect(materi.jumlahSelesaiDibaca, awalSelesai + 1);
+        expect(materi.jumlahPernahDibuka, awalDibuka + 2);
+        await cekUbinMateri(tester);
+
+        await _ketuk(tester, ubin(BerandaStrings.materiTuntas));
+        expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabMateri,
+        );
+      });
+    }
+
+    testWidgets('ubin Lencana berikutnya = progres lencana terdekat; ketuk → '
+        'tab Profil', (tester) async {
+      await pasangShell(tester, const Size(360, 800));
+      final berikut = BerandaScreen.lencanaBerikutnya(progresLencanaSaatIni());
+      expect(berikut, isNotNull);
+      final kotak = ubin(BerandaStrings.lencanaBerikutnya);
+      expect(
+        find.descendant(of: kotak, matching: find.text(berikut!.lencana.nama)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: kotak,
+          matching: find.text(
+            BerandaStrings.tinggalLagi(berikut.target - berikut.nilai),
+          ),
+        ),
+        findsOneWidget,
+      );
+      final bar = tester.widget<LinearProgressIndicator>(
+        find.descendant(
+          of: kotak,
+          matching: find.byType(LinearProgressIndicator),
+        ),
+      );
+      expect(bar.value, berikut.rasio);
+
+      // Cincin avatar header memakai rasio yang sama.
+      final avatar = tester.widget<UserAvatar>(
+        find.byWidgetPredicate((w) => w is UserAvatar && w.cincin != null),
+      );
+      expect(avatar.cincin!.nilai, berikut.rasio);
+
+      await _ketuk(tester, kotak);
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabProfil,
+      );
+    });
+
+    test('lencanaBerikutnya: semua didapat → null', () {
+      final semua = hitungProgresLencana(
+        sirkelDiikuti: targetAnggotaAktif,
+        jamBelajar: targetRajinHadir,
+        materiTersimpan: targetKolektorMateri,
+        sirkelTersimpan: targetPenjelajah,
+        mentor: true,
+      );
+      expect(BerandaScreen.lencanaBerikutnya(semua), isNull);
+    });
+
+    testWidgets('render Beranda (Nadia & TI 241100123): 4 ukuran × 2 tema', (
+      tester,
+    ) async {
+      await _ujiRender(tester, () => const MainShell());
+      await _ujiRender(
+        tester,
+        () => const MainShell(),
+        sebelum: daftarAkunTi2024,
+      );
+    });
   });
 }
