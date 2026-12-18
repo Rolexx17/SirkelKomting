@@ -19,6 +19,7 @@ import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../shell/main_shell.dart';
 import 'anggota_sheet.dart';
 import 'denah_screen.dart';
 import 'gabung_dialog.dart';
@@ -947,12 +948,25 @@ class _TidakDitemukan extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text(SirkelStrings.judulDetail)),
-      // 6-J5: tampilan kosong seragam lewat EmptyState.
-      body: const Padding(
-        padding: EdgeInsets.all(AppSizes.pagePadding),
-        child: EmptyState(
-          title: SirkelStrings.tidakDitemukan,
-          message: SirkelStrings.tidakDitemukanPesan,
+      // 6-J5: tampilan kosong seragam lewat EmptyState. 7-J4: aksi "Kembali ke
+      // Jelajah" menutup halaman di atas MainShell lalu membuka tab Jelajah
+      // (filter yang sedang dipakai tetap); tanpa MainShell di bawahnya,
+      // kembali satu halaman atau diganti MainShell di tab Jelajah.
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSizes.pagePadding),
+          child: EmptyState(
+            title: SirkelStrings.tidakDitemukan,
+            message: SirkelStrings.tidakDitemukanPesan,
+            action: OutlinedButton(
+              onPressed: () => MainShell.kembaliKeShell(
+                context,
+                (shell) => shell.pindahTab(MainShell.tabJelajah),
+                tabCadangan: MainShell.tabJelajah,
+              ),
+              child: const Text(SirkelStrings.kembaliKeJelajah),
+            ),
+          ),
         ),
       ),
     );

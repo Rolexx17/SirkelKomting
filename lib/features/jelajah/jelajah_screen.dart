@@ -334,7 +334,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
             if (hasil.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSizes.pagePadding),
+                  // 7-J4: untuk mentor, ruang bawah selebar FAB agar aksi
+                  // EmptyState tidak tertutup FAB saat digulir ke akhir.
+                  padding: EdgeInsets.fromLTRB(
+                    AppSizes.pagePadding,
+                    AppSizes.pagePadding,
+                    AppSizes.pagePadding,
+                    mentor ? AppSizes.fabSpace : AppSizes.pagePadding,
+                  ),
                   child: _kosong(mendatang, kosongKarenaChipWaktu),
                 ),
               )
