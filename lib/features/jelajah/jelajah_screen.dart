@@ -14,10 +14,10 @@ import '../../shared/widgets/sirkel_card.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
-import '../profil/pengajuan_mentor_screen.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../sirkel/sirkel_strings.dart';
 import '../tur/tur_kunci.dart';
+import 'aksi_mata_kuliah.dart';
 import 'filter_sheet.dart';
 import 'jelajah_strings.dart';
 
@@ -545,26 +545,17 @@ class _JelajahScreenState extends State<JelajahScreen> {
     );
   }
 
-  /// Aksi tambahan EmptyState mata kuliah: "Buat sirkel" bila mentor
-  /// terverifikasi mata kuliah itu, "Jadi mentor" bila peserta yang lolos
-  /// syaratnya; selain itu tidak ada (null).
+  /// Aksi tambahan EmptyState mata kuliah (helper bersama [aksiMataKuliah]):
+  /// "Buat sirkel" bila mentor terverifikasi mata kuliah itu, "Tambah mata
+  /// kuliah" bila mentor yang lolos syarat tetapi belum terverifikasi (7-R3),
+  /// "Jadi mentor" bila peserta yang lolos syaratnya; selain itu null.
   Widget? _aksiMataKuliah(String mataKuliah) {
-    final auth = context.read<AuthProvider>();
-    if (auth.statusMentor == StatusMentor.mentor &&
-        auth.mataKuliahTerverifikasi.contains(mataKuliah)) {
-      return TextButton(
-        onPressed: _bukaBuatSirkel,
-        child: const Text(JelajahStrings.buatSirkel),
-      );
-    }
-    if (auth.statusMentor == StatusMentor.peserta &&
-        DummyData.cekSyaratMentor(mataKuliah).lolos) {
-      return TextButton(
-        onPressed: () => bukaPengajuanMentor(context),
-        child: const Text(JelajahStrings.jadiMentor),
-      );
-    }
-    return null;
+    final aksi = aksiMataKuliah(context.read<AuthProvider>(), mataKuliah);
+    if (aksi == null) return null;
+    return TextButton(
+      onPressed: () => jalankanAksiMataKuliah(context, aksi, mataKuliah),
+      child: Text(labelAksiMataKuliah(aksi)),
+    );
   }
 
   /// Susunan aksi EmptyState: aksi utama OutlinedButton, lalu aksi tambahan.

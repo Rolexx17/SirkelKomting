@@ -105,6 +105,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 7-C2: kartu "Baru di Sirkel?" di Beranda tampil untuk akun yang baru
+  /// mendaftar SETELAH tur selesai, sampai ditutup atau Panduan dibuka.
+  bool get tampilKartuPanduan =>
+      _masuk && !_akunBaru && DummyData.kartuPanduanTampil;
+
+  void tutupKartuPanduan() {
+    if (!DummyData.kartuPanduanTampil) return;
+    DummyData.tutupKartuPanduan();
+    notifyListeners();
+  }
+
   void ubahNama(String nama) {
     DummyData.ubahProfil(nama: nama);
     notifyListeners();
@@ -147,7 +158,66 @@ class AuthProvider extends ChangeNotifier {
   StatusMentor get statusMentor => DummyData.statusMentor;
 
   /// Mata kuliah yang boleh dibimbing pengguna aktif (kosong bila belum mentor).
+  /// Tidak termasuk yang menunggu tinjauan atau dilepas (7-R3).
   List<String> get mataKuliahTerverifikasi => DummyData.mataKuliahMentorAktif;
+
+  // ---------------- Kelola mata kuliah mentor (7-R3) ----------------
+  /// Mata kuliah tambahan yang sedang menunggu tinjauan.
+  List<String> get mataKuliahMenunggu => DummyData.mataKuliahMenungguTinjauan();
+
+  /// Status [mataKuliah] bagi mentor aktif; null bila bukan mata kuliahnya.
+  StatusMataKuliahMentor? statusMataKuliah(String mataKuliah) =>
+      DummyData.statusMataKuliahMentor(mataKuliah);
+
+  /// true bila mentor aktif masih memandu sirkel mendatang [mataKuliah].
+  bool masihMemandu(String mataKuliah) =>
+      DummyData.masihMemanduMataKuliah(mataKuliah);
+
+  /// Teks notifikasi kelola mata kuliah (dipakai juga oleh test).
+  static String teksPengajuanTambahan(int jumlah) =>
+      'Pengajuan **$jumlah mata kuliah** sedang diverifikasi.';
+  static String teksTambahanTerverifikasi(String mataKuliah) =>
+      '**$mataKuliah** kini terverifikasi. Kamu bisa membuat sirkelnya.';
+  static String teksBerhentiMemandu(String mataKuliah) =>
+      'Kamu berhenti memandu **$mataKuliah**.';
+
+  /// Mentor mengajukan mata kuliah tambahan; menunggu tinjauan
+  /// [DummyData.lamaPeninjauanMentor] lalu terverifikasi. Mengembalikan true bila
+  /// minimal satu mata kuliah diajukan.
+  bool ajukanTambahanMentor(List<String> mataKuliah, {DateTime? sekarang}) {
+    final diajukan = DummyData.ajukanTambahanMentor(
+      mataKuliah: mataKuliah,
+      sekarang: sekarang,
+    );
+    if (diajukan.isEmpty) return false;
+    notifikasi?.tambah(
+      teks: teksPengajuanTambahan(diajukan.length),
+      jenis: JenisNotifikasi.mentor,
+    );
+    _jadwalkanPeninjauan();
+    notifyListeners();
+    return true;
+  }
+
+  /// Melepas mata kuliah terverifikasi; ditolak bila masih memandu sirkel
+  /// mendatang mata kuliah itu.
+  HasilLepasMataKuliah lepasMataKuliahMentor(
+    String mataKuliah, {
+    DateTime? sekarang,
+  }) {
+    final hasil = DummyData.lepasMataKuliahMentor(
+      mataKuliah,
+      sekarang: sekarang,
+    );
+    if (hasil == HasilLepasMataKuliah.berhasil) {
+      notifikasi?.tambah(
+        teks: teksBerhentiMemandu(mataKuliah),
+        jenis: JenisNotifikasi.mentor,
+      );
+      notifyListeners();
+    }
+    return hasil;
+  }
 
   /// Mengajukan diri menjadi mentor (tahap 2) lalu menambah notifikasi "sedang
   /// diverifikasi". Mata kuliah yang lolos ikut disimpan di data pengajuan.
@@ -177,19 +247,56 @@ class AuthProvider extends ChangeNotifier {
     notifikasi?.segarkan();
   }
 
-  /// Menjadwalkan satu Timer sampai pengajuan mentor pengguna aktif disetujui
-  /// (sisa dari [DummyData.lamaPeninjauanMentor]). Timer lama selalu dibatalkan.
+  /// Menjadwalkan satu Timer sampai peninjauan terdekat pengguna aktif selesai:
+  /// pengajuan mentor pertama (peserta → mentor) atau pengajuan mata kuliah
+  /// tambahan (7-R3), masing-masing [DummyData.lamaPeninjauanMentor]. Timer lama
+  /// selalu dibatalkan. Saat berbunyi, semua peninjauan yang jatuh tempo pada
+  /// saat itu ditandai selesai, lalu Timer berikutnya dijadwalkan.
   void _jadwalkanPeninjauan() {
     _batalkanPeninjauan();
     if (!pantauPeninjauan) return;
-    final sisa = DummyData.sisaPeninjauanMentor(DateTime.now());
-    final diajukan = DummyData.waktuPengajuanMentor;
-    if (sisa == null || diajukan == null) return;
+    final sekarang = DateTime.now();
+    const lama = DummyData.lamaPeninjauanMentor;
     final userId = DummyData.penggunaAktif.id;
+    final pertama = DummyData.sisaPeninjauanMentor(sekarang) == null
+        ? null
+        : DummyData.waktuPengajuanMentor;
+    final tambahan = DummyData.pengajuanTambahanMenunggu(sekarang);
+
+    // Batas waktu paling dekat dari semua peninjauan yang masih berjalan.
+    DateTime? batas = pertama?.add(lama);
+    for (final t in tambahan) {
+      final selesai = t.diajukan.add(lama);
+      if (batas == null || selesai.isBefore(batas)) batas = selesai;
+    }
+    if (batas == null) return;
+    final sisa = batas.difference(sekarang);
+    final jatuhTempo = batas;
+
     _timerPeninjauan = Timer(sisa.isNegative ? Duration.zero : sisa, () {
       _timerPeninjauan = null;
-      DummyData.selesaikanPeninjauanMentor(userId, diajukan);
+      // Dicocokkan dengan batas yang dijadwalkan (bukan DateTime.now()),
+      // karena di test waktu nyata tidak ikut maju bersama tester.pump.
+      if (pertama != null && !pertama.add(lama).isAfter(jatuhTempo)) {
+        DummyData.selesaikanPeninjauanMentor(userId, pertama);
+      }
+      for (final t in tambahan) {
+        if (t.diajukan.add(lama).isAfter(jatuhTempo)) continue;
+        final baru = DummyData.selesaikanPeninjauanTambahan(
+          userId,
+          t.mataKuliah,
+          t.diajukan,
+        );
+        if (baru) {
+          notifikasi?.tambah(
+            teks: teksTambahanTerverifikasi(t.mataKuliah),
+            jenis: JenisNotifikasi.mentor,
+          );
+        }
+      }
       segarkan();
+      // Pengajuan tambahan lain yang lebih lambat dijadwalkan berikutnya.
+      _jadwalkanPeninjauan();
     });
   }
 

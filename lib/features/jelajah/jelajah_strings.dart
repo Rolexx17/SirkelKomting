@@ -28,6 +28,7 @@ class JelajahStrings {
       'Belum ada sesi mendatang untuk mata kuliah ini.';
   static const lihatSemuaSirkel = 'Lihat semua sirkel';
   static const jadiMentor = 'Jadi mentor';
+  static const tambahMataKuliah = 'Tambah mata kuliah';
   static const lihatSemuaTanggal = 'Lihat semua tanggal';
   static const aturUlangFilter = 'Atur ulang filter';
   static const riwayatJudul = 'Pencarian terakhir';

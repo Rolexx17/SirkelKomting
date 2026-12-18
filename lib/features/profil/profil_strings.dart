@@ -64,8 +64,11 @@ class ProfilStrings {
   // Status & manfaat mentor (kepala Profil)
   static const jadiMentor = 'Jadi mentor';
   static const sedangDiverifikasi = 'Sedang diverifikasi';
-  static String membimbing(List<String> mataKuliah) =>
-      'Membimbing ${mataKuliah.join(', ')}';
+  static String membimbing(List<String> mataKuliah) => mataKuliah.isEmpty
+      ? 'Belum membimbing mata kuliah'
+      : 'Membimbing ${mataKuliah.join(', ')}';
+  static String menungguMataKuliah(List<String> mataKuliah) =>
+      '$peranMenunggu: ${mataKuliah.join(', ')}';
   static const manfaatMentor = 'Manfaat mentor';
   static const statSesiDipandu = 'Sesi dipandu';
   static const statJamMembimbing = 'Jam membimbing';
@@ -154,6 +157,27 @@ class ProfilStrings {
   static const ajukan = 'Ajukan';
   static String ajukanJumlah(int n) => 'Ajukan $n mata kuliah';
   static const pengajuanDikirim = 'Pengajuan dikirim untuk diverifikasi';
+
+  // Kelola mata kuliah mentor (7-R3)
+  static const kelolaMataKuliah = 'Kelola mata kuliah';
+  static const bagianDibimbing = 'Mata kuliah yang kamu bimbing';
+  static const belumAdaBimbingan = 'Belum ada mata kuliah terverifikasi.';
+  static const bagianBisaDitambah = 'Bisa ditambahkan';
+  static const tidakAdaTambahanJudul = 'Belum ada mata kuliah lain';
+  static const tidakAdaTambahanPesan =
+      'Mata kuliah bernilai minimal A- akan muncul di sini.';
+  static const lepas = 'Lepas';
+  static String lepasJudul(String mataKuliah) => 'Lepas $mataKuliah?';
+  static const lepasIsi =
+      'Kamu tidak bisa membuat sirkel mata kuliah ini sampai mengajukannya lagi.';
+  static String tidakBisaLepasJudul(String mataKuliah) =>
+      '$mataKuliah belum bisa dilepas';
+  static const tidakBisaLepasIsi =
+      'Kamu masih memandu sirkel mendatang untuk mata kuliah ini.';
+  static const mengerti = 'Mengerti';
+  static String dilepas(String mataKuliah) =>
+      'Kamu berhenti memandu $mataKuliah';
+  static const tambahanDikirim = 'Mata kuliah diajukan untuk diverifikasi';
 
   // Menu
   static const menuSirkelSaya = 'Sirkel saya';

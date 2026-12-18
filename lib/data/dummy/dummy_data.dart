@@ -50,6 +50,17 @@ class _DataPengguna {
   /// true setelah Timer AuthProvider menandai peninjauan selesai (lihat
   /// [DummyData.selesaikanPeninjauanMentor]).
   bool peninjauanSelesai = false;
+
+  /// 7-R3: pengajuan mata kuliah tambahan setelah menjadi mentor (mata kuliah →
+  /// waktu pengajuan). Menunggu tinjauan selama [DummyData.lamaPeninjauanMentor].
+  Map<String, DateTime> pengajuanTambahan = {};
+
+  /// Mata kuliah tambahan yang peninjauannya sudah ditandai selesai oleh Timer
+  /// AuthProvider (DateTime.now() tidak maju di test).
+  Set<String> tambahanSelesai = {};
+
+  /// Mata kuliah yang dilepas mentor: tidak lagi terverifikasi.
+  Set<String> mataKuliahDilepas = {};
   List<Notifikasi> notifikasiTambahan = [];
   Set<String> notifikasiDibaca = {};
 
@@ -70,6 +81,10 @@ class _DataPengguna {
 
   /// Id materi yang sudah selesai dibaca sampai bagian terakhir (7-E3).
   Set<String> materiSelesai = {};
+
+  /// true setelah kartu "Baru di Sirkel?" di Beranda ditutup atau Panduan
+  /// pengguna dibuka (7-C2).
+  bool kartuPanduanDitutup = false;
 }
 
 /// Data contoh seluruh aplikasi, disimpan di memori selama aplikasi berjalan
@@ -425,6 +440,14 @@ class DummyData {
     return HasilDaftar.berhasil;
   }
 
+  // ---------------- Kartu panduan Beranda (7-C2) ----------------
+  /// true bila pengguna aktif mendaftar lewat aplikasi dan belum menutup kartu
+  /// "Baru di Sirkel?" (akun contoh seperti Nadia tidak pernah melihatnya).
+  static bool get kartuPanduanTampil =>
+      _penggunaBaru.any((p) => p.id == _aktif.id) && !_d.kartuPanduanDitutup;
+
+  static void tutupKartuPanduan() => _d.kartuPanduanDitutup = true;
+
   static Akun? get _akunAktif =>
       _akun.where((a) => a.userId == _aktif.id).firstOrNull;
 
@@ -621,20 +644,156 @@ class DummyData {
     return lolos;
   }
 
-  /// Mata kuliah yang sudah terverifikasi untuk pengguna aktif (kosong bila belum mentor).
+  /// Mata kuliah yang sudah terverifikasi untuk pengguna aktif (kosong bila
+  /// belum mentor). Tidak termasuk yang menunggu tinjauan atau dilepas (7-R3).
   static List<String> get mataKuliahMentorAktif =>
       mataKuliahMentorSejak(DateTime.now());
 
-  /// Mata kuliah yang diajukan (urutan pengajuan) lalu mata kuliah sirkel yang
-  /// sudah ia pandu; kosong bila statusnya belum mentor.
+  /// Mata kuliah terverifikasi pada [sekarang]: yang diajukan pertama kali
+  /// (urutan pengajuan), tambahan yang sudah ditinjau, lalu mata kuliah sirkel
+  /// yang pernah ia pandu (mentor contoh); tanpa yang menunggu atau dilepas.
+  /// Kosong bila statusnya belum mentor.
   static List<String> mataKuliahMentorSejak(DateTime sekarang) {
     if (statusMentorSejak(sekarang) != StatusMentor.mentor) return const [];
-    final diajukan = _d.mataKuliahDiajukan;
     return List.unmodifiable([
-      ...diajukan,
-      for (final mk in _mataKuliahDipandu(_aktif.id))
-        if (!diajukan.contains(mk)) mk,
+      for (final mk in _mataKuliahBimbingan())
+        if (!_d.mataKuliahDilepas.contains(mk) &&
+            !_tambahanMenunggu(mk, sekarang))
+          mk,
     ]);
+  }
+
+  /// Semua mata kuliah yang pernah diajukan atau dipandu pengguna aktif, tanpa
+  /// duplikat (urutan: pengajuan pertama, tambahan, lalu yang dipandu).
+  static List<String> _mataKuliahBimbingan() => {
+    ..._d.mataKuliahDiajukan,
+    ..._d.pengajuanTambahan.keys,
+    ..._mataKuliahDipandu(_aktif.id),
+  }.toList();
+
+  // ---------------- Kelola mata kuliah mentor (7-R3) ----------------
+  /// true bila pengajuan tambahan [mataKuliah] pengguna aktif masih ditinjau.
+  static bool _tambahanMenunggu(String mataKuliah, DateTime sekarang) {
+    final diajukan = _d.pengajuanTambahan[mataKuliah];
+    if (diajukan == null || _d.tambahanSelesai.contains(mataKuliah)) {
+      return false;
+    }
+    return sekarang.difference(diajukan) < lamaPeninjauanMentor;
+  }
+
+  /// Status [mataKuliah] bagi pengguna aktif yang sudah mentor; null bila
+  /// belum mentor atau mata kuliah itu belum pernah diajukan/dipandu.
+  static StatusMataKuliahMentor? statusMataKuliahMentor(
+    String mataKuliah, {
+    DateTime? sekarang,
+  }) {
+    final waktu = sekarang ?? DateTime.now();
+    if (statusMentorSejak(waktu) != StatusMentor.mentor) return null;
+    if (_tambahanMenunggu(mataKuliah, waktu)) {
+      return StatusMataKuliahMentor.menunggu;
+    }
+    if (_d.mataKuliahDilepas.contains(mataKuliah)) {
+      return StatusMataKuliahMentor.dilepas;
+    }
+    return _mataKuliahBimbingan().contains(mataKuliah)
+        ? StatusMataKuliahMentor.terverifikasi
+        : null;
+  }
+
+  /// Mata kuliah tambahan pengguna aktif yang sedang menunggu tinjauan
+  /// (urutan pengajuan).
+  static List<String> mataKuliahMenungguTinjauan({DateTime? sekarang}) {
+    final waktu = sekarang ?? DateTime.now();
+    if (statusMentorSejak(waktu) != StatusMentor.mentor) return const [];
+    return [
+      for (final mk in _d.pengajuanTambahan.keys)
+        if (_tambahanMenunggu(mk, waktu)) mk,
+    ];
+  }
+
+  /// Pengajuan tambahan yang masih ditinjau beserta waktu pengajuannya; dipakai
+  /// AuthProvider untuk menjadwalkan Timer yang paling dekat waktunya.
+  static List<({String mataKuliah, DateTime diajukan})>
+  pengajuanTambahanMenunggu(DateTime sekarang) => [
+    for (final mk in mataKuliahMenungguTinjauan(sekarang: sekarang))
+      (mataKuliah: mk, diajukan: _d.pengajuanTambahan[mk]!),
+  ];
+
+  /// Mengajukan mata kuliah tambahan untuk mentor (status harus mentor). Hanya
+  /// mata kuliah yang lolos [cekSyaratMentor] dan belum terverifikasi atau
+  /// menunggu yang disimpan; mata kuliah yang pernah dilepas boleh diajukan
+  /// lagi. Mengembalikan yang diajukan (kosong = diabaikan).
+  static List<String> ajukanTambahanMentor({
+    required List<String> mataKuliah,
+    DateTime? sekarang,
+  }) {
+    final waktu = sekarang ?? DateTime.now();
+    if (statusMentorSejak(waktu) != StatusMentor.mentor) return const [];
+    final diajukan = <String>[];
+    for (final mk in mataKuliah) {
+      final status = statusMataKuliahMentor(mk, sekarang: waktu);
+      if (status == StatusMataKuliahMentor.terverifikasi ||
+          status == StatusMataKuliahMentor.menunggu ||
+          !cekSyaratMentor(mk, sekarang: waktu).lolos ||
+          diajukan.contains(mk)) {
+        continue;
+      }
+      // Diajukan ulang: hapus dulu agar urutan map mengikuti pengajuan terbaru.
+      _d.pengajuanTambahan.remove(mk);
+      _d.pengajuanTambahan[mk] = waktu;
+      _d.tambahanSelesai.remove(mk);
+      _d.mataKuliahDilepas.remove(mk);
+      diajukan.add(mk);
+    }
+    return diajukan;
+  }
+
+  /// Menandai peninjauan pengajuan tambahan [mataKuliah] milik [userId] yang
+  /// diajukan pada [diajukan] selesai. Mengembalikan true bila baru ditandai
+  /// (dipakai AuthProvider untuk mengirim kabar "kini terverifikasi" sekali).
+  static bool selesaikanPeninjauanTambahan(
+    String userId,
+    String mataKuliah,
+    DateTime diajukan,
+  ) {
+    final data = _dataPengguna[userId];
+    if (data == null || data.pengajuanTambahan[mataKuliah] != diajukan) {
+      return false;
+    }
+    return data.tambahanSelesai.add(mataKuliah);
+  }
+
+  /// true bila pengguna aktif masih memandu sirkel [mataKuliah] yang belum
+  /// selesai (mata kuliah itu belum boleh dilepas).
+  static bool masihMemanduMataKuliah(String mataKuliah, {DateTime? sekarang}) {
+    final waktu = sekarang ?? DateTime.now();
+    return _sirkel.any(
+      (s) =>
+          s.mentor.id == _aktif.id &&
+          s.mataKuliah == mataKuliah &&
+          !s.sudahSelesai(waktu),
+    );
+  }
+
+  /// Melepas [mataKuliah] terverifikasi pengguna aktif. Ditolak bila ia masih
+  /// memandu sirkel mendatang mata kuliah itu. Mata kuliah yang dilepas tidak
+  /// lagi terverifikasi (Buat Sirkel, profil mentor, Jelajah ikut berubah).
+  static HasilLepasMataKuliah lepasMataKuliahMentor(
+    String mataKuliah, {
+    DateTime? sekarang,
+  }) {
+    final waktu = sekarang ?? DateTime.now();
+    if (statusMataKuliahMentor(mataKuliah, sekarang: waktu) !=
+        StatusMataKuliahMentor.terverifikasi) {
+      return HasilLepasMataKuliah.tidakAda;
+    }
+    if (masihMemanduMataKuliah(mataKuliah, sekarang: waktu)) {
+      return HasilLepasMataKuliah.masihMemandu;
+    }
+    _d.mataKuliahDilepas.add(mataKuliah);
+    _d.pengajuanTambahan.remove(mataKuliah);
+    _d.tambahanSelesai.remove(mataKuliah);
+    return HasilLepasMataKuliah.berhasil;
   }
 
   /// Mata kuliah sirkel yang dipandu [userId], urut abjad.
@@ -644,9 +803,17 @@ class DummyData {
   }.toList()..sort();
 
   /// Mata kuliah terverifikasi seorang mentor. Untuk mentor contoh: mata kuliah
-  /// sirkel yang ia pandu (semuanya bernilai A di transkripnya).
-  static List<String> mataKuliahTerverifikasi(String userId) =>
-      userId == _aktif.id ? mataKuliahMentorAktif : _mataKuliahDipandu(userId);
+  /// sirkel yang ia pandu (semuanya bernilai A di transkripnya), kecuali yang
+  /// sudah ia lepas (7-R3).
+  static List<String> mataKuliahTerverifikasi(String userId) {
+    if (userId == _aktif.id) return mataKuliahMentorAktif;
+    final dilepas =
+        _dataPengguna[userId]?.mataKuliahDilepas ?? const <String>{};
+    return [
+      for (final mk in _mataKuliahDipandu(userId))
+        if (!dilepas.contains(mk)) mk,
+    ];
+  }
 
   /// Nilai huruf [mataKuliah] di transkrip pengguna [userId]; null bila belum ditempuh.
   static String? nilaiMataKuliah(String userId, String mataKuliah) {

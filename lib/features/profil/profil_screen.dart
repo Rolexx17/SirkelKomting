@@ -67,6 +67,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // "Sedang diverifikasi" lewat AuthProvider; SnackBar dari halaman pengajuan.
   Future<void> _jadiMentor() => bukaPengajuanMentor(context);
 
+  // 7-R3: mentor menambah/melepas mata kuliah bimbingan (mode kelola).
+  Future<void> _kelolaMataKuliah() => bukaKelolaMataKuliah(context);
+
   /// Dialog sertifikat (simulasi) dengan tombol Unduh.
   Future<void> _lihatSertifikat() async {
     final pengguna = context.read<AuthProvider>().pengguna;
@@ -280,6 +283,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   label: const Text(ProfilStrings.jadiMentor),
                 ),
               ),
+            if (statusMentor == StatusMentor.mentor)
+              OutlinedButton.icon(
+                onPressed: _kelolaMataKuliah,
+                icon: const Icon(Icons.edit_note),
+                label: const Text(ProfilStrings.kelolaMataKuliah),
+              ),
           ],
         ),
       ],
@@ -289,21 +298,33 @@ class _ProfilScreenState extends State<ProfilScreen> {
   /// "Sedang diverifikasi" atau "Membimbing Kalkulus I, …" dengan ikon kecil.
   /// Keterangan di bawah label peran: "Sedang diverifikasi" atau "Membimbing …".
   /// Teks biasa tanpa ikon, karena ikonnya sudah ada di label peran.
+  /// 7-R3: mata kuliah tambahan yang masih ditinjau tampil sebagai LabelStatus
+  /// "Menunggu tinjauan: …" di bawahnya.
   Widget _barisStatus(StatusMentor status) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final menunggu = status == StatusMentor.mentor
+        ? auth.mataKuliahMenunggu
+        : const <String>[];
 
-    return Text(
-      status == StatusMentor.menunggu
-          ? ProfilStrings.sedangDiverifikasi
-          : ProfilStrings.membimbing(
-              Provider.of<AuthProvider>(
-                context,
-                listen: false,
-              ).mataKuliahTerverifikasi,
-            ),
-      textAlign: TextAlign.center,
-      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+    return Column(
+      children: [
+        Text(
+          status == StatusMentor.menunggu
+              ? ProfilStrings.sedangDiverifikasi
+              : ProfilStrings.membimbing(auth.mataKuliahTerverifikasi),
+          textAlign: TextAlign.center,
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        if (menunggu.isNotEmpty) ...[
+          const SizedBox(height: AppSizes.xs),
+          LabelStatus(
+            JenisStatus.menunggu,
+            teks: ProfilStrings.menungguMataKuliah(menunggu),
+          ),
+        ],
+      ],
     );
   }
 
