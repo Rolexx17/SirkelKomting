@@ -61,7 +61,10 @@ class AuthProvider extends ChangeNotifier {
       // Ganti akun: Timer akun lama dibatalkan; bila pengajuan akun ini masih
       // menunggu, sisa waktunya dijadwalkan ulang.
       _jadwalkanPeninjauan();
-      notifikasi?.segarkan();
+      // 9-C1: notifikasi yang sudah ada saat masuk tidak muncul sebagai banner.
+      notifikasi
+        ?..aturUlangKabar()
+        ..segarkan();
     }
     _selesaiProses();
     return hasil;
@@ -85,7 +88,9 @@ class AuthProvider extends ChangeNotifier {
       _masuk = true;
       _akunBaru = true;
       _batalkanPeninjauan();
-      notifikasi?.segarkan();
+      notifikasi
+        ?..aturUlangKabar()
+        ..segarkan();
     }
     _selesaiProses();
     return hasil;
@@ -193,6 +198,8 @@ class AuthProvider extends ChangeNotifier {
     notifikasi?.tambah(
       teks: teksPengajuanTambahan(diajukan.length),
       jenis: JenisNotifikasi.mentor,
+      // 9-C1: gema aksi pengguna (sudah ada umpan balik), tanpa banner.
+      tampilkanBanner: false,
     );
     _jadwalkanPeninjauan();
     notifyListeners();
@@ -213,6 +220,7 @@ class AuthProvider extends ChangeNotifier {
       notifikasi?.tambah(
         teks: teksBerhentiMemandu(mataKuliah),
         jenis: JenisNotifikasi.mentor,
+        tampilkanBanner: false,
       );
       notifyListeners();
     }
@@ -235,6 +243,7 @@ class AuthProvider extends ChangeNotifier {
       teks:
           'Pengajuan mentor untuk ${diajukan.length} mata kuliah sedang diverifikasi.',
       jenis: JenisNotifikasi.mentor,
+      tampilkanBanner: false,
     );
     _jadwalkanPeninjauan();
     notifyListeners();

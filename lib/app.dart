@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'features/notifikasi/widgets/banner_kabar.dart';
 import 'routes/app_routes.dart';
 import 'shared/widgets/ketuk_tutup_keyboard.dart';
 import 'state/pengaturan_provider.dart';
@@ -36,6 +37,10 @@ class SirkelApp extends StatelessWidget {
 class _AplikasiBertema extends StatelessWidget {
   const _AplikasiBertema();
 
+  /// 9-C1: Navigator aplikasi, dipakai BannerKabar (berada di atas Navigator)
+  /// untuk membuka tujuan saat banner diketuk.
+  static final _kunciNavigator = GlobalKey<NavigatorState>();
+
   @override
   Widget build(BuildContext context) {
     final modeTema = context.select<PengaturanProvider, ThemeMode>(
@@ -47,8 +52,13 @@ class _AplikasiBertema extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: modeTema,
-      // Ketuk area kosong di layar mana pun menutup keyboard.
-      builder: KetukTutupKeyboard.builder,
+      navigatorKey: _kunciNavigator,
+      // Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner
+      // kabar baru dipasang di atasnya (hanya tampil saat sudah masuk).
+      builder: BannerKabar.builder(
+        _kunciNavigator,
+        dalam: KetukTutupKeyboard.builder,
+      ),
       locale: SirkelApp.locale,
       supportedLocales: const [SirkelApp.locale],
       localizationsDelegates: SirkelApp.localizationsDelegates,

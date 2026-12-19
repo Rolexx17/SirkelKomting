@@ -37,6 +37,48 @@ List<Notifikasi> saringNotifikasi(
 int jumlahBelumDibaca(List<Notifikasi> daftar, KategoriNotifikasi kategori) =>
     saringNotifikasi(daftar, kategori).where((n) => n.belumDibaca).length;
 
+/// Notifikasi yang membuka sesuatu saat diketuk (detail sirkel atau Profil).
+bool notifikasiBisaDibuka(Notifikasi n) =>
+    n.sirkelId != null ||
+    n.jenis == JenisNotifikasi.lencana ||
+    n.jenis == JenisNotifikasi.mentor;
+
+/// 9-C1: aksi mengetuk notifikasi, dipakai bersama layar Notifikasi dan
+/// BannerKabar agar tujuannya selalu sama: tandai dibaca, lalu sirkel →
+/// Detail sirkel, lencana/mentor → tab Profil, lainnya → layar Notifikasi
+/// (dari layar Notifikasi sendiri: tetap di sana).
+///
+/// [navigator] = Navigator aplikasi; [dariLayarNotifikasi] true bila diketuk di
+/// daftar Notifikasi (lencana/mentor: tutup layar dengan
+/// [NotifikasiScreen.hasilBukaProfil] agar Beranda membuka tab Profil).
+void ketukNotifikasi(
+  NavigatorState navigator,
+  NotifikasiProvider provider,
+  Notifikasi n, {
+  required bool dariLayarNotifikasi,
+}) {
+  provider.tandaiDibaca(n.id);
+
+  final sirkelId = n.sirkelId;
+  if (sirkelId != null) {
+    navigator.pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
+  } else if (n.jenis == JenisNotifikasi.lencana ||
+      n.jenis == JenisNotifikasi.mentor) {
+    // Lencana dan status mentor tampil di Profil.
+    if (dariLayarNotifikasi) {
+      navigator.pop(NotifikasiScreen.hasilBukaProfil);
+    } else {
+      MainShell.kembaliKeShell(
+        navigator.context,
+        (shell) => shell.pindahTab(MainShell.tabProfil),
+        tabCadangan: MainShell.tabProfil,
+      );
+    }
+  } else if (!dariLayarNotifikasi) {
+    navigator.pushNamed(AppRoutes.notifikasi);
+  }
+}
+
 /// Layar Notifikasi: daftar kabar per grup ("Hari ini", "Minggu ini")
 /// dengan status belum dibaca dari NotifikasiProvider (badge ikut berubah).
 class NotifikasiScreen extends StatefulWidget {
@@ -63,10 +105,30 @@ class NotifikasiScreen extends StatefulWidget {
 }
 
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
-  static const _ukuranIkon = AppSizes.avatarM;
   static const _ukuranTitik = 8.0;
 
   KategoriNotifikasi _kategori = KategoriNotifikasi.semua;
+
+  /// Disimpan agar bisa dipakai di dispose (context tidak boleh dibaca di sana).
+  late final NotifikasiProvider _notifikasi;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifikasi = context.read<NotifikasiProvider>();
+    // 9-C1: selama layar ini terbuka kabar baru langsung terlihat di daftar,
+    // jadi banner tidak dimunculkan. Setelah frame pertama agar
+    // notifyListeners tidak terjadi saat build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _notifikasi.aturLayarNotifikasi(terbuka: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifikasi.aturLayarNotifikasi(terbuka: false);
+    super.dispose();
+  }
 
   /// Geser ke kanan pada notifikasi belum dibaca = tandai dibaca. Item tidak
   /// dihapus (confirmDismiss mengembalikan false), hanya status bacanya berubah.
@@ -90,20 +152,13 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   /// 7.3b: "Lihat semua notifikasi" saat kategori terpilih kosong.
   void _lihatSemua() => setState(() => _kategori = KategoriNotifikasi.semua);
 
-  void _ketuk(Notifikasi n) {
-    context.read<NotifikasiProvider>().tandaiDibaca(n.id);
-
-    final sirkelId = n.sirkelId;
-    if (sirkelId != null) {
-      Navigator.of(context)
-          .pushNamed(AppRoutes.detailSirkel, arguments: sirkelId);
-    } else if (n.jenis == JenisNotifikasi.lencana ||
-        n.jenis == JenisNotifikasi.mentor) {
-      // Lencana dan status mentor tampil di Profil: tutup Notifikasi dan minta
-      // Beranda membuka tab Profil.
-      Navigator.of(context).pop(NotifikasiScreen.hasilBukaProfil);
-    }
-  }
+  /// 9-C1: aksi bersama dengan BannerKabar (lihat [ketukNotifikasi]).
+  void _ketuk(Notifikasi n) => ketukNotifikasi(
+    Navigator.of(context),
+    context.read<NotifikasiProvider>(),
+    n,
+    dariLayarNotifikasi: true,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -297,12 +352,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// Notifikasi yang membuka sesuatu saat diketuk (detail sirkel atau Profil).
-  static bool _bisaDibuka(Notifikasi n) =>
-      n.sirkelId != null ||
-      n.jenis == JenisNotifikasi.lencana ||
-      n.jenis == JenisNotifikasi.mentor;
-
   Widget _item(BuildContext context, Notifikasi n) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -316,7 +365,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         ),
         child: Row(
           children: [
-            _ikonKategori(context, n),
+            IkonNotifikasi(n.jenis),
             const SizedBox(width: AppSizes.m),
             Expanded(
               child: Column(
@@ -367,7 +416,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     // Material transparan di dalamnya menjaga efek ketuk InkWell tetap terlihat.
     // 8-C3: item yang membuka sesuatu mengecil sekilas saat ditekan.
     return KetukMengecil(
-      enabled: _bisaDibuka(n),
+      enabled: notifikasiBisaDibuka(n),
       child: AnimatedContainer(
         duration: AppMotion.durasi(context, AppMotion.sedang),
         curve: AppMotion.kurva,
@@ -378,14 +427,23 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       ),
     );
   }
+}
 
-  /// 8-C3: ikon jenis notifikasi dalam lingkaran tonal; warnanya per kategori
-  /// (Sesi = primaryContainer, Sirkel = aksenContainer, Akun =
-  /// lembutContainer), sehingga kategori langsung terlihat tanpa dibaca.
-  Widget _ikonKategori(BuildContext context, Notifikasi n) {
+/// 8-C3: ikon jenis notifikasi dalam lingkaran tonal; warnanya per kategori
+/// (Sesi = primaryContainer, Sirkel = aksenContainer, Akun =
+/// lembutContainer), sehingga kategori langsung terlihat tanpa dibaca.
+/// 9-C1: widget publik, dipakai juga BannerKabar.
+class IkonNotifikasi extends StatelessWidget {
+  const IkonNotifikasi(this.jenis, {super.key, this.ukuran = AppSizes.avatarM});
+
+  final JenisNotifikasi jenis;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final warna = context.warna;
-    final (latar, warnaIkon) = switch (kategoriDari(n.jenis)) {
+    final (latar, warnaIkon) = switch (kategoriDari(jenis)) {
       KategoriNotifikasi.sesi => (
         scheme.primaryContainer,
         scheme.onPrimaryContainer,
@@ -397,10 +455,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       _ => (warna.lembutContainer, warna.onLembutContainer),
     };
     return Container(
-      width: _ukuranIkon,
-      height: _ukuranIkon,
+      width: ukuran,
+      height: ukuran,
       decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
-      child: Icon(ikonJenis(n.jenis), color: warnaIkon),
+      child: Icon(ikonJenis(jenis), color: warnaIkon),
     );
   }
 }

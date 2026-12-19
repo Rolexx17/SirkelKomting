@@ -5,9 +5,91 @@ import '../data/models/notifikasi.dart';
 import 'pengaturan_provider.dart';
 
 /// State global notifikasi pengguna aktif: daftar, jumlah belum dibaca (badge),
-/// tandai dibaca, dan tambah notifikasi (dipanggil provider lain).
+/// tandai dibaca, tambah notifikasi (dipanggil provider lain), dan 9-C1:
+/// antrean kabar baru untuk banner di atas layar (BannerKabar).
 class NotifikasiProvider extends ChangeNotifier {
+  NotifikasiProvider() {
+    aturUlangKabar();
+  }
+
   PengaturanProvider? _pengaturan;
+
+  // ---------------- Kabar masuk (9-C1) ----------------
+  /// Banyak kabar paling banyak di antrean banner.
+  static const maksKabar = 3;
+
+  /// Kunci notifikasi yang sudah pernah terlihat sejak pengguna masuk.
+  final Set<String> _terlihat = {};
+
+  /// Akun pemilik [_terlihat]; berganti akun → kunci dihitung ulang.
+  String? _akunTerlihat;
+  final List<Notifikasi> _antrean = [];
+  bool _layarNotifikasiTerbuka = false;
+
+  /// Kabar yang sedang ditampilkan banner; null bila antrean kosong.
+  Notifikasi? get kabarAktif => _antrean.isEmpty ? null : _antrean.first;
+
+  /// Jumlah kabar di antrean (termasuk [kabarAktif]).
+  int get jumlahKabar => _antrean.length;
+
+  /// Kunci kemunculan: pengingat sesi memakai id tetap, jadi sirkelnya ikut
+  /// dihitung (pengingat untuk sesi lain = kabar baru).
+  static String _kunci(Notifikasi n) =>
+      n.id == DummyData.idPengingatSesi ? '${n.id}@${n.sirkelId}' : n.id;
+
+  /// Notifikasi yang ADA saat masuk/ganti akun dianggap sudah terlihat dan
+  /// tidak dimunculkan sebagai banner. Dipanggil AuthProvider saat masuk/daftar.
+  void aturUlangKabar() {
+    _akunTerlihat = DummyData.penggunaAktif.id;
+    _terlihat
+      ..clear()
+      ..addAll(DummyData.notifikasi.map(_kunci));
+    _antrean.clear();
+  }
+
+  /// Mencatat notifikasi yang belum pernah terlihat. Bila [tampilkan] dan masih
+  /// belum dibaca, notifikasi masuk antrean banner (maks [maksKabar]), kecuali
+  /// saat layar Notifikasi terbuka (kabarnya langsung terlihat di daftar).
+  void _periksaKabar({required bool tampilkan}) {
+    if (DummyData.penggunaAktif.id != _akunTerlihat) {
+      aturUlangKabar();
+      return;
+    }
+    final daftar = DummyData.notifikasi;
+    for (final n in daftar) {
+      final baru = _terlihat.add(_kunci(n));
+      if (baru &&
+          tampilkan &&
+          n.belumDibaca &&
+          !_layarNotifikasiTerbuka &&
+          _antrean.length < maksKabar) {
+        _antrean.add(n);
+      }
+    }
+    // Kabar yang sudah dibaca di tempat lain tidak perlu ditampilkan lagi.
+    final belumDibaca = {
+      for (final n in daftar)
+        if (n.belumDibaca) n.id,
+    };
+    _antrean.removeWhere((n) => !belumDibaca.contains(n.id));
+  }
+
+  /// Menutup kabar aktif (habis waktu, digeser, atau diketuk); antrean maju.
+  void tutupKabar() {
+    if (_antrean.isEmpty) return;
+    _antrean.removeAt(0);
+    notifyListeners();
+  }
+
+  /// Dipanggil layar Notifikasi saat dibuka (true) dan ditutup (false). Saat
+  /// terbuka antrean dikosongkan dan kabar baru tidak dimunculkan sebagai banner.
+  void aturLayarNotifikasi({required bool terbuka}) {
+    _layarNotifikasiTerbuka = terbuka;
+    if (terbuka && _antrean.isNotEmpty) {
+      _antrean.clear();
+      notifyListeners();
+    }
+  }
 
   /// Diisi ChangeNotifierProxyProvider. Switch & Slider pengingat di Pengaturan
   /// langsung mengubah pengingat sesi (muncul/tidak, dan teks menitnya).
@@ -25,9 +107,11 @@ class NotifikasiProvider extends ChangeNotifier {
     DummyData.aturPengingat(aktif: p.notifikasiAktif, menit: p.pengingatMenit);
   }
 
-  // Dipanggil saat pengguna mengubah Pengaturan (di luar fase build).
+  // Dipanggil saat pengguna mengubah Pengaturan (di luar fase build). Pengingat
+  // yang muncul karena Switch dinyalakan adalah gema aksi pengguna: tanpa banner.
   void _pengaturanBerubah() {
     _terapkanPengaturan();
+    _periksaKabar(tampilkan: false);
     notifyListeners();
   }
 
@@ -46,20 +130,28 @@ class NotifikasiProvider extends ChangeNotifier {
 
   void tandaiDibaca(String id) {
     DummyData.tandaiNotifikasiDibaca(id);
+    _periksaKabar(tampilkan: false);
     notifyListeners();
   }
 
   void tandaiSemuaDibaca() {
     DummyData.tandaiSemuaNotifikasiDibaca();
+    _periksaKabar(tampilkan: false);
     notifyListeners();
   }
 
   /// Menambah notifikasi baru di urutan teratas (belum dibaca).
+  ///
+  /// 9-C1: [tampilkanBanner] false untuk gema aksi pengguna yang SUDAH diberi
+  /// umpan balik saat itu (dialog gabung, SnackBar terbit/laporan/lepas,
+  /// halaman hasil pengajuan). Notifikasi turunan yang ikut muncul karena aksi
+  /// yang sama (misalnya pengingat sesi baru) juga tidak dimunculkan.
   void tambah({
     required String teks,
     required JenisNotifikasi jenis,
     String? gambar,
     String? sirkelId,
+    bool tampilkanBanner = true,
   }) {
     DummyData.tambahNotifikasi(
       teks: teks,
@@ -67,10 +159,16 @@ class NotifikasiProvider extends ChangeNotifier {
       gambar: gambar,
       sirkelId: sirkelId,
     );
+    _periksaKabar(tampilkan: tampilkanBanner);
     notifyListeners();
   }
 
   /// Memberi tahu layar bahwa notifikasi turunan (pengingat sesi, kabar mentor
   /// disetujui) mungkin berubah, misalnya setelah keluar sirkel atau ganti akun.
-  void segarkan() => notifyListeners();
+  /// 9-C1: kabar turunan yang baru muncul masuk antrean banner, kecuali
+  /// [tampilkanBanner] false (perubahan karena aksi pengguna, misalnya keluar).
+  void segarkan({bool tampilkanBanner = true}) {
+    _periksaKabar(tampilkan: tampilkanBanner);
+    notifyListeners();
+  }
 }
