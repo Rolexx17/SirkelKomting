@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/info_row.dart';
@@ -161,6 +162,8 @@ class _DenahLantai extends StatelessWidget {
                   tujuan: tujuan,
                   scheme: theme.colorScheme,
                   gayaTeks: theme.textTheme.labelSmall ?? const TextStyle(),
+                  warnaPin: context.warna.aksen,
+                  warnaTitikPin: context.warna.onAksen,
                 ),
               ),
             ),
@@ -194,7 +197,10 @@ class _KartuInfo extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(lokasi, style: text.titleMedium),
+            Text(
+              lokasi,
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: AppSizes.m),
             if (t != null) ...[
               InfoRow(

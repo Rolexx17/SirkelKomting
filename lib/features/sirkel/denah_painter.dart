@@ -7,7 +7,7 @@ import 'denah_data.dart';
 import 'sirkel_strings.dart';
 
 /// P5/P6: CustomPainter denah satu lantai Gedung Utama. Menggambar dinding,
-/// koridor, ruang berlabel, pintu, ruang tujuan (primary + pin), titik
+/// koridor, ruang berlabel, pintu, ruang tujuan (primary + pin aksen), titik
 /// "Kamu di sini" di pintu masuk, dan rute putus-putus. Semua warna diambil dari
 /// [scheme] sehingga denah rapi di tema terang maupun gelap.
 class DenahPainter extends CustomPainter {
@@ -16,6 +16,8 @@ class DenahPainter extends CustomPainter {
     required this.tujuan,
     required this.scheme,
     required this.gayaTeks,
+    required this.warnaPin,
+    required this.warnaTitikPin,
   });
 
   final LantaiDenah lantai;
@@ -26,6 +28,11 @@ class DenahPainter extends CustomPainter {
 
   /// Gaya dasar label (keluarga huruf tema); ukuran diatur sesuai skala.
   final TextStyle gayaTeks;
+
+  /// 8-J3: pin ruang tujuan berwarna aksen logo (WarnaSirkel) agar paling
+  /// menonjol di denah (Dasar: Von Restorff); titik di dalamnya onAksen.
+  final Color warnaPin;
+  final Color warnaTitikPin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -291,8 +298,8 @@ class DenahPainter extends CustomPainter {
         largeArc: true,
       )
       ..close();
-    canvas.drawPath(bentuk, Paint()..color = scheme.primary);
-    canvas.drawCircle(pusat, jari * 0.4, Paint()..color = scheme.onPrimary);
+    canvas.drawPath(bentuk, Paint()..color = warnaPin);
+    canvas.drawCircle(pusat, jari * 0.4, Paint()..color = warnaTitikPin);
   }
 
   @override
@@ -300,5 +307,7 @@ class DenahPainter extends CustomPainter {
       lama.lantai != lantai ||
       lama.tujuan != tujuan ||
       lama.scheme != scheme ||
-      lama.gayaTeks != gayaTeks;
+      lama.gayaTeks != gayaTeks ||
+      lama.warnaPin != warnaPin ||
+      lama.warnaTitikPin != warnaTitikPin;
 }

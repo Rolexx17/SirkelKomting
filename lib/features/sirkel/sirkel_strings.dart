@@ -88,6 +88,9 @@ class SirkelStrings {
       '$mataKuliah · $huruf';
   static String chipLainnya(int n) => '+$n lainnya';
   static const sesiDipandu = 'Sesi dipandu';
+  // 8-J3: ubin & cincin rating di profil mentor.
+  static const jamMembimbing = 'Jam membimbing';
+  static String semantikRating(String rating) => 'Rating $rating dari 5';
   static const rating = 'Rating';
   static const tandaKosong = '–';
   static const ulasan = 'Ulasan';
@@ -100,7 +103,8 @@ class SirkelStrings {
       'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
   static const kirimLaporan = 'Kirim laporan';
-  static const laporanTerkirim = 'Laporan terkirim';
+  // 8-J3: SnackBar sukses yang santai.
+  static const laporanTerkirim = 'Laporanmu sudah kami terima';
 
   // Dialog konfirmasi keluar
   static String keluarJudul(String judul) => 'Keluar dari $judul?';
