@@ -7,7 +7,8 @@ class JelajahStrings {
   // Jelajah
   static const judul = 'Jelajah';
   static const subjudul = 'Cari teman belajar per mata kuliah';
-  static const cariHint = 'Cari mata kuliah atau topik';
+  // 9-J1: pencarian juga mencocokkan nama mentor dan kode mata kuliah.
+  static const cariHint = 'Cari mata kuliah, topik, atau mentor';
   static const tooltipFilter = 'Filter';
   static const chipHariIni = 'Hari ini';
   static const chipMingguIni = 'Minggu ini';

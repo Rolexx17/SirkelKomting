@@ -80,6 +80,9 @@ class SirkelStrings {
   static const gabungLewat = 'Sesi sirkel ini sudah dimulai';
   static const keluarBerhasil = 'Kamu keluar dari sirkel';
 
+  /// 9-J1: SnackBar bila keluar ditolak karena sesi sudah dimulai (lugas).
+  static const keluarDitolakDimulai = 'Sesi sudah dimulai, tidak bisa keluar';
+
   // Sheet profil mentor
   static const mataKuliahTerverifikasi = 'Mata kuliah terverifikasi';
 
@@ -121,6 +124,17 @@ class SirkelStrings {
   }) =>
       '$judul ($jadwal) bertabrakan dengan $judulBentrok ($jadwalBentrok) '
       'yang sudah kamu ikuti. Pilih sirkel lain atau keluar dari sirkel itu dulu.';
+
+  /// 9-J1: varian bila yang bertabrakan adalah sesi yang kamu pandu (mentor
+  /// tidak bisa keluar dari sirkelnya sendiri, jadi sarannya berbeda).
+  static String bentrokPesanDipandu({
+    required String judul,
+    required String jadwal,
+    required String judulBentrok,
+    required String jadwalBentrok,
+  }) =>
+      '$judul ($jadwal) bertabrakan dengan sesi yang kamu pandu: '
+      '$judulBentrok ($jadwalBentrok). Pilih sirkel lain di jam yang berbeda.';
   static const mengerti = 'Mengerti';
   static const keluar = 'Keluar';
   static const judulDetail = 'Detail sirkel';

@@ -18,11 +18,13 @@ import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/section_header.dart';
+import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../shell/main_shell.dart';
+import '../sirkel_saya/widgets/sesi_sheet.dart';
 import 'anggota_sheet.dart';
 import 'denah_screen.dart';
 import 'gabung_dialog.dart';
@@ -129,7 +131,13 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     // Gabung ditolak bila waktunya tumpang tindih dengan sirkel yang sudah diikuti.
     final bentrok = sirkelProvider.cariBentrok(sirkel);
     if (bentrok != null) {
-      await _infoBentrok(context, sirkel, bentrok);
+      // 9-J1: bentrok bisa dengan sesi yang ia ikuti ATAU yang ia pandu.
+      await _infoBentrok(
+        context,
+        sirkel,
+        bentrok,
+        dipandu: sirkelProvider.adalahMentor(bentrok.id),
+      );
       return;
     }
     // Gabung lewat provider: pengguna masuk anggota & jadwal, kursi berkurang,
@@ -160,7 +168,13 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     // Pengguna dihapus dari anggota & sirkel diikuti → sesinya hilang dari
     // jadwal. Kursinya di LingkaranKursi berganti menjadi kursi kosong
     // (animasi skala, 0 ms bila animasi dimatikan).
-    context.read<SirkelProvider>().keluar(sirkel.id);
+    final hasil = context.read<SirkelProvider>().keluar(sirkel.id);
+    // 9-J1: keluar ditolak bila sesi sudah dimulai (penjaga 9-E1).
+    if (hasil == HasilKeluar.sudahDimulai) {
+      _snack(SirkelStrings.keluarDitolakDimulai);
+      return;
+    }
+    if (hasil != HasilKeluar.berhasil) return;
     setState(() => _baruGabung = false);
     _snack(SirkelStrings.keluarBerhasil);
   }
@@ -301,8 +315,16 @@ class _PantauAnggota extends StatelessWidget {
 }
 
 /// Dialog jadwal bentrok: gabung ditolak karena waktunya tumpang tindih dengan
-/// sirkel yang sudah diikuti.
-Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
+/// sirkel yang sudah diikuti, atau 9-J1: dengan sesi yang ia pandu ([dipandu]).
+Future<void> _infoBentrok(
+  BuildContext context,
+  Sirkel sirkel,
+  Sirkel bentrok, {
+  required bool dipandu,
+}) {
+  final pesan = dipandu
+      ? SirkelStrings.bentrokPesanDipandu
+      : SirkelStrings.bentrokPesan;
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
@@ -310,7 +332,7 @@ Future<void> _infoBentrok(BuildContext context, Sirkel sirkel, Sirkel bentrok) {
       icon: const Icon(Icons.event_busy),
       title: const Text(SirkelStrings.bentrokJudul),
       content: Text(
-        SirkelStrings.bentrokPesan(
+        pesan(
           judul: sirkel.judul,
           jadwal: jadwalRingkas(sirkel),
           judulBentrok: '${bentrok.mataKuliah} · ${bentrok.judul}',
@@ -939,10 +961,15 @@ class _BarisIkon extends StatelessWidget {
   }
 }
 
-/// Bar bawah tetap ([BarAksiBawah]), isinya mengikuti status: Kamu mentor
-/// ("Lihat jadwal"), Sudah selesai (nonaktif), Kamu anggota ("Keluar sirkel",
-/// warna error), Penuh (Gabung nonaktif, label status Penuh), atau "Gabung
-/// sirkel".
+/// Bar bawah tetap ([BarAksiBawah]), isinya mengikuti status (9-J1 lengkap):
+/// - Kamu mentor: "Lihat jadwal"; saat berlangsung aksi masuk sesi/denah.
+/// - Sudah selesai: tombol nonaktif.
+/// - Sedang berlangsung + anggota: "Masuk sesi" (online) / "Lihat denah"
+///   (offline), TANPA Keluar sirkel.
+/// - Sedang berlangsung + bukan anggota: tombol nonaktif "Sedang berlangsung"
+///   dengan label status berlangsung di kiri.
+/// - Mendatang: Kamu anggota ("Keluar sirkel", warna error), Penuh (Gabung
+///   nonaktif, label status Penuh), atau "Gabung sirkel".
 class _BarBawah extends StatelessWidget {
   const _BarBawah({
     required this.sirkel,
@@ -966,7 +993,22 @@ class _BarBawah extends StatelessWidget {
     // Gabung hanya aktif bila masih ada kursi; sirkel yang sudah selesai tidak
     // bisa digabung lagi.
     final bisaGabung = !sirkel.penuh;
-    final selesai = sirkel.sudahSelesai(DateTime.now());
+    final sekarang = DateTime.now();
+    final selesai = sirkel.sudahSelesai(sekarang);
+    final berlangsung = sirkel.sedangBerlangsung(sekarang);
+    // 9-J1: bukan anggota tidak bisa bergabung ke sesi yang sudah dimulai.
+    final berlangsungBukanAnggota =
+        berlangsung && !sudahGabung && !mentorSendiri;
+    // Aksi masuk sesi (sama dengan Sirkel saya): online → sheet sesi,
+    // offline → denah.
+    Widget aksiSesi(String kunci) => TombolAksiSesi(
+      key: ValueKey(kunci),
+      sirkel: sirkel,
+      sesi: sirkel.sesi,
+      sekarang: sekarang,
+      onBukaSesi: () =>
+          showSesiSheet(context, sirkel: sirkel, sesi: sirkel.sesi),
+    );
     final label = mentorSendiri
         ? SirkelStrings.kamuMentor
         : sudahGabung
@@ -989,24 +1031,29 @@ class _BarBawah extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                // Umpan balik: sisa kursi berhitung turun saat bergabung (dan
-                // naik saat keluar). Tween awal begin = end, jadi tidak
-                // beranimasi saat halaman dibuka.
-                TweenAnimationBuilder<int>(
-                  tween: IntTween(
-                    begin: sirkel.sisaKursi,
-                    end: sirkel.sisaKursi,
+                // 9-J1: bukan anggota saat sesi berlangsung → label status
+                // berlangsung (pengganti sisa kursi).
+                if (berlangsungBukanAnggota)
+                  LabelStatus(JenisStatus.berlangsung, gaya: text.titleMedium)
+                else
+                  // Umpan balik: sisa kursi berhitung turun saat bergabung
+                  // (dan naik saat keluar). Tween awal begin = end, jadi tidak
+                  // beranimasi saat halaman dibuka.
+                  TweenAnimationBuilder<int>(
+                    tween: IntTween(
+                      begin: sirkel.sisaKursi,
+                      end: sirkel.sisaKursi,
+                    ),
+                    duration: AppMotion.durasi(context, AppMotion.panjang),
+                    curve: AppMotion.kurva,
+                    // "Penuh" memakai label status bersama (error + ikon).
+                    builder: (context, sisa, _) => sisa <= 0
+                        ? LabelStatus(JenisStatus.penuh, gaya: text.titleMedium)
+                        : Text(
+                            SirkelStrings.sisaKursi(sisa),
+                            style: text.titleMedium,
+                          ),
                   ),
-                  duration: AppMotion.durasi(context, AppMotion.panjang),
-                  curve: AppMotion.kurva,
-                  // "Penuh" memakai label status bersama (error + ikon).
-                  builder: (context, sisa, _) => sisa <= 0
-                      ? LabelStatus(JenisStatus.penuh, gaya: text.titleMedium)
-                      : Text(
-                          SirkelStrings.sisaKursi(sisa),
-                          style: text.titleMedium,
-                        ),
-                ),
               ],
             ),
           ),
@@ -1016,17 +1063,28 @@ class _BarBawah extends StatelessWidget {
             duration: AppMotion.durasi(context, AppMotion.sedang),
             // Mentor tidak bisa bergabung/keluar dari sirkelnya sendiri.
             child: mentorSendiri
-                ? OutlinedButton(
-                    key: const ValueKey('mentor'),
-                    onPressed: () =>
-                        Navigator.of(context).pushNamed(AppRoutes.sirkelSaya),
-                    child: const Text(SirkelStrings.lihatJadwal),
-                  )
+                ? berlangsung
+                      ? aksiSesi('mentor-berlangsung')
+                      : OutlinedButton(
+                          key: const ValueKey('mentor'),
+                          onPressed: () =>
+                              Navigator.of(context)
+                                  .pushNamed(AppRoutes.sirkelSaya),
+                          child: const Text(SirkelStrings.lihatJadwal),
+                        )
                 : selesai
                 ? const FilledButton(
                     key: ValueKey('selesai'),
                     onPressed: null,
                     child: Text(SirkelStrings.sudahSelesai),
+                  )
+                : berlangsung && sudahGabung
+                ? aksiSesi('anggota-berlangsung')
+                : berlangsung
+                ? const FilledButton(
+                    key: ValueKey('berlangsung'),
+                    onPressed: null,
+                    child: Text(SirkelStrings.sedangBerlangsung),
                   )
                 : sudahGabung
                 // Aksi merusak (menghapus jadwal) berwarna error, sama dengan
