@@ -57,7 +57,7 @@ class AuthStrings {
       'Dengan memakai Sirkel, kamu menyetujui hal berikut.';
   static const sayaMengerti = 'Saya mengerti';
 
-  /// Poin ketentuan (judul, isi). Ikonnya ada di KetentuanScreen, urutannya sama.
+  /// Poin ketentuan (judul, isi), tampil bernomor di KetentuanScreen (8-R3).
   static const poinKetentuan = [
     // 7.5b: Sirkel khusus mahasiswa S1.
     (

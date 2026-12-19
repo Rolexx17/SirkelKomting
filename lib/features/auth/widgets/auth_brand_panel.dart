@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
-import '../../../shared/widgets/app_logo.dart';
+import '../../../shared/widgets/logo_sirkel.dart';
 
 /// Panel kiri berlatar primary di layar lebar (≥ 840): logo, nama aplikasi,
 /// tagline, dan ilustrasi. Dipakai AuthFormLayout untuk Masuk dan Daftar.
+///
+/// 8-R3: logo PNG diganti [LogoSirkel] (warna ruas di atas primary) dan
+/// wordmark "Sirkel" ExtraBold, sama dengan Splash. Dasar: identitas dari logo.
 ///
 /// Isi panel menyesuaikan tinggi yang tersedia: di HP landscape dengan keyboard
 /// terbuka (tinggi tinggal ±100–180 px) ilustrasi dan tagline disembunyikan
@@ -16,9 +19,6 @@ class AuthBrandPanel extends StatelessWidget {
 
   static const _ukuranLogo = 72.0;
   static const _ukuranLogoKecil = 40.0;
-  static const _ukuranNama = 40.0;
-  static const _ukuranNamaKecil = 28.0;
-  static const _jarakHurufNama = -1.2;
   static const _lebarMaksIlustrasi = 400.0;
 
   /// Di atas tinggi ini ilustrasi ikut tampil (logo + nama + tagline + gambar).
@@ -55,9 +55,13 @@ class AuthBrandPanel extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppLogo(size: _ukuranLogo, withBackground: true),
+          LogoSirkel(
+            ukuran: _ukuranLogo,
+            animasi: true,
+            warnaRuas: LogoSirkel.warnaDiAtasPrimary(context),
+          ),
           const SizedBox(height: AppSizes.m),
-          _nama(context, _ukuranNama),
+          _nama(context, Theme.of(context).textTheme.displaySmall),
           const SizedBox(height: AppSizes.s),
           _tagline(context),
           const SizedBox(height: AppSizes.xl),
@@ -81,9 +85,14 @@ class AuthBrandPanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: _ukuranLogoKecil, withBackground: true),
+            // Tanpa animasi: panel ini muncul saat keyboard terbuka, logo
+            // tidak perlu tergambar ulang.
+            LogoSirkel(
+              ukuran: _ukuranLogoKecil,
+              warnaRuas: LogoSirkel.warnaDiAtasPrimary(context),
+            ),
             const SizedBox(height: AppSizes.s),
-            _nama(context, _ukuranNamaKecil),
+            _nama(context, Theme.of(context).textTheme.headlineMedium),
             if (tampilTagline) ...[
               const SizedBox(height: AppSizes.xs),
               _tagline(context),
@@ -94,13 +103,11 @@ class AuthBrandPanel extends StatelessWidget {
     );
   }
 
-  Widget _nama(BuildContext context, double ukuran) {
+  Widget _nama(BuildContext context, TextStyle? gaya) {
     return Text(
-      AppStrings.appName.toLowerCase(),
-      style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-        fontSize: ukuran,
+      AppStrings.appName,
+      style: gaya?.copyWith(
         fontWeight: FontWeight.w800,
-        letterSpacing: _jarakHurufNama,
         color: Theme.of(context).colorScheme.onPrimary,
       ),
     );
@@ -113,6 +120,33 @@ class AuthBrandPanel extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
         color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
       ),
+    );
+  }
+}
+
+/// 8-R3: logo + wordmark "Sirkel" dalam satu baris, di atas form Masuk pada
+/// layar < 840 (di layar lebar logo sudah ada di [AuthBrandPanel]).
+class MerekSirkel extends StatelessWidget {
+  const MerekSirkel({super.key});
+
+  static const _ukuranLogo = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const LogoSirkel(ukuran: _ukuranLogo, animasi: true),
+        const SizedBox(width: AppSizes.sm),
+        Text(
+          AppStrings.appName,
+          style: text.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ],
     );
   }
 }

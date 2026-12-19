@@ -135,7 +135,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSizes.s),
-                Text(AuthStrings.daftarJudul, style: text.headlineSmall),
+                // 8-R3: judul halaman headlineMedium ExtraBold (dari tema).
+                Text(AuthStrings.daftarJudul, style: text.headlineMedium),
                 const SizedBox(height: AppSizes.s),
                 Text(
                   AuthStrings.daftarSubjudul,

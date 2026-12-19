@@ -144,6 +144,14 @@ class ProfilStrings {
       'IPK minimal $minimal (belum ada nilai)';
   static const kembali = 'Kembali';
 
+  // 8-R3: indikator tahap & daftar syarat bercentang bulat
+  static String tahapKe(int ke, int total) => '$ke / $total';
+  static String tahapSemantik(int ke, int total) => 'Tahap $ke dari $total';
+  static String syaratSemester(int minimal) => 'Minimal semester $minimal';
+  static String syaratIpk(String minimal) => 'IPK minimal $minimal';
+  static const syaratTerpenuhi = 'Terpenuhi';
+  static const syaratBelumTerpenuhi = 'Belum terpenuhi';
+
   // Pengajuan mentor — tahap 2 "Pilih mata kuliah"
   static const pilihJudul = 'Pilih mata kuliah';
   static const syaratNilai = 'Pilih mata kuliah bernilai minimal A-.';
@@ -206,10 +214,13 @@ class ProfilStrings {
   static const simpananJudul = 'Simpanan';
   static String tabSirkel(int jumlah) => 'Sirkel ($jumlah)';
   static String tabMateri(int jumlah) => 'Materi ($jumlah)';
-  static const sirkelKosongJudul = 'Belum ada sirkel tersimpan';
-  static const sirkelKosongPesan = 'Ketuk ikon simpan di Detail Sirkel.';
-  static const materiKosongJudul = 'Belum ada materi tersimpan';
-  static const materiKosongPesan = 'Ketuk Simpan di Detail Materi.';
+  // 8-R3: teks santai di keadaan kosong.
+  static const sirkelKosongJudul = 'Belum ada sirkel yang kamu simpan';
+  static const sirkelKosongPesan =
+      'Ketuk ikon simpan di sirkel yang menarik, nanti muncul di sini.';
+  static const materiKosongJudul = 'Belum ada materi yang kamu simpan';
+  static const materiKosongPesan =
+      'Simpan materi favoritmu biar gampang dibuka lagi.';
   // 7-R4: aksi lanjutan tab Simpanan yang kosong.
   static const jelajahiSirkel = 'Jelajahi sirkel';
   static const lihatMateri = 'Lihat materi';

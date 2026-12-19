@@ -24,23 +24,17 @@ Future<bool> bukaKetentuanDariDaftar(BuildContext context) async {
   return hasil == true;
 }
 
-/// Halaman Ketentuan penggunaan (7-R1): poin singkat berikon. Dari Daftar ada
+/// Halaman Ketentuan penggunaan (7-R1): poin singkat bernomor (8-R3). Dari Daftar ada
 /// BarAksiBawah "Saya mengerti" (kembali dengan hasil true); dari tempat lain
 /// (misalnya Tentang) cukup tombol kembali di AppBar.
 class KetentuanScreen extends StatelessWidget {
   const KetentuanScreen({super.key});
 
-  /// Ikon tiap poin, urutannya sama dengan [AuthStrings.poinKetentuan].
-  static const _ikon = [
-    Icons.school_outlined,
-    Icons.badge_outlined,
-    Icons.volunteer_activism_outlined,
-    Icons.handshake_outlined,
-    Icons.location_on_outlined,
-    Icons.flag_outlined,
-    Icons.lock_outline,
-    Icons.block,
-  ];
+  /// Key kartu bergrup berisi semua poin (dipakai test).
+  static const kunciKartuPoin = ValueKey('kartu-poin-ketentuan');
+
+  /// Diameter lingkaran nomor poin.
+  static const _ukuranNomor = 32.0;
 
   @override
   Widget build(BuildContext context) {
@@ -71,14 +65,50 @@ class KetentuanScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSizes.s),
-                for (final (i, (judul, isi))
-                    in AuthStrings.poinKetentuan.indexed)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(_ikon[i], color: scheme.primary),
-                    title: Text(judul),
-                    subtitle: Text(isi),
+                // 8-R3: semua poin dalam satu kartu bergrup (sudut 24) dengan
+                // pemisah warna permukaan; nomor poin dalam lingkaran
+                // primaryContainer.
+                Card(
+                  key: KetentuanScreen.kunciKartuPoin,
+                  child: Column(
+                    children: [
+                      for (final (i, (judul, isi))
+                          in AuthStrings.poinKetentuan.indexed) ...[
+                        if (i > 0)
+                          Divider(
+                            indent: AppSizes.m,
+                            endIndent: AppSizes.m,
+                            color: scheme.surfaceContainerHigh,
+                          ),
+                        ListTile(
+                          leading: Container(
+                            width: _ukuranNomor,
+                            height: _ukuranNomor,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: text.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            judul,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(isi),
+                        ),
+                      ],
+                    ],
                   ),
+                ),
               ],
             ),
           ),

@@ -6,12 +6,12 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/akun.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/spinner_tombol.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
+import 'widgets/auth_brand_panel.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/lupa_sandi_sheet.dart';
 
@@ -114,11 +114,12 @@ class _MasukScreenState extends State<MasukScreen> {
                 const SizedBox(height: AppSizes.l),
                 // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
                 // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
+                // 8-R3: LogoSirkel + wordmark (dulu logo PNG).
                 if (!context.isExpanded) ...const [
-                  Align(alignment: Alignment.centerLeft, child: AppLogo()),
+                  Align(alignment: Alignment.centerLeft, child: MerekSirkel()),
                   SizedBox(height: AppSizes.xxl),
                 ],
-                Text(AuthStrings.masukJudul, style: text.headlineSmall),
+                Text(AuthStrings.masukJudul, style: text.headlineMedium),
                 const SizedBox(height: AppSizes.s),
                 Text(
                   AuthStrings.masukSubjudul,

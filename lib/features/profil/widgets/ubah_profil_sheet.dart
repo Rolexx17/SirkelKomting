@@ -51,6 +51,7 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final auth = context.watch<AuthProvider>();
     final pengguna = auth.pengguna;
@@ -73,38 +74,50 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               keyboardType: TextInputType.name,
               validator: AuthValidator.nama,
             ),
-            const SizedBox(height: AppSizes.s),
+            const SizedBox(height: AppSizes.m),
             // Data hanya-baca: ListTile biasa, bukan kolom isian.
-            _BarisBaca(
-              ikon: Icons.mail_outline,
-              label: ProfilStrings.labelEmail,
-              nilai: pengguna.email,
-              keterangan: ProfilStrings.emailTerhubung,
-              terkunci: true,
-              ringkas: padat,
+            // 8-R3: dikumpulkan dalam satu kartu bergrup (sudut 24) agar
+            // jelas terpisah dari kolom yang bisa diubah.
+            Card(
+              color: scheme.surfaceContainerHigh,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
+                child: Column(
+                  children: [
+                    _BarisBaca(
+                      ikon: Icons.mail_outline,
+                      label: ProfilStrings.labelEmail,
+                      nilai: pengguna.email,
+                      keterangan: ProfilStrings.emailTerhubung,
+                      terkunci: true,
+                      ringkas: padat,
+                    ),
+                    _BarisBaca(
+                      ikon: Icons.badge_outlined,
+                      label: ProfilStrings.labelNim,
+                      nilai: akademik.nim,
+                      keterangan: ProfilStrings.dataAkademik,
+                      ringkas: padat,
+                    ),
+                    _BarisBaca(
+                      ikon: Icons.school_outlined,
+                      label: ProfilStrings.labelProdi,
+                      nilai: akademik.prodi,
+                      keterangan: ProfilStrings.dataAkademik,
+                      ringkas: padat,
+                    ),
+                    _BarisBaca(
+                      ikon: Icons.event_outlined,
+                      label: ProfilStrings.labelAngkatan,
+                      nilai: '${akademik.angkatan}',
+                      keterangan: ProfilStrings.dataAkademik,
+                      ringkas: padat,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            _BarisBaca(
-              ikon: Icons.badge_outlined,
-              label: ProfilStrings.labelNim,
-              nilai: akademik.nim,
-              keterangan: ProfilStrings.dataAkademik,
-              ringkas: padat,
-            ),
-            _BarisBaca(
-              ikon: Icons.school_outlined,
-              label: ProfilStrings.labelProdi,
-              nilai: akademik.prodi,
-              keterangan: ProfilStrings.dataAkademik,
-              ringkas: padat,
-            ),
-            _BarisBaca(
-              ikon: Icons.event_outlined,
-              label: ProfilStrings.labelAngkatan,
-              nilai: '${akademik.angkatan}',
-              keterangan: ProfilStrings.dataAkademik,
-              ringkas: padat,
-            ),
-            const Divider(),
+            const SizedBox(height: AppSizes.s),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.lock_outline),

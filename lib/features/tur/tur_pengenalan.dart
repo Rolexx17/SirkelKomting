@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../state/auth_provider.dart';
 import '../shell/main_shell.dart';
@@ -43,12 +45,23 @@ class _RuteTur extends PageRouteBuilder<void> {
 /// Elemen yang disorot beserta penjelasannya: judul, satu kalimat manfaat,
 /// dan petunjuk aksi ("Ketuk kolom cari untuk lanjut").
 class _TargetTur {
-  const _TargetTur(this.kunci, this.judul, this.isi, this.petunjuk);
+  const _TargetTur(
+    this.kunci,
+    this.judul,
+    this.isi,
+    this.petunjuk, {
+    this.sudut,
+  });
 
   final GlobalKey kunci;
   final String judul;
   final String isi;
   final String petunjuk;
+
+  /// 8-R3: sudut elemen yang disorot (kartu 24, kartu sorotan 28); null =
+  /// berbentuk pil (kolom cari, tombol, tab), sehingga lubang sorotan
+  /// mengikuti bentuk elemennya.
+  final double? sudut;
 }
 
 /// Satu langkah tur. Target pertama yang sedang terpasang di layar yang dipakai
@@ -76,12 +89,14 @@ List<_LangkahTur> get _daftarLangkah => [
         TurStrings.sesiJudul,
         TurStrings.sesiIsi,
         TurStrings.sesiPetunjuk,
+        sudut: AppSizes.radiusSorotan,
       ),
       _TargetTur(
         TurKunci.berandaMataKuliah,
         TurStrings.mataKuliahJudul,
         TurStrings.mataKuliahIsi,
         TurStrings.mataKuliahPetunjuk,
+        sudut: AppSizes.radiusM,
       ),
     ],
   ),
@@ -115,6 +130,7 @@ List<_LangkahTur> get _daftarLangkah => [
         TurStrings.kartuJudul,
         TurStrings.kartuIsi,
         TurStrings.kartuPetunjuk,
+        sudut: AppSizes.radiusM,
       ),
     ],
   ),
@@ -384,7 +400,13 @@ class _TurPengenalanState extends State<_TurPengenalan>
   /// Tirai dengan lubang di [lubang] (null = tanpa lubang) + kartu fase aktif.
   Widget _lapisan(BuildContext context, Rect? lubang) {
     final scheme = Theme.of(context).colorScheme;
-    final terang = Theme.of(context).brightness == Brightness.light;
+    // 8-R3: sudut lubang = sudut elemen + jarak sorotan (bentuknya sejajar
+    // dengan elemen); elemen pil → setengah sisi terpendek lubang.
+    final sudutElemen = (_target ?? _langkah[_ke].target.first).sudut;
+    final pil = lubang == null ? 0.0 : lubang.shortestSide / 2;
+    final sudut = sudutElemen == null
+        ? pil
+        : math.min(sudutElemen + _jarakSorotan, pil);
 
     return Stack(
       children: [
@@ -396,7 +418,10 @@ class _TurPengenalanState extends State<_TurPengenalan>
               painter: _PelukisSorotan(
                 lubang: lubang,
                 tirai: scheme.scrim.withValues(alpha: 0.72),
-                garis: terang ? scheme.inversePrimary : scheme.primary,
+                // 8-R3: garis sorotan kuning aksen logo, terang di atas tirai
+                // gelap di kedua tema (Dasar: Von Restorff).
+                garis: context.warna.aksen,
+                sudut: sudut,
                 denyut: _nilaiDenyut(_denyut.value),
               ),
             ),
@@ -441,8 +466,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 }
 
-/// Bingkai kartu tur: latar surfaceContainerHigh bersudut besar. Isinya bisa
-/// digulir bila layar sangat pendek (HP landscape).
+/// Bingkai kartu tur: latar surfaceContainerHigh bersudut 28 (8-R3, sama dengan
+/// kartu sorotan & dialog). Isinya bisa digulir bila layar sangat pendek (HP
+/// landscape).
 class _BingkaiKartu extends StatelessWidget {
   const _BingkaiKartu({required this.child});
 
@@ -452,9 +478,9 @@ class _BingkaiKartu extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(AppSizes.radiusL),
+      borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSizes.m),
+        padding: const EdgeInsets.all(AppSizes.l),
         child: child,
       ),
     );
@@ -470,6 +496,7 @@ class _KartuSambutan extends StatelessWidget {
 
   /// Tinggi ilustrasi di potret; di layar pendek dikecilkan.
   static const _tinggiIlustrasi = 140.0;
+  static const _ukuranLogo = 28.0;
   static const _tinggiIlustrasiPendek = 72.0;
   static const _batasLayarPendek = 560.0;
 
@@ -500,10 +527,20 @@ class _KartuSambutan extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSizes.m),
-          Text(
-            TurStrings.sambutanJudul,
-            textAlign: TextAlign.center,
-            style: text.titleLarge,
+          // 8-R3: LogoSirkel kecil di depan judul (identitas dari logo).
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const LogoSirkel(ukuran: _ukuranLogo),
+              const SizedBox(width: AppSizes.s),
+              Flexible(
+                child: Text(
+                  TurStrings.sambutanJudul,
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSizes.xs),
           Text(
@@ -528,8 +565,11 @@ class _KartuRingkasan extends StatelessWidget {
 
   final VoidCallback onSelesai;
 
+  static const _ukuranLogo = 28.0;
+
+  /// Ikon "Cari" = explore, sama dengan tab Jelajah (8-R3).
   static const _poin = [
-    (Icons.search, TurStrings.ringkasanCari),
+    (Icons.explore_outlined, TurStrings.ringkasanCari),
     (Icons.event_available_outlined, TurStrings.ringkasanJadwal),
     (Icons.menu_book_outlined, TurStrings.ringkasanMateri),
   ];
@@ -544,7 +584,16 @@ class _KartuRingkasan extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(TurStrings.ringkasanJudul, style: text.titleLarge),
+          // 8-R3: LogoSirkel kecil di depan judul penutup.
+          Row(
+            children: [
+              const LogoSirkel(ukuran: _ukuranLogo),
+              const SizedBox(width: AppSizes.s),
+              Expanded(
+                child: Text(TurStrings.ringkasanJudul, style: text.titleLarge),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSizes.sm),
           for (final (ikon, teks) in _poin)
             Padding(
@@ -675,12 +724,16 @@ class _PelukisSorotan extends CustomPainter {
     required this.lubang,
     required this.tirai,
     required this.garis,
+    this.sudut = AppSizes.radiusM,
     this.denyut = 0,
   });
 
   final Rect? lubang;
   final Color tirai;
   final Color garis;
+
+  /// Sudut lubang (8-R3): mengikuti bentuk elemen yang disorot.
+  final double sudut;
 
   /// 0–1: kekuatan denyut garis tepi (7-R2). 0 = garis biasa.
   final double denyut;
@@ -698,10 +751,7 @@ class _PelukisSorotan extends CustomPainter {
       canvas.drawPath(layar, Paint()..color = tirai);
       return;
     }
-    final bulat = RRect.fromRectAndRadius(
-      kotak,
-      const Radius.circular(AppSizes.radiusM),
-    );
+    final bulat = RRect.fromRectAndRadius(kotak, Radius.circular(sudut));
     canvas.drawPath(
       Path.combine(PathOperation.difference, layar, Path()..addRRect(bulat)),
       Paint()..color = tirai,
@@ -730,6 +780,7 @@ class _PelukisSorotan extends CustomPainter {
       oldDelegate.lubang != lubang ||
       oldDelegate.tirai != tirai ||
       oldDelegate.garis != garis ||
+      oldDelegate.sudut != sudut ||
       oldDelegate.denyut != denyut;
 }
 

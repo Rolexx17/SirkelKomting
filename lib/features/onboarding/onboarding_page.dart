@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 
 /// Data satu slide Onboarding: path ilustrasi, judul, dan deskripsi.
 class OnboardingItem {
@@ -102,18 +103,19 @@ class OnboardingPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    // 8-R3: judul headlineMedium ExtraBold (dari tema) dan deskripsi bodyLarge;
+    // teks setiap halaman muncul bertahap saat halaman pertama kali tampil.
+    return MasukBertahap(
       crossAxisAlignment: rata == TextAlign.center
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        Text(item.judul, textAlign: rata, style: text.headlineSmall),
+        Text(item.judul, textAlign: rata, style: text.headlineMedium),
         const SizedBox(height: AppSizes.sm),
         Text(
           item.deskripsi,
           textAlign: rata,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
     );
