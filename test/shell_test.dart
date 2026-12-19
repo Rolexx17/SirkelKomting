@@ -2546,10 +2546,10 @@ void main() {
       );
       // PageView juga membangun halaman tetangga; yang dipakai tombol di
       // halaman yang sedang tampil (pusatnya di dalam lebar layar).
-      // 8.3b: judul langkah kini headlineMedium, sehingga di 360×800 tombol
-      // bisa berada di bawah lipatan bagian teks yang bisa digulir. Gulir
-      // vertikal seperlunya (keepVisibleAtEnd tidak menggeser PageView karena
-      // tombol sudah terlihat secara mendatar), baru ketuk.
+      // 8.3b: gulir vertikal seperlunya (keepVisibleAtEnd tidak menggeser
+      // PageView karena tombol sudah terlihat secara mendatar), baru ketuk.
+      // 8-C4: di potret tombol kini selalu terlihat (lihat grup 8-C4), jadi
+      // langkah ini tidak menggulir apa pun; dibiarkan untuk ukuran lain.
       final lebarLayar =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       final tampil = coba.evaluate().firstWhere((e) {
@@ -3440,12 +3440,12 @@ void main() {
     Future<void> cekUbinMateri(WidgetTester tester) async {
       final materi = providerDari<MateriProvider>(tester);
       final dibuka = materi.jumlahPernahDibuka;
+      // Teks tampil Text.rich: angka tuntas + " / dibuka" (8-C4: dirangkai di
+      // test dari konstanta yang dipakai layar).
       final harapan = dibuka == 0
           ? '0'
-          : BerandaStrings.nilaiMateriTuntas(
-              materi.jumlahSelesaiDibaca,
-              dibuka,
-            );
+          : '${materi.jumlahSelesaiDibaca}'
+                '${BerandaStrings.materiDariDibuka(dibuka)}';
       expect(
         find.descendant(
           of: ubin(BerandaStrings.materiTuntas),
@@ -3906,6 +3906,132 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LogoSirkel), findsOneWidget);
       expect(find.text(AppStrings.appName), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 8 (8-C4): audit akhir shell', () {
+    testWidgets('NavigationRail memakai LogoSirkel (bukan logo PNG); tombol '
+        'menu tetap ada', (tester) async {
+      _aturLayarUji(tester, const Size(1280, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const MainShell()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final rail = find.byType(NavigationRail);
+      expect(rail, findsOneWidget);
+      expect(
+        find.descendant(of: rail, matching: find.byType(LogoSirkel)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: rail, matching: find.byType(Image)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: rail, matching: find.byTooltip(ShellStrings.menu)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Panduan bergambar 360×800 (+ padding sistem): "Coba sekarang" '
+        'terlihat tanpa gulir di setiap langkah', (tester) async {
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const PanduanScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final jumlah = PengaturanStrings.langkahPanduanIsi.length;
+      for (var i = 0; i < jumlah; i++) {
+        // Hanya tombol di halaman yang sedang tampil yang bisa diketuk; pusatnya
+        // tidak tertutup bar bawah (indikator + Sebelumnya/Berikutnya).
+        final coba = find.text(PengaturanStrings.cobaSekarang).hitTestable();
+        expect(coba, findsOneWidget, reason: 'langkah ${i + 1}');
+        expect(
+          tester.getRect(coba).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(PageView)).bottom),
+          reason: 'langkah ${i + 1}',
+        );
+        expect(tester.takeException(), isNull, reason: 'langkah ${i + 1}');
+        if (i < jumlah - 1) {
+          await tester.tap(
+            find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+
+    testWidgets('Panduan: animasi dimatikan → Berikutnya langsung pindah '
+        'langkah (tanpa animateToPage berdurasi 0)', (tester) async {
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: const PanduanScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(PengaturanStrings.langkahPanduanIsi[1].$1),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.widgetWithText(TextButton, PengaturanStrings.sebelumnya),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(PengaturanStrings.langkahPanduanIsi[0].$1),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Panduan langkah 2 di 360×800: "Coba sekarang" diketuk tanpa '
+        'gulir → tab Jelajah', (tester) async {
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {AppRoutes.panduan: (_) => const PanduanScreen()},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      Navigator.of(tester.element(find.byType(MainShell)))
+          .pushNamed(AppRoutes.panduan);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, PengaturanStrings.berikutnya),
+      );
+      await tester.pumpAndSettle();
+      // Tanpa ensureVisible/gulir.
+      await tester.tap(find.text(PengaturanStrings.cobaSekarang).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byType(PanduanScreen), findsNothing);
+      expect(shell.indexAktif, MainShell.tabJelajah);
     });
   });
 }

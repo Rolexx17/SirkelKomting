@@ -49,6 +49,7 @@ import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
@@ -4262,6 +4263,89 @@ void main() {
         tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
         isTrue,
       );
+    });
+  });
+
+  group('Iterasi 8 (8-E4): audit akhir file Ethan', () {
+    testWidgets('sampul picker: setiap ubin sampul ber-KetukMengecil dan '
+        'ketuk tetap memilih sampul', (tester) async {
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      String? hasil;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => hasil = await showSampulPickerSheet(
+                  context,
+                  terpilih: AppAssets.covers.first,
+                ),
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Buka'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.byType(KetukMengecil)),
+        findsNWidgets(AppAssets.covers.length),
+      );
+      final ubinKedua = find
+          .descendant(of: sheet, matching: find.byType(KetukMengecil))
+          .at(1);
+      await tester.ensureVisible(ubinKedua);
+      await tester.pumpAndSettle();
+      await tester.tap(ubinKedua);
+      await tester.pumpAndSettle();
+      expect(hasil, AppAssets.covers[1]);
+    });
+
+    testWidgets('Pembaca: animasi dimatikan → Berikutnya/Sebelumnya langsung '
+        'pindah bagian (tanpa animateToPage berdurasi 0)', (tester) async {
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian >= 3,
+      );
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: PembacaMateriScreen(materi: materi, bagianAwal: 0),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      double nilai() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value!;
+      expect(nilai(), closeTo(1 / materi.jumlahBagian, 1e-9));
+
+      await tester.tap(find.text(MateriStrings.berikutnya));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // Satu frame cukup: bagian berpindah tanpa animasi geser.
+      expect(nilai(), closeTo(2 / materi.jumlahBagian, 1e-9));
+
+      await tester.tap(find.text(MateriStrings.berikutnya));
+      await tester.pump();
+      expect(nilai(), closeTo(3 / materi.jumlahBagian, 1e-9));
+
+      await tester.tap(find.text(MateriStrings.sebelumnya));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(nilai(), closeTo(2 / materi.jumlahBagian, 1e-9));
     });
   });
 

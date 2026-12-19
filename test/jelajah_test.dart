@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -3797,6 +3799,164 @@ void main() {
       expect(
         tester.widget<Text>(find.text('19.00')).style?.fontWeight,
         FontWeight.w700,
+      );
+    });
+  });
+
+  group('Iterasi 8 (8-J4): aturan kode', () {
+    // Test penjaga: membaca semua file Dart di lib/ dan memastikan aturan
+    // tampilan Iterasi 8 tetap berlaku untuk perubahan berikutnya (Iterasi 9).
+    // Baris komentar penuh (diawali //) dilewati, agar penjelasan aturan di
+    // komentar tidak dihitung sebagai pelanggaran.
+
+    /// Semua file Dart di lib/ → isi per baris. Path memakai garis miring maju
+    /// agar sama di Windows dan Linux.
+    Map<String, List<String>> bacaLib() => {
+      for (final f
+          in Directory('lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart')))
+        f.path.replaceAll(r'\', '/'): f.readAsLinesSync(),
+    };
+
+    /// Baris yang cocok dengan [pola] sebagai "path:baris: isi", kecuali file
+    /// yang [dilewati].
+    List<String> cari(RegExp pola, {bool Function(String path)? dilewati}) {
+      final hasil = <String>[];
+      bacaLib().forEach((path, baris) {
+        if (dilewati?.call(path) ?? false) return;
+        for (var i = 0; i < baris.length; i++) {
+          final teks = baris[i].trim();
+          if (teks.startsWith('//')) continue;
+          if (pola.hasMatch(teks)) hasil.add('$path:${i + 1}: $teks');
+        }
+      });
+      return hasil;
+    }
+
+    bool diTema(String path) => path.startsWith('lib/core/theme/');
+
+    test('pemindai membaca file lib/ (bukan lolos karena kosong)', () {
+      final berkas = bacaLib();
+      expect(berkas.keys, contains('lib/main.dart'));
+      expect(berkas.keys, contains('lib/core/theme/warna_sirkel.dart'));
+      expect(berkas.length, greaterThan(50));
+    });
+
+    test('tidak ada Color(0x… di luar lib/core/theme/', () {
+      final langgar = cari(RegExp(r'Color\(0x'), dilewati: diTema);
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    test('tidak ada Colors.<warna> langsung (kecuali Colors.transparent) di '
+        'luar lib/core/theme/', () {
+      final langgar = cari(
+        RegExp(r'\bColors\.(?!transparent\b)[a-zA-Z]'),
+        dilewati: diTema,
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    test('tidak ada BoxShadow (tanpa bayangan)', () {
+      final langgar = cari(RegExp(r'BoxShadow\('));
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    test('tidak ada animasi berulang .repeat( di luar lib/features/tur/', () {
+      final langgar = cari(
+        RegExp(r'\.repeat\('),
+        dilewati: (path) => path.startsWith('lib/features/tur/'),
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    // Pengecualian bernama: durasi literal yang sengaja tidak memakai
+    // konstanta AppMotion. Tambahkan di sini beserta alasannya bila memang
+    // perlu (bukan untuk melonggarkan aturan).
+    const pengecualianDurasi = {
+      // Koreografi logo (3 ruas + titik, dalam ms) yang saling bergantung;
+      // tetap dibungkus AppMotion.durasi (0 ms bila animasi dimatikan).
+      'lib/shared/widgets/logo_sirkel.dart',
+    };
+
+    test('tidak ada Duration(milliseconds: di lib/features & lib/shared '
+        '(durasi animasi lewat AppMotion), kecuali pengecualian bernama', () {
+      final langgar = cari(
+        RegExp(r'Duration\(\s*milliseconds:'),
+        dilewati: (path) =>
+            !(path.startsWith('lib/features/') ||
+                path.startsWith('lib/shared/')) ||
+            pengecualianDurasi.contains(path),
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      // Pengecualian yang sudah tidak berisi durasi literal harus dihapus
+      // dari daftar agar daftar tetap jujur.
+      final berkas = bacaLib();
+      for (final path in pengecualianDurasi) {
+        expect(berkas.keys, contains(path), reason: path);
+        expect(
+          berkas[path]!.any((b) => b.contains('Duration(milliseconds:')),
+          isTrue,
+          reason: '$path tidak lagi perlu dikecualikan',
+        );
+      }
+    });
+
+    test('AppSizes.avatarAnggota sudah dihapus (kode mati)', () {
+      final langgar = cari(RegExp(r'avatarAnggota'));
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    testWidgets('LingkaranKursi yang bisa diketuk memakai KetukMengecil dan '
+        'onTap tetap jalan; tanpa onTap tanpa efek tekan', (tester) async {
+      final s1 = DummyData.cariSirkel('s1')!;
+      var diketuk = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Center(
+              child: LingkaranKursi(
+                kuota: s1.kuota,
+                anggota: s1.anggota,
+                onTap: () => diketuk++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final lingkaran = find.byType(LingkaranKursi);
+      expect(
+        find.descendant(of: lingkaran, matching: find.byType(KetukMengecil)),
+        findsOneWidget,
+      );
+      await tester.tap(lingkaran);
+      await tester.pumpAndSettle();
+      expect(diketuk, 1);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Center(
+              child: LingkaranKursi(
+                key: const ValueKey('tanpa-ketuk'),
+                kuota: s1.kuota,
+                anggota: s1.anggota,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(LingkaranKursi),
+          matching: find.byType(KetukMengecil),
+        ),
+        findsNothing,
       );
     });
   });

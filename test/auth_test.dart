@@ -44,6 +44,7 @@ import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/bingkai_ilustrasi.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/logo_sirkel.dart';
@@ -3598,6 +3599,74 @@ void main() {
         skema.errorContainer,
       );
       expect(find.byType(AlertDialog), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 8 (8-R4): audit akhir file Richie', () {
+    testWidgets('lencana yang bisa diketuk memakai KetukMengecil; ketuk tetap '
+        'membuka detail lencana', (tester) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      final lencana = find.byType(LencanaItem).first;
+      expect(
+        find.descendant(of: lencana, matching: find.byType(KetukMengecil)),
+        findsOneWidget,
+      );
+      // Gulir ke tengah (bukan tepi atas yang bisa tertutup AppBar).
+      await Scrollable.ensureVisible(tester.element(lencana), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(lencana);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
+    testWidgets('LencanaItem tanpa onTap tanpa efek tekan', (tester) async {
+      final progres = progresLencanaSaatIni().first;
+      await pasang(
+        tester,
+        Scaffold(
+          body: Center(
+            child: LencanaItem(
+              progres: progres,
+              latar: Colors.transparent,
+              warnaIkon: Colors.transparent,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(KetukMengecil), findsOneWidget);
+      expect(
+        tester.widget<KetukMengecil>(find.byType(KetukMengecil)).enabled,
+        isFalse,
+      );
+    });
+
+    testWidgets('onboarding: animasi dimatikan → Lanjut langsung pindah slide '
+        '(tanpa animateToPage berdurasi 0)', (tester) async {
+      await pasang(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: const OnboardingScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(OnboardingStrings.judul1), findsOneWidget);
+
+      await tester.tap(find.text(OnboardingStrings.lanjut));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // Satu frame cukup: slide 2 sudah tampil (dengan animasi 350 ms slide 2
+      // belum dibangun pada frame pertama).
+      expect(find.text(OnboardingStrings.judul2), findsOneWidget);
+
+      await tester.tap(find.text(OnboardingStrings.lanjut));
+      await tester.pump();
+      expect(find.text(OnboardingStrings.judul3), findsOneWidget);
+      expect(find.text(OnboardingStrings.mulaiSekarang), findsOneWidget);
     });
   });
 }
