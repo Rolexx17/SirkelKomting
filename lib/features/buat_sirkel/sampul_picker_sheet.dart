@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/cover_image.dart';
@@ -21,10 +22,16 @@ Future<String?> showSampulPickerSheet(
   );
 }
 
+/// Key bingkai sampul terpilih (8-E3, dipakai test).
+const kunciBingkaiTerpilih = ValueKey('bingkai-sampul-terpilih');
+
 class _SampulPickerSheet extends StatelessWidget {
   const _SampulPickerSheet({this.terpilih});
 
   final String? terpilih;
+
+  static const _tebalBingkai = 3.0;
+  static const _ukuranCentang = 24.0;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +60,8 @@ class _SampulPickerSheet extends StatelessWidget {
         children: [
           Text(
             BuatSirkelStrings.sheetJudul,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: AppSizes.m),
           GridView.count(
@@ -66,29 +74,57 @@ class _SampulPickerSheet extends StatelessWidget {
             children: [
               for (final sampul in AppAssets.covers)
                 InkWell(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusS),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusInput),
                   onTap: () => Navigator.pop(context, sampul),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CoverImage(path: sampul, radius: AppSizes.radiusS),
-                      // Penanda sampul yang sedang dipakai: bingkai + ikon centang.
+                      // 8-E3: sudut 16 (gambar di dalam isi sheet).
+                      CoverImage(path: sampul, radius: AppSizes.radiusInput),
+                      // Penanda sampul yang sedang dipakai: bingkai primary 3 px
+                      // + centang dalam lingkaran primary.
                       if (sampul == terpilih) ...[
                         DecoratedBox(
+                          key: kunciBingkaiTerpilih,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(
-                              AppSizes.radiusS,
+                              AppSizes.radiusInput,
                             ),
-                            border: Border.all(color: scheme.primary, width: 3),
+                            border: Border.all(
+                              color: scheme.primary,
+                              width: _tebalBingkai,
+                            ),
                           ),
                         ),
                         Align(
                           alignment: Alignment.topRight,
                           child: Padding(
-                            padding: const EdgeInsets.all(AppSizes.xs),
-                            child: Icon(
-                              Icons.check_circle,
-                              color: scheme.primary,
+                            padding: const EdgeInsets.all(AppSizes.s),
+                            // Umpan balik: centang muncul memantul sekali
+                            // (kurva pegas); langsung tampil bila animasi
+                            // dimatikan.
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: 1),
+                              duration: AppMotion.durasi(
+                                context,
+                                AppMotion.panjang,
+                              ),
+                              curve: AppMotion.kurvaPegas,
+                              builder: (context, skala, child) =>
+                                  Transform.scale(scale: skala, child: child),
+                              child: Container(
+                                width: _ukuranCentang,
+                                height: _ukuranCentang,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.check,
+                                  size: AppSizes.iconS,
+                                  color: scheme.onPrimary,
+                                ),
+                              ),
                             ),
                           ),
                         ),

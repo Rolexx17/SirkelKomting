@@ -348,7 +348,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               constraints: const BoxConstraints(
                 maxWidth: AppSizes.maxContentWidth,
               ),
+              // 8-E3: teks santai + ikon mata kuliah; aksi tetap.
               child: EmptyState(
+                ikon: Icons.menu_book_outlined,
                 title: BuatSirkelStrings.tanpaMataKuliahJudul,
                 message: BuatSirkelStrings.tanpaMataKuliahPesan,
                 action: OutlinedButton(
@@ -375,7 +377,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       children: [
         Row(
           children: [
-            Text(BuatSirkelStrings.pratinjau, style: text.titleSmall),
+            Text(
+              BuatSirkelStrings.pratinjau,
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(width: AppSizes.s),
             Expanded(
               child: Text(
@@ -407,192 +412,215 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
+    // 8-E3: isian dikelompokkan dalam kartu bersudut 24 (urutan kolom tetap
+    // sama dengan sebelumnya): mata kuliah & judul, deskripsi, mode & tempat,
+    // jadwal, kuota. Validasi & cek bentrok tidak berubah.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // DropdownMenu bukan FormField, jadi dibungkus FormField agar ikut divalidasi Form.
-        FormField<String>(
-          validator: (_) =>
-              _mataKuliah == null ? BuatSirkelStrings.mataKuliahWajib : null,
-          builder: (field) => DropdownMenu<String>(
-            expandedInsets: EdgeInsets.zero,
-            requestFocusOnTap: false,
-            label: const Text(BuatSirkelStrings.mataKuliah),
-            leadingIcon: const Icon(Icons.menu_book),
-            helperText: BuatSirkelStrings.mataKuliahBantuan,
-            errorText: field.errorText,
-            initialSelection: _mataKuliah,
-            dropdownMenuEntries: [
-              // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
-              for (final mk in Provider.of<AuthProvider>(
-                context,
-                listen: false,
-              ).mataKuliahTerverifikasi)
-                DropdownMenuEntry(value: mk, label: mk),
-            ],
-            onSelected: (mk) {
-              setState(() => _mataKuliah = mk);
-              field.didChange(mk);
-            },
-          ),
-        ),
-        const SizedBox(height: AppSizes.m),
-        AppTextField(
-          label: BuatSirkelStrings.judulSirkel,
-          icon: Icons.edit,
-          controller: _judul,
-          validator: (v) => (v == null || v.trim().isEmpty)
-              ? BuatSirkelStrings.judulWajib
-              : null,
-        ),
-        const SizedBox(height: AppSizes.m),
-        // Deskripsi multiline 3–5 baris; maxLength memunculkan penghitung "0/200".
-        TextFormField(
-          controller: _deskripsi,
-          minLines: _barisDeskripsiMin,
-          maxLines: _barisDeskripsiMaks,
-          maxLength: _deskripsiMaks,
-          keyboardType: TextInputType.multiline,
-          // 6-E5: ikon awalan seperti kolom lain (hint tetap, jadi bukan
-          // AppTextField yang tidak punya hint).
-          decoration: const InputDecoration(
-            labelText: BuatSirkelStrings.deskripsi,
-            hintText: BuatSirkelStrings.deskripsiPetunjuk,
-            alignLabelWithHint: true,
-            prefixIcon: Icon(Icons.notes),
-          ),
-          // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
-          validator: (v) {
-            final isi = v?.trim() ?? '';
-            if (isi.isEmpty) return BuatSirkelStrings.deskripsiWajib;
-            if (isi.length < _deskripsiMin) {
-              return BuatSirkelStrings.deskripsiMinimal(_deskripsiMin);
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: AppSizes.m),
-        Text(BuatSirkelStrings.modeBelajar, style: text.titleSmall),
-        const SizedBox(height: AppSizes.s),
-        SegmentedButton<ModeBelajar>(
-          expandedInsets: EdgeInsets.zero,
-          segments: const [
-            ButtonSegment(
-              value: ModeBelajar.online,
-              label: Text(BuatSirkelStrings.online),
-            ),
-            ButtonSegment(
-              value: ModeBelajar.offline,
-              label: Text(BuatSirkelStrings.offline),
-            ),
-          ],
-          selected: {_mode},
-          // Daftar lokasi berbeda per mode, jadi pilihan lokasi lama dikosongkan.
-          onSelectionChanged: (pilihan) => setState(() {
-            _mode = pilihan.first;
-            _lokasi = null;
-          }),
-        ),
-        const SizedBox(height: AppSizes.m),
-        // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus) dengan
-        // fade, dan tingginya menyesuaikan halus, saat mode diganti.
-        AnimatedSize(
-          duration: AppMotion.durasi(context, AppMotion.sedang),
-          curve: AppMotion.kurva,
-          alignment: Alignment.topCenter,
-          child: AnimatedSwitcher(
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            layoutBuilder: (sekarang, sebelumnya) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...sebelumnya, ?sekarang],
-            ),
-            child: _buildLokasi(),
-          ),
-        ),
-        const SizedBox(height: AppSizes.l),
-        // P13: Tanggal (DatePicker) & Jam mulai (TimePicker) berdampingan.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        _KartuBagianForm(
+          judul: BuatSirkelStrings.bagianMataKuliah,
+          ikon: Icons.menu_book_outlined,
           children: [
-            Expanded(
-              child: _KolomPicker(
-                label: BuatSirkelStrings.tanggal,
-                icon: Icons.event,
-                controller: _tanggalTeks,
-                onTap: _pilihTanggal,
-                validator: (_) =>
-                    _tanggal == null ? BuatSirkelStrings.tanggalWajib : null,
-              ),
-            ),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              child: _KolomPicker(
-                label: BuatSirkelStrings.jam,
-                icon: Icons.schedule,
-                controller: _jamTeks,
-                onTap: _pilihJam,
-                validator: (_) =>
-                    _jam == null ? BuatSirkelStrings.jamWajib : null,
-              ),
-            ),
-          ],
-        ),
-        // Jadwal tidak boleh bertabrakan dengan sesi lain milik mentor. Dibungkus
-        // FormField agar ikut validate(); pesannya selebar form.
-        FormField<void>(
-          validator: (_) {
-            final bentrok = _sesiBentrok();
-            if (bentrok == null) return null;
-            return BuatSirkelStrings.bentrok(
-              '${bentrok.mataKuliah} · ${bentrok.judul}',
-              '${formatTanggalSingkat(bentrok.waktuMulai)} · '
-                  '${formatRentangJam(bentrok.waktuMulai, bentrok.waktuSelesai)}',
-            );
-          },
-          builder: (field) => field.hasError
-              ? Padding(
-                  padding: const EdgeInsets.only(
-                    top: AppSizes.xs,
-                    left: AppSizes.m,
-                  ),
-                  child: Text(
-                    field.errorText!,
-                    style: text.bodySmall?.copyWith(color: scheme.error),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-        const SizedBox(height: AppSizes.l),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(BuatSirkelStrings.durasi, style: text.titleSmall),
-                  const SizedBox(height: AppSizes.s),
-                  // P12: SegmentedButton durasi 60 / 90 / 120 menit.
-                  SegmentedButton<int>(
-                    expandedInsets: EdgeInsets.zero,
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final menit in _pilihanDurasi)
-                        ButtonSegment(value: menit, label: Text('$menit')),
-                    ],
-                    selected: {_durasi.inMinutes},
-                    onSelectionChanged: (pilihan) {
-                      setState(
-                        () => _durasi = Duration(minutes: pilihan.first),
-                      );
-                      if (_sudahKirim) _formKey.currentState?.validate();
-                    },
-                  ),
+            // DropdownMenu bukan FormField, jadi dibungkus FormField agar ikut divalidasi Form.
+            FormField<String>(
+              validator: (_) => _mataKuliah == null
+                  ? BuatSirkelStrings.mataKuliahWajib
+                  : null,
+              builder: (field) => DropdownMenu<String>(
+                expandedInsets: EdgeInsets.zero,
+                requestFocusOnTap: false,
+                label: const Text(BuatSirkelStrings.mataKuliah),
+                leadingIcon: const Icon(Icons.menu_book),
+                helperText: BuatSirkelStrings.mataKuliahBantuan,
+                errorText: field.errorText,
+                initialSelection: _mataKuliah,
+                dropdownMenuEntries: [
+                  // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
+                  for (final mk in Provider.of<AuthProvider>(
+                    context,
+                    listen: false,
+                  ).mataKuliahTerverifikasi)
+                    DropdownMenuEntry(value: mk, label: mk),
                 ],
+                onSelected: (mk) {
+                  setState(() => _mataKuliah = mk);
+                  field.didChange(mk);
+                },
               ),
             ),
-            const SizedBox(width: AppSizes.sm),
-            SizedBox(width: _lebarKuota, child: _buildKuota()),
+            const SizedBox(height: AppSizes.m),
+            AppTextField(
+              label: BuatSirkelStrings.judulSirkel,
+              icon: Icons.edit,
+              controller: _judul,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? BuatSirkelStrings.judulWajib
+                  : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSizes.m),
+        _KartuBagianForm(
+          judul: BuatSirkelStrings.bagianDeskripsi,
+          ikon: Icons.notes,
+          children: [
+            // Deskripsi multiline 3–5 baris; maxLength memunculkan penghitung "0/200".
+            TextFormField(
+              controller: _deskripsi,
+              minLines: _barisDeskripsiMin,
+              maxLines: _barisDeskripsiMaks,
+              maxLength: _deskripsiMaks,
+              keyboardType: TextInputType.multiline,
+              // 6-E5: ikon awalan seperti kolom lain (hint tetap, jadi bukan
+              // AppTextField yang tidak punya hint).
+              decoration: const InputDecoration(
+                labelText: BuatSirkelStrings.deskripsi,
+                hintText: BuatSirkelStrings.deskripsiPetunjuk,
+                alignLabelWithHint: true,
+                prefixIcon: Icon(Icons.notes),
+              ),
+              // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
+              validator: (v) {
+                final isi = v?.trim() ?? '';
+                if (isi.isEmpty) return BuatSirkelStrings.deskripsiWajib;
+                if (isi.length < _deskripsiMin) {
+                  return BuatSirkelStrings.deskripsiMinimal(_deskripsiMin);
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSizes.m),
+        _KartuBagianForm(
+          judul: BuatSirkelStrings.bagianModeTempat,
+          ikon: Icons.place_outlined,
+          children: [
+            // SegmentedButton pil dari tema (8-J1).
+            SegmentedButton<ModeBelajar>(
+              expandedInsets: EdgeInsets.zero,
+              segments: const [
+                ButtonSegment(
+                  value: ModeBelajar.online,
+                  label: Text(BuatSirkelStrings.online),
+                ),
+                ButtonSegment(
+                  value: ModeBelajar.offline,
+                  label: Text(BuatSirkelStrings.offline),
+                ),
+              ],
+              selected: {_mode},
+              // Daftar lokasi berbeda per mode, jadi pilihan lokasi lama dikosongkan.
+              onSelectionChanged: (pilihan) => setState(() {
+                _mode = pilihan.first;
+                _lokasi = null;
+              }),
+            ),
+            const SizedBox(height: AppSizes.m),
+            // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus)
+            // dengan fade, dan tingginya menyesuaikan halus, saat mode diganti.
+            AnimatedSize(
+              duration: AppMotion.durasi(context, AppMotion.sedang),
+              curve: AppMotion.kurva,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                layoutBuilder: (sekarang, sebelumnya) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...sebelumnya, ?sekarang],
+                ),
+                child: _buildLokasi(),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSizes.m),
+        _KartuBagianForm(
+          judul: BuatSirkelStrings.bagianJadwal,
+          ikon: Icons.event_outlined,
+          children: [
+            // P13: Tanggal (DatePicker) & Jam mulai (TimePicker) berdampingan.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _KolomPicker(
+                    label: BuatSirkelStrings.tanggal,
+                    icon: Icons.event,
+                    controller: _tanggalTeks,
+                    onTap: _pilihTanggal,
+                    validator: (_) => _tanggal == null
+                        ? BuatSirkelStrings.tanggalWajib
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: AppSizes.sm),
+                Expanded(
+                  child: _KolomPicker(
+                    label: BuatSirkelStrings.jam,
+                    icon: Icons.schedule,
+                    controller: _jamTeks,
+                    onTap: _pilihJam,
+                    validator: (_) =>
+                        _jam == null ? BuatSirkelStrings.jamWajib : null,
+                  ),
+                ),
+              ],
+            ),
+            // Jadwal tidak boleh bertabrakan dengan sesi lain milik mentor.
+            // Dibungkus FormField agar ikut validate(); pesannya selebar form.
+            FormField<void>(
+              validator: (_) {
+                final bentrok = _sesiBentrok();
+                if (bentrok == null) return null;
+                return BuatSirkelStrings.bentrok(
+                  '${bentrok.mataKuliah} · ${bentrok.judul}',
+                  '${formatTanggalSingkat(bentrok.waktuMulai)} · '
+                      '${formatRentangJam(bentrok.waktuMulai, bentrok.waktuSelesai)}',
+                );
+              },
+              builder: (field) => field.hasError
+                  ? Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSizes.xs,
+                        left: AppSizes.m,
+                      ),
+                      child: Text(
+                        field.errorText!,
+                        style: text.bodySmall?.copyWith(color: scheme.error),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: AppSizes.m),
+            Text(BuatSirkelStrings.durasi, style: text.titleSmall),
+            const SizedBox(height: AppSizes.s),
+            // P12: SegmentedButton durasi 60 / 90 / 120 menit.
+            SegmentedButton<int>(
+              expandedInsets: EdgeInsets.zero,
+              showSelectedIcon: false,
+              segments: [
+                for (final menit in _pilihanDurasi)
+                  ButtonSegment(value: menit, label: Text('$menit')),
+              ],
+              selected: {_durasi.inMinutes},
+              onSelectionChanged: (pilihan) {
+                setState(() => _durasi = Duration(minutes: pilihan.first));
+                if (_sudahKirim) _formKey.currentState?.validate();
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSizes.m),
+        _KartuBagianForm(
+          judul: BuatSirkelStrings.bagianKuota,
+          ikon: Icons.groups_outlined,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(width: _lebarKuota, child: _buildKuota()),
+            ),
           ],
         ),
       ],
@@ -724,6 +752,50 @@ class _KolomPicker extends StatelessWidget {
           icon: icon,
           controller: controller,
           validator: validator,
+        ),
+      ),
+    );
+  }
+}
+
+/// 8-E3: satu bagian form Buat Sirkel dalam kartu bersudut 24 (CardTheme):
+/// judul titleMedium ExtraBold berikon, lalu isinya.
+class _KartuBagianForm extends StatelessWidget {
+  const _KartuBagianForm({
+    required this.judul,
+    required this.ikon,
+    required this.children,
+  });
+
+  final String judul;
+  final IconData ikon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: Text(
+                    judul,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSizes.sm),
+            ...children,
+          ],
         ),
       ),
     );
