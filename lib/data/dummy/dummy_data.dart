@@ -85,6 +85,10 @@ class _DataPengguna {
   /// true setelah kartu "Baru di Sirkel?" di Beranda ditutup atau Panduan
   /// pengguna dibuka (7-C2).
   bool kartuPanduanDitutup = false;
+
+  /// 9-E1: id lencana yang pernah didapat akun ini. Tetap tercatat walau
+  /// syaratnya kemudian tidak terpenuhi lagi (dipakai 9-R2).
+  Set<String> lencanaDidapat = {};
 }
 
 /// Data contoh seluruh aplikasi, disimpan di memori selama aplikasi berjalan
@@ -861,21 +865,40 @@ class DummyData {
       if (sudahGabung(s.id)) s,
   ];
 
-  /// Sirkel lain yang diikuti dan waktunya tumpang tindih dengan [target]
-  /// (mulaiA < selesaiB dan mulaiB < selesaiA); null bila aman.
-  static Sirkel? cariBentrok(Sirkel target) {
-    for (final s in sirkelDiikuti) {
-      if (s.id == target.id) continue;
-      if (target.waktuMulai.isBefore(s.waktuSelesai) &&
-          s.waktuMulai.isBefore(target.waktuSelesai)) {
+  /// 9-E1: satu-satunya pemeriksa bentrok jadwal. Memeriksa SEMUA sesi
+  /// pengguna aktif yang belum selesai: sirkel yang ia ikuti sebagai peserta
+  /// DAN sirkel yang ia pandu sebagai mentor. Mengembalikan sesi bentrok yang
+  /// paling awal (waktu tumpang tindih: mulaiA < selesaiB dan mulaiB <
+  /// selesaiA), atau null bila aman. [kecualiId] dilewati (sirkel yang sedang
+  /// diperiksa). Dipakai gabung, validator Buat Sirkel, dan penjaga
+  /// [tambahSirkel], sehingga ketiganya selalu sepakat.
+  static Sirkel? cariBentrokJadwal(
+    DateTime mulai,
+    Duration durasi, {
+    String? kecualiId,
+  }) {
+    final selesai = mulai.add(durasi);
+    final sekarang = DateTime.now();
+    final sesi = [
+      for (final s in sirkelDiikuti)
+        if (s.id != kecualiId && !s.sudahSelesai(sekarang)) s,
+    ]..sort((a, b) => a.waktuMulai.compareTo(b.waktuMulai));
+    for (final s in sesi) {
+      if (mulai.isBefore(s.waktuSelesai) && s.waktuMulai.isBefore(selesai)) {
         return s;
       }
     }
     return null;
   }
 
+  /// Pembungkus [cariBentrokJadwal] untuk sirkel yang sudah ada (dipakai
+  /// gabung dan dialog bentrok Detail Sirkel).
+  static Sirkel? cariBentrok(Sirkel target) =>
+      cariBentrokJadwal(target.waktuMulai, target.durasi, kecualiId: target.id);
+
   /// Menambah pengguna aktif ke anggota sirkel. Ditolak bila sirkel tidak ada,
-  /// sudah bergabung, sudah selesai/dimulai, penuh, atau bentrok jadwal.
+  /// sudah bergabung, sudah selesai/dimulai, penuh, atau bentrok dengan sesi
+  /// lain yang ia ikuti maupun pandu ([cariBentrokJadwal]).
   static HasilGabung gabung(String sirkelId, {DateTime? sekarang}) {
     final i = _sirkel.indexWhere((s) => s.id == sirkelId);
     if (i == -1) return HasilGabung.tidakDitemukan;
@@ -893,42 +916,33 @@ class DummyData {
     return HasilGabung.berhasil;
   }
 
-  /// Kebalikan [gabung]. Diabaikan bila belum bergabung atau bila pengguna adalah
-  /// mentor sirkel tersebut (mentor tidak bisa meninggalkan sirkelnya).
-  static void keluarSirkel(String sirkelId) {
-    if (!sudahGabung(sirkelId) || adalahMentorSirkel(sirkelId)) return;
-
+  /// Kebalikan [gabung]. Ditolak (tanpa perubahan data) bila belum bergabung,
+  /// pengguna adalah mentor sirkel tersebut (mentor tidak bisa meninggalkan
+  /// sirkelnya), atau 9-E1: sesi sudah dimulai (waktuMulai ≤ sekarang).
+  static HasilKeluar keluarSirkel(String sirkelId, {DateTime? sekarang}) {
+    if (!sudahGabung(sirkelId)) return HasilKeluar.bukanAnggota;
+    if (adalahMentorSirkel(sirkelId)) return HasilKeluar.mentor;
     final i = _sirkel.indexWhere((s) => s.id == sirkelId);
     if (i != -1) {
       final lama = _sirkel[i];
+      if (!lama.waktuMulai.isAfter(sekarang ?? DateTime.now())) {
+        return HasilKeluar.sudahDimulai;
+      }
       _sirkel[i] = lama.copyWith(
         anggota: lama.anggota.where((a) => a.id != _aktif.id).toList(),
       );
     }
     _d.diikuti.remove(sirkelId);
     _d.waktuGabung.remove(sirkelId);
+    return HasilKeluar.berhasil;
   }
 
-  /// Sirkel lain yang dipandu pengguna aktif (sebagai mentor) dan waktunya
-  /// tumpang tindih dengan sesi [waktuMulai]–[waktuMulai] + [durasi]; null bila aman.
-  static Sirkel? cariBentrokMentor(DateTime waktuMulai, Duration durasi) {
-    final selesai = waktuMulai.add(durasi);
-    for (final s in _sirkel) {
-      if (s.mentor.id != _aktif.id) continue;
-      if (waktuMulai.isBefore(s.waktuSelesai) &&
-          s.waktuMulai.isBefore(selesai)) {
-        return s;
-      }
-    }
-    return null;
-  }
-
-  /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya, lalu mengembalikan
-  /// id barunya. Hanya mentor terverifikasi untuk [mataKuliah] yang boleh membuatnya,
-  /// dan jadwalnya tidak boleh bentrok dengan sesi lain yang ia pandu (guard
-  /// lapisan data, selain validasi form). Selain itu diabaikan dan mengembalikan
-  /// string kosong.
-  static String tambahSirkel({
+  /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya. Penjaga
+  /// lapisan data (selain validasi form): hanya mentor terverifikasi untuk
+  /// [mataKuliah] ([HasilTerbit.tidakBerhak]), dan jadwalnya tidak boleh
+  /// bentrok dengan sesi mana pun yang ia ikuti atau pandu
+  /// ([HasilTerbit.bentrok], 9-E1). Hasil ditolak tidak mengubah data.
+  static HasilTerbit tambahSirkel({
     required String mataKuliah,
     required String judul,
     required String deskripsi,
@@ -939,8 +953,11 @@ class DummyData {
     required int kuota,
     required String cover,
   }) {
-    if (!mataKuliahMentorAktif.contains(mataKuliah)) return '';
-    if (cariBentrokMentor(waktuMulai, durasi) != null) return '';
+    if (!mataKuliahMentorAktif.contains(mataKuliah)) {
+      return const HasilTerbit.tidakBerhak();
+    }
+    final bentrok = cariBentrokJadwal(waktuMulai, durasi);
+    if (bentrok != null) return HasilTerbit.bentrok(bentrok);
 
     final id = 's${_nomorBerikut++}';
     _sirkel.insert(
@@ -963,7 +980,7 @@ class DummyData {
     );
     _d.diikuti.add(id);
     _d.waktuGabung[id] = DateTime.now();
-    return id;
+    return HasilTerbit.berhasil(id);
   }
 
   // ---------------- Jadwal & jam belajar ----------------
@@ -1174,6 +1191,15 @@ class DummyData {
 
   /// Menandai materi [id] selesai; false bila sudah ditandai sebelumnya.
   static bool tandaiMateriSelesai(String id) => _d.materiSelesai.add(id);
+
+  // ---------------- Lencana didapat (9-E1) ----------------
+  /// Mencatat lencana [id] sebagai sudah didapat pengguna aktif. Mengembalikan
+  /// true hanya saat pertama kali dicatat (untuk kabar lencana baru di 9-R2).
+  /// Disimpan per akun, ikut reset dan berganti bersama akun.
+  static bool catatLencanaDidapat(String id) => _d.lencanaDidapat.add(id);
+
+  /// true bila lencana [id] pernah didapat pengguna aktif.
+  static bool lencanaSudahDidapat(String id) => _d.lencanaDidapat.contains(id);
 
   // ---------------- Manfaat mentor ----------------
   /// Jumlah sesi yang sudah dipandu. Mentor contoh memakai data riwayat ditambah

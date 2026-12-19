@@ -14,6 +14,42 @@ enum HasilGabung {
   bentrok,
 }
 
+/// 9-E1: hasil keluar dari sirkel. Ditolak bila belum bergabung, pengguna
+/// mentornya, atau sesi sudah dimulai (sedang berlangsung/selesai).
+enum HasilKeluar { berhasil, bukanAnggota, mentor, sudahDimulai }
+
+/// 9-E1: alasan penerbitan sirkel baru ditolak (lihat [HasilTerbit]).
+enum StatusTerbit { berhasil, bentrok, tidakBerhak }
+
+/// 9-E1: hasil menerbitkan sirkel baru. Hanya hasil berhasil yang membawa
+/// [id]; hasil bentrok membawa sesi yang bertabrakan, sehingga penolakan tidak
+/// pernah dianggap berhasil.
+class HasilTerbit {
+  const HasilTerbit.berhasil(String this.id)
+    : status = StatusTerbit.berhasil,
+      bentrok = null;
+
+  const HasilTerbit.bentrok(Sirkel this.bentrok)
+    : status = StatusTerbit.bentrok,
+      id = null;
+
+  /// Pengguna belum terverifikasi sebagai mentor mata kuliah itu.
+  const HasilTerbit.tidakBerhak()
+    : status = StatusTerbit.tidakBerhak,
+      id = null,
+      bentrok = null;
+
+  final StatusTerbit status;
+
+  /// Id sirkel baru; null bila ditolak.
+  final String? id;
+
+  /// Sesi milik pengguna yang bertabrakan; hanya pada [StatusTerbit.bentrok].
+  final Sirkel? bentrok;
+
+  bool get berhasil => status == StatusTerbit.berhasil;
+}
+
 /// Satu kelompok belajar (sirkel) untuk satu mata kuliah yang dipandu mentor
 /// sebaya. Sejak Iterasi 6, satu sirkel = SATU sesi pada [waktuMulai] selama
 /// [durasi] (tidak ada lagi jadwal mingguan berulang).

@@ -65,6 +65,9 @@ class BuatSirkelStrings {
   static const terbitkan = 'Terbitkan sirkel';
   // 8-E3: SnackBar sukses yang santai.
   static const berhasil = 'Sirkelmu sudah terbit';
+  // 9-E1: terbit ditolak karena mata kuliah belum terverifikasi (galat, lugas).
+  static const gagalTidakBerhak =
+      'Kamu belum terverifikasi untuk mata kuliah ini';
 
   // Pintu masuk Buat Sirkel (hanya untuk mentor yang sudah disetujui)
   static const khususMentorJudul = 'Khusus mentor';

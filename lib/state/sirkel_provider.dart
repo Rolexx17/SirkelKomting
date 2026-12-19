@@ -40,6 +40,14 @@ class SirkelProvider extends ChangeNotifier {
 
   Sirkel? cariBentrok(Sirkel target) => DummyData.cariBentrok(target);
 
+  /// 9-E1: sesi pengguna (diikuti atau dipandu) yang bertabrakan dengan sesi
+  /// [mulai]–[mulai] + [durasi]; null bila aman (validator Buat Sirkel).
+  Sirkel? cariBentrokJadwal(
+    DateTime mulai,
+    Duration durasi, {
+    String? kecualiId,
+  }) => DummyData.cariBentrokJadwal(mulai, durasi, kecualiId: kecualiId);
+
   /// Bergabung ke sirkel; ditolak bila penuh, bentrok, sudah lewat, atau sudah ikut.
   HasilGabung gabung(String id, {DateTime? sekarang}) {
     final hasil = DummyData.gabung(id, sekarang: sekarang);
@@ -51,16 +59,23 @@ class SirkelProvider extends ChangeNotifier {
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: id,
+      // 9-C1: gabung sudah diberi umpan balik dialog, jadi tanpa banner.
+      tampilkanBanner: false,
     );
     notifyListeners();
     return hasil;
   }
 
-  void keluar(String id) {
-    DummyData.keluarSirkel(id);
+  /// Keluar dari sirkel. 9-E1: ditolak bila sesi sudah dimulai, pengguna
+  /// mentornya, atau belum bergabung; hasilnya dipakai UI untuk memberi pesan.
+  HasilKeluar keluar(String id, {DateTime? sekarang}) {
+    final hasil = DummyData.keluarSirkel(id, sekarang: sekarang);
+    if (hasil != HasilKeluar.berhasil) return hasil;
     notifyListeners();
-    // Pengingat sesi terdekat bisa berganti setelah keluar.
-    notifikasi?.segarkan();
+    // Pengingat sesi terdekat bisa berganti setelah keluar (aksi pengguna,
+    // jadi tanpa banner, 9-C1).
+    notifikasi?.segarkan(tampilkanBanner: false);
+    return hasil;
   }
 
   // ---------------- Simpanan ----------------
@@ -101,6 +116,8 @@ class SirkelProvider extends ChangeNotifier {
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: sirkelId,
+      // 9-C1: laporan sudah diberi umpan balik SnackBar.
+      tampilkanBanner: false,
     );
     notifyListeners();
   }
@@ -131,8 +148,9 @@ class SirkelProvider extends ChangeNotifier {
 
   // ---------------- Sirkel buatan mentor ----------------
   /// Menerbitkan sirkel baru (hanya mentor terverifikasi untuk [mataKuliah]).
-  /// Mengembalikan id barunya, atau string kosong bila ditolak.
-  String tambahSirkel({
+  /// 9-E1: mengembalikan [HasilTerbit]; notifikasi & notifyListeners hanya
+  /// bila berhasil, jadi penolakan tidak pernah terlihat seperti sukses.
+  HasilTerbit tambahSirkel({
     required String mataKuliah,
     required String judul,
     required String deskripsi,
@@ -143,7 +161,7 @@ class SirkelProvider extends ChangeNotifier {
     required int kuota,
     required String cover,
   }) {
-    final id = DummyData.tambahSirkel(
+    final hasil = DummyData.tambahSirkel(
       mataKuliah: mataKuliah,
       judul: judul,
       deskripsi: deskripsi,
@@ -154,14 +172,17 @@ class SirkelProvider extends ChangeNotifier {
       kuota: kuota,
       cover: cover,
     );
-    if (id.isEmpty) return id;
+    final id = hasil.id;
+    if (id == null) return hasil;
     notifikasi?.tambah(
       teks: 'Sirkel **$judul** berhasil diterbitkan.',
       jenis: JenisNotifikasi.diterima,
       gambar: cover,
       sirkelId: id,
+      // 9-C1: terbit sudah diberi umpan balik SnackBar.
+      tampilkanBanner: false,
     );
     notifyListeners();
-    return id;
+    return hasil;
   }
 }

@@ -58,6 +58,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// true setelah "Terbitkan sirkel" pernah ditekan (untuk menyegarkan pesan validasi).
   bool _sudahKirim = false;
 
+  /// 9-E1: sesi bentrok yang dilaporkan penjaga data saat terbit ditolak.
+  /// Ditampilkan di kolom jadwal sampai tanggal, jam, atau durasi diubah.
+  Sirkel? _bentrokTerbit;
+
   static const _jamBawaan = TimeOfDay(hour: 16, minute: 0);
 
   /// Pilihan durasi sesi (menit).
@@ -124,6 +128,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     setState(() {
       _tanggal = hasil;
       _tanggalTeks.text = formatTanggalSingkat(hasil);
+      _bentrokTerbit = null;
     });
     // Bila tombol Terbitkan sudah pernah ditekan, segarkan pesan validasi.
     if (_sudahKirim) _formKey.currentState?.validate();
@@ -145,6 +150,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     setState(() {
       _jam = hasil;
       _jamTeks.text = _teksJam(hasil);
+      _bentrokTerbit = null;
     });
     if (_sudahKirim) _formKey.currentState?.validate();
   }
@@ -172,12 +178,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// Sesi lain milik pengguna (yang ia pandu atau ikuti) yang waktunya tumpang
   /// tindih dengan isian form; null bila aman atau waktu belum lengkap.
+  /// 9-E1: memakai pemeriksa bentrok terpadu yang sama dengan penjaga
+  /// tambahSirkel, ditambah bentrok yang dilaporkan saat terbit ditolak.
   Sirkel? _sesiBentrok() {
     final waktu = _waktuMulai();
     if (waktu == null) return null;
-    return context.read<SirkelProvider>().cariBentrok(
-      _sirkelPratinjau().copyWith(waktuMulai: waktu, durasi: _durasi),
-    );
+    return context.read<SirkelProvider>().cariBentrokJadwal(waktu, _durasi) ??
+        _bentrokTerbit;
   }
 
   /// Sirkel sementara dari isian form, untuk pratinjau kartu. Bagian yang belum
@@ -237,7 +244,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final waktu = _waktuMulai();
     if (waktu == null) return;
 
-    final id = context.read<SirkelProvider>().tambahSirkel(
+    final hasil = context.read<SirkelProvider>().tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
       deskripsi: _deskripsi.text.trim(),
@@ -248,6 +255,14 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       kuota: _kuota,
       cover: sampul,
     );
+
+    // 9-E1: hanya hasil berhasil yang pindah ke Detail + SnackBar terbit.
+    // Bila ditolak penjaga data, pengguna tetap di form dengan pesan yang sesuai.
+    final id = hasil.id;
+    if (id == null) {
+      _tampilkanPenolakan(hasil);
+      return;
+    }
 
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.
     final messenger = ScaffoldMessenger.of(context);
@@ -261,6 +276,24 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );
+  }
+
+  /// 9-E1: pesan saat terbit ditolak. Bentrok → pesan bentrok di kolom jadwal
+  /// (sama dengan validasi form); tidak berhak → SnackBar galat yang lugas.
+  void _tampilkanPenolakan(HasilTerbit hasil) {
+    switch (hasil.status) {
+      case StatusTerbit.bentrok:
+        setState(() => _bentrokTerbit = hasil.bentrok);
+        _formKey.currentState?.validate();
+      case StatusTerbit.tidakBerhak:
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text(BuatSirkelStrings.gagalTidakBerhak)),
+          );
+      case StatusTerbit.berhasil:
+        break;
+    }
   }
 
   @override
@@ -568,7 +601,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                 ),
               ],
             ),
-            // Jadwal tidak boleh bertabrakan dengan sesi lain milik mentor.
+            // Jadwal tidak boleh bertabrakan dengan sesi lain yang ia ikuti
+            // atau pandu (9-E1: pemeriksa bentrok terpadu).
             // Dibungkus FormField agar ikut validate(); pesannya selebar form.
             FormField<void>(
               validator: (_) {
@@ -606,7 +640,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               ],
               selected: {_durasi.inMinutes},
               onSelectionChanged: (pilihan) {
-                setState(() => _durasi = Duration(minutes: pilihan.first));
+                setState(() {
+                  _durasi = Duration(minutes: pilihan.first);
+                  _bentrokTerbit = null;
+                });
                 if (_sudahKirim) _formKey.currentState?.validate();
               },
             ),

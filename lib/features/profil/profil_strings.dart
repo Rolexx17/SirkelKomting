@@ -163,7 +163,9 @@ class ProfilStrings {
   static const syaratKetentuan = [
     'Hadir tepat waktu dan memandu sesi sampai selesai.',
     'Materi sesuai mata kuliah yang diajukan.',
-    'Memandu maksimal 3 sirkel aktif sekaligus.',
+    // 9-E1: data contoh memuat mentor yang memandu lebih dari 3 sirkel
+    // mendatang, jadi aturan "maksimal 3" diganti aturan yang memang dijaga.
+    'Jadwal sesi tidak bertabrakan dengan sesi lain yang kamu ikuti atau pandu.',
     'Menjaga etika dan bahasa yang sopan.',
     'Sesi offline hanya di area kampus.',
     'Status mentor dapat dicabut bila dilaporkan dan terbukti melanggar.',
