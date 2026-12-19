@@ -17,10 +17,36 @@ class BerandaStrings {
   /// Tanggal dari waktu_data.dart ("Rabu, 4 Nov") ditulis kapital.
   static String labelTanggal(String tanggal) => tanggal.toUpperCase();
 
-  static String jamMode(String jam, String mode) => '$jam · $mode';
   static const online = 'Online';
   static const offline = 'Offline';
   static String jumlahAnggota(int n) => '$n anggota';
+
+  // 8-C2: kartu sorotan sesi berikutnya
+  /// Pil waktu, contoh "HARI INI · 16.00" atau "RABU, 4 NOV · 16.00".
+  static String labelWaktu(String label, String jam) => '$label · $jam';
+  static String barengMentor(String nama) => 'bareng Kak $nama';
+
+  /// Baris anggota: "Kamu + 4 teman", atau "Baru kamu" bila belum ada teman.
+  static String kamuDanTeman(int teman) =>
+      teman <= 0 ? 'Baru kamu' : 'Kamu + $teman teman';
+  static const hariLagi = 'hari lagi';
+  static const hariIniKecil = 'hari ini';
+  static String semantikHariLagi(int n) => 'Sesi $n hari lagi';
+  static String semantikHariIni(String jam) => 'Sesi hari ini pukul $jam';
+
+  // 8-C2: bento progres
+  static const materiTuntas = 'Materi tuntas';
+
+  /// Bagian kecil nilai ubin Materi tuntas: " / 5".
+  static String materiDariDibuka(int dibuka) => ' / $dibuka';
+
+  static const dariMateriDibuka = 'dari materi yang kamu buka';
+  static const ajakMateriPertama = 'Yuk buka materi pertamamu';
+  static const lencanaBerikutnya = 'Lencana berikutnya';
+  static String tinggalLagi(int n) => 'Tinggal $n lagi!';
+  static const semuaLencana = 'Semua lencana terkumpul';
+  static String semantikCincinLencana(String nama, int nilai, int target) =>
+      'Lencana $nama: $nilai dari $target';
 
   // Mata kuliah (carousel) dan sheet Atur
   static const mataKuliahmu = 'Mata kuliahmu';
@@ -31,7 +57,7 @@ class BerandaStrings {
   static const aturPesan =
       'Mata kuliah diambil dari KRS-mu. Pilih yang ingin tampil di Beranda.';
   static const simpan = 'Simpan';
-  static const aturTersimpan = 'Mata kuliahmu diperbarui.';
+  static const aturTersimpan = 'Mata kuliahmu sudah diperbarui';
 
   // 7-C1: ringkasan kartu & sheet mata kuliah (tanpa jalan buntu)
   static String ringkasanMataKuliah(int sirkel, int materi) =>
@@ -54,9 +80,9 @@ class BerandaStrings {
 
   // Rekomendasi
   static const rekomendasi = 'Rekomendasi untukmu';
-  static const rekomendasiKosongJudul = 'Belum ada sirkel baru';
+  static const rekomendasiKosongJudul = 'Belum ada sirkel baru, nih';
   static const rekomendasiKosongPesan =
-      'Sirkel untuk mata kuliah KRS-mu akan muncul di sini.';
+      'Sirkel baru untuk mata kuliah KRS-mu nanti muncul di sini.';
   static const lihatSemuaSirkel = 'Lihat semua sirkel';
   static const lihatSemua = 'Lihat semua';
 }

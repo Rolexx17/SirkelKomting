@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/data_akademik.dart';
@@ -91,6 +92,9 @@ class PengajuanMentorScreen extends StatefulWidget {
 
   static const panjangMinAlasan = 30;
   static const panjangMaksAlasan = 300;
+
+  /// Key indikator tahap "1 / 2" (8-R3, dipakai test).
+  static const kunciIndikatorTahap = ValueKey('indikator-tahap-pengajuan');
 
   @override
   State<PengajuanMentorScreen> createState() => _PengajuanMentorScreenState();
@@ -396,10 +400,20 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
             constraints: const BoxConstraints(
               maxWidth: AppSizes.maxContentWidth,
             ),
-            // Perpindahan tahap memudar halus.
-            child: AnimatedSwitcher(
-              duration: AppMotion.durasi(context, AppMotion.sedang),
-              child: KeyedSubtree(key: ValueKey(_tahap), child: isi),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 8-R3: indikator tahap pil "1 / 2" (mode kelola tanpa tahap).
+                if (!_kelola) ...[
+                  _IndikatorTahap(ke: _tahap == _Tahap.pilih ? 2 : 1),
+                  const SizedBox(height: AppSizes.m),
+                ],
+                // Perpindahan tahap memudar halus.
+                AnimatedSwitcher(
+                  duration: AppMotion.durasi(context, AppMotion.sedang),
+                  child: KeyedSubtree(key: ValueKey(_tahap), child: isi),
+                ),
+              ],
             ),
           ),
         ),
@@ -446,147 +460,168 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Ringkasan akademik otomatis dari SIAKAD (hanya-baca).
-          const _JudulBagian(ProfilStrings.bagianAkademik),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSizes.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _BarisData(ProfilStrings.labelProdi, akademik.prodi),
-                  _BarisData(
-                    ProfilStrings.labelAngkatan,
-                    '${akademik.angkatan}',
+          // 8-R3: setiap bagian form dalam kartu bersudut 24.
+          _KartuBagian(
+            judul: ProfilStrings.bagianAkademik,
+            ikon: Icons.school_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _BarisData(ProfilStrings.labelProdi, akademik.prodi),
+                _BarisData(ProfilStrings.labelAngkatan, '${akademik.angkatan}'),
+                // 7.5b: semester 9–14 → "Tingkat akhir".
+                _BarisData(
+                  ProfilStrings.labelSemester,
+                  akademik.tingkatAkhir
+                      ? AppStrings.tingkatAkhir
+                      : '${akademik.semester}',
+                ),
+                _BarisData(
+                  ProfilStrings.labelIpk,
+                  adaNilai
+                      ? ProfilStrings.angkaIpk(akademik.ipk)
+                      : ProfilStrings.tandaKosong,
+                ),
+                const SizedBox(height: AppSizes.xs),
+                Text(
+                  ProfilStrings.dataAkademik,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
-                  // 7.5b: semester 9–14 → "Tingkat akhir".
-                  _BarisData(
-                    ProfilStrings.labelSemester,
-                    akademik.tingkatAkhir
-                        ? AppStrings.tingkatAkhir
-                        : '${akademik.semester}',
-                  ),
-                  _BarisData(
-                    ProfilStrings.labelIpk,
-                    adaNilai
-                        ? ProfilStrings.angkaIpk(akademik.ipk)
-                        : ProfilStrings.tandaKosong,
-                  ),
-                  const SizedBox(height: AppSizes.xs),
-                  Text(
-                    ProfilStrings.dataAkademik,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: AppSizes.xl),
+          const SizedBox(height: AppSizes.m),
 
           // P11: FilterChip hari (pilih banyak) + dua TimePicker.
-          const _JudulBagian(ProfilStrings.bagianKetersediaan),
-          Wrap(
-            spacing: AppSizes.s,
-            runSpacing: AppSizes.s,
-            children: [
-              for (final (i, label) in ProfilStrings.namaHari.indexed)
-                FilterChip(
-                  label: Text(label),
-                  selected: _hari.contains(DateTime.monday + i),
-                  onSelected: (pilih) => setState(() {
-                    if (pilih) {
-                      _hari.add(DateTime.monday + i);
-                    } else {
-                      _hari.remove(DateTime.monday + i);
-                    }
-                  }),
+          _KartuBagian(
+            judul: ProfilStrings.bagianKetersediaan,
+            ikon: Icons.event_available_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: AppSizes.s,
+                  runSpacing: AppSizes.s,
+                  children: [
+                    for (final (i, label) in ProfilStrings.namaHari.indexed)
+                      FilterChip(
+                        label: Text(label),
+                        selected: _hari.contains(DateTime.monday + i),
+                        onSelected: (pilih) => setState(() {
+                          if (pilih) {
+                            _hari.add(DateTime.monday + i);
+                          } else {
+                            _hari.remove(DateTime.monday + i);
+                          }
+                        }),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-          if (_hari.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSizes.xs),
-              child: Text(
-                ProfilStrings.pilihHari,
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
+                if (_hari.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSizes.xs),
+                    child: Text(
+                      ProfilStrings.pilihHari,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppSizes.m),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _KolomJam(
+                        label: ProfilStrings.jamMulai,
+                        nilai: _formatJam(_mulai),
+                        onTap: () => _pilihJam(mulai: true),
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.m),
+                    Expanded(
+                      child: _KolomJam(
+                        label: ProfilStrings.jamSelesai,
+                        nilai: _formatJam(_selesai),
+                        errorText: _jamValid
+                            ? null
+                            : ProfilStrings.jamTidakValid,
+                        onTap: () => _pilihJam(mulai: false),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          const SizedBox(height: AppSizes.m),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _KolomJam(
-                  label: ProfilStrings.jamMulai,
-                  nilai: _formatJam(_mulai),
-                  onTap: () => _pilihJam(mulai: true),
-                ),
-              ),
-              const SizedBox(width: AppSizes.m),
-              Expanded(
-                child: _KolomJam(
-                  label: ProfilStrings.jamSelesai,
-                  nilai: _formatJam(_selesai),
-                  errorText: _jamValid ? null : ProfilStrings.jamTidakValid,
-                  onTap: () => _pilihJam(mulai: false),
-                ),
-              ),
-            ],
           ),
-          const SizedBox(height: AppSizes.xl),
+          const SizedBox(height: AppSizes.m),
 
           // P11: SegmentedButton satu pilihan.
-          const _JudulBagian(ProfilStrings.bagianMode),
-          SegmentedButton<ModeMengajar>(
-            expandedInsets: EdgeInsets.zero,
-            segments: const [
-              ButtonSegment(
-                value: ModeMengajar.online,
-                icon: Icon(Icons.videocam),
-                label: Text(ProfilStrings.modeOnline),
-              ),
-              ButtonSegment(
-                value: ModeMengajar.offline,
-                icon: Icon(Icons.place),
-                label: Text(ProfilStrings.modeOffline),
-              ),
-              ButtonSegment(
-                value: ModeMengajar.keduanya,
-                label: Text(ProfilStrings.modeKeduanya),
-              ),
-            ],
-            selected: {_mode},
-            showSelectedIcon: false,
-            onSelectionChanged: (pilihan) =>
-                setState(() => _mode = pilihan.first),
+          _KartuBagian(
+            judul: ProfilStrings.bagianMode,
+            ikon: Icons.devices_outlined,
+            child: SegmentedButton<ModeMengajar>(
+              expandedInsets: EdgeInsets.zero,
+              segments: const [
+                ButtonSegment(
+                  value: ModeMengajar.online,
+                  icon: Icon(Icons.videocam),
+                  label: Text(ProfilStrings.modeOnline),
+                ),
+                ButtonSegment(
+                  value: ModeMengajar.offline,
+                  icon: Icon(Icons.place),
+                  label: Text(ProfilStrings.modeOffline),
+                ),
+                ButtonSegment(
+                  value: ModeMengajar.keduanya,
+                  label: Text(ProfilStrings.modeKeduanya),
+                ),
+              ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (pilihan) =>
+                  setState(() => _mode = pilihan.first),
+            ),
           ),
-          const SizedBox(height: AppSizes.xl),
-
-          AppTextField(
-            label: ProfilStrings.labelAlasan,
-            icon: Icons.edit_note,
-            controller: _alasan,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: PengajuanMentorScreen.panjangMaksAlasan,
-            validator: _validasiAlasan,
-            // Tombol Kirim data ikut aktif/nonaktif setiap kali alasan diketik.
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSizes.l),
-
-          const _JudulBagian(ProfilStrings.bagianTranskrip),
-          _unggahan(context, akademik.nim),
           const SizedBox(height: AppSizes.m),
 
-          // P11: Checkbox persetujuan.
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _setujuData,
-            title: const Text(ProfilStrings.setujuData),
-            onChanged: (v) => setState(() => _setujuData = v ?? false),
+          // Kolom alasan sudah berlabel, jadi kartunya tanpa judul.
+          _KartuBagian(
+            child: AppTextField(
+              label: ProfilStrings.labelAlasan,
+              icon: Icons.edit_note,
+              controller: _alasan,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: PengajuanMentorScreen.panjangMaksAlasan,
+              validator: _validasiAlasan,
+              // Tombol Kirim data ikut aktif/nonaktif setiap kali alasan diketik.
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          const SizedBox(height: AppSizes.m),
+
+          _KartuBagian(
+            judul: ProfilStrings.bagianTranskrip,
+            ikon: Icons.description_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _unggahan(context, akademik.nim),
+                const SizedBox(height: AppSizes.s),
+                // P11: Checkbox persetujuan.
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _setujuData,
+                  title: const Text(ProfilStrings.setujuData),
+                  onChanged: (v) => setState(() => _setujuData = v ?? false),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -646,51 +681,62 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   // ---------------- Hasil: tidak memenuhi ----------------
 
   Widget _tahapTidakMemenuhi(BuildContext context, DataAkademik akademik) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final ipkMinimal = ProfilStrings.angkaIpk(AuthProvider.ipkMinimalMentor);
-    final alasan = [
-      if (akademik.semester < DummyData.semesterMinimalMentor)
-        ProfilStrings.alasanSemester(
-          DummyData.semesterMinimalMentor,
-          akademik.semester,
-        ),
-      if (akademik.ipk < AuthProvider.ipkMinimalMentor)
-        akademik.transkrip.isEmpty
+    final semesterCukup = akademik.semester >= DummyData.semesterMinimalMentor;
+    final ipkCukup = akademik.ipk >= AuthProvider.ipkMinimalMentor;
+    // 8-R3: daftar syarat umum bercentang bulat. Syarat terpenuhi → nama
+    // syaratnya; belum terpenuhi → alasan beserta nilai pengguna.
+    // Dasar: show, don't tell — yang kurang langsung terlihat dari centangnya.
+    final syarat = [
+      (
+        semesterCukup,
+        semesterCukup
+            ? ProfilStrings.syaratSemester(DummyData.semesterMinimalMentor)
+            : ProfilStrings.alasanSemester(
+                DummyData.semesterMinimalMentor,
+                akademik.semester,
+              ),
+      ),
+      (
+        ipkCukup,
+        ipkCukup
+            ? ProfilStrings.syaratIpk(ipkMinimal)
+            : akademik.transkrip.isEmpty
             ? ProfilStrings.alasanIpkKosong(ipkMinimal)
             : ProfilStrings.alasanIpk(
                 ipkMinimal,
                 ProfilStrings.angkaIpk(akademik.ipk),
               ),
+      ),
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(top: AppSizes.xl),
+      padding: const EdgeInsets.only(top: AppSizes.m),
       child: EmptyState(
+        ikon: Icons.school_outlined,
         title: ProfilStrings.belumMemenuhiJudul,
         message: ProfilStrings.belumMemenuhiPesan,
         action: Padding(
           padding: const EdgeInsets.only(top: AppSizes.s),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final a in alasan)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.cancel_outlined,
-                        size: AppSizes.l,
-                        color: scheme.error,
-                      ),
-                      const SizedBox(width: AppSizes.s),
-                      Flexible(child: Text(a, style: text.bodyMedium)),
-                    ],
+          child: _KartuBagian(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (terpenuhi, teks) in syarat)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+                    child: Row(
+                      children: [
+                        CentangBulat(terpenuhi: terpenuhi),
+                        const SizedBox(width: AppSizes.sm),
+                        Flexible(child: Text(teks, style: text.bodyMedium)),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -718,35 +764,48 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          lolos.isEmpty && terverifikasi.isEmpty
-              ? ProfilStrings.tanpaNilaiCukup
-              : ProfilStrings.syaratNilai,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: AppSizes.s),
-        // Sudah terverifikasi: tercentang dan tidak bisa dipilih lagi.
-        for (final mk in terverifikasi)
-          CheckboxListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
-            value: true,
-            onChanged: null,
-            title: Text(mk),
-            // Label status bersama: Terverifikasi (primary + ikon verified).
-            subtitle: const Align(
-              alignment: Alignment.centerLeft,
-              child: LabelStatus(JenisStatus.terverifikasi),
-            ),
+        // 8-R3: daftar mata kuliah dalam satu kartu; centang berbentuk bulat.
+        _KartuBagian(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                lolos.isEmpty && terverifikasi.isEmpty
+                    ? ProfilStrings.tanpaNilaiCukup
+                    : ProfilStrings.syaratNilai,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSizes.s),
+              // Sudah terverifikasi: tercentang dan tidak bisa dipilih lagi.
+              for (final mk in terverifikasi)
+                CheckboxListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.s,
+                  ),
+                  checkboxShape: const CircleBorder(),
+                  value: true,
+                  onChanged: null,
+                  title: Text(mk),
+                  // Label status bersama: Terverifikasi (ikon verified).
+                  subtitle: const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LabelStatus(JenisStatus.terverifikasi),
+                  ),
+                ),
+              // P11: CheckboxListTile untuk mata kuliah yang lolos (A/A-).
+              for (final MapEntry(key: mk, value: s) in lolos.entries)
+                _barisPilihan(context, mk, s),
+            ],
           ),
-        // P11: CheckboxListTile untuk mata kuliah yang lolos (A/A-).
-        for (final MapEntry(key: mk, value: s) in lolos.entries)
-          _barisPilihan(context, mk, s),
+        ),
         // Yang belum lolos dikumpulkan dalam satu bagian tertutup.
         if (gagal.isNotEmpty) ...[
           const SizedBox(height: AppSizes.s),
           _bagianBelumMemenuhi(gagal),
         ],
-        const SizedBox(height: AppSizes.xl),
+        const SizedBox(height: AppSizes.m),
 
         _kartuSk(context),
         CheckboxListTile(
@@ -756,21 +815,32 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           title: const Text(ProfilStrings.setujuSk),
           onChanged: (v) => setState(() => _setujuSk = v ?? false),
         ),
-        const SizedBox(height: AppSizes.l),
+        const SizedBox(height: AppSizes.m),
 
-        const _JudulBagian(ProfilStrings.benefitJudul),
-        const _Manfaat(
-          ikon: Icons.workspace_premium_outlined,
-          teks: ProfilStrings.manfaatSertifikat,
-        ),
-        const _Manfaat(ikon: Icons.schedule, teks: ProfilStrings.manfaatJam),
-        const _Manfaat(
-          ikon: Icons.star_outline,
-          teks: ProfilStrings.manfaatRating,
-        ),
-        const _Manfaat(
-          ikon: Icons.meeting_room_outlined,
-          teks: ProfilStrings.manfaatRuang,
+        // 8-R3: manfaat mentor sebagai baris berikon dalam lingkaran
+        // aksenContainer. Dasar: Self-Determination Theory (kompeten) —
+        // manfaat nyata ditulis singkat, pilihan tetap di pengguna.
+        const _KartuBagian(
+          judul: ProfilStrings.benefitJudul,
+          ikon: Icons.volunteer_activism_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Manfaat(
+                ikon: Icons.workspace_premium_outlined,
+                teks: ProfilStrings.manfaatSertifikat,
+              ),
+              _Manfaat(ikon: Icons.schedule, teks: ProfilStrings.manfaatJam),
+              _Manfaat(
+                ikon: Icons.star_outline,
+                teks: ProfilStrings.manfaatRating,
+              ),
+              _Manfaat(
+                ikon: Icons.meeting_room_outlined,
+                teks: ProfilStrings.manfaatRuang,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -788,13 +858,15 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         color: _dipilih.contains(mk)
             ? scheme.secondaryContainer
             : scheme.secondaryContainer.withValues(alpha: 0),
-        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
       ),
       // Material transparan agar efek ketuk tetap terlihat di atas latar.
       child: Material(
         type: MaterialType.transparency,
         child: CheckboxListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
+          // 8-R3: centang bulat (sama dengan daftar syarat).
+          checkboxShape: const CircleBorder(),
           value: _dipilih.contains(mk),
           title: Text(mk),
           subtitle: Text(s.alasan),
@@ -883,61 +955,82 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _JudulBagian(ProfilStrings.bagianDibimbing),
-        if (terverifikasi.isEmpty && menunggu.isEmpty)
-          Text(
-            ProfilStrings.belumAdaBimbingan,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        // 8-R3: bagian mode kelola dalam kartu, sama dengan pengajuan.
+        _KartuBagian(
+          judul: ProfilStrings.bagianDibimbing,
+          ikon: Icons.verified_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (terverifikasi.isEmpty && menunggu.isEmpty)
+                Text(
+                  ProfilStrings.belumAdaBimbingan,
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              for (final mk in terverifikasi)
+                ListTile(
+                  contentPadding: padding,
+                  title: Text(mk),
+                  subtitle: const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LabelStatus(JenisStatus.terverifikasi),
+                  ),
+                  trailing: TextButton(
+                    style: TextButton.styleFrom(foregroundColor: scheme.error),
+                    onPressed: () => _lepas(mk),
+                    child: const Text(ProfilStrings.lepas),
+                  ),
+                ),
+              for (final mk in menunggu)
+                ListTile(
+                  contentPadding: padding,
+                  title: Text(mk),
+                  subtitle: const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LabelStatus(JenisStatus.menunggu),
+                  ),
+                ),
+            ],
           ),
-        for (final mk in terverifikasi)
-          ListTile(
-            contentPadding: padding,
-            title: Text(mk),
-            subtitle: const Align(
-              alignment: Alignment.centerLeft,
-              child: LabelStatus(JenisStatus.terverifikasi),
-            ),
-            trailing: TextButton(
-              style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: () => _lepas(mk),
-              child: const Text(ProfilStrings.lepas),
-            ),
-          ),
-        for (final mk in menunggu)
-          ListTile(
-            contentPadding: padding,
-            title: Text(mk),
-            subtitle: const Align(
-              alignment: Alignment.centerLeft,
-              child: LabelStatus(JenisStatus.menunggu),
-            ),
-          ),
-        const SizedBox(height: AppSizes.xl),
+        ),
+        const SizedBox(height: AppSizes.m),
 
-        const _JudulBagian(ProfilStrings.bagianBisaDitambah),
-        if (lolos.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSizes.s),
-            child: EmptyState(
-              ringkas: true,
-              title: ProfilStrings.tidakAdaTambahanJudul,
-              message: ProfilStrings.tidakAdaTambahanPesan,
-            ),
-          )
-        else ...[
-          Text(
-            ProfilStrings.syaratNilai,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        _KartuBagian(
+          judul: ProfilStrings.bagianBisaDitambah,
+          ikon: Icons.add_circle_outline,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (lolos.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSizes.s),
+                  child: EmptyState(
+                    ringkas: true,
+                    title: ProfilStrings.tidakAdaTambahanJudul,
+                    message: ProfilStrings.tidakAdaTambahanPesan,
+                  ),
+                )
+              else ...[
+                Text(
+                  ProfilStrings.syaratNilai,
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.s),
+                for (final MapEntry(key: mk, value: s) in lolos.entries)
+                  _barisPilihan(context, mk, s),
+              ],
+            ],
           ),
-          const SizedBox(height: AppSizes.s),
-          for (final MapEntry(key: mk, value: s) in lolos.entries)
-            _barisPilihan(context, mk, s),
-        ],
+        ),
         if (gagal.isNotEmpty) ...[
           const SizedBox(height: AppSizes.s),
           _bagianBelumMemenuhi(gagal),
         ],
-        const SizedBox(height: AppSizes.xl),
+        const SizedBox(height: AppSizes.m),
         _kartuSk(context),
       ],
     );
@@ -991,17 +1084,145 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
   }
 }
 
-/// Judul bagian (titleMedium) dengan jarak bawah seragam.
-class _JudulBagian extends StatelessWidget {
-  const _JudulBagian(this.teks);
+/// 8-R3: satu bagian form dalam kartu bersudut 24 (CardTheme): judul
+/// titleMedium ExtraBold dengan ikon kecil (opsional), lalu isinya.
+class _KartuBagian extends StatelessWidget {
+  const _KartuBagian({this.judul, this.ikon, required this.child});
 
-  final String teks;
+  final String? judul;
+  final IconData? ikon;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSizes.s),
-      child: Text(teks, style: Theme.of(context).textTheme.titleMedium),
+    final scheme = Theme.of(context).colorScheme;
+    final judulBagian = judul;
+    final ikonBagian = ikon;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (judulBagian != null) ...[
+              Row(
+                children: [
+                  if (ikonBagian != null) ...[
+                    Icon(ikonBagian, size: AppSizes.l, color: scheme.primary),
+                    const SizedBox(width: AppSizes.s),
+                  ],
+                  Expanded(
+                    child: Text(
+                      judulBagian,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSizes.sm),
+            ],
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 8-R3: indikator tahap pengajuan — pil "1 / 2" dan dua ruas; ruas sampai
+/// tahap aktif berwarna primary (Dasar: goal-gradient — sisa langkah terlihat).
+class _IndikatorTahap extends StatelessWidget {
+  const _IndikatorTahap({required this.ke});
+
+  final int ke;
+
+  static const _total = 2;
+  static const _tinggiRuas = 6.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      label: ProfilStrings.tahapSemantik(ke, _total),
+      excludeSemantics: true,
+      child: Row(
+        key: PengajuanMentorScreen.kunciIndikatorTahap,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.sm,
+              vertical: AppSizes.xs,
+            ),
+            decoration: ShapeDecoration(
+              color: scheme.primary,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              ProfilStrings.tahapKe(ke, _total),
+              style: text.labelLarge?.copyWith(
+                color: scheme.onPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSizes.sm),
+          for (var i = 1; i <= _total; i++) ...[
+            if (i > 1) const SizedBox(width: AppSizes.xs),
+            Expanded(
+              // Umpan balik: ruas tahap 2 terisi halus saat lanjut ke tahap 2.
+              child: AnimatedContainer(
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                curve: AppMotion.kurva,
+                height: _tinggiRuas,
+                decoration: ShapeDecoration(
+                  color: i <= ke
+                      ? scheme.primary
+                      : scheme.surfaceContainerHighest,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 8-R3: centang bulat untuk daftar syarat — terpenuhi = lingkaran primary
+/// berisi centang, belum = lingkaran bergaris outline.
+class CentangBulat extends StatelessWidget {
+  const CentangBulat({super.key, required this.terpenuhi});
+
+  final bool terpenuhi;
+
+  static const _ukuran = 24.0;
+  static const _tebalGaris = 2.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: terpenuhi
+          ? ProfilStrings.syaratTerpenuhi
+          : ProfilStrings.syaratBelumTerpenuhi,
+      child: Container(
+        width: _ukuran,
+        height: _ukuran,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: terpenuhi ? scheme.primary : null,
+          border: terpenuhi
+              ? null
+              : Border.all(color: scheme.outline, width: _tebalGaris),
+        ),
+        child: terpenuhi
+            ? Icon(Icons.check, size: AppSizes.iconS, color: scheme.onPrimary)
+            : null,
+      ),
     );
   }
 }
@@ -1057,9 +1278,10 @@ class _KolomJam extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 8-R4: kolom input (bukan kartu) → tanpa KetukMengecil.
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusS),
+      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
@@ -1073,21 +1295,32 @@ class _KolomJam extends StatelessWidget {
   }
 }
 
-/// Satu poin benefit: ikon kecil + teks pendek.
+/// Satu poin benefit: ikon dalam lingkaran + teks pendek.
 class _Manfaat extends StatelessWidget {
   const _Manfaat({required this.ikon, required this.teks});
 
   final IconData ikon;
   final String teks;
 
+  static const _ukuranLingkaran = 36.0;
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
       child: Row(
         children: [
-          Icon(ikon, size: AppSizes.l, color: scheme.primary),
+          // 8-R3: ikon dalam lingkaran aksenContainer (kuning lembut logo).
+          Container(
+            width: _ukuranLingkaran,
+            height: _ukuranLingkaran,
+            decoration: BoxDecoration(
+              color: warna.aksenContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(ikon, size: AppSizes.l, color: warna.onAksenContainer),
+          ),
           const SizedBox(width: AppSizes.sm),
           Expanded(
             child: Text(teks, style: Theme.of(context).textTheme.bodyMedium),

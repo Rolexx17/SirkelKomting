@@ -7,9 +7,12 @@ import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../state/materi_provider.dart';
+import '../../state/sirkel_provider.dart';
+import '../shell/main_shell.dart';
 import 'materi_strings.dart';
 import 'widgets/isi_bagian_materi.dart';
 import 'widgets/materi_tidak_ditemukan.dart';
+import 'widgets/materi_tuntas_sheet.dart';
 
 /// Argumen route `/pembaca-materi`: id materi dan bagian yang langsung dibuka.
 class PembacaMateriArgumen {
@@ -75,10 +78,12 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   late final CarouselController _carouselController;
   late int _bagian;
 
-  static const _durasiGeser = Duration(milliseconds: 250);
   static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
   static const _tinggiBilah = 3.0;
+
+  /// 8-E2: sudut thumbnail carousel & tebal bingkai thumbnail aktif.
+  static const _radiusThumbnail = AppSizes.radiusInput;
 
   Materi get _materi => widget.materi;
   int get _jumlah => _materi.jumlahBagian;
@@ -114,28 +119,57 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     super.dispose();
   }
 
+  /// 8-E4: durasi geser halaman & thumbnail dari AppMotion (0 bila animasi
+  /// dimatikan).
+  Duration get _durasiGeser => AppMotion.durasi(context, AppMotion.sedang);
+
   void _keBagian(int i) {
+    final durasi = _durasiGeser;
+    // animateToPage tidak menerima durasi 0 → langsung lompat.
+    if (durasi == Duration.zero) {
+      _halamanController.jumpToPage(i);
+      return;
+    }
     _halamanController.animateToPage(
       i,
-      duration: _durasiGeser,
-      curve: Curves.easeOut,
+      duration: durasi,
+      curve: AppMotion.kurva,
     );
   }
 
-  /// 7-E3: "Selesai" di bagian terakhir mencatat bagian itu, menandai materi
-  /// selesai dibaca, menutup Pembaca, lalu memberi umpan balik SnackBar.
-  void _selesai() {
+  /// 7-E3: "Selesai" di bagian terakhir mencatat bagian itu dan menandai
+  /// materi selesai dibaca (perubahan state sama seperti sebelumnya).
+  ///
+  /// 8-E2: umpan balik SnackBar diganti sheet perayaan "Materi tuntas!" di
+  /// atas Pembaca. Pilihan sheet:
+  /// - `Cari sirkel <mata kuliah>` (atau "Jelajahi sirkel" bila mata kuliah
+  ///   itu belum punya sirkel mendatang): sheet & Pembaca ditutup, lalu tab
+  ///   Jelajah dibuka lewat [MainShell.kembaliKeShell];
+  /// - "Kembali ke materi" atau sheet digeser tutup: Pembaca ditutup, kembali
+  ///   ke Detail Materi.
+  Future<void> _selesai() async {
     context.read<MateriProvider>()
       ..catatBagian(_materi.id, _bagian)
       ..tandaiSelesai(_materi.id);
-    // Messenger diambil sebelum pop; SnackBar tampil di layar sebelumnya.
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(MateriStrings.materiSelesaiDibaca)),
+    final mataKuliah = _materi.mataKuliah;
+    final adaSirkel = context.read<SirkelProvider>().mendatang().any(
+      (s) => s.mataKuliah == mataKuliah,
+    );
+    final pilihan = await showMateriTuntasSheet(
+      context,
+      materi: _materi,
+      adaSirkel: adaSirkel,
+    );
+    if (!mounted) return;
+    if (pilihan == PilihanMateriTuntas.cariSirkel) {
+      MainShell.kembaliKeShell(
+        context,
+        (shell) => shell.bukaJelajah(mataKuliah: adaSirkel ? mataKuliah : null),
+        tabCadangan: MainShell.tabJelajah,
       );
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   void _saatBagianBerubah(int i) {
@@ -145,11 +179,24 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     // Thumbnail ikut bergeser ke bagian aktif. hasClients dicek karena carousel
     // disembunyikan di HP landscape (controller-nya tidak terpasang).
     if (_carouselController.hasClients) {
-      _carouselController.animateToItem(
-        i,
-        duration: _durasiGeser,
-        curve: Curves.easeOut,
-      );
+      final durasi = _durasiGeser;
+      if (durasi == Duration.zero) {
+        // animateToItem tidak menerima durasi 0: lompat ke posisi item
+        // (lebar item tetap [_lebarThumbnail]), dibatasi rentang gulir.
+        final posisi = _carouselController.position;
+        _carouselController.jumpTo(
+          (i * _lebarThumbnail).clamp(
+            posisi.minScrollExtent,
+            posisi.maxScrollExtent,
+          ),
+        );
+      } else {
+        _carouselController.animateToItem(
+          i,
+          duration: durasi,
+          curve: AppMotion.kurva,
+        );
+      }
     }
   }
 
@@ -199,6 +246,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
             builder: (context, progres, _) => LinearProgressIndicator(
               value: progres,
               minHeight: _tinggiBilah,
+              color: scheme.primary,
               backgroundColor: scheme.surfaceContainerHighest,
             ),
           ),
@@ -224,6 +272,12 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
                 controller: _carouselController,
                 itemExtent: _lebarThumbnail,
                 padding: const EdgeInsets.all(AppSizes.xs),
+                // 8-E2: thumbnail bersudut 16.
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(_radiusThumbnail),
+                  ),
+                ),
                 onTap: _keBagian,
                 children: [
                   for (var i = 0; i < _jumlah; i++)
@@ -294,6 +348,9 @@ class _Thumbnail extends StatelessWidget {
   final String judul;
   final bool aktif;
 
+  static const _radius = AppSizes.radiusInput;
+  static const _tebalBingkai = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -302,12 +359,21 @@ class _Thumbnail extends StatelessWidget {
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
 
-    return ColoredBox(
-      color: aktif ? scheme.primaryContainer : scheme.surface,
+    // 8-E2: thumbnail aktif berbingkai primary (bingkai di dalam sudut 16
+    // carousel). Padding dikurangi tebal bingkai agar tinggi isi tetap 56.
+    return Container(
+      decoration: BoxDecoration(
+        color: aktif ? scheme.primaryContainer : scheme.surface,
+        borderRadius: const BorderRadius.all(Radius.circular(_radius)),
+        border: Border.all(
+          color: aktif ? scheme.primary : scheme.surface,
+          width: _tebalBingkai,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.sm,
-          vertical: AppSizes.s,
+          horizontal: AppSizes.sm - _tebalBingkai,
+          vertical: AppSizes.s - _tebalBingkai,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +430,8 @@ class _HalamanKertas extends StatelessWidget {
             padding: const EdgeInsets.all(AppSizes.l),
             decoration: BoxDecoration(
               color: scheme.surface,
-              borderRadius: BorderRadius.circular(AppSizes.radiusS),
+              // 8-E2: kertas bersudut 16 (selaras kartu, tetap terasa kertas).
+              borderRadius: BorderRadius.circular(AppSizes.radiusInput),
               border: Border.all(color: scheme.outlineVariant),
             ),
             child: indeks < bagian.length

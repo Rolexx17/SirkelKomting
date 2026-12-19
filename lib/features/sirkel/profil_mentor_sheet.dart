@@ -2,15 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
+import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'sirkel_strings.dart';
 
 /// Membuka sheet profil mentor (dari kartu mentor di Detail Sirkel): identitas,
 /// mata kuliah terverifikasi + nilai (chip ringkas), sesi dipandu, rating, dan
 /// ulasan peserta.
+///
+/// 8-J3: avatar dalam cincin rating ÷ 5 (aksen) bila sudah ada ulasan, label
+/// Terverifikasi aksenContainer, 3 ubin angka dari data yang sudah ada, dan
+/// ulasan dalam kartu bergrup.
 Future<void> showProfilMentorSheet(BuildContext context, AppUser mentor) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,6 +28,9 @@ Future<void> showProfilMentorSheet(BuildContext context, AppUser mentor) {
     builder: (_) => _ProfilMentorSheet(mentor: mentor),
   );
 }
+
+/// Key avatar kepala profil mentor (8-J3, dipakai test).
+const kunciAvatarMentor = ValueKey('avatar-profil-mentor');
 
 class _ProfilMentorSheet extends StatefulWidget {
   const _ProfilMentorSheet({required this.mentor});
@@ -43,6 +53,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final warna = context.warna;
     final text = Theme.of(context).textTheme;
     final mataKuliah = DummyData.mataKuliahTerverifikasi(mentor.id);
     final rating = DummyData.ratingMentor(mentor.id);
@@ -62,11 +73,27 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
           AppSizes.pagePadding,
         ),
         children: [
+          // Dasar: identitas dari logo + show, don't tell — cincin hanya untuk
+          // progres nyata: rating ÷ 5. Belum ada ulasan → tanpa cincin (bukan
+          // cincin kosong yang terkesan buruk).
           Center(
             child: UserAvatar(
+              key: kunciAvatarMentor,
               imagePath: mentor.avatar,
               nama: mentor.nama,
-              size: AppSizes.avatarL,
+              size: rating == null ? AppSizes.avatarL : _ukuranAvatarCincin,
+              cincin: rating == null
+                  ? null
+                  : CincinAvatar(
+                      nilai: rating / _ratingMaks,
+                      tebal: _tebalCincin,
+                      jarak: _jarakCincin,
+                      warna: warna.aksen,
+                      warnaLatar: scheme.surfaceContainerHigh,
+                      semanticsLabel: SirkelStrings.semantikRating(
+                        SirkelStrings.angkaRating(rating),
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: AppSizes.sm),
@@ -80,20 +107,85 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
             textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: AppSizes.l),
-          Row(
+          const SizedBox(height: AppSizes.s),
+          // Rating + label Terverifikasi (pil aksenContainer, sama dengan
+          // kartu mentor Detail Sirkel).
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSizes.s,
+            runSpacing: AppSizes.xs,
             children: [
-              _Angka(
-                nilai: '${DummyData.sesiDipandu(mentor.id)}',
-                label: SirkelStrings.sesiDipandu,
-              ),
-              _Angka(
-                nilai: rating == null
-                    ? SirkelStrings.tandaKosong
-                    : SirkelStrings.angkaRating(rating),
-                label: SirkelStrings.rating,
-              ),
+              if (rating != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.star_rounded,
+                      size: AppSizes.l,
+                      color: scheme.tertiary,
+                    ),
+                    const SizedBox(width: AppSizes.xs),
+                    Text(
+                      SirkelStrings.angkaRating(rating),
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              if (mataKuliah.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.s,
+                    vertical: AppSizes.xs,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: warna.aksenContainer,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: LabelStatus(
+                    JenisStatus.terverifikasi,
+                    warna: warna.onAksenContainer,
+                  ),
+                ),
             ],
+          ),
+          const SizedBox(height: AppSizes.l),
+          // 8-J3: 3 ubin angka dari data yang sudah ada (Dasar: Self-
+          // Determination Theory — kompetensi mentor terlihat dari angka nyata).
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: UbinStat(
+                    label: SirkelStrings.sesiDipandu,
+                    nilai: '${DummyData.sesiDipandu(mentor.id)}',
+                    warnaLatar: scheme.primaryContainer,
+                    warnaTeks: scheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: UbinStat(
+                    label: SirkelStrings.jamMembimbing,
+                    nilai: '${DummyData.jamMembimbing(mentor.id)}',
+                    warnaLatar: warna.aksenContainer,
+                    warnaTeks: warna.onAksenContainer,
+                  ),
+                ),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: UbinStat(
+                    label: SirkelStrings.ulasan,
+                    nilai: '${ulasan.length}',
+                    warnaLatar: warna.lembutContainer,
+                    warnaTeks: warna.onLembutContainer,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSizes.l),
           Text(SirkelStrings.mataKuliahTerverifikasi, style: text.titleMedium),
@@ -115,10 +207,25 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             )
           else
-            for (final (i, u) in ulasan.indexed) ...[
-              if (i > 0) const Divider(height: AppSizes.l),
-              _ItemUlasan(ulasan: u),
-            ],
+            // 8-J3: ulasan dalam kartu bergrup dengan pemisah.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, u) in ulasan.indexed) ...[
+                      if (i > 0)
+                        Divider(
+                          height: AppSizes.l,
+                          color: scheme.surfaceContainerHigh,
+                        ),
+                      _ItemUlasan(ulasan: u),
+                    ],
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -161,32 +268,13 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
   }
 
   static const _tinggiAwal = 0.7;
-}
+  static const _ratingMaks = 5;
 
-/// Angka besar + label kecil, dibagi rata dengan Expanded.
-class _Angka extends StatelessWidget {
-  const _Angka({required this.nilai, required this.label});
-
-  final String nilai;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Expanded(
-      child: Column(
-        children: [
-          Text(nilai, style: text.headlineSmall),
-          Text(
-            label,
-            style: text.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Avatar 96 di dalam cincin rating (tebal 5, jarak 3).
+  static const _tebalCincin = 5.0;
+  static const _jarakCincin = 3.0;
+  static const _ukuranAvatarCincin =
+      AppSizes.avatarL + (_tebalCincin + _jarakCincin) * 2;
 }
 
 /// Satu ulasan: bintang, waktu, komentar (bila ada), dan nama penulis.

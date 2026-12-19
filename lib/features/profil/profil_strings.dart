@@ -6,13 +6,21 @@ class ProfilStrings {
   static const peranPeserta = 'Peserta';
   static const peranMentor = 'Mentor';
   static const peranMenunggu = 'Menunggu tinjauan';
-  static String prodiAngkatan(String prodi, String angkatan) =>
-      '$prodi · $angkatan';
+
+  /// 8-R2: kepala Profil, contoh "Sistem Informasi · Semester 1".
+  static String prodiSemester(String prodi, String semester) =>
+      '$prodi · $semester';
+
+  // 8-R2: kartu sorotan peserta (ajakan mentor) & mentor (status)
+  static const ajakanMentorJudul = 'Jago di satu mata kuliah?';
+  static const ajakanMentorManfaat =
+      'Bantu adik tingkat, kumpulkan jam membimbing, dan dapatkan sertifikat mentor.';
+  static const statusMentorJudul = 'Kamu mentor sebaya';
 
   // Statistik (angkanya dibaca dari DummyData)
   static const statSirkel = 'Sirkel';
   static const statJamBelajar = 'Jam belajar';
-  static const statLencana = 'Lencana';
+  static const statMateriDisimpan = 'Materi disimpan';
 
   // Lencana
   static const lencanaJudul = 'Lencana';
@@ -21,6 +29,10 @@ class ProfilStrings {
   static String lencanaTerkumpul(int didapat, int total) =>
       '$didapat dari $total lencana didapat';
   static String progres(int nilai, int target) => '$nilai/$target';
+
+  /// 8-R2: label pembaca layar cincin lencana belum didapat.
+  static String semantikProgresLencana(String nama, int nilai, int target) =>
+      'Lencana $nama: $nilai dari $target';
   static const didapat = 'Sudah didapat';
   static const belumDidapat = 'Belum didapat';
   static const syaratLabel = 'Syarat';
@@ -132,6 +144,14 @@ class ProfilStrings {
       'IPK minimal $minimal (belum ada nilai)';
   static const kembali = 'Kembali';
 
+  // 8-R3: indikator tahap & daftar syarat bercentang bulat
+  static String tahapKe(int ke, int total) => '$ke / $total';
+  static String tahapSemantik(int ke, int total) => 'Tahap $ke dari $total';
+  static String syaratSemester(int minimal) => 'Minimal semester $minimal';
+  static String syaratIpk(String minimal) => 'IPK minimal $minimal';
+  static const syaratTerpenuhi = 'Terpenuhi';
+  static const syaratBelumTerpenuhi = 'Belum terpenuhi';
+
   // Pengajuan mentor — tahap 2 "Pilih mata kuliah"
   static const pilihJudul = 'Pilih mata kuliah';
   static const syaratNilai = 'Pilih mata kuliah bernilai minimal A-.';
@@ -194,10 +214,13 @@ class ProfilStrings {
   static const simpananJudul = 'Simpanan';
   static String tabSirkel(int jumlah) => 'Sirkel ($jumlah)';
   static String tabMateri(int jumlah) => 'Materi ($jumlah)';
-  static const sirkelKosongJudul = 'Belum ada sirkel tersimpan';
-  static const sirkelKosongPesan = 'Ketuk ikon simpan di Detail Sirkel.';
-  static const materiKosongJudul = 'Belum ada materi tersimpan';
-  static const materiKosongPesan = 'Ketuk Simpan di Detail Materi.';
+  // 8-R3: teks santai di keadaan kosong.
+  static const sirkelKosongJudul = 'Belum ada sirkel yang kamu simpan';
+  static const sirkelKosongPesan =
+      'Ketuk ikon simpan di sirkel yang menarik, nanti muncul di sini.';
+  static const materiKosongJudul = 'Belum ada materi yang kamu simpan';
+  static const materiKosongPesan =
+      'Simpan materi favoritmu biar gampang dibuka lagi.';
   // 7-R4: aksi lanjutan tab Simpanan yang kosong.
   static const jelajahiSirkel = 'Jelajahi sirkel';
   static const lihatMateri = 'Lihat materi';

@@ -88,15 +88,15 @@ class _BarisLencana extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final (latar, warnaIkon) = LencanaItem.warnaKe(scheme, indeksWarna);
+    final (latar, warnaIkon) = LencanaItem.warnaKe(context, indeksWarna);
     final didapat = progres.didapat;
 
     return Row(
       children: [
         KotakLencana(
-          ikon: progres.lencana.ikon,
-          latar: didapat ? latar : scheme.surfaceContainerHigh,
-          warnaIkon: didapat ? warnaIkon : scheme.outline,
+          progres: progres,
+          latar: latar,
+          warnaIkon: warnaIkon,
           ukuran: _ukuranKotak,
         ),
         const SizedBox(width: AppSizes.m),
@@ -157,11 +157,7 @@ class _DetailLencana extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          KotakLencana(
-            ikon: progres.lencana.ikon,
-            latar: didapat ? latar : scheme.surfaceContainerHigh,
-            warnaIkon: didapat ? warnaIkon : scheme.outline,
-          ),
+          KotakLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
           const SizedBox(height: AppSizes.m),
           Text(progres.lencana.nama, style: text.titleLarge),
           const SizedBox(height: AppSizes.xs),
@@ -173,6 +169,7 @@ class _DetailLencana extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.l),
           Card(
+            margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(AppSizes.m),
               child: Column(

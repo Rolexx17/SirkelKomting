@@ -2,13 +2,12 @@
 class AppAssets {
   AppAssets._();
 
-  static const logo = 'assets/images/logo.png';
-  static const logoAppIcon = 'assets/images/logo_app_icon.png';
+  // 8-R4: logo kini digambar dari kode (LogoSirkel), jadi path logo PNG tidak
+  // lagi dipakai widget. assets/images/logo.png tetap ada untuk README.
 
   static const onboarding1 = 'assets/illustrations/onboarding_1.png';
   static const onboarding2 = 'assets/illustrations/onboarding_2.png';
   static const onboarding3 = 'assets/illustrations/onboarding_3.png';
-  static const emptyState = 'assets/illustrations/empty_state.png';
 
   static const avatarNadia = 'assets/avatars/nadia.png';
   static const avatarRaka = 'assets/avatars/raka.png';

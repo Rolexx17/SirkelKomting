@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../state/auth_provider.dart';
@@ -31,6 +33,12 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
+      // 8-E3: ikon dalam lingkaran aksenContainer (ajakan jadi mentor).
+      icon: IkonLingkaranDialog(
+        ikon: Icons.school,
+        latar: dialogContext.warna.aksenContainer,
+        warnaIkon: dialogContext.warna.onAksenContainer,
+      ),
       title: const Text(BuatSirkelStrings.khususMentorJudul),
       content: const Text(BuatSirkelStrings.khususMentorPesan),
       actions: [
@@ -58,6 +66,12 @@ Future<void> _infoDitinjau(BuildContext context) {
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
+      // 8-E3: ikon dalam lingkaran primaryContainer (status ditinjau).
+      icon: IkonLingkaranDialog(
+        ikon: Icons.hourglass_top,
+        latar: Theme.of(dialogContext).colorScheme.primaryContainer,
+        warnaIkon: Theme.of(dialogContext).colorScheme.onPrimaryContainer,
+      ),
       title: const Text(BuatSirkelStrings.ditinjauJudul),
       content: const Text(BuatSirkelStrings.ditinjauPesan),
       actions: [
@@ -68,4 +82,31 @@ Future<void> _infoDitinjau(BuildContext context) {
       ],
     ),
   );
+}
+
+/// 8-E3: ikon dialog di dalam lingkaran tonal (dialog Khusus mentor &
+/// Pengajuan sedang ditinjau).
+class IkonLingkaranDialog extends StatelessWidget {
+  const IkonLingkaranDialog({
+    super.key,
+    required this.ikon,
+    required this.latar,
+    required this.warnaIkon,
+  });
+
+  final IconData ikon;
+  final Color latar;
+  final Color warnaIkon;
+
+  static const ukuran = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: ukuran,
+      height: ukuran,
+      decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
+      child: Icon(ikon, size: AppSizes.xxl - AppSizes.xs, color: warnaIkon),
+    );
+  }
 }

@@ -81,21 +81,34 @@ class _LaporanSheetState extends State<_LaporanSheet> {
                 ),
           const SizedBox(height: AppSizes.s),
           // RadioGroup (Flutter ≥ 3.35) memegang pilihan; RadioListTile cukup value.
-          RadioGroup<String>(
-            groupValue: _alasan,
-            onChanged: (a) => setState(() => _alasan = a),
-            child: Column(
-              children: [
-                for (final a in DummyData.alasanLaporan)
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    value: a,
-                    title: Text(a),
-                  ),
-              ],
+          // 8-J3: pilihan alasan dalam kartu bergrup dengan pemisah.
+          Card(
+            color: scheme.surfaceContainerHigh,
+            child: RadioGroup<String>(
+              groupValue: _alasan,
+              onChanged: (a) => setState(() => _alasan = a),
+              child: Column(
+                children: [
+                  for (final (i, a) in DummyData.alasanLaporan.indexed) ...[
+                    if (i > 0)
+                      Divider(
+                        indent: AppSizes.m,
+                        endIndent: AppSizes.m,
+                        color: scheme.surfaceContainerHighest,
+                      ),
+                    RadioListTile<String>(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.s,
+                      ),
+                      value: a,
+                      title: Text(a),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: AppSizes.s),
+          const SizedBox(height: AppSizes.m),
           // 6-J5: kolom isian seragam (AppTextField: outlined, ikon awalan,
           // label, penghitung karakter).
           AppTextField(

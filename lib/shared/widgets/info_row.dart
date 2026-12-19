@@ -4,6 +4,9 @@ import '../../core/constants/app_sizes.dart';
 
 /// Baris informasi: ikon primary di kiri, lalu label, nilai, keterangan opsional,
 /// dan aksi opsional di kanan (misalnya tombol "Lihat denah").
+///
+/// 8-J3: ikon dalam lingkaran surfaceContainerHigh 36, label labelSmall, nilai
+/// bodyMedium tebal.
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,
@@ -25,6 +28,13 @@ class InfoRow extends StatelessWidget {
   final Color? warnaSubtitle;
   final Widget? trailing;
 
+  /// Diameter lingkaran ikon.
+  static const ukuranIkon = 36.0;
+
+  /// Jarak kiri teks dari tepi baris (lingkaran ikon + jarak), untuk
+  /// menyejajarkan elemen di bawah InfoRow dengan teksnya.
+  static const indentTeks = ukuranIkon + AppSizes.m;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -32,7 +42,15 @@ class InfoRow extends StatelessWidget {
 
     return Row(
       children: [
-        Icon(icon, color: scheme.primary),
+        Container(
+          width: ukuranIkon,
+          height: ukuranIkon,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: AppSizes.l, color: scheme.primary),
+        ),
         const SizedBox(width: AppSizes.m),
         Expanded(
           child: Column(
@@ -40,11 +58,14 @@ class InfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: text.labelMedium?.copyWith(
+                style: text.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              Text(value, style: text.bodyLarge),
+              Text(
+                value,
+                style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
               if (subtitle != null)
                 Text(
                   subtitle!,

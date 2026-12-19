@@ -43,6 +43,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   static const _ukuranTitik = 6.0;
 
+  /// 8-C3: tinggi tab di dalam wadah pil tersegmen = target sentuh minimum
+  /// 48 (aksesibilitas). Ruang tambahannya diambil dari jarak atas daftar
+  /// jadwal dan jarak di bawah strip minggu (lihat _tabJadwal).
+  static const _tinggiTab = AppSizes.buttonHeight;
+
   /// Strip minggu minimal mencakup 14 hari ke depan (lebih bila ada sesi lebih jauh).
   static const _rentangMinimalHari = 14;
 
@@ -78,13 +83,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   /// EmptyState tab Diikuti/Riwayat: ditengahkan dan bisa digulir agar aksi
   /// tetap terjangkau di HP landscape 915×412 (Pixel 8).
   Widget _kosong({
+    required IconData ikon,
     required String judul,
     required String pesan,
     required Widget aksi,
   }) => Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(AppSizes.pagePadding),
-      child: EmptyState(title: judul, message: pesan, action: aksi),
+      child: EmptyState(ikon: ikon, title: judul, message: pesan, action: aksi),
     ),
   );
 
@@ -160,12 +166,23 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             child: Scaffold(
               appBar: AppBar(
                 title: const Text(SirkelSayaStrings.judul),
-                bottom: TabBar(
-                  tabs: [
-                    const Tab(text: SirkelSayaStrings.jadwal),
-                    Tab(text: SirkelSayaStrings.diikuti(diikuti.length)),
-                    Tab(text: SirkelSayaStrings.riwayat(riwayat.length)),
-                  ],
+                bottom: _TabTersegmen(
+                  tabBar: TabBar(
+                    tabs: [
+                      const Tab(
+                        height: _tinggiTab,
+                        text: SirkelSayaStrings.jadwal,
+                      ),
+                      Tab(
+                        height: _tinggiTab,
+                        text: SirkelSayaStrings.diikuti(diikuti.length),
+                      ),
+                      Tab(
+                        height: _tinggiTab,
+                        text: SirkelSayaStrings.riwayat(riwayat.length),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               body: SafeArea(
@@ -275,10 +292,13 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         ? sesiBerikutnyaSetelah(sesi, terpilih)
         : null;
 
+    // 8-C3: jarak atas 0 (wadah tab pil sudah memberi jarak bawah) dan jarak
+    // di bawah strip minggu 16 (dulu 20), mengimbangi tab setinggi 48 agar
+    // tombol "Sesi berikutnya" tetap terlihat tanpa gulir di 360×800.
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
-        AppSizes.s,
+        0,
         AppSizes.pagePadding,
         AppSizes.pagePadding,
       ),
@@ -329,7 +349,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             ),
           ),
         ),
-        const SizedBox(height: AppSizes.l),
+        const SizedBox(height: AppSizes.m),
         // Umpan balik: judul tanggal + daftar sesi berganti dengan geser + fade
         // sesuai arah (tanggal maju → masuk dari kanan).
         ClipRect(
@@ -351,7 +371,12 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               key: ValueKey(terpilih),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(formatTanggalPanjang(terpilih), style: text.titleMedium),
+                Text(
+                  formatTanggalPanjang(terpilih),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: AppSizes.sm),
                 if (tampil.isNotEmpty)
                   for (final (i, s) in tampil.indexed) ...[
@@ -361,6 +386,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                 else if (sesi.isEmpty)
                   // 7-C4: belum ada sesi sama sekali → aksi "Cari sirkel".
                   EmptyState(
+                    ikon: Icons.event_available_outlined,
                     title: SirkelSayaStrings.jadwalKosongJudul,
                     message: SirkelSayaStrings.jadwalKosongPesan,
                     ringkas: true,
@@ -370,6 +396,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                   // Tombol "Sesi berikutnya" memakai slot action EmptyState (jarak seragam).
                   // Versi ringkas agar tombol terlihat tanpa menggulir di 360×800.
                   EmptyState(
+                    ikon: Icons.event_busy_outlined,
                     title: SirkelSayaStrings.tidakAdaSesiJudul,
                     message: SirkelSayaStrings.tidakAdaSesiPesan,
                     ringkas: true,
@@ -511,6 +538,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.xs / 2),
+      // 8-C4: sel pemilih hari (bukan kartu) → tanpa KetukMengecil; umpan
+      // baliknya pil bergerak + warna teks.
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () => _pilihHari(tgl, terpilih),
@@ -562,6 +591,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   Widget _tabDiikuti(List<Sirkel> diikuti) {
     if (diikuti.isEmpty) {
       return _kosong(
+        ikon: Icons.groups_outlined,
         judul: SirkelSayaStrings.sirkelKosongJudul,
         pesan: SirkelSayaStrings.sirkelKosongPesan,
         aksi: _tombolCariSirkel(),
@@ -608,6 +638,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         listen: false,
       ).jadwal(sekarang).isNotEmpty;
       return _kosong(
+        ikon: Icons.history,
         judul: SirkelSayaStrings.riwayatKosongJudul,
         pesan: SirkelSayaStrings.riwayatKosongPesan,
         aksi: adaJadwal
@@ -698,6 +729,48 @@ class _NilaiDiberikan extends StatelessWidget {
               color: scheme.tertiary,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 8-C3: TabBar di dalam wadah pil (surfaceContainerHigh) sehingga tampak
+/// seperti tombol tersegmen; indikator pil tab terpilih dari tema.
+class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
+  const _TabTersegmen({required this.tabBar});
+
+  final TabBar tabBar;
+
+  /// Jarak wadah ke tab (2) dan ke isi di bawahnya (4): tinggi total bagian
+  /// bawah AppBar = 48 + 2 (garis indikator TabBar) + 2×2 + 4 = 58, hanya
+  /// 10 px di atas TabBar polos dulu (48); selisihnya dibayar di _tabJadwal.
+  static const _jarakDalam = AppSizes.xs / 2;
+  static const _jarakBawah = AppSizes.xs;
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+    tabBar.preferredSize.height + _jarakDalam * 2 + _jarakBawah,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        0,
+        AppSizes.pagePadding,
+        _jarakBawah,
+      ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerHigh,
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(_jarakDalam),
+          child: tabBar,
+        ),
       ),
     );
   }

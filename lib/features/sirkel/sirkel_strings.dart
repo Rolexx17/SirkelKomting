@@ -6,9 +6,27 @@ class SirkelStrings {
   static const online = 'Online';
   static const offline = 'Offline';
 
+  /// 8-J2: pil sampul SirkelCard, contoh "Online · Google Meet".
+  static String modeLokasi(String mode, String lokasi) => '$mode · $lokasi';
+
   // SirkelCard
   static String sisaKursi(int n) => 'Sisa $n kursi';
   static const penuh = 'Penuh';
+
+  /// 8-J2: label pembaca layar bar keterisian (SirkelCard) & LingkaranKursi.
+  static String semantikKeterisian(int terisi, int kuota) =>
+      '$terisi dari $kuota kursi terisi';
+
+  // 8-J2: LingkaranKursi (Detail & dialog Gabung)
+  static String kursiTerisiAngka(int terisi, int kuota) => '$terisi/$kuota';
+  static const kursiTerisi = 'kursi terisi';
+  static String kursiKosong(int n) => '$n kursi kosong';
+  static const ajakanKursi =
+      'Kursi putus-putus akan terisi wajahmu begitu gabung.';
+
+  /// Eyebrow Detail, contoh "Kalkulus I · Semester 1" (ditulis kapital).
+  static String mataKuliahSemester(String mataKuliah, String semester) =>
+      '$mataKuliah · $semester';
 
   // Label status sesi (seragam di semua layar).
   static const selesai = 'Selesai';
@@ -52,7 +70,7 @@ class SirkelStrings {
   static const belumAdaAnggotaPesan =
       'Anggota yang bergabung akan muncul di sini.';
 
-  static const kuota = 'Kuota';
+  static const gratis = 'Gratis';
   static const gabung = 'Gabung sirkel';
   static const kamuMentor = 'Kamu mentor sirkel ini';
   static const kamuAnggota = 'Kamu anggota sirkel ini';
@@ -70,6 +88,9 @@ class SirkelStrings {
       '$mataKuliah · $huruf';
   static String chipLainnya(int n) => '+$n lainnya';
   static const sesiDipandu = 'Sesi dipandu';
+  // 8-J3: ubin & cincin rating di profil mentor.
+  static const jamMembimbing = 'Jam membimbing';
+  static String semantikRating(String rating) => 'Rating $rating dari 5';
   static const rating = 'Rating';
   static const tandaKosong = '–';
   static const ulasan = 'Ulasan';
@@ -82,7 +103,8 @@ class SirkelStrings {
       'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
   static const kirimLaporan = 'Kirim laporan';
-  static const laporanTerkirim = 'Laporan terkirim';
+  // 8-J3: SnackBar sukses yang santai.
+  static const laporanTerkirim = 'Laporanmu sudah kami terima';
 
   // Dialog konfirmasi keluar
   static String keluarJudul(String judul) => 'Keluar dari $judul?';

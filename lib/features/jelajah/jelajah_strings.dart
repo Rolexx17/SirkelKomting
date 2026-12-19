@@ -5,17 +5,18 @@ class JelajahStrings {
   JelajahStrings._();
 
   // Jelajah
-  static const judul = 'Jelajah sirkel';
+  static const judul = 'Jelajah';
+  static const subjudul = 'Cari teman belajar per mata kuliah';
   static const cariHint = 'Cari mata kuliah atau topik';
   static const tooltipFilter = 'Filter';
   static const chipHariIni = 'Hari ini';
   static const chipMingguIni = 'Minggu ini';
-  static const kosongJudul = 'Sirkel tidak ditemukan';
-  static const kosongPesan = 'Coba kata kunci atau filter lain.';
-  static const kosongMingguIniJudul = 'Sesi minggu ini sudah selesai';
+  static const kosongJudul = 'Belum ketemu sirkelnya';
+  static const kosongPesan = 'Coba kata kunci lain, atau longgarkan filternya.';
+  static const kosongMingguIniJudul = 'Sesi minggu ini sudah beres';
   static const kosongMingguIniPesan =
       'Matikan chip Minggu ini untuk melihat semua sirkel.';
-  static const kosongHariIniJudul = 'Tidak ada sesi lagi hari ini';
+  static const kosongHariIniJudul = 'Sesi hari ini sudah beres';
   static const kosongHariIniPesan =
       'Matikan chip Hari ini untuk melihat semua sirkel.';
   static const buatSirkel = 'Buat sirkel';
@@ -25,7 +26,7 @@ class JelajahStrings {
   static String kosongMataKuliahJudul(String mataKuliah) =>
       'Belum ada sirkel $mataKuliah';
   static const kosongMataKuliahPesan =
-      'Belum ada sesi mendatang untuk mata kuliah ini.';
+      'Sesi mendatangnya belum ada, nih. Lihat sirkel lain dulu, yuk.';
   static const lihatSemuaSirkel = 'Lihat semua sirkel';
   static const jadiMentor = 'Jadi mentor';
   static const tambahMataKuliah = 'Tambah mata kuliah';
@@ -33,7 +34,10 @@ class JelajahStrings {
   static const aturUlangFilter = 'Atur ulang filter';
   static const riwayatJudul = 'Pencarian terakhir';
   static const hapusRiwayat = 'Hapus dari riwayat';
-  static String jumlahHasil(int n) => '$n sirkel';
+  static String jumlahHasil(int n) => '$n sirkel mendatang';
+
+  /// 8-J2: urutan yang sedang dipakai di samping jumlah hasil.
+  static String urutanAktif(String urutan) => 'Urutan: $urutan';
 
   // Filter
   static const filterJudul = 'Filter sirkel';

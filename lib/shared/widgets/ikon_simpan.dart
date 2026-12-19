@@ -45,11 +45,15 @@ class _IkonSimpanState extends State<IkonSimpan> {
   @override
   Widget build(BuildContext context) {
     final durasi = AppMotion.durasi(context, AppMotion.pendek);
-    // Umpan balik: ikon membesar lalu kembali saat simpan diubah.
+    // Animasi dimatikan: tanpa denyut sama sekali (skala tetap 1), sehingga
+    // onEnd tidak terpanggil di tengah pembaruan widget.
+    if (durasi == Duration.zero) _membesar = false;
+    // Umpan balik: ikon membesar lalu kembali saat simpan diubah. 8-J3: kurva
+    // pegas (memantul sedikit) dan sedikit lebih lama agar terasa.
     return AnimatedScale(
       scale: _membesar ? _skalaDenyut : 1,
-      duration: durasi,
-      curve: AppMotion.kurva,
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurvaPegas,
       onEnd: () {
         if (_membesar && mounted) setState(() => _membesar = false);
       },

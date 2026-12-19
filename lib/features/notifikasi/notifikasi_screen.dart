@@ -3,11 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/notifikasi.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/user_avatar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/notifikasi_provider.dart';
 import '../shell/main_shell.dart';
 import 'notifikasi_strings.dart';
@@ -63,9 +63,7 @@ class NotifikasiScreen extends StatefulWidget {
 }
 
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
-  static const _ukuranGambar = AppSizes.avatarM;
-  static const _radiusSampul = 12.0;
-  static const _radiusLencana = 14.0;
+  static const _ukuranIkon = AppSizes.avatarM;
   static const _ukuranTitik = 8.0;
 
   KategoriNotifikasi _kategori = KategoriNotifikasi.semua;
@@ -150,6 +148,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(AppSizes.pagePadding),
                       child: EmptyState(
+                        ikon: Icons.notifications_none,
                         title: NotifikasiStrings.kosongJudul,
                         message: NotifikasiStrings.kosongPesan,
                         action: OutlinedButton(
@@ -176,6 +175,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                         Padding(
                           padding: const EdgeInsets.all(AppSizes.pagePadding),
                           child: EmptyState(
+                            ikon: Icons.filter_list,
                             title: NotifikasiStrings.kategoriKosongJudul,
                             message: NotifikasiStrings.kategoriKosongPesan,
                             action: OutlinedButton(
@@ -198,6 +198,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             g,
                             style: text.titleSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -296,6 +297,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
+  /// Notifikasi yang membuka sesuatu saat diketuk (detail sirkel atau Profil).
+  static bool _bisaDibuka(Notifikasi n) =>
+      n.sirkelId != null ||
+      n.jenis == JenisNotifikasi.lencana ||
+      n.jenis == JenisNotifikasi.mentor;
+
   Widget _item(BuildContext context, Notifikasi n) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -309,7 +316,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         ),
         child: Row(
           children: [
-            _gambar(context, n),
+            _ikonKategori(context, n),
             const SizedBox(width: AppSizes.m),
             Expanded(
               child: Column(
@@ -358,57 +365,52 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     // Latar surfaceContainerLow hanya untuk notifikasi yang belum dibaca.
     // Umpan balik: latar memudar ke transparan saat ditandai dibaca.
     // Material transparan di dalamnya menjaga efek ketuk InkWell tetap terlihat.
-    return AnimatedContainer(
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
-      color: n.belumDibaca
-          ? scheme.surfaceContainerLow
-          : scheme.surfaceContainerLow.withValues(alpha: 0),
-      child: Material(type: MaterialType.transparency, child: isi),
+    // 8-C3: item yang membuka sesuatu mengecil sekilas saat ditekan.
+    return KetukMengecil(
+      enabled: _bisaDibuka(n),
+      child: AnimatedContainer(
+        duration: AppMotion.durasi(context, AppMotion.sedang),
+        curve: AppMotion.kurva,
+        color: n.belumDibaca
+            ? scheme.surfaceContainerLow
+            : scheme.surfaceContainerLow.withValues(alpha: 0),
+        child: Material(type: MaterialType.transparency, child: isi),
+      ),
     );
   }
 
-  Widget _gambar(BuildContext context, Notifikasi n) {
+  /// 8-C3: ikon jenis notifikasi dalam lingkaran tonal; warnanya per kategori
+  /// (Sesi = primaryContainer, Sirkel = aksenContainer, Akun =
+  /// lembutContainer), sehingga kategori langsung terlihat tanpa dibaca.
+  Widget _ikonKategori(BuildContext context, Notifikasi n) {
     final scheme = Theme.of(context).colorScheme;
-    final gambar = n.gambar;
-
-    // Lencana & mentor memakai kotak ikon, "diterima" memakai sampul sirkel,
-    // sisanya avatar orang. Tanpa gambar → kotak ikon sebagai cadangan.
-    if (n.jenis == JenisNotifikasi.mentor) {
-      return _kotakIkon(
-        Icons.school,
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-      );
-    }
-    if (n.jenis == JenisNotifikasi.lencana || gambar == null) {
-      return _kotakIkon(
-        Icons.emoji_events,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      );
-    }
-    if (n.jenis == JenisNotifikasi.diterima) {
-      return CoverImage(
-        path: gambar,
-        width: _ukuranGambar,
-        height: _ukuranGambar,
-        radius: _radiusSampul,
-      );
-    }
-    return UserAvatar(imagePath: gambar, size: _ukuranGambar);
-  }
-
-  // P5: Container berhias (sudut 14) berisi ikon untuk notifikasi tanpa foto.
-  Widget _kotakIkon(IconData ikon, Color latar, Color warnaIkon) {
-    return Container(
-      width: _ukuranGambar,
-      height: _ukuranGambar,
-      decoration: BoxDecoration(
-        color: latar,
-        borderRadius: BorderRadius.circular(_radiusLencana),
+    final warna = context.warna;
+    final (latar, warnaIkon) = switch (kategoriDari(n.jenis)) {
+      KategoriNotifikasi.sesi => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
       ),
-      child: Icon(ikon, color: warnaIkon),
+      KategoriNotifikasi.sirkel => (
+        warna.aksenContainer,
+        warna.onAksenContainer,
+      ),
+      _ => (warna.lembutContainer, warna.onLembutContainer),
+    };
+    return Container(
+      width: _ukuranIkon,
+      height: _ukuranIkon,
+      decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
+      child: Icon(ikonJenis(n.jenis), color: warnaIkon),
     );
   }
 }
+
+/// 8-C3: ikon tiap jenis notifikasi (lencana & mentor tetap seperti dulu).
+IconData ikonJenis(JenisNotifikasi jenis) => switch (jenis) {
+  JenisNotifikasi.sesi => Icons.event_outlined,
+  JenisNotifikasi.jadwal => Icons.schedule,
+  JenisNotifikasi.diterima => Icons.group_add_outlined,
+  JenisNotifikasi.materi => Icons.menu_book_outlined,
+  JenisNotifikasi.lencana => Icons.emoji_events,
+  JenisNotifikasi.mentor => Icons.school,
+};

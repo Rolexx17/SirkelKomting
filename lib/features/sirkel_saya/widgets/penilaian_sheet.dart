@@ -37,10 +37,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   /// Bintang yang baru diketuk; membesar sesaat lalu kembali (null = tidak ada).
   int? _denyut;
 
-  static const _skalaDenyut = 1.3;
-
-  /// Waktu isi per bintang, agar bintang terisi berurutan sampai yang diketuk.
-  static const _durasiPerBintang = Duration(milliseconds: 60);
+  /// 8-C3: bintang membesar sekilas lalu kembali dengan kurva pegas.
+  static const _skalaDenyut = 1.25;
 
   static const _jumlahBintang = 5;
   static const _maksKomentar = 200;
@@ -91,10 +89,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
           // nilai baru, sehingga bintang terisi (atau kosong) berurutan.
           TweenAnimationBuilder<double>(
             tween: Tween(end: _bintang.toDouble()),
-            duration: AppMotion.durasi(
-              context,
-              _durasiPerBintang * _jumlahBintang,
-            ),
+            // 8-C4: durasi dari AppMotion (±70 ms per bintang untuk 5 bintang).
+            duration: AppMotion.durasi(context, AppMotion.panjang),
             builder: (context, terisi, _) => Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -106,11 +102,12 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
                       _bintang = i;
                       _denyut = i;
                     }),
-                    // Umpan balik: bintang yang diketuk membesar sesaat.
+                    // Umpan balik: bintang yang diketuk membesar sesaat
+                    // (kurva pegas, 8-C3).
                     icon: AnimatedScale(
                       scale: _denyut == i ? _skalaDenyut : 1,
-                      duration: AppMotion.durasi(context, AppMotion.pendek),
-                      curve: AppMotion.kurva,
+                      duration: AppMotion.durasi(context, AppMotion.panjang),
+                      curve: AppMotion.kurvaPegas,
                       onEnd: () {
                         if (_denyut == i && mounted) {
                           setState(() => _denyut = null);
@@ -127,6 +124,20 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
                     ),
                   ),
               ],
+            ),
+          ),
+          // 8-C3: label nilai di bawah bintang ("4 bintang"); slot tetap ada
+          // agar tinggi sheet tidak melompat saat bintang pertama dipilih.
+          AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.pendek),
+            child: Text(
+              _bintang == 0 ? '' : SirkelSayaStrings.labelBintang(_bintang),
+              key: ValueKey(_bintang),
+              textAlign: TextAlign.center,
+              style: text.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.m),

@@ -14,10 +14,19 @@ class BuatSirkelStrings {
   static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah diverifikasi.';
 
   // 7.3b: mentor tanpa mata kuliah terverifikasi
-  static const tanpaMataKuliahJudul = 'Belum ada mata kuliah yang kamu bimbing';
+  // 8-E3: teks santai di keadaan kosong.
+  static const tanpaMataKuliahJudul =
+      'Belum ada mata kuliah yang bisa kamu pandu';
   static const tanpaMataKuliahPesan =
-      'Tambahkan mata kuliah bernilai minimal A- untuk membuat sirkel.';
+      'Tambahkan mata kuliah bernilai minimal A-, lalu buat sirkel pertamamu.';
   static const kelolaMataKuliah = 'Kelola mata kuliah';
+
+  // 8-E3: judul kartu bagian form (berbeda dari label kolom di dalamnya).
+  static const bagianMataKuliah = 'Mata kuliah & judul';
+  static const bagianDeskripsi = 'Isi sesi';
+  static const bagianModeTempat = 'Mode & tempat';
+  static const bagianJadwal = 'Jadwal';
+  static const bagianKuota = 'Kuota peserta';
 
   static const judulSirkel = 'Judul sirkel';
   static const judulWajib = 'Judul sirkel wajib diisi';
@@ -31,7 +40,6 @@ class BuatSirkelStrings {
   static const lokasi = 'Lokasi';
   static const lokasiWajib = 'Pilih lokasi sesi';
 
-  static const modeBelajar = 'Mode belajar';
   static const online = 'Online';
   static const offline = 'Offline';
 
@@ -55,7 +63,8 @@ class BuatSirkelStrings {
   static const tambahKuota = 'Tambah kuota';
 
   static const terbitkan = 'Terbitkan sirkel';
-  static const berhasil = 'Sirkel berhasil diterbitkan';
+  // 8-E3: SnackBar sukses yang santai.
+  static const berhasil = 'Sirkelmu sudah terbit';
 
   // Pintu masuk Buat Sirkel (hanya untuk mentor yang sudah disetujui)
   static const khususMentorJudul = 'Khusus mentor';

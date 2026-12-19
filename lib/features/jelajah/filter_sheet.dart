@@ -55,6 +55,17 @@ class FilterSirkel {
       rentangJamAktif ||
       hanyaAdaKursi;
 
+  /// 8-J2: jumlah filter aktif untuk Badge tombol filter Jelajah (getter
+  /// turunan, hanya-baca): setiap mata kuliah terpilih dihitung satu, lalu
+  /// mode, tanggal, rentang jam, dan "hanya yang masih ada kursi" masing-masing
+  /// satu. Urutan tidak dihitung karena bukan penyaring.
+  int get jumlahAktif =>
+      mataKuliah.length +
+      (mode != null ? 1 : 0) +
+      (tanggal != null ? 1 : 0) +
+      (rentangJamAktif ? 1 : 0) +
+      (hanyaAdaKursi ? 1 : 0);
+
   /// Salinan dengan mode baru (null = semua mode). Dipakai chip Online/Offline di Jelajah.
   FilterSirkel denganMode(ModeBelajar? modeBaru) => FilterSirkel(
     mataKuliah: mataKuliah,
@@ -114,6 +125,9 @@ Future<FilterSirkel?> showFilterSheet(
 
 /// Banyak chip mata kuliah di sheet Filter sebelum "+N lainnya" diketuk.
 const maksChipMataKuliah = 8;
+
+/// Key Badge jumlah filter aktif di judul sheet Filter (8-J3, dipakai test).
+const kunciBadgeFilterSheet = ValueKey('badge-filter-sheet');
 
 enum _PilihanMode { semua, online, offline }
 
@@ -270,9 +284,9 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final labelStyle = text.titleSmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
+    // 8-J3: judul bagian titleMedium ExtraBold.
+    final labelStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w800);
+    final jumlahAktif = _filter.jumlahAktif;
 
     // N dihitung ulang setiap setState, jadi angka di tombol selalu terbaru.
     final jumlah = widget.sumber.where(_filter.cocok).length;
@@ -296,7 +310,26 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(JelajahStrings.filterJudul, style: text.titleLarge),
+                  // 8-J3: jumlah filter aktif di samping judul, dihitung
+                  // dengan getter yang sama dengan Badge tombol filter
+                  // Jelajah (FilterSirkel.jumlahAktif), jadi angkanya selalu
+                  // konsisten.
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          JelajahStrings.filterJudul,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(width: AppSizes.s),
+                      Badge.count(
+                        key: kunciBadgeFilterSheet,
+                        count: jumlahAktif,
+                        isLabelVisible: jumlahAktif > 0,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: AppSizes.l),
                   Text(JelajahStrings.urutkan, style: labelStyle),
                   const SizedBox(height: AppSizes.s),
@@ -442,7 +475,9 @@ class _FilterSheetState extends State<_FilterSheet> {
             ),
             child: Row(
               children: [
-                OutlinedButton(
+                // 8-J3: Atur ulang = TextButton (aksi tambahan), Tampilkan =
+                // FilledButton pil (aksi utama).
+                TextButton(
                   onPressed: _reset,
                   child: const Text(JelajahStrings.reset),
                 ),

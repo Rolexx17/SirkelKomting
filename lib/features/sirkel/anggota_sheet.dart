@@ -57,6 +57,7 @@ class _AnggotaSheet extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.all(AppSizes.pagePadding),
                     child: EmptyState(
+                      ikon: Icons.group_add_outlined,
                       title: SirkelStrings.belumAdaAnggota,
                       message: SirkelStrings.belumAdaAnggotaPesan,
                     ),
@@ -103,7 +104,12 @@ class _BarisOrang extends StatelessWidget {
         nama: nama,
         size: AppSizes.avatarM,
       ),
-      title: Text(nama),
+      // 8-J3: nama tebal (w700) di atas prodi · angkatan.
+      title: Text(
+        nama,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w700),
+      ),
       subtitle: Text(keterangan),
     );
   }

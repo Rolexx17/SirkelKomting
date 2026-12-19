@@ -143,6 +143,7 @@ class _SimpananScreenState extends State<SimpananScreen> {
               _isiTab(
                 context,
                 kosong: sirkel.isEmpty,
+                kosongIkon: Icons.bookmark_add_outlined,
                 kosongJudul: ProfilStrings.sirkelKosongJudul,
                 kosongPesan: ProfilStrings.sirkelKosongPesan,
                 kosongAksi: ProfilStrings.jelajahiSirkel,
@@ -156,6 +157,7 @@ class _SimpananScreenState extends State<SimpananScreen> {
               _isiTab(
                 context,
                 kosong: materi.isEmpty,
+                kosongIkon: Icons.menu_book_outlined,
                 kosongJudul: ProfilStrings.materiKosongJudul,
                 kosongPesan: ProfilStrings.materiKosongPesan,
                 kosongAksi: ProfilStrings.lihatMateri,
@@ -180,6 +182,7 @@ class _SimpananScreenState extends State<SimpananScreen> {
   Widget _isiTab(
     BuildContext context, {
     required bool kosong,
+    required IconData kosongIkon,
     required String kosongJudul,
     required String kosongPesan,
     required String kosongAksi,
@@ -194,7 +197,9 @@ class _SimpananScreenState extends State<SimpananScreen> {
             hasScrollBody: false,
             child: Padding(
               padding: const EdgeInsets.all(AppSizes.pagePadding),
+              // 8-R3: teks kosong yang santai + ikon sesuai tab.
               child: EmptyState(
+                ikon: kosongIkon,
                 title: kosongJudul,
                 message: kosongPesan,
                 action: OutlinedButton(

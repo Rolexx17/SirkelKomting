@@ -10,12 +10,22 @@ import 'profil_strings.dart';
 /// (seluruh riwayat navigasi dihapus) lalu AuthProvider.keluar().
 /// Mengembalikan true bila pengguna benar-benar keluar.
 Future<bool> konfirmasiKeluarAkun(BuildContext context) async {
+  const ukuranIkon = 56.0;
   final scheme = Theme.of(context).colorScheme;
   final ya = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
-      icon: const Icon(Icons.logout),
+      // 8-R3: ikon dalam lingkaran errorContainer (aksi mengakhiri sesi).
+      icon: Container(
+        width: ukuranIkon,
+        height: ukuranIkon,
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.logout, color: scheme.onErrorContainer),
+      ),
       title: const Text(ProfilStrings.keluarJudul),
       content: const Text(ProfilStrings.keluarIsi),
       actions: [

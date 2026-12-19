@@ -6,12 +6,19 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/app_logo.dart';
+import '../../shared/widgets/logo_sirkel.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 
 /// Layar pembuka: logo, nama aplikasi, tagline, dan label SDG 4.
 /// Setelah 2 detik otomatis pindah ke Onboarding.
+///
+/// 8-R3: latar primary, LogoSirkel beranimasi sekali, wordmark ExtraBold, dan
+/// pil SDG 4. Timer tidak berubah.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
+
+  /// Key pil label SDG 4 (dipakai test).
+  static const kunciPilSdg = ValueKey('pil-sdg4');
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -20,12 +27,9 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   // Nilai khusus Splash dari spesifikasi 01 (Bagian 10 brief).
   static const _durasi = Duration(seconds: 2);
-  static const _ukuranLogo = 104.0;
-  static const _ukuranNama = 40.0;
-  static const _jarakHurufNama = -1.2;
-  static const _ukuranKotakSdg = 28.0;
-  static const _radiusKotakSdg = 6.0;
-  static const _angkaSdg = '4';
+
+  /// 8-R3: diameter LogoSirkel di Splash.
+  static const _ukuranLogo = 112.0;
 
   Timer? _timer;
 
@@ -53,7 +57,6 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final halo = scheme.onPrimary.withValues(alpha: 0.06);
 
     return Scaffold(
       backgroundColor: scheme.primary,
@@ -62,43 +65,27 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             Expanded(
               child: Center(
-                // Scroll hanya sebagai pengaman di landscape pendek (800×360).
+                // Scroll hanya sebagai pengaman di landscape pendek (915×412).
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSizes.pagePadding),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  // 8-R3: isi Splash muncul bertahap (logo → nama → tagline).
+                  child: MasukBertahap(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Dua lapis "halo" tipis di belakang ikon, sesuai mockup.
-                      Container(
-                        padding: const EdgeInsets.all(AppSizes.sm),
-                        decoration: BoxDecoration(
-                          color: halo,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(AppSizes.radiusXL + AppSizes.xl),
-                          ),
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSizes.sm),
-                          decoration: BoxDecoration(
-                            color: halo,
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(AppSizes.radiusXL + AppSizes.sm),
-                            ),
-                          ),
-                          child: const AppLogo(
-                            size: _ukuranLogo,
-                            withBackground: true,
-                          ),
-                        ),
+                      // Dasar: identitas dari logo — cincin 3 ruas digambar
+                      // dari kode dan tergambar berurutan sekali (< 1 detik),
+                      // sehingga logo ikut warna tema di atas latar primary.
+                      LogoSirkel(
+                        ukuran: _ukuranLogo,
+                        animasi: true,
+                        warnaRuas: LogoSirkel.warnaDiAtasPrimary(context),
                       ),
-                      const SizedBox(height: AppSizes.m),
-                      // Wordmark di mockup selalu huruf kecil: "sirkel".
+                      const SizedBox(height: AppSizes.l),
                       Text(
-                        AppStrings.appName.toLowerCase(),
-                        style: text.headlineLarge?.copyWith(
-                          fontSize: _ukuranNama,
+                        AppStrings.appName,
+                        textAlign: TextAlign.center,
+                        style: text.displaySmall?.copyWith(
                           fontWeight: FontWeight.w800,
-                          letterSpacing: _jarakHurufNama,
                           color: scheme.onPrimary,
                         ),
                       ),
@@ -106,8 +93,8 @@ class _SplashScreenState extends State<SplashScreen> {
                       Text(
                         AppStrings.tagline,
                         textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(
-                          color: scheme.onPrimary.withValues(alpha: 0.8),
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onPrimary.withValues(alpha: 0.85),
                         ),
                       ),
                     ],
@@ -117,38 +104,28 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(AppSizes.pagePadding),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Satu-satunya warna non-colorScheme: warna resmi SDG 4.
-                  Container(
-                    width: _ukuranKotakSdg,
-                    height: _ukuranKotakSdg,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: AppTheme.sdg4Red,
-                      borderRadius: BorderRadius.all(
-                        Radius.circular(_radiusKotakSdg),
-                      ),
-                    ),
-                    child: Text(
-                      _angkaSdg,
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onPrimary,
-                      ),
-                    ),
+              // 8-R3: label SDG 4 berbentuk pil berwarna resmi SDG 4 — satu-
+              // satunya warna di luar colorScheme/WarnaSirkel.
+              child: Container(
+                key: SplashScreen.kunciPilSdg,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSizes.m,
+                  vertical: AppSizes.s,
+                ),
+                decoration: const ShapeDecoration(
+                  color: AppTheme.sdg4Red,
+                  shape: StadiumBorder(),
+                ),
+                child: Text(
+                  AppStrings.sdgLabel,
+                  textAlign: TextAlign.center,
+                  style: text.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    // primaryFixed tetap terang di tema terang & gelap, jadi
+                    // teks selalu terbaca di atas merah SDG 4 (kontras ≥ 4,5).
+                    color: scheme.primaryFixed,
                   ),
-                  const SizedBox(width: AppSizes.sm),
-                  Flexible(
-                    child: Text(
-                      AppStrings.sdgLabel,
-                      style: text.labelLarge?.copyWith(
-                        color: scheme.onPrimary.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],

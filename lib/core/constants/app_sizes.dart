@@ -15,8 +15,16 @@ class AppSizes {
       xxl = 32.0;
   static const pagePadding = 20.0;
 
-  // Radius: chip/input 8, kartu 16, kartu besar 24, sheet & dialog 28.
-  static const radiusS = 8.0, radiusM = 16.0, radiusL = 24.0, radiusXL = 28.0;
+  // Radius (8-J1, clean-playful): label kecil 8, kartu 24, sheet & dialog 28.
+  // radiusM naik 16 → 24 sehingga semua kartu ikut membulat; chip, tombol, dan
+  // kolom cari memakai StadiumBorder (pil) dari tema.
+  static const radiusS = 8.0, radiusM = 24.0, radiusL = 24.0, radiusXL = 28.0;
+
+  /// Kartu sorotan (sesi berikutnya, ajakan mentor), sama dengan sheet & dialog.
+  static const radiusSorotan = 28.0;
+
+  /// Kolom input outlined (dan SnackBar).
+  static const radiusInput = 16.0;
 
   static const buttonHeight = 48.0;
   static const avatarS = 24.0, avatarM = 44.0, avatarL = 96.0;
@@ -25,7 +33,6 @@ class AppSizes {
   static const maxContentWidth = 560.0;
 
   // ---- Tambahan (di luar kontrak minimum) ----
-  static const avatarAnggota = 48.0;
   static const iconS = 16.0;
   static const searchBarHeight = 56.0;
   static const circleButton = 44.0;
@@ -33,7 +40,10 @@ class AppSizes {
   static const coverCardCompact = 96.0;
 
   /// Tinggi bagian teks SirkelCard (tanpa sampul), dipakai menghitung tinggi sel grid.
-  static const sirkelCardBody = 144.0;
+  /// 8-J2: 144 → 180 (judul maks 2 baris + bar keterisian):
+  /// 12 + eyebrow 16 + 4 + judul 2×22 + 8 + mentor 24 + 8 + jadwal 24 + 12 +
+  /// bar 6 + 16 = 174, ditambah cadangan 6.
+  static const sirkelCardBody = 180.0;
   static const detailHeader = 220.0;
 
   /// P7: tinggi header Detail saat HP landscape (tinggi layar ±360–430 px).
@@ -44,5 +54,8 @@ class AppSizes {
   static const tinggiMaksHpLandscape = 600.0;
   static const sheetMaxWidth = 640.0;
   static const fabSpace = 88.0;
-  static const gabungIlustrasiW = 180.0, gabungIlustrasiH = 146.0;
+
+  /// 8-J2: diameter LingkaranKursi di dialog Gabung (menggantikan ukuran
+  /// ilustrasi PNG 180 × 146).
+  static const gabungLingkaran = 180.0;
 }

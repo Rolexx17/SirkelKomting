@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
@@ -261,15 +264,63 @@ class _Info extends StatelessWidget {
     final terakhir = materiProvider.bagianTerakhir(materi.id);
     final selesai = materiProvider.selesaiDibaca(materi.id);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final warna = context.warna;
+    final jumlah = materi.jumlahBagian;
+    // Bagian yang sudah dilewati, sama dengan dasar rasioBaca (bagian
+    // terakhir ÷ jumlah bagian; selesai = semua).
+    final dilewati = selesai ? jumlah : (dibuka ? terakhir : 0);
+
+    // 8-E2: isi Detail masuk bertahap saat pertama tampil.
+    return MasukBertahap(
       children: [
-        Text(
-          materi.mataKuliah.toUpperCase(),
-          style: text.labelMedium?.copyWith(color: scheme.primary),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    materi.mataKuliah.toUpperCase(),
+                    style: text.labelSmall?.copyWith(color: scheme.primary),
+                  ),
+                  const SizedBox(height: AppSizes.xs),
+                  Text(
+                    materi.judul,
+                    style: text.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSizes.m),
+            // Dasar: goal-gradient + show, don't tell — cincin "N/M bagian"
+            // menunjukkan seberapa jauh materi ini sudah dibaca.
+            CincinProgres(
+              nilai: materiProvider.rasioBaca(materi.id),
+              ukuran: _ukuranCincin,
+              tebal: _tebalCincin,
+              warna: selesai ? warna.aksen : scheme.primary,
+              semanticsLabel: MateriStrings.semantikBagianDibaca(
+                dilewati,
+                jumlah,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    MateriStrings.bagianDibaca(dilewati, jumlah),
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(MateriStrings.bagianKecil, style: text.labelSmall),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSizes.xs),
-        Text(materi.judul, style: text.titleLarge),
         const SizedBox(height: AppSizes.s),
         // Teks biasa (bukan chip) agar tidak tampak seperti tombol.
         Text(
@@ -282,30 +333,52 @@ class _Info extends StatelessWidget {
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         // 7-E3: status statis (bukan tombol) setelah materi selesai dibaca.
+        // 8-E2: berupa pil kuning lembut (warna aksen logo).
         if (selesai) ...[
           const SizedBox(height: AppSizes.s),
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
-            child: LabelStatus(JenisStatus.selesaiBaca),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.sm,
+                vertical: AppSizes.xs,
+              ),
+              decoration: ShapeDecoration(
+                color: warna.aksenContainer,
+                shape: const StadiumBorder(),
+              ),
+              child: LabelStatus(
+                JenisStatus.selesaiBaca,
+                warna: warna.onAksenContainer,
+              ),
+            ),
           ),
         ],
         const SizedBox(height: AppSizes.xl),
         Text(MateriStrings.daftarIsi, style: text.titleMedium),
         const SizedBox(height: AppSizes.xs),
-        for (final (i, bagian) in materi.bagian.indexed)
-          _BarisDaftarIsi(
-            nomor: i + 1,
-            judul: bagian.judul,
-            rentang: materi.rentangHalaman(i),
-            // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
-            // materi yang selesai dibaca: semua bagian bercentang.
-            sudahDibaca: selesai || (dibuka && i < terakhir),
-            terakhirDibaca: !selesai && dibuka && i == terakhir,
-            onTap: () => onBukaBagian(i),
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, bagian) in materi.bagian.indexed)
+              _BarisDaftarIsi(
+                nomor: i + 1,
+                judul: bagian.judul,
+                rentang: materi.rentangHalaman(i),
+                // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
+                // materi yang selesai dibaca: semua bagian bercentang.
+                sudahDibaca: selesai || (dibuka && i < terakhir),
+                terakhirDibaca: !selesai && dibuka && i == terakhir,
+                onTap: () => onBukaBagian(i),
+              ),
+          ],
+        ),
       ],
     );
   }
+
+  static const _ukuranCincin = 64.0;
+  static const _tebalCincin = 5.0;
 }
 
 /// Satu baris daftar isi: nomor (atau centang bila sudah dibaca), judul bagian,
@@ -327,40 +400,50 @@ class _BarisDaftarIsi extends StatelessWidget {
   final bool terakhirDibaca;
   final VoidCallback onTap;
 
+  static const _ukuranBulat = 28.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final sekunder = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
+    // 8-E4: baris daftar isi (bukan kartu) → tanpa KetukMengecil.
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusS),
+      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: AppSizes.xl,
-              // Umpan balik: nomor berganti centang dengan fade saat bagian
-              // sudah dilewati di Pembaca.
-              child: AnimatedSwitcher(
-                duration: AppMotion.durasi(context, AppMotion.pendek),
+            // 8-E2: centang bulat — sudah dibaca = lingkaran primary berisi
+            // centang, belum = lingkaran bergaris berisi nomor.
+            // Umpan balik: berganti dengan fade saat bagian dilewati.
+            AnimatedSwitcher(
+              duration: AppMotion.durasi(context, AppMotion.pendek),
+              child: Container(
+                key: ValueKey(sudahDibaca),
+                width: _ukuranBulat,
+                height: _ukuranBulat,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: sudahDibaca ? scheme.primary : null,
+                  border: sudahDibaca
+                      ? null
+                      : Border.all(color: scheme.outline),
+                ),
                 child: sudahDibaca
                     ? Icon(
                         Icons.check,
-                        key: const ValueKey('dibaca'),
-                        size: AppSizes.iconS + AppSizes.xs,
-                        color: scheme.primary,
+                        size: AppSizes.iconS,
+                        color: scheme.onPrimary,
                       )
-                    : Text(
-                        '$nomor.',
-                        key: const ValueKey('nomor'),
-                        style: text.bodyLarge,
-                      ),
+                    : Text('$nomor', style: text.labelMedium),
               ),
             ),
+            const SizedBox(width: AppSizes.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,7 +482,9 @@ class _Pratinjau extends StatelessWidget {
   final Object heroTag;
 
   static const tinggiNormal = 200.0;
-  static const _radius = 20.0;
+
+  /// 8-E2: sudut sama dengan kartu (24).
+  static const _radius = AppSizes.radiusM;
 
   // Transform.rotate memakai radian: −3° × π / 180 ≈ −0,052 rad (miring ke kiri).
   static const _sudut = -3 * math.pi / 180;
@@ -463,12 +548,8 @@ class _Kertas extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(AppSizes.radiusS),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.12),
-            blurRadius: AppSizes.s,
-          ),
-        ],
+        // 8-E2 (clean-playful): tanpa bayangan, cukup garis tipis.
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

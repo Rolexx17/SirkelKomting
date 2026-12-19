@@ -69,11 +69,14 @@ class _PanduanScreenState extends State<PanduanScreen> {
   }
 
   void _keHalaman(int ke) {
-    _halaman.animateToPage(
-      ke,
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
-    );
+    final durasi = AppMotion.durasi(context, AppMotion.sedang);
+    // 8-C4: animasi dimatikan → durasi 0, padahal animateToPage tidak
+    // menerima durasi 0 (assertion). Langsung lompat ke halaman.
+    if (durasi == Duration.zero) {
+      _halaman.jumpToPage(ke);
+      return;
+    }
+    _halaman.animateToPage(ke, duration: durasi, curve: AppMotion.kurva);
   }
 
   /// "Coba sekarang": kembali ke MainShell (menutup panduan dan halaman di
@@ -229,6 +232,9 @@ class _HalamanPanduan extends StatelessWidget {
 
   static const _lebarMinLandscape = 600.0;
 
+  /// Potret: tinggi maksimum area teks (judul + isi) terhadap tinggi halaman.
+  static const _porsiTeksMaks = 0.45;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -238,19 +244,19 @@ class _HalamanPanduan extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(judul, style: text.titleLarge),
+        // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
+        Text(judul, style: text.headlineMedium),
         const SizedBox(height: AppSizes.s),
         Text(
           isi,
           style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: AppSizes.l),
-        OutlinedButton.icon(
-          onPressed: onCoba,
-          icon: const Icon(Icons.arrow_forward),
-          label: const Text(PengaturanStrings.cobaSekarang),
-        ),
       ],
+    );
+    final tombol = OutlinedButton.icon(
+      onPressed: onCoba,
+      icon: const Icon(Icons.arrow_forward),
+      label: const Text(PengaturanStrings.cobaSekarang),
     );
 
     return LayoutBuilder(
@@ -273,19 +279,41 @@ class _HalamanPanduan extends StatelessWidget {
                         const SizedBox(width: AppSizes.xl),
                         Expanded(
                           child: Center(
-                            child: SingleChildScrollView(child: teks),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  teks,
+                                  const SizedBox(height: AppSizes.l),
+                                  tombol,
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     )
+                  // 8-C4: potret — tombol "Coba sekarang" di luar area teks
+                  // yang bisa digulir, jadi selalu terlihat tanpa gulir. Teks
+                  // memakai tingginya sendiri (maks [_porsiTeksMaks] tinggi
+                  // halaman, sisanya digulir) dan gambar mengisi sisa ruang
+                  // (diperkecil bila perlu).
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(flex: 3, child: isiGambar),
+                        Expanded(child: isiGambar),
                         const SizedBox(height: AppSizes.l),
-                        Expanded(
-                          flex: 2,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: batas.maxHeight * _porsiTeksMaks,
+                          ),
                           child: SingleChildScrollView(child: teks),
+                        ),
+                        const SizedBox(height: AppSizes.l),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: tombol,
                         ),
                       ],
                     ),

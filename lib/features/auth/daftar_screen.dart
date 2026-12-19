@@ -135,7 +135,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSizes.s),
-                Text(AuthStrings.daftarJudul, style: text.headlineSmall),
+                // 8-R3: judul halaman headlineMedium ExtraBold (dari tema).
+                Text(AuthStrings.daftarJudul, style: text.headlineMedium),
                 const SizedBox(height: AppSizes.s),
                 Text(
                   AuthStrings.daftarSubjudul,
@@ -201,6 +202,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                       IndikatorSandi(sandi: nilai.text),
                 ),
                 const SizedBox(height: AppSizes.s),
+                // 8-R4: baris centang (bukan kartu) → tanpa KetukMengecil.
                 InkWell(
                   onTap: () => setState(() => _setuju = !_setuju),
                   borderRadius: const BorderRadius.all(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Judul bagian (titleMedium) di kiri, keterangan kecil opsional di sampingnya,
-/// dan tombol teks opsional di kanan, misalnya "Mata kuliahmu  KRS 2026/2027
-/// Ganjil" + "Atur".
+/// Judul bagian (8-C1): judul titleLarge ExtraBold, subjudul kecil opsional di
+/// bawahnya, dan tombol teks opsional di kanan, misalnya "Mata kuliahmu" /
+/// "KRS 2026/2027 Ganjil" + "Atur".
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -14,7 +14,7 @@ class SectionHeader extends StatelessWidget {
 
   final String title;
 
-  /// Keterangan kecil (labelMedium, warna onSurfaceVariant) di samping judul.
+  /// Subjudul kecil (bodySmall, warna onSurfaceVariant) di bawah judul.
   final String? subtitle;
 
   /// Teks tombol di kanan; tombol tidak tampil bila null.
@@ -31,36 +31,31 @@ class SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                child: Text(
-                  title,
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleLarge,
+              ),
+              if (keterangan != null)
+                Text(
+                  keterangan,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
-                ),
-              ),
-              if (keterangan != null) ...[
-                const SizedBox(width: _jarakKeterangan),
-                Flexible(
-                  child: Text(
-                    keterangan,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              ],
             ],
           ),
         ),
+        // Tinggi minimum 48 (target sentuh) dari textButtonTheme.
         if (label != null) TextButton(onPressed: onAction, child: Text(label)),
       ],
     );
   }
-
-  static const _jarakKeterangan = 8.0;
 }

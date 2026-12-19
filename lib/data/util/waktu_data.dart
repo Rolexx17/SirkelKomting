@@ -46,6 +46,9 @@ String namaHari(DateTime tanggal) => _namaHari[tanggal.weekday - 1];
 /// Tiga huruf pertama nama hari, misalnya "Kam" (Jumat → "Jum").
 String namaHariSingkat(DateTime tanggal) => namaHari(tanggal).substring(0, 3);
 
+/// Nama bulan singkat, misalnya "Des" (blok tanggal SesiCard, 8-C3).
+String namaBulanSingkat(DateTime tanggal) => _namaBulan[tanggal.month - 1];
+
 /// Tanggal dan bulan singkat, misalnya "24 Des" (rentang minggu Sirkel Saya).
 String formatTanggalBulan(DateTime tanggal) =>
     '${tanggal.day} ${_namaBulan[tanggal.month - 1]}';
