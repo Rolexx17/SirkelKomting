@@ -5,9 +5,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/core/utils/responsive.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
@@ -27,6 +29,7 @@ import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
+import 'package:sirkel_mobile/features/buat_sirkel/sampul_picker_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
@@ -1716,8 +1719,14 @@ void main() {
       );
     }
 
+    // 8.3b: pumpAndSettle setelah ensureVisible (sama dengan helper grup
+    // 6-E3). ensureVisible hanya melompatkan posisi gulir; tanpa frame baru
+    // ketukan memakai posisi lama dan meleset. Sejak form berkartu (8-E3)
+    // dropdown lokasi berada di bawah lipatan 360×800, sehingga selalu perlu
+    // digulir dulu.
     Future<void> ketukPilihan(WidgetTester tester, Finder f) async {
       await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
       await tester.tap(f);
       await tester.pumpAndSettle();
     }
@@ -4022,6 +4031,236 @@ void main() {
         tester,
         () => const DetailMateriScreen(materiId: 'm1'),
         sebelum: () => DummyData.catatBagianMateri(m1.id, 1),
+      );
+    });
+  });
+
+  group('Iterasi 8 (8-E3): Buat Sirkel clean-playful', () {
+    Future<void> pasangFormE3(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {AppRoutes.detailSirkel: (_) => const DetailSirkelScreen()},
+            home: const BuatSirkelScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ketukE3(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('form dalam 5 kartu bagian berjudul; urutan kolom tetap', (
+      tester,
+    ) async {
+      await pasangFormE3(tester);
+      final judul = [
+        BuatSirkelStrings.bagianMataKuliah,
+        BuatSirkelStrings.bagianDeskripsi,
+        BuatSirkelStrings.bagianModeTempat,
+        BuatSirkelStrings.bagianJadwal,
+        BuatSirkelStrings.bagianKuota,
+      ];
+      final atas = <double>[];
+      for (final j in judul) {
+        final teks = find.text(j);
+        expect(teks, findsOneWidget, reason: j);
+        expect(
+          find.ancestor(of: teks, matching: find.byType(Card)),
+          findsOneWidget,
+          reason: j,
+        );
+        atas.add(tester.getTopLeft(teks).dy);
+      }
+      // Kartu tersusun dari atas ke bawah sesuai urutan kolom lama.
+      for (var i = 1; i < atas.length; i++) {
+        expect(atas[i], greaterThan(atas[i - 1]));
+      }
+      // Kolom penting berada di kartunya masing-masing.
+      expect(
+        find.ancestor(
+          of: find.byType(SegmentedButton<int>),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Card &&
+                find
+                    .descendant(
+                      of: find.byWidget(w),
+                      matching: find.text(BuatSirkelStrings.bagianJadwal),
+                    )
+                    .evaluate()
+                    .isNotEmpty,
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('SnackBar terbit memakai teks santai (konstanta)', (
+      tester,
+    ) async {
+      DummyData.keluarSirkel('s3');
+      await pasangFormE3(tester);
+      await ketukE3(tester, find.byType(DropdownMenu<String>).first);
+      await ketukE3(
+        tester,
+        find.widgetWithText(MenuItemButton, 'Kalkulus I').last,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+        'Kupas Limit',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.deskripsi),
+        'Latihan soal limit dan turunan, bawa catatan kuliah.',
+      );
+      await ketukE3(tester, find.byType(DropdownMenu<String>).last);
+      await ketukE3(tester, find.widgetWithText(MenuItemButton, 'Zoom').last);
+      await isiTanggalDanJam(tester);
+      await ketukE3(
+        tester,
+        find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan),
+      );
+      expect(find.byType(DetailSirkelScreen), findsOneWidget);
+      expect(find.text(BuatSirkelStrings.berhasil), findsOneWidget);
+    });
+
+    testWidgets('sampul picker: terpilih berbingkai primary 3 px + centang '
+        'dalam lingkaran yang memantul lalu diam', (tester) async {
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final terpilih = AppAssets.covers[1];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    showSampulPickerSheet(context, terpilih: terpilih),
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Buka'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final bingkai = find.byKey(kunciBingkaiTerpilih);
+      expect(bingkai, findsOneWidget);
+      final skema = Theme.of(tester.element(bingkai)).colorScheme;
+      final hiasan =
+          tester.widget<DecoratedBox>(bingkai).decoration as BoxDecoration;
+      final garis = hiasan.border! as Border;
+      expect(garis.top.color, skema.primary);
+      expect(garis.top.width, 3);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      final lingkaran = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.check),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect((lingkaran.decoration! as BoxDecoration).color, skema.primary);
+      // Hanya satu sampul yang ditandai.
+      expect(find.byType(CoverImage), findsNWidgets(AppAssets.covers.length));
+    });
+
+    testWidgets('mentor tanpa mata kuliah: EmptyState santai berikon & '
+        '"Kelola mata kuliah"', (tester) async {
+      _mentorTanpaMataKuliah();
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const BuatSirkelScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(BuatSirkelStrings.tanpaMataKuliahJudul), findsOneWidget);
+      expect(
+        tester.widget<EmptyState>(find.byType(EmptyState)).ikon,
+        Icons.menu_book_outlined,
+      );
+      expect(
+        find.widgetWithText(OutlinedButton, BuatSirkelStrings.kelolaMataKuliah),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('dialog Khusus mentor (aksenContainer) & Sedang ditinjau '
+        '(primaryContainer): ikon dalam lingkaran, tetap scrollable', (
+      tester,
+    ) async {
+      Future<void> bukaDialog() async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: TextButton(
+                      key: UniqueKey(),
+                      onPressed: () => bukaBuatSirkel(context),
+                      child: const Text('Buka'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Buka'));
+        await tester.pumpAndSettle();
+      }
+
+      Color? latarIkon() => tester
+          .widget<IkonLingkaranDialog>(find.byType(IkonLingkaranDialog))
+          .latar;
+
+      await bukaDialog();
+      expect(find.text(BuatSirkelStrings.khususMentorJudul), findsOneWidget);
+      final warna = Theme.of(tester.element(find.byType(AlertDialog)))
+          .extension<WarnaSirkel>()!;
+      expect(latarIkon(), warna.aksenContainer);
+      expect(
+        tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+        isTrue,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      DummyData.resetUntukTes();
+      masukSebagaiKakakTingkat();
+      DummyData.ajukanMentor(mataKuliah: ['Kalkulus I']);
+      await bukaDialog();
+      expect(find.text(BuatSirkelStrings.ditinjauJudul), findsOneWidget);
+      final skema = Theme.of(tester.element(find.byType(AlertDialog)))
+          .colorScheme;
+      expect(latarIkon(), skema.primaryContainer);
+      expect(
+        tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+        isTrue,
       );
     });
   });
