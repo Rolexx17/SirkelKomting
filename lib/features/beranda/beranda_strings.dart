@@ -40,9 +40,6 @@ class BerandaStrings {
   /// Bagian kecil nilai ubin Materi tuntas: " / 5".
   static String materiDariDibuka(int dibuka) => ' / $dibuka';
 
-  /// Nilai ubin Materi tuntas lengkap (teks yang tampil), contoh "3 / 5".
-  static String nilaiMateriTuntas(int tuntas, int dibuka) =>
-      '$tuntas${materiDariDibuka(dibuka)}';
   static const dariMateriDibuka = 'dari materi yang kamu buka';
   static const ajakMateriPertama = 'Yuk buka materi pertamamu';
   static const lencanaBerikutnya = 'Lencana berikutnya';

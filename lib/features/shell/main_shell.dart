@@ -7,7 +7,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/app_logo.dart';
+import '../../shared/widgets/logo_sirkel.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../beranda/beranda_screen.dart';
@@ -259,7 +259,8 @@ class MainShellState extends State<MainShell> {
                     ),
                   ),
                   const SizedBox(height: AppSizes.s),
-                  const AppLogo(size: _ukuranLogo),
+                  // 8-C4: logo digambar dari kode (sama dengan Splash & Drawer).
+                  const LogoSirkel(ukuran: _ukuranLogo),
                   const SizedBox(height: AppSizes.s),
                 ],
               ),

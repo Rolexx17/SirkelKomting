@@ -40,9 +40,6 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   /// 8-C3: bintang membesar sekilas lalu kembali dengan kurva pegas.
   static const _skalaDenyut = 1.25;
 
-  /// Waktu isi per bintang, agar bintang terisi berurutan sampai yang diketuk.
-  static const _durasiPerBintang = Duration(milliseconds: 60);
-
   static const _jumlahBintang = 5;
   static const _maksKomentar = 200;
   static const _ukuranBintang = 40.0;
@@ -92,10 +89,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
           // nilai baru, sehingga bintang terisi (atau kosong) berurutan.
           TweenAnimationBuilder<double>(
             tween: Tween(end: _bintang.toDouble()),
-            duration: AppMotion.durasi(
-              context,
-              _durasiPerBintang * _jumlahBintang,
-            ),
+            // 8-C4: durasi dari AppMotion (±70 ms per bintang untuk 5 bintang).
+            duration: AppMotion.durasi(context, AppMotion.panjang),
             builder: (context, terisi, _) => Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

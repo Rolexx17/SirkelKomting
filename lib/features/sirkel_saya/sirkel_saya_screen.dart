@@ -538,6 +538,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.xs / 2),
+      // 8-C4: sel pemilih hari (bukan kartu) → tanpa KetukMengecil; umpan
+      // baliknya pil bergerak + warna teks.
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () => _pilihHari(tgl, terpilih),
