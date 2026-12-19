@@ -20,6 +20,9 @@ class ShellStrings {
   static const bantuan = 'Bantuan & FAQ';
   static const tentang = 'Tentang Sirkel';
   static const keluar = 'Keluar';
-  static String prodiAngkatan(String prodi, String angkatan) =>
-      '$prodi · $angkatan';
+
+  /// 8-C3: kepala Drawer, contoh "Sistem Informasi · Semester 1" (sama dengan
+  /// Profil; semester 9–14 "Tingkat akhir").
+  static String prodiSemester(String prodi, String semester) =>
+      '$prodi · $semester';
 }

@@ -6,15 +6,17 @@ class NotifikasiStrings {
 
   static const judul = 'Notifikasi';
   static const tandaiSemuaDibaca = 'Tandai semua dibaca';
-  static const kosongJudul = 'Belum ada notifikasi';
-  static const kosongPesan = 'Kabar dari sirkelmu akan muncul di sini.';
+  // 8-C3: teks santai di keadaan kosong.
+  static const kosongJudul = 'Belum ada kabar baru';
+  static const kosongPesan =
+      'Nanti kabar dari sirkel dan sesimu muncul di sini.';
   static const jelajahiSirkel = 'Jelajahi sirkel';
 
   static const geserDibaca = 'Tandai sudah dibaca';
 
   // Filter kategori
-  static const kategoriKosongJudul = 'Tidak ada notifikasi';
-  static const kategoriKosongPesan = 'Belum ada kabar di kategori ini.';
+  static const kategoriKosongJudul = 'Kategori ini masih sepi';
+  static const kategoriKosongPesan = 'Coba lihat kabar di kategori lain, yuk.';
   static const lihatSemuaNotifikasi = 'Lihat semua notifikasi';
 
   /// Nama chip kategori; jumlah belum dibaca tampil sebagai Badge terpisah.

@@ -11,9 +11,10 @@ class SirkelSayaStrings {
   static const nilaimu = 'Nilaimu';
   static String nilaimuSemantik(int bintang) =>
       'Nilaimu $bintang dari 5 bintang';
-  static const riwayatKosongJudul = 'Belum ada riwayat';
+  // 8-C3: teks santai di keadaan kosong.
+  static const riwayatKosongJudul = 'Riwayatmu masih kosong';
   static const riwayatKosongPesan =
-      'Sesi yang sudah selesai akan muncul di sini.';
+      'Sesi yang sudah kamu ikuti nanti muncul di sini.';
 
   // Navigasi minggu pada strip hari
   static const mingguSebelumnya = 'Minggu sebelumnya';
@@ -21,7 +22,7 @@ class SirkelSayaStrings {
   static String rentangMinggu(String awal, String akhir) => '$awal – $akhir';
 
   // Tanggal terpilih tanpa sesi
-  static const tidakAdaSesiJudul = 'Tidak ada sesi';
+  static const tidakAdaSesiJudul = 'Tanggal ini masih kosong';
   static const tidakAdaSesiPesan = 'Belum ada jadwal di tanggal ini.';
 
   /// Contoh: "Sesi berikutnya: Kamis, 5 Nov".
@@ -68,10 +69,11 @@ class SirkelSayaStrings {
   static const kirim = 'Kirim';
   static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';
 
-  static const jadwalKosongJudul = 'Belum ada jadwal';
-  static const jadwalKosongPesan = 'Gabung sirkel untuk melihat jadwal sesimu.';
-  static const sirkelKosongJudul = 'Belum ikut sirkel';
-  static const sirkelKosongPesan = 'Temukan sirkel di tab Jelajah.';
+  static const jadwalKosongJudul = 'Jadwalmu masih lowong';
+  static const jadwalKosongPesan =
+      'Gabung sirkel, nanti jadwal sesimu muncul di sini.';
+  static const sirkelKosongJudul = 'Kamu belum ikut sirkel';
+  static const sirkelKosongPesan = 'Yuk, cari sirkel yang cocok di Jelajah.';
   // 7-C4: aksi lanjutan keadaan kosong (tidak ada jalan buntu).
   static const cariSirkel = 'Cari sirkel';
   static const lihatJadwal = 'Lihat jadwal';

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/constants/app_strings.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -17,6 +19,9 @@ import 'shell_strings.dart';
 /// P9: NavigationDrawer Material 3 milik MainShell. Dibuka dari ikon menu di
 /// Beranda (ponsel) atau di NavigationRail (layar lebar). Berisi kepala akun,
 /// pintasan halaman, Panduan aplikasi (tur 6-R4), dan Keluar (dialog 6-R5).
+///
+/// 8-C3: kepala berisi logo + avatar + nama ExtraBold; destinasi berbentuk pil
+/// (indikator dari tema); grup dipisah garis tipis. Isi & tujuan item tetap.
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.shell});
 
@@ -62,9 +67,15 @@ class AppDrawer extends StatelessWidget {
     return NavigationDrawer(
       selectedIndex: null,
       onDestinationSelected: (i) => _pilih(context, i),
+      // 8-C3: indikator destinasi pil (StadiumBorder), sama dengan tab bawah.
+      indicatorShape: const StadiumBorder(),
       children: [
         const _KepalaDrawer(),
-        const Divider(indent: AppSizes.xl, endIndent: AppSizes.xl),
+        Divider(
+          indent: AppSizes.xl,
+          endIndent: AppSizes.xl,
+          color: scheme.surfaceContainerHigh,
+        ),
         const SizedBox(height: AppSizes.s),
         const NavigationDrawerDestination(
           icon: Icon(Icons.groups_outlined),
@@ -90,7 +101,11 @@ class AppDrawer extends StatelessWidget {
           icon: Icon(Icons.info_outline),
           label: Text(ShellStrings.tentang),
         ),
-        const Divider(indent: AppSizes.xl, endIndent: AppSizes.xl),
+        Divider(
+          indent: AppSizes.xl,
+          endIndent: AppSizes.xl,
+          color: scheme.surfaceContainerHigh,
+        ),
         // Aksi yang mengakhiri sesi berwarna error, sama dengan menu Profil.
         NavigationDrawerDestination(
           icon: Icon(Icons.logout, color: scheme.error),
@@ -158,7 +173,8 @@ Future<void> showPilihanPanduanSheet(
   }
 }
 
-/// Kepala drawer: avatar, nama, prodi · angkatan, dan label peran.
+/// Kepala drawer: logo kecil + nama aplikasi, lalu avatar, nama ExtraBold,
+/// prodi · semester (8-C3, sama dengan Profil), dan label peran.
 class _KepalaDrawer extends StatelessWidget {
   const _KepalaDrawer();
 
@@ -190,39 +206,67 @@ class _KepalaDrawer extends StatelessWidget {
         AppSizes.m,
         AppSizes.m,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          UserAvatar(
-            imagePath: pengguna.avatar,
-            nama: pengguna.nama,
-            size: AppSizes.avatarM,
+          // 8-C3: identitas aplikasi di kepala drawer (Dasar: identitas dari
+          // logo).
+          Row(
+            children: [
+              const LogoSirkel(ukuran: _ukuranLogo),
+              const SizedBox(width: AppSizes.s),
+              Text(
+                AppStrings.appName,
+                style: text.titleMedium?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSizes.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  pengguna.nama,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
+          const SizedBox(height: AppSizes.m),
+          Row(
+            children: [
+              UserAvatar(
+                imagePath: pengguna.avatar,
+                nama: pengguna.nama,
+                size: AppSizes.avatarM,
+              ),
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pengguna.nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      ShellStrings.prodiSemester(
+                        pengguna.prodi,
+                        AppStrings.labelSemester(auth.akademik.semester),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSizes.xs),
+                    LabelStatus(jenis, teks: label),
+                  ],
                 ),
-                Text(
-                  ShellStrings.prodiAngkatan(pengguna.prodi, pengguna.angkatan),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSizes.xs),
-                LabelStatus(jenis, teks: label),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+
+  static const _ukuranLogo = 24.0;
 }

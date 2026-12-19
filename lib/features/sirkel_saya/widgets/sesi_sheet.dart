@@ -64,8 +64,9 @@ class _SesiSheetState extends State<_SesiSheet> {
   static const _ukuranSampul = 56.0;
   static const _ukuranAvatar = AppSizes.avatarS;
 
-  /// Indentasi tombol "Salin tautan" agar sejajar dengan teks InfoRow (ikon 24 + jarak 16).
-  static const _indentInfo = AppSizes.xl + AppSizes.m;
+  /// Indentasi tombol "Salin tautan" agar sejajar dengan teks InfoRow
+  /// (8-J3: lingkaran ikon 36 + jarak 16).
+  static const _indentInfo = InfoRow.indentTeks;
 
   Future<void> _salin(String tautan) async {
     await Clipboard.setData(ClipboardData(text: tautan));
@@ -124,22 +125,25 @@ class _SesiSheetState extends State<_SesiSheet> {
                 path: sirkel.cover,
                 width: _ukuranSampul,
                 height: _ukuranSampul,
-                radius: AppSizes.sm,
+                radius: AppSizes.radiusInput,
               ),
               const SizedBox(width: AppSizes.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 8-C3: eyebrow labelSmall kapital + judul ExtraBold.
                     Text(
                       sirkel.mataKuliah.toUpperCase(),
-                      style: text.labelMedium?.copyWith(color: scheme.primary),
+                      style: text.labelSmall?.copyWith(color: scheme.primary),
                     ),
                     Text(
                       sirkel.judul,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: AppSizes.xs),
                     // Hierarki baku: mata kuliah → judul → mentor (tanpa kata "Mentor").

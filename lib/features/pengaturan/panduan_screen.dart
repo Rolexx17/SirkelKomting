@@ -238,7 +238,8 @@ class _HalamanPanduan extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(judul, style: text.titleLarge),
+        // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
+        Text(judul, style: text.headlineMedium),
         const SizedBox(height: AppSizes.s),
         Text(
           isi,
