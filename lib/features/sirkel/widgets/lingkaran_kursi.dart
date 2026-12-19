@@ -6,6 +6,7 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/models/app_user.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../sirkel_strings.dart';
 
@@ -229,13 +230,17 @@ class _LingkaranKursiState extends State<LingkaranKursi>
       onTap: ketuk,
       label: SirkelStrings.semantikKeterisian(terisi, widget.kuota),
       child: ExcludeSemantics(
+        // 8-J4: lingkaran yang membuka sheet anggota diberi efek tekan seperti
+        // kartu (KetukMengecil memakai Listener, onTap InkWell tetap jalan).
         child: ketuk == null
             ? isi
-            : Material(
-                type: MaterialType.transparency,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: ketuk, child: isi),
+            : KetukMengecil(
+                child: Material(
+                  type: MaterialType.transparency,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(onTap: ketuk, child: isi),
+                ),
               ),
       ),
     );

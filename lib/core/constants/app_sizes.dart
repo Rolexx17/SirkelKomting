@@ -33,7 +33,6 @@ class AppSizes {
   static const maxContentWidth = 560.0;
 
   // ---- Tambahan (di luar kontrak minimum) ----
-  static const avatarAnggota = 48.0;
   static const iconS = 16.0;
   static const searchBarHeight = 56.0;
   static const circleButton = 44.0;
