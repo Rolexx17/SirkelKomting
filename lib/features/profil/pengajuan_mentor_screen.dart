@@ -1278,6 +1278,7 @@ class _KolomJam extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 8-R4: kolom input (bukan kartu) → tanpa KetukMengecil.
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppSizes.radiusInput),

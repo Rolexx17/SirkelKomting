@@ -204,7 +204,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
   late final AnimationController _denyut = AnimationController(vsync: this);
 
   /// Lama satu denyut (2 × [AppMotion.panjang]); dua denyut per langkah.
-  static const _lamaSatuDenyut = Duration(milliseconds: 700);
+  /// 8-R4: diturunkan dari AppMotion, tanpa angka durasi sendiri.
+  static final _lamaSatuDenyut = AppMotion.panjang * 2;
   static const _jumlahDenyut = 2;
 
   @override

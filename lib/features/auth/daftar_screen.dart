@@ -202,6 +202,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                       IndikatorSandi(sandi: nilai.text),
                 ),
                 const SizedBox(height: AppSizes.s),
+                // 8-R4: baris centang (bukan kartu) → tanpa KetukMengecil.
                 InkWell(
                   onTap: () => setState(() => _setuju = !_setuju),
                   borderRadius: const BorderRadius.all(

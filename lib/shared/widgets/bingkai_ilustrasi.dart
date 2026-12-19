@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 
-/// Pembungkus ilustrasi PNG (onboarding, empty state, dialog Gabung).
+/// Pembungkus ilustrasi PNG (onboarding, Panduan bergambar, kartu sambutan tur).
+/// Sejak Iterasi 8 layar kosong dan dialog Gabung memakai bentuk dari kode
+/// (IlustrasiKursi, LingkaranKursi), jadi tidak lagi memakai widget ini.
 ///
 /// Ilustrasi digambar untuk latar terang, sehingga di tema gelap warna
 /// pastelnya terlalu mencolok. Di tema gelap ilustrasi diberi bingkai

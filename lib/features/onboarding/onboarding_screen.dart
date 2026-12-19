@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/page_indicator.dart';
@@ -33,7 +34,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       deskripsi: OnboardingStrings.deskripsi3,
     ),
   ];
-  static const _durasiGeser = Duration(milliseconds: 300);
 
   final _controller = PageController();
   int _indeks = 0;
@@ -57,7 +57,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     // Indeks tidak diubah di sini; onPageChanged yang memperbaruinya (juga saat digeser).
-    _controller.nextPage(duration: _durasiGeser, curve: Curves.easeOut);
+    // 8-R4: durasi dari AppMotion; animasi dimatikan → langsung pindah
+    // (animateToPage tidak menerima durasi 0).
+    final durasi = AppMotion.durasi(context, AppMotion.panjang);
+    if (durasi == Duration.zero) {
+      _controller.jumpToPage(_indeks + 1);
+      return;
+    }
+    _controller.nextPage(duration: durasi, curve: AppMotion.kurva);
   }
 
   /// Selisih slide [i] dengan posisi PageView saat ini (0 = sedang tampil).

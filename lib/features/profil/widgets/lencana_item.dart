@@ -4,6 +4,7 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../lencana_progres.dart';
 import '../profil_strings.dart';
 
@@ -68,33 +69,38 @@ class LencanaItem extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final didapat = progres.didapat;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: const BorderRadius.all(Radius.circular(AppSizes.radiusM)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Belum didapat → cincin progres berisi "nilai/target".
-            KotakLencana(
-              progres: progres,
-              latar: latar,
-              warnaIkon: warnaIkon,
-              ukuran: ukuranKotak,
-              angka: true,
-            ),
-            const SizedBox(height: AppSizes.s),
-            Text(
-              progres.lencana.nama,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodyMedium?.copyWith(
-                color: didapat ? null : scheme.onSurfaceVariant,
+    // 8-R4: lencana bisa diketuk (membuka detail) → efek tekan seperti kartu
+    // lain. KetukMengecil memakai Listener, jadi onTap InkWell tetap jalan.
+    return KetukMengecil(
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: const BorderRadius.all(Radius.circular(AppSizes.radiusM)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Belum didapat → cincin progres berisi "nilai/target".
+              KotakLencana(
+                progres: progres,
+                latar: latar,
+                warnaIkon: warnaIkon,
+                ukuran: ukuranKotak,
+                angka: true,
               ),
-            ),
-          ],
+              const SizedBox(height: AppSizes.s),
+              Text(
+                progres.lencana.nama,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodyMedium?.copyWith(
+                  color: didapat ? null : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
