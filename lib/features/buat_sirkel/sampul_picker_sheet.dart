@@ -5,6 +5,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/sheet_form.dart';
 import 'buat_sirkel_strings.dart';
 
@@ -73,63 +74,66 @@ class _SampulPickerSheet extends StatelessWidget {
             childAspectRatio: 4 / 3,
             children: [
               for (final sampul in AppAssets.covers)
-                InkWell(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusInput),
-                  onTap: () => Navigator.pop(context, sampul),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 8-E3: sudut 16 (gambar di dalam isi sheet).
-                      CoverImage(path: sampul, radius: AppSizes.radiusInput),
-                      // Penanda sampul yang sedang dipakai: bingkai primary 3 px
-                      // + centang dalam lingkaran primary.
-                      if (sampul == terpilih) ...[
-                        DecoratedBox(
-                          key: kunciBingkaiTerpilih,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(
-                              AppSizes.radiusInput,
-                            ),
-                            border: Border.all(
-                              color: scheme.primary,
-                              width: _tebalBingkai,
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.topRight,
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSizes.s),
-                            // Umpan balik: centang muncul memantul sekali
-                            // (kurva pegas); langsung tampil bila animasi
-                            // dimatikan.
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: 1),
-                              duration: AppMotion.durasi(
-                                context,
-                                AppMotion.panjang,
+                // 8-E4: ubin sampul bisa diketuk → efek tekan seperti kartu lain.
+                KetukMengecil(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+                    onTap: () => Navigator.pop(context, sampul),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // 8-E3: sudut 16 (gambar di dalam isi sheet).
+                        CoverImage(path: sampul, radius: AppSizes.radiusInput),
+                        // Penanda sampul yang sedang dipakai: bingkai primary 3 px
+                        // + centang dalam lingkaran primary.
+                        if (sampul == terpilih) ...[
+                          DecoratedBox(
+                            key: kunciBingkaiTerpilih,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                AppSizes.radiusInput,
                               ),
-                              curve: AppMotion.kurvaPegas,
-                              builder: (context, skala, child) =>
-                                  Transform.scale(scale: skala, child: child),
-                              child: Container(
-                                width: _ukuranCentang,
-                                height: _ukuranCentang,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.check,
-                                  size: AppSizes.iconS,
-                                  color: scheme.onPrimary,
-                                ),
+                              border: Border.all(
+                                color: scheme.primary,
+                                width: _tebalBingkai,
                               ),
                             ),
                           ),
-                        ),
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSizes.s),
+                              // Umpan balik: centang muncul memantul sekali
+                              // (kurva pegas); langsung tampil bila animasi
+                              // dimatikan.
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                duration: AppMotion.durasi(
+                                  context,
+                                  AppMotion.panjang,
+                                ),
+                                curve: AppMotion.kurvaPegas,
+                                builder: (context, skala, child) =>
+                                    Transform.scale(scale: skala, child: child),
+                                child: Container(
+                                  width: _ukuranCentang,
+                                  height: _ukuranCentang,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check,
+                                    size: AppSizes.iconS,
+                                    color: scheme.onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
             ],

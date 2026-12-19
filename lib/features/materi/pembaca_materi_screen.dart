@@ -78,7 +78,6 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   late final CarouselController _carouselController;
   late int _bagian;
 
-  static const _durasiGeser = Duration(milliseconds: 250);
   static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
   static const _tinggiBilah = 3.0;
@@ -120,11 +119,21 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     super.dispose();
   }
 
+  /// 8-E4: durasi geser halaman & thumbnail dari AppMotion (0 bila animasi
+  /// dimatikan).
+  Duration get _durasiGeser => AppMotion.durasi(context, AppMotion.sedang);
+
   void _keBagian(int i) {
+    final durasi = _durasiGeser;
+    // animateToPage tidak menerima durasi 0 → langsung lompat.
+    if (durasi == Duration.zero) {
+      _halamanController.jumpToPage(i);
+      return;
+    }
     _halamanController.animateToPage(
       i,
-      duration: _durasiGeser,
-      curve: Curves.easeOut,
+      duration: durasi,
+      curve: AppMotion.kurva,
     );
   }
 
@@ -170,11 +179,24 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
     // Thumbnail ikut bergeser ke bagian aktif. hasClients dicek karena carousel
     // disembunyikan di HP landscape (controller-nya tidak terpasang).
     if (_carouselController.hasClients) {
-      _carouselController.animateToItem(
-        i,
-        duration: _durasiGeser,
-        curve: Curves.easeOut,
-      );
+      final durasi = _durasiGeser;
+      if (durasi == Duration.zero) {
+        // animateToItem tidak menerima durasi 0: lompat ke posisi item
+        // (lebar item tetap [_lebarThumbnail]), dibatasi rentang gulir.
+        final posisi = _carouselController.position;
+        _carouselController.jumpTo(
+          (i * _lebarThumbnail).clamp(
+            posisi.minScrollExtent,
+            posisi.maxScrollExtent,
+          ),
+        );
+      } else {
+        _carouselController.animateToItem(
+          i,
+          duration: durasi,
+          curve: AppMotion.kurva,
+        );
+      }
     }
   }
 

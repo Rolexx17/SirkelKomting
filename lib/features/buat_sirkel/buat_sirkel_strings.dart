@@ -40,7 +40,6 @@ class BuatSirkelStrings {
   static const lokasi = 'Lokasi';
   static const lokasiWajib = 'Pilih lokasi sesi';
 
-  static const modeBelajar = 'Mode belajar';
   static const online = 'Online';
   static const offline = 'Offline';
 

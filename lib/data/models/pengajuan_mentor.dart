@@ -14,10 +14,10 @@ class PengajuanMentor {
     this.mataKuliah = const [],
   });
 
-  /// Hari ketersediaan mengajar ([DateTime.monday] … [DateTime.saturday]).
+  /// Hari ketersediaan membimbing ([DateTime.monday] … [DateTime.saturday]).
   final Set<int> hari;
 
-  /// Rentang jam mengajar dalam menit sejak 00.00, misalnya 13.00 = 780.
+  /// Rentang jam membimbing dalam menit sejak 00.00, misalnya 13.00 = 780.
   final int menitMulai;
   final int menitSelesai;
   final ModeMengajar mode;

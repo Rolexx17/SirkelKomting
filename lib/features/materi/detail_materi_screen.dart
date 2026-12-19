@@ -408,6 +408,7 @@ class _BarisDaftarIsi extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final sekunder = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
+    // 8-E4: baris daftar isi (bukan kartu) → tanpa KetukMengecil.
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppSizes.radiusInput),
