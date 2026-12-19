@@ -34,6 +34,7 @@ import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_waktu.dart';
 import 'package:sirkel_mobile/features/sirkel/widgets/lingkaran_kursi.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
@@ -173,21 +174,23 @@ DateTime besokJam16() {
   return DateTime(s.year, s.month, s.day + 1, 16);
 }
 
-/// Membuat sirkel baru (besok 16.00) lewat fungsi Buat Sirkel; Nadia jadi
+/// Membuat sirkel baru (besok 13.00) lewat fungsi Buat Sirkel; Nadia jadi
 /// mentornya. Hanya mentor terverifikasi yang bisa membuat sirkel, jadi Nadia
-/// dijadikan mentor Kalkulus I lebih dulu.
+/// dijadikan mentor Kalkulus I lebih dulu. 9-E1: bukan 16.00 lagi, karena
+/// besok 16.00 bentrok dengan s3 yang diikuti Nadia (penjaga terpadu).
 String buatSirkelBesok() {
   DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+  final besok = besokJam16();
   return DummyData.tambahSirkel(
     mataKuliah: 'Kalkulus I',
     judul: 'Latihan Integral',
     deskripsi: 'Latihan soal integral tak tentu bersama-sama.',
     mode: ModeBelajar.online,
     lokasi: 'Google Meet',
-    waktuMulai: besokJam16(),
+    waktuMulai: DateTime(besok.year, besok.month, besok.day, 13),
     kuota: 6,
     cover: AppAssets.coverKalkulus,
-  );
+  ).id!;
 }
 
 /// 6.5/7.5: empat ukuran uji render (HP potret, HP landscape Pixel 8, tablet,
@@ -486,14 +489,17 @@ void main() {
   });
 
   group('Iterasi 6 (6-J1): sirkel per tanggal di Jelajah', () {
-    test('sirkel baru besok 16.00 lolos filter tanggal besok dan ikut sumber Jelajah', () {
-      final id = buatSirkelBesok();
-      final hasil = saringSirkel(
-        DummyData.sirkelMendatang(),
-        filter: FilterSirkel(tanggal: besokJam16()),
-      );
-      expect(hasil.map((s) => s.id), contains(id));
-    });
+    test(
+      'sirkel baru besok lolos filter tanggal besok dan ikut sumber Jelajah',
+      () {
+        final id = buatSirkelBesok();
+        final hasil = saringSirkel(
+          DummyData.sirkelMendatang(),
+          filter: FilterSirkel(tanggal: besokJam16()),
+        );
+        expect(hasil.map((s) => s.id), contains(id));
+      },
+    );
 
     test('sirkel selesai tidak ada di sumber Jelajah (sirkelMendatang)', () {
       final selesai = DummyData.sirkelSelesai().map((s) => s.id);
@@ -3957,6 +3963,227 @@ void main() {
           matching: find.byType(KetukMengecil),
         ),
         findsNothing,
+      );
+    });
+  });
+
+  group('Iterasi 9 (9-J1): Detail saat berlangsung, bentrok peran ganda, '
+      'pencarian mentor & kode', () {
+    /// Sirkel Kalkulus I yang SEDANG BERLANGSUNG (mulai 10 menit lalu),
+    /// dipandu Nadia. Bila [anggotaKakakTingkat], akun kakak tingkat menjadi
+    /// pengguna aktif dan sudah bergabung (gabung dengan waktu acuan sebelum
+    /// sesi dimulai); bila [kakakTingkat] saja, ia pengguna aktif tanpa gabung.
+    String sirkelBerlangsung({
+      ModeBelajar mode = ModeBelajar.online,
+      bool kakakTingkat = false,
+      bool anggotaKakakTingkat = false,
+    }) {
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      final mulai = DateTime.now().subtract(const Duration(minutes: 10));
+      final id = DummyData.tambahSirkel(
+        mataKuliah: 'Kalkulus I',
+        judul: 'Sesi Berjalan',
+        deskripsi: 'Latihan soal limit yang sedang berlangsung.',
+        mode: mode,
+        lokasi: mode == ModeBelajar.online ? 'Zoom' : 'Ruang Diskusi A',
+        waktuMulai: mulai,
+        kuota: 6,
+        cover: AppAssets.coverKalkulus,
+      ).id!;
+      if (kakakTingkat || anggotaKakakTingkat) {
+        DummyData.aktifkanAkunUntukTes(AkunData.kakakTingkat.email);
+      }
+      if (anggotaKakakTingkat) {
+        expect(
+          DummyData.gabung(
+            id,
+            sekarang: mulai.subtract(const Duration(hours: 1)),
+          ),
+          HasilGabung.berhasil,
+        );
+      }
+      return id;
+    }
+
+    Finder diBar(Finder f) =>
+        find.descendant(of: find.byType(BarAksiBawah), matching: f);
+
+    testWidgets('berlangsung + anggota (online) → "Masuk sesi", tanpa Keluar', (
+      tester,
+    ) async {
+      final id = sirkelBerlangsung(anggotaKakakTingkat: true);
+      await pasang(tester, DetailSirkelScreen(sirkelId: id));
+      await tester.pumpAndSettle();
+      expect(diBar(find.text(SirkelSayaStrings.masukSesi)), findsOneWidget);
+      expect(find.text(SirkelStrings.keluarSirkel), findsNothing);
+      expect(find.text(SirkelStrings.gabung), findsNothing);
+    });
+
+    testWidgets(
+      'berlangsung + anggota (offline) → "Lihat denah", tanpa Keluar',
+      (tester) async {
+        final id = sirkelBerlangsung(
+          mode: ModeBelajar.offline,
+          anggotaKakakTingkat: true,
+        );
+        await pasang(tester, DetailSirkelScreen(sirkelId: id));
+        await tester.pumpAndSettle();
+        expect(diBar(find.text(SirkelSayaStrings.lihatDenah)), findsOneWidget);
+        expect(find.text(SirkelStrings.keluarSirkel), findsNothing);
+      },
+    );
+
+    testWidgets('berlangsung + bukan anggota → tombol nonaktif "Sedang '
+        'berlangsung" + label status di kiri', (tester) async {
+      final id = sirkelBerlangsung(kakakTingkat: true);
+      await pasang(tester, DetailSirkelScreen(sirkelId: id));
+      await tester.pumpAndSettle();
+      final tombol = tester.widget<FilledButton>(
+        diBar(
+          find.widgetWithText(FilledButton, SirkelStrings.sedangBerlangsung),
+        ),
+      );
+      expect(tombol.onPressed, isNull);
+      expect(
+        diBar(labelStatus(SirkelStrings.sedangBerlangsung)),
+        findsOneWidget,
+      );
+      expect(find.text(SirkelStrings.gabung), findsNothing);
+    });
+
+    testWidgets(
+      'mentor saat berlangsung: "Kamu mentor sirkel ini" + aksi masuk',
+      (tester) async {
+        final id = sirkelBerlangsung();
+        await pasang(tester, DetailSirkelScreen(sirkelId: id));
+        await tester.pumpAndSettle();
+        expect(diBar(find.text(SirkelStrings.kamuMentor)), findsOneWidget);
+        expect(diBar(find.text(SirkelSayaStrings.masukSesi)), findsOneWidget);
+        expect(find.text(SirkelStrings.lihatJadwal), findsNothing);
+      },
+    );
+
+    test(
+      'keluar saat berlangsung ditolak lewat provider (pesan di Detail)',
+      () {
+        final id = sirkelBerlangsung(anggotaKakakTingkat: true);
+        expect(SirkelProvider().keluar(id), HasilKeluar.sudahDimulai);
+        expect(DummyData.sudahGabung(id), isTrue);
+        expect(SirkelStrings.keluarDitolakDimulai, isNot(endsWith('.')));
+      },
+    );
+
+    testWidgets('akun mentor: dialog bentrok dengan sesi yang DIPANDU memakai '
+        'varian pesan', (tester) async {
+      final s4 = DummyData.cariSirkel('s4')!;
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      final dipandu = DummyData.tambahSirkel(
+        mataKuliah: 'Kalkulus I',
+        judul: 'Sesi Mentor Malam',
+        deskripsi: 'Latihan soal integral bersama-sama.',
+        mode: ModeBelajar.online,
+        lokasi: 'Zoom',
+        waktuMulai: s4.waktuMulai,
+        kuota: 6,
+        cover: AppAssets.coverKalkulus,
+      );
+      expect(dipandu.berhasil, isTrue);
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's4'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelStrings.bentrokJudul), findsOneWidget);
+      expect(
+        find.textContaining('bertabrakan dengan sesi yang kamu pandu'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Kalkulus I · Sesi Mentor Malam'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('yang sudah kamu ikuti'), findsNothing);
+      expect(DummyData.sudahGabung('s4'), isFalse);
+    });
+
+    testWidgets('bentrok dengan sesi yang diikuti tetap memakai pesan lama', (
+      tester,
+    ) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's7'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('yang sudah kamu ikuti'), findsOneWidget);
+      expect(find.textContaining('sesi yang kamu pandu'), findsNothing);
+    });
+
+    test(
+      'cari nama mentor (dari data) menemukan sirkelnya, tidak peka huruf',
+      () {
+        final semua = DummyData.sirkelMendatang();
+        final mentor = semua.first.mentor;
+        final milikMentor = {
+          for (final s in semua)
+            if (s.mentor.id == mentor.id) s.id,
+        };
+        final hasil = saringSirkel(
+          semua,
+          kataKunci: mentor.nama.toUpperCase(),
+        ).map((s) => s.id);
+        expect(hasil, containsAll(milikMentor));
+        // Nama depan saja (huruf kecil) juga cocok.
+        final namaDepan = mentor.nama.split(' ').first.toLowerCase();
+        expect(
+          saringSirkel(semua, kataKunci: namaDepan).map((s) => s.id),
+          containsAll(milikMentor),
+        );
+      },
+    );
+
+    test('cari kode mata kuliah (dari KurikulumData) menemukan sirkelnya', () {
+      final semua = DummyData.sirkelMendatang();
+      final sirkel = semua.firstWhere(
+        (s) => KurikulumData.cari(s.mataKuliah, prodi: s.mentor.prodi) != null,
+      );
+      final kode = KurikulumData.cari(
+        sirkel.mataKuliah,
+        prodi: sirkel.mentor.prodi,
+      )!.kode;
+      expect(
+        saringSirkel(semua, kataKunci: kode.toLowerCase()).map((s) => s.id),
+        contains(sirkel.id),
+      );
+      expect(
+        saringSirkel(semua, kataKunci: kode.toUpperCase()).map((s) => s.id),
+        contains(sirkel.id),
+      );
+    });
+
+    testWidgets('hint pencarian menyebut mentor', (tester) async {
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      expect(JelajahStrings.cariHint, 'Cari mata kuliah, topik, atau mentor');
+      expect(
+        tester.widget<SearchBar>(find.byType(SearchBar)).hintText,
+        JelajahStrings.cariHint,
+      );
+    });
+
+    testWidgets('render Detail berlangsung (anggota & bukan anggota) 4 ukuran '
+        '× 2 tema', (tester) async {
+      var id = '';
+      await ujiRender(
+        tester,
+        () => DetailSirkelScreen(sirkelId: id),
+        sebelum: () => id = sirkelBerlangsung(anggotaKakakTingkat: true),
+      );
+      await ujiRender(
+        tester,
+        () => DetailSirkelScreen(sirkelId: id),
+        sebelum: () => id = sirkelBerlangsung(
+          mode: ModeBelajar.offline,
+          kakakTingkat: true,
+        ),
       );
     });
   });
