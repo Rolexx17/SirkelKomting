@@ -180,11 +180,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       // kartu sorotan status mentor + Manfaat mentor.
                       if (statusMentor == StatusMentor.peserta) ...[
                         const SizedBox(height: AppSizes.xl),
-                        _kartuAjakanMentor(),
+                        // 9-R1: seluruh kartu disorot tur (langkah 8).
+                        KeyedSubtree(
+                          key: TurKunci.kartuJadiMentor,
+                          child: _kartuAjakanMentor(),
+                        ),
                       ],
                       if (mentor) ...[
                         const SizedBox(height: AppSizes.xl),
-                        _kartuStatusMentor(),
+                        KeyedSubtree(
+                          key: TurKunci.kartuStatusMentor,
+                          child: _kartuStatusMentor(),
+                        ),
                         const SizedBox(height: AppSizes.m),
                         _kartuManfaatMentor(pengguna.id),
                       ],

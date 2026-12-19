@@ -1,8 +1,9 @@
-/// Teks statis tur pengenalan akun baru (7-R2: judul + manfaat + petunjuk aksi).
+/// Teks statis tur pengenalan akun baru (7-R2: judul + manfaat; 9-R1: petunjuk
+/// "Ketuk tab …" hanya untuk langkah tab, langkah lain memakai tombol Lanjut).
 class TurStrings {
   TurStrings._();
 
-  /// Label aksesibilitas indikator titik, misalnya "Langkah 2 dari 6".
+  /// Label aksesibilitas indikator titik, misalnya "Langkah 2 dari 8".
   static String langkah(int ke, int total) => 'Langkah $ke dari $total';
   static const lanjut = 'Lanjut';
   static const kembali = 'Kembali';
@@ -21,37 +22,46 @@ class TurStrings {
   static const ringkasanMateri = 'Baca materi';
   static const mulaiBelajar = 'Mulai belajar';
 
-  // Langkah 1 — Beranda
+  // Langkah 1 — Beranda (lihat)
   static const sesiJudul = 'Sesi terdekat';
   static const sesiIsi = 'Lihat sesi berikutnya tanpa membuka jadwal.';
-  static const sesiPetunjuk = 'Ketuk kartu sesi untuk lanjut';
   static const mataKuliahJudul = 'Mata kuliahmu';
   static const mataKuliahIsi =
       'Mulai dari mata kuliah KRS-mu untuk mencari sirkel.';
-  static const mataKuliahPetunjuk = 'Ketuk daftar mata kuliah untuk lanjut';
 
-  // Langkah 2–4 — Jelajah
-  static const cariJudul = 'Cari sirkel';
-  static const cariIsi = 'Temukan sirkel lewat nama mata kuliah atau judulnya.';
-  static const cariPetunjuk = 'Ketuk kolom cari untuk lanjut';
-  static const filterJudul = 'Saring hasil';
-  static const filterIsi = 'Pilih mode, jadwal, dan mata kuliah yang cocok.';
-  static const filterPetunjuk = 'Ketuk tombol Filter untuk lanjut';
+  // Langkah 2 — tab Jelajah (tab)
+  static const jelajahJudul = 'Jelajah';
+  static const jelajahIsi = 'Semua sirkel yang bisa kamu ikuti ada di sini.';
+  static const jelajahPetunjuk = 'Ketuk tab Jelajah';
+
+  // Langkah 3–4 — Jelajah (lihat)
+  static const cariJudul = 'Cari & saring';
+  static const cariIsi =
+      'Cari mata kuliah, topik, atau mentor, lalu saring mode dan jadwalnya.';
   static const kartuJudul = 'Gabung sirkel';
-  static const kartuIsi = 'Buka kartu untuk melihat jadwal, lalu ketuk Gabung.';
-  static const kartuPetunjuk = 'Ketuk kartu sirkel untuk lanjut';
+  static const kartuIsi =
+      'Buka kartu untuk melihat jadwal & kursi, lalu Gabung.';
 
-  // Langkah 5 — Materi
+  // Langkah 5 — tab Materi (tab)
   static const materiJudul = 'Ruang materi';
   static const materiIsi = 'Baca ringkasan materi tiap mata kuliah kapan saja.';
-  static const materiPetunjuk = 'Ketuk tab Materi untuk lanjut';
+  static const materiPetunjuk = 'Ketuk tab Materi';
 
-  // Langkah 6 — Profil (peserta: Jadi mentor; mentor: tab Profil)
-  static const mentorJudul = 'Jadi mentor';
-  static const mentorIsi =
-      'Semester 3 dengan nilai A-? Bantu adik tingkat dan dapat sertifikat.';
-  static const mentorPetunjuk = 'Ketuk Jadi mentor untuk lanjut';
+  // Langkah 6 — Ruang materi (lihat)
+  static const krsJudul = 'KRS saya';
+  static const krsIsi = 'Materi mata kuliah KRS-mu ada di sini.';
+
+  // Langkah 7 — tab Profil (tab)
   static const profilJudul = 'Profil';
   static const profilIsi = 'Lihat status mentor, lencana, dan simpananmu.';
-  static const profilPetunjuk = 'Ketuk tab Profil untuk lanjut';
+  static const profilPetunjuk = 'Ketuk tab Profil';
+
+  // Langkah 8 — Profil (lihat; peserta: Jadi mentor, mentor: status mentor)
+  static const mentorJudul = 'Jadi mentor';
+  static const mentorIsi =
+      'Minimal semester 3 dan nilai mata kuliah minimal A-? Bantu adik '
+      'tingkat dan dapatkan sertifikat.';
+  static const statusMentorJudul = 'Status mentor';
+  static const statusMentorIsi =
+      'Kelola mata kuliah yang kamu bimbing dan lihat manfaat mentor.';
 }

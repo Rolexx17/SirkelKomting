@@ -12,6 +12,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
+import '../tur/tur_kunci.dart';
 import 'detail_materi_screen.dart';
 import 'materi_strings.dart';
 
@@ -373,6 +374,8 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         ),
         const SizedBox(width: AppSizes.s),
         FilterChip(
+          // 9-R1: disorot tur pengenalan (langkah "KRS saya").
+          key: TurKunci.materiKrs,
           label: const Text(MateriStrings.krsSaya),
           selected: materiProvider.hanyaKrs,
           // Mengetuk lagi saat aktif mengembalikan ke "Semua".

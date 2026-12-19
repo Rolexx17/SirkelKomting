@@ -43,20 +43,28 @@ class _RuteTur extends PageRouteBuilder<void> {
 }
 
 /// Elemen yang disorot beserta penjelasannya: judul, satu kalimat manfaat,
-/// dan petunjuk aksi ("Ketuk kolom cari untuk lanjut").
+/// dan (hanya langkah tab) petunjuk aksi "Ketuk tab …".
 class _TargetTur {
   const _TargetTur(
     this.kunci,
     this.judul,
-    this.isi,
-    this.petunjuk, {
+    this.isi, {
+    this.petunjuk,
+    this.tambahan = const [],
     this.sudut,
   });
 
   final GlobalKey kunci;
   final String judul;
   final String isi;
-  final String petunjuk;
+
+  /// 9-R1: hanya untuk langkah tab ("Ketuk tab Jelajah"); langkah lihat
+  /// cukup memakai tombol Lanjut.
+  final String? petunjuk;
+
+  /// 9-R1: elemen lain yang digabung ke dalam satu sorotan (kolom cari +
+  /// tombol filter; ikon + label destinasi rail). Yang tidak terpasang dilewati.
+  final List<GlobalKey> tambahan;
 
   /// 8-R3: sudut elemen yang disorot (kartu 24, kartu sorotan 28); null =
   /// berbentuk pil (kolom cari, tombol, tab), sehingga lubang sorotan
@@ -66,21 +74,54 @@ class _TargetTur {
 
 /// Satu langkah tur. Target pertama yang sedang terpasang di layar yang dipakai
 /// (misalnya kartu sesi bila ada, bila tidak bagian mata kuliah).
+///
+/// 9-R1: dua jenis langkah.
+/// - Langkah LIHAT ([tabTujuan] null): elemen yang aksi aslinya akan
+///   meninggalkan tur (kartu, kolom cari, tombol). Kartu memakai tombol Lanjut;
+///   mengetuk di dalam sorotan = Lanjut. Tab tidak berubah.
+/// - Langkah TAB ([tabTujuan] terisi): destinasi navigasi. Mengetuk tab itu
+///   (di dalam sorotan) memang membawa pengguna ke [tabTujuan], tempat langkah
+///   berikutnya tampil.
 class _LangkahTur {
-  const _LangkahTur({required this.target, this.tab, this.tabSaatDiketuk});
+  const _LangkahTur({required this.tab, required this.target, this.tabTujuan});
 
+  /// Tab tempat langkah ini tampil (dipakai "Kembali").
+  final int tab;
   final List<_TargetTur> target;
 
-  /// Tab yang dibuka otomatis saat langkah dimulai.
-  final int? tab;
+  /// Tab yang dibuka saat pengguna mengetuk tab yang disorot; null = langkah lihat.
+  final int? tabTujuan;
 
-  /// Tab yang dibuka saat sorotan diketuk (misalnya mengetuk tab Materi).
-  final int? tabSaatDiketuk;
+  bool get langkahTab => tabTujuan != null;
 }
 
-/// Enam langkah fitur utama: sesi di Beranda, cari, filter, kartu sirkel,
-/// tab Materi, dan Jadi mentor (peserta) atau tab Profil (mentor).
+/// 9-R1: sorotan satu destinasi tab di NavigationBar ([kunciBar]) atau
+/// NavigationRail (ikon [kunciRail] + label [kunciRailLabel], label hanya
+/// tampil ≥ 840).
+List<_TargetTur> _targetTab(
+  GlobalKey kunciBar,
+  GlobalKey kunciRail,
+  GlobalKey kunciRailLabel, {
+  required String judul,
+  required String isi,
+  required String petunjuk,
+}) => [
+  _TargetTur(kunciBar, judul, isi, petunjuk: petunjuk),
+  _TargetTur(
+    kunciRail,
+    judul,
+    isi,
+    petunjuk: petunjuk,
+    tambahan: [kunciRailLabel],
+  ),
+];
+
+/// 9-R1: delapan langkah yang jujur. "Ketuk …" hanya untuk tab navigasi
+/// (mengetuknya memang membawa ke langkah berikutnya); elemen lain menjadi
+/// langkah lihat dengan tombol Lanjut. Tab tidak pernah berpindah tanpa
+/// ketukan pengguna di tab itu (kecuali "Kembali" ke tab langkah sebelumnya).
 List<_LangkahTur> get _daftarLangkah => [
+  // 1) Beranda · sesi terdekat (bila tidak ada: Mata kuliahmu) — lihat.
   _LangkahTur(
     tab: MainShell.tabBeranda,
     target: [
@@ -88,18 +129,30 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.berandaSesi,
         TurStrings.sesiJudul,
         TurStrings.sesiIsi,
-        TurStrings.sesiPetunjuk,
         sudut: AppSizes.radiusSorotan,
       ),
       _TargetTur(
         TurKunci.berandaMataKuliah,
         TurStrings.mataKuliahJudul,
         TurStrings.mataKuliahIsi,
-        TurStrings.mataKuliahPetunjuk,
         sudut: AppSizes.radiusM,
       ),
     ],
   ),
+  // 2) Beranda · tab Jelajah — tab.
+  _LangkahTur(
+    tab: MainShell.tabBeranda,
+    tabTujuan: MainShell.tabJelajah,
+    target: _targetTab(
+      TurKunci.navJelajah,
+      TurKunci.navJelajahRail,
+      TurKunci.navJelajahRailLabel,
+      judul: TurStrings.jelajahJudul,
+      isi: TurStrings.jelajahIsi,
+      petunjuk: TurStrings.jelajahPetunjuk,
+    ),
+  ),
+  // 3) Jelajah · kolom cari + tombol filter (satu sorotan) — lihat.
   _LangkahTur(
     tab: MainShell.tabJelajah,
     target: [
@@ -107,21 +160,11 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.cariJelajah,
         TurStrings.cariJudul,
         TurStrings.cariIsi,
-        TurStrings.cariPetunjuk,
+        tambahan: [TurKunci.filterJelajah],
       ),
     ],
   ),
-  _LangkahTur(
-    tab: MainShell.tabJelajah,
-    target: [
-      _TargetTur(
-        TurKunci.filterJelajah,
-        TurStrings.filterJudul,
-        TurStrings.filterIsi,
-        TurStrings.filterPetunjuk,
-      ),
-    ],
-  ),
+  // 4) Jelajah · kartu sirkel — lihat.
   _LangkahTur(
     tab: MainShell.tabJelajah,
     target: [
@@ -129,53 +172,84 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.kartuSirkel,
         TurStrings.kartuJudul,
         TurStrings.kartuIsi,
-        TurStrings.kartuPetunjuk,
         sudut: AppSizes.radiusM,
       ),
     ],
   ),
+  // 5) Jelajah · tab Materi — tab.
   _LangkahTur(
-    tabSaatDiketuk: MainShell.tabMateri,
+    tab: MainShell.tabJelajah,
+    tabTujuan: MainShell.tabMateri,
+    target: _targetTab(
+      TurKunci.navMateri,
+      TurKunci.navMateriRail,
+      TurKunci.navMateriRailLabel,
+      judul: TurStrings.materiJudul,
+      isi: TurStrings.materiIsi,
+      petunjuk: TurStrings.materiPetunjuk,
+    ),
+  ),
+  // 6) Materi · chip "KRS saya" (selalu dirender di baris filter) — lihat.
+  // 9.1b: tanpa cadangan kartu materi pertama; GlobalKey di kartu grid ikut
+  // berpindah induk saat filter berganti (pembungkus berkunci versi grid).
+  _LangkahTur(
+    tab: MainShell.tabMateri,
     target: [
-      _TargetTur(
-        TurKunci.navMateri,
-        TurStrings.materiJudul,
-        TurStrings.materiIsi,
-        TurStrings.materiPetunjuk,
-      ),
-      _TargetTur(
-        TurKunci.navMateriRail,
-        TurStrings.materiJudul,
-        TurStrings.materiIsi,
-        TurStrings.materiPetunjuk,
-      ),
+      _TargetTur(TurKunci.materiKrs, TurStrings.krsJudul, TurStrings.krsIsi),
     ],
   ),
+  // 7) Materi · tab Profil — tab.
+  _LangkahTur(
+    tab: MainShell.tabMateri,
+    tabTujuan: MainShell.tabProfil,
+    target: _targetTab(
+      TurKunci.navProfil,
+      TurKunci.navProfilRail,
+      TurKunci.navProfilRailLabel,
+      judul: TurStrings.profilJudul,
+      isi: TurStrings.profilIsi,
+      petunjuk: TurStrings.profilPetunjuk,
+    ),
+  ),
+  // 8) Profil · kartu Jadi mentor (peserta) / kartu status mentor (mentor) — lihat.
   _LangkahTur(
     tab: MainShell.tabProfil,
     target: [
       _TargetTur(
-        TurKunci.jadiMentor,
+        TurKunci.kartuJadiMentor,
         TurStrings.mentorJudul,
         TurStrings.mentorIsi,
-        TurStrings.mentorPetunjuk,
+        sudut: AppSizes.radiusSorotan,
       ),
+      _TargetTur(
+        TurKunci.kartuStatusMentor,
+        TurStrings.statusMentorJudul,
+        TurStrings.statusMentorIsi,
+        sudut: AppSizes.radiusSorotan,
+      ),
+      // Pengajuan masih ditinjau (tanpa kedua kartu): sorot tab Profil saja.
       _TargetTur(
         TurKunci.navProfil,
         TurStrings.profilJudul,
         TurStrings.profilIsi,
-        TurStrings.profilPetunjuk,
+      ),
+      _TargetTur(
+        TurKunci.navProfilRail,
+        TurStrings.profilJudul,
+        TurStrings.profilIsi,
+        tambahan: [TurKunci.navProfilRailLabel],
       ),
     ],
   ),
 ];
 
-/// Bagian tur: kartu sambutan → 6 langkah bersorot → kartu ringkasan.
+/// Bagian tur: kartu sambutan → 8 langkah bersorot → kartu ringkasan.
 enum _Fase { sambutan, langkah, ringkasan }
 
 /// Lapisan tur: tirai gelap dengan lubang sorotan + kartu penjelasan singkat.
-/// Tidak ada tombol Lewati; pengguna maju dengan mengetuk elemen yang disorot
-/// (atau tombol Lanjut bila elemennya tidak sedang tampil), dan bisa mundur
+/// Tidak ada tombol Lewati. 9-R1: langkah lihat maju lewat tombol Lanjut atau
+/// ketukan di dalam sorotan; langkah tab maju saat tab yang disorot diketuk
+/// (tombol Lanjut hanya muncul bila elemennya tidak sedang tampil). Mundur
 /// lewat tombol Kembali mulai langkah 2 (7-R2).
 class _TurPengenalan extends StatefulWidget {
   const _TurPengenalan({required this.shell});
@@ -241,28 +315,19 @@ class _TurPengenalanState extends State<_TurPengenalan>
     });
   }
 
+  /// 9-R1: masuk ke langkah [ke] TANPA memindah tab. Langkah berikutnya
+  /// selalu tampil di layar yang sedang dilihat; tab hanya berubah karena
+  /// pengguna mengetuk tab (langkah tab) atau menekan Kembali.
   void _masukLangkah(int ke) {
     _ke = ke;
-    final tab = _langkah[ke].tab;
-    if (tab != null) widget.shell.pindahTab(tab);
     _jadwalkanUkur(gulir: true);
   }
 
-  /// Tab tempat langkah [ke] tampil: tab langkah itu, atau tab langkah
-  /// sebelumnya bila langkah itu tidak membuka tab sendiri.
-  int _tabLangkah(int ke) {
-    for (var i = ke; i >= 0; i--) {
-      final tab = _langkah[i].tab;
-      if (tab != null) return tab;
-    }
-    return MainShell.tabBeranda;
-  }
-
-  /// "Kembali": langkah sebelumnya beserta tab-nya.
+  /// "Kembali": langkah sebelumnya beserta tab tempat langkah itu tampil.
   void _mundur() {
     if (_ke == 0) return;
     final ke = _ke - 1;
-    widget.shell.pindahTab(_tabLangkah(ke));
+    widget.shell.pindahTab(_langkah[ke].tab);
     setState(() => _masukLangkah(ke));
   }
 
@@ -323,10 +388,11 @@ class _TurPengenalanState extends State<_TurPengenalan>
     Rect? kotak;
     if (lapisan is RenderBox && lapisan.hasSize) {
       kotak = _kotakDari(target?.kunci, lapisan);
-      // Destinasi Materi di rail: ikon + label (label hanya tampil ≥ 840).
-      if (kotak != null && target?.kunci == TurKunci.navMateriRail) {
-        final label = _kotakDari(TurKunci.navMateriRailLabel, lapisan);
-        if (label != null) kotak = kotak.expandToInclude(label);
+      // 9-R1: elemen tambahan digabung ke satu sorotan (kolom cari + filter;
+      // ikon + label destinasi rail, label hanya tampil ≥ 840).
+      for (final kunci in target?.tambahan ?? const <GlobalKey>[]) {
+        final lain = _kotakDari(kunci, lapisan);
+        if (kotak != null && lain != null) kotak = kotak.expandToInclude(lain);
       }
       kotak = kotak?.inflate(_jarakSorotan);
     }
@@ -338,7 +404,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
     }
   }
 
-  /// Ketukan di dalam lubang sorotan = mengetuk elemennya → langkah berikutnya.
+  /// Ketukan di dalam lubang sorotan → langkah berikutnya. Langkah lihat: sama
+  /// dengan Lanjut. Langkah tab: sama dengan mengetuk tab itu.
   void _ketuk(TapUpDetails detail) {
     if (_fase != _Fase.langkah) return;
     final kotak = _sorotan;
@@ -346,7 +413,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 
   void _maju() {
-    final tab = _langkah[_ke].tabSaatDiketuk;
+    // Hanya langkah tab yang memindah tab: pengguna mengetuk tab tujuan.
+    final tab = _langkah[_ke].tabTujuan;
     if (tab != null) widget.shell.pindahTab(tab);
     if (_ke == _langkah.length - 1) {
       // Langkah terakhir → kartu ringkasan (tirai penuh tanpa sorotan).
@@ -459,6 +527,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
           judul: target.judul,
           isi: target.isi,
           petunjuk: target.petunjuk,
+          langkahTab: _langkah[_ke].langkahTab,
           adaSorotan: _sorotan != null,
           onLanjut: _maju,
           onKembali: _ke > 0 ? _mundur : null,
@@ -618,8 +687,9 @@ class _KartuRingkasan extends StatelessWidget {
   }
 }
 
-/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, petunjuk aksi
-/// (atau tombol Lanjut bila elemen tidak tampil), dan tombol Kembali.
+/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, tombol
+/// Kembali, lalu (9-R1) petunjuk "Ketuk tab …" untuk langkah tab atau tombol
+/// Lanjut untuk langkah lihat (juga untuk langkah tab bila elemennya tidak tampil).
 class _KartuTur extends StatelessWidget {
   const _KartuTur({
     required this.ke,
@@ -627,6 +697,7 @@ class _KartuTur extends StatelessWidget {
     required this.judul,
     required this.isi,
     required this.petunjuk,
+    required this.langkahTab,
     required this.adaSorotan,
     required this.onLanjut,
     required this.onKembali,
@@ -636,7 +707,8 @@ class _KartuTur extends StatelessWidget {
   final int total;
   final String judul;
   final String isi;
-  final String petunjuk;
+  final String? petunjuk;
+  final bool langkahTab;
   final bool adaSorotan;
   final VoidCallback onLanjut;
 
@@ -647,6 +719,10 @@ class _KartuTur extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // 9-R1: petunjuk hanya untuk langkah tab yang tabnya tampil; selain itu
+    // pengguna maju lewat tombol Lanjut.
+    final teksPetunjuk = langkahTab && adaSorotan ? petunjuk : null;
+    final tampilLanjut = !langkahTab || !adaSorotan;
 
     return _BingkaiKartu(
       // Umpan balik: isi kartu berganti dengan fade setiap pindah langkah.
@@ -674,7 +750,7 @@ class _KartuTur extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: adaSorotan
+                  child: teksPetunjuk != null
                       ? Row(
                           children: [
                             Icon(
@@ -685,7 +761,7 @@ class _KartuTur extends StatelessWidget {
                             const SizedBox(width: AppSizes.xs),
                             Flexible(
                               child: Text(
-                                petunjuk,
+                                teksPetunjuk,
                                 style: text.labelLarge?.copyWith(
                                   color: scheme.primary,
                                 ),
@@ -700,9 +776,9 @@ class _KartuTur extends StatelessWidget {
                     onPressed: kembali,
                     child: const Text(TurStrings.kembali),
                   ),
-                // Elemen tidak sedang tampil (misalnya daftar kosong): maju
-                // lewat tombol agar tur tetap bisa diselesaikan.
-                if (!adaSorotan) ...[
+                // Langkah lihat, atau elemen langkah tab tidak sedang tampil:
+                // maju lewat tombol Lanjut (FilledButton pil).
+                if (tampilLanjut) ...[
                   const SizedBox(width: AppSizes.s),
                   FilledButton(
                     onPressed: onLanjut,
