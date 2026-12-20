@@ -71,7 +71,7 @@ enum _Tahap { data, tidakMemenuhi, pilih }
 ///
 /// Mode kelola (7-R3, argumen [PengajuanMentorArgumen.kelola]): khusus mentor,
 /// tanpa tahap 1 dan tanpa verifikasi ulang. Berisi mata kuliah yang dibimbing
-/// (Terverifikasi + tombol Lepas, atau Menunggu tinjauan) dan mata kuliah yang
+/// (Terverifikasi + tombol Lepas, atau Sedang ditinjau) dan mata kuliah yang
 /// bisa ditambahkan → "Ajukan N mata kuliah".
 class PengajuanMentorScreen extends StatefulWidget {
   const PengajuanMentorScreen({
@@ -821,7 +821,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         // aksenContainer. Dasar: Self-Determination Theory (kompeten) —
         // manfaat nyata ditulis singkat, pilihan tetap di pengguna.
         const _KartuBagian(
-          judul: ProfilStrings.benefitJudul,
+          judul: ProfilStrings.manfaatMentor,
           ikon: Icons.volunteer_activism_outlined,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -836,8 +836,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                 teks: ProfilStrings.manfaatRating,
               ),
               _Manfaat(
-                ikon: Icons.meeting_room_outlined,
-                teks: ProfilStrings.manfaatRuang,
+                ikon: Icons.event_available_outlined,
+                teks: ProfilStrings.manfaatJadwal,
               ),
             ],
           ),
@@ -931,7 +931,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
 
   // ---------------- Mode kelola (7-R3) ----------------
 
-  /// a. mata kuliah yang dibimbing (Terverifikasi + Lepas / Menunggu tinjauan),
+  /// a. mata kuliah yang dibimbing (Terverifikasi + Lepas / Sedang ditinjau),
   /// b. mata kuliah yang bisa ditambahkan (+ yang belum memenuhi, tertutup),
   /// c. syarat & ketentuan untuk dibaca (sudah disetujui saat pengajuan pertama).
   Widget _tahapKelola(
@@ -1037,7 +1037,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   }
 }
 
-/// Dialog proses "Memverifikasi data…" (P12: CircularProgressIndicator).
+/// Dialog proses "Memeriksa data…" (P12: CircularProgressIndicator).
 /// Tidak bisa ditutup; setelah [lama] menutup dirinya dengan hasil [hasil].
 class _DialogVerifikasi extends StatefulWidget {
   const _DialogVerifikasi({required this.lama, required this.hasil});
@@ -1073,7 +1073,7 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
             const SizedBox(width: AppSizes.m),
             Expanded(
               child: Text(
-                ProfilStrings.memverifikasi,
+                ProfilStrings.memeriksaData,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
             ),
