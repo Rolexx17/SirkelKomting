@@ -34,6 +34,13 @@ class BerandaStrings {
   static String semantikHariLagi(int n) => 'Sesi $n hari lagi';
   static String semantikHariIni(String jam) => 'Sesi hari ini pukul $jam';
 
+  // 9-C2 (U1): kartu ajakan saat belum ada sesi mendatang.
+  static const ajakanSesiJudul = 'Jadwalmu masih kosong';
+  static const ajakanSesiPesan =
+      'Gabung satu sirkel, nanti sesi berikutnya muncul di sini.';
+  static const cariSirkel = 'Cari sirkel';
+  static const semantikJadwalKosong = 'Belum ada sesi terjadwal';
+
   // 8-C2: bento progres
   static const materiTuntas = 'Materi tuntas';
 

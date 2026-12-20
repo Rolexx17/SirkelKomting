@@ -64,7 +64,20 @@ class SirkelSayaStrings {
   static String hariLalu(String hari) => '$hari lalu';
   static const beriNilai = 'Beri nilai';
   static const beriNilaiJudul = 'Beri nilai sesi';
-  static String labelBintang(int n) => '$n bintang';
+
+  /// Tooltip & label pembaca layar setiap bintang: "4 dari 5 bintang".
+  static String labelBintang(int n) => '$n dari 5 bintang';
+
+  /// 9-C2 (U3): makna nilai di bawah bintang (bukan sekadar "4 bintang").
+  static const _maknaBintang = [
+    'Kurang membantu',
+    'Lumayan',
+    'Cukup membantu',
+    'Membantu',
+    'Sangat membantu',
+  ];
+  static String maknaBintang(int n) =>
+      _maknaBintang[(n < 1 ? 1 : (n > 5 ? 5 : n)) - 1];
   static const komentarOpsional = 'Komentar (opsional)';
   static const kirim = 'Kirim';
   static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';

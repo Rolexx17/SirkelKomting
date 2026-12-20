@@ -215,12 +215,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     ).cari(sesi.sirkelId);
     if (sirkel == null) return const SizedBox.shrink();
 
-    final kemarin = sekarang.subtract(const Duration(days: 1));
-    final kapan = tanggalSama(sesi.waktu, sekarang)
-        ? SirkelSayaStrings.hariIni
-        : tanggalSama(sesi.waktu, kemarin)
-        ? SirkelSayaStrings.kemarin
-        : SirkelSayaStrings.hariLalu(namaHari(sesi.waktu));
+    // 9-C2: satu helper bersama dengan ajakan penilaian Beranda.
+    final kapan = kapanSesiLalu(sesi.waktu, sekarang);
 
     return Card.filled(
       margin: EdgeInsets.zero,

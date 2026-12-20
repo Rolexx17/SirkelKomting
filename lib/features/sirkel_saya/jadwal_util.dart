@@ -57,6 +57,15 @@ const durasiSesi = Sesi.durasiBawaan;
 /// Pengguna boleh masuk mulai 15 menit sebelum sesi dimulai.
 const batasMasukAwal = Duration(minutes: 15);
 
+/// 9-C2: kapan sesi yang sudah lewat berlangsung, untuk ajakan penilaian
+/// (Sirkel saya & Beranda): "hari ini", "kemarin", atau `<hari> lalu`.
+String kapanSesiLalu(DateTime waktu, DateTime sekarang) {
+  final kemarin = sekarang.subtract(const Duration(days: 1));
+  if (tanggalSama(waktu, sekarang)) return SirkelSayaStrings.hariIni;
+  if (tanggalSama(waktu, kemarin)) return SirkelSayaStrings.kemarin;
+  return SirkelSayaStrings.hariLalu(namaHari(waktu));
+}
+
 /// true bila sesi yang mulai pada [waktu] sedang berjalan pada [sekarang].
 bool sesiBerlangsung(DateTime waktu, DateTime sekarang) =>
     !sekarang.isBefore(waktu) && sekarang.isBefore(waktu.add(durasiSesi));
