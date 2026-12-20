@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
@@ -22,6 +23,7 @@ import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
+import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
@@ -140,24 +142,32 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
       );
       return;
     }
-    // Gabung lewat provider: pengguna masuk anggota & jadwal, kursi berkurang,
-    // dan semua layar yang memakai SirkelProvider ikut diperbarui.
-    final hasil = sirkelProvider.gabung(sirkel.id);
-    switch (hasil) {
-      case HasilGabung.berhasil:
-        setState(() => _baruGabung = true);
-        await showGabungDialog(
-          context,
-          sirkelProvider.cari(sirkel.id) ?? sirkel,
-        );
-      case HasilGabung.penuh:
-        _snack(SirkelStrings.gabungPenuh);
-      case HasilGabung.sudahLewat:
-        _snack(SirkelStrings.gabungLewat);
-      case HasilGabung.bentrok:
-      case HasilGabung.sudahGabung:
-      case HasilGabung.tidakDitemukan:
-        break;
+    // 9-R2: kabar lencana yang didapat karena gabung (mis. Sirkel Pertama)
+    // ditahan selama dialog gabung terbuka, lalu tampil sebagai banner
+    // setelah dialog ditutup — banner tidak menimpa dialog.
+    final notifikasi = context.read<NotifikasiProvider>()..tahanKabar();
+    try {
+      // Gabung lewat provider: pengguna masuk anggota & jadwal, kursi
+      // berkurang, dan semua layar yang memakai SirkelProvider ikut diperbarui.
+      final hasil = sirkelProvider.gabung(sirkel.id);
+      switch (hasil) {
+        case HasilGabung.berhasil:
+          setState(() => _baruGabung = true);
+          await showGabungDialog(
+            context,
+            sirkelProvider.cari(sirkel.id) ?? sirkel,
+          );
+        case HasilGabung.penuh:
+          _snack(SirkelStrings.gabungPenuh);
+        case HasilGabung.sudahLewat:
+          _snack(SirkelStrings.gabungLewat);
+        case HasilGabung.bentrok:
+        case HasilGabung.sudahGabung:
+        case HasilGabung.tidakDitemukan:
+          break;
+      }
+    } finally {
+      notifikasi.lepasKabar();
     }
   }
 
@@ -180,13 +190,39 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   }
 
   // Status simpan disimpan di SirkelProvider, jadi tetap sama saat Detail dibuka lagi.
+  // 9-J2: getar ringan setiap simpan/hapus; hapus simpanan bisa diurungkan
+  // dari SnackBar (tanpa dark pattern: aksi merugikan mudah dibatalkan).
   void _toggleSimpan(String id) {
-    final sirkelProvider = context.read<SirkelProvider>()..toggleSimpan(id);
-    _snack(
-      sirkelProvider.disimpan(id)
-          ? SirkelStrings.disimpan
-          : SirkelStrings.dihapusDariSimpanan,
-    );
+    final sirkelProvider = context.read<SirkelProvider>();
+    // Posisi di daftar Simpanan dicatat agar Urungkan memulihkan urutannya.
+    final posisi = sirkelProvider.idTersimpan.indexOf(id);
+    sirkelProvider.toggleSimpan(id);
+    AppHaptik.ringan();
+    if (sirkelProvider.disimpan(id)) {
+      _snack(SirkelStrings.disimpan);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(SirkelStrings.dihapusDariSimpanan),
+          action: SnackBarAction(
+            label: AppStrings.urungkan,
+            // Provider global, jadi tetap aman walau Detail sudah ditutup.
+            onPressed: () => _urungkanHapus(sirkelProvider, id, posisi),
+          ),
+        ),
+      );
+  }
+
+  /// 9-J2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila
+  /// sudah disimpan lagi, misalnya Urungkan ditekan dua kali).
+  static void _urungkanHapus(SirkelProvider provider, String id, int posisi) {
+    if (provider.disimpan(id)) return;
+    final ids = [...provider.idTersimpan];
+    final aman = posisi < 0 || posisi > ids.length ? ids.length : posisi;
+    provider.aturTersimpan(ids..insert(aman, id));
   }
 
   @override
@@ -1006,8 +1042,13 @@ class _BarBawah extends StatelessWidget {
       sirkel: sirkel,
       sesi: sirkel.sesi,
       sekarang: sekarang,
-      onBukaSesi: () =>
-          showSesiSheet(context, sirkel: sirkel, sesi: sirkel.sesi),
+      // 9-J2: tanpa "Lihat detail sirkel" agar Detail tidak bertumpuk.
+      onBukaSesi: () => showSesiSheet(
+        context,
+        sirkel: sirkel,
+        sesi: sirkel.sesi,
+        tampilkanLihatDetail: false,
+      ),
     );
     final label = mentorSendiri
         ? SirkelStrings.kamuMentor

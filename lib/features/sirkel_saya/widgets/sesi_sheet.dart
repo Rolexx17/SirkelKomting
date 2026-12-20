@@ -18,21 +18,29 @@ import '../sirkel_saya_strings.dart';
 /// Halaman lanjutan yang dipilih dari sheet sesi.
 enum _Lanjut { detail, denah }
 
-/// Membuka bottom sheet detail satu sesi (dipakai Beranda dan Sirkel Saya).
-/// Future selesai setelah sheet ditutup, atau setelah Detail Sirkel / Denah
-/// yang dibuka dari sheet ditutup, sehingga pemanggil bisa langsung membangun
-/// ulang datanya.
+/// Membuka bottom sheet detail satu sesi (dipakai Beranda, Sirkel Saya, dan
+/// Detail Sirkel). Future selesai setelah sheet ditutup, atau setelah Detail
+/// Sirkel / Denah yang dibuka dari sheet ditutup, sehingga pemanggil bisa
+/// langsung membangun ulang datanya.
+///
+/// 9-J2: [tampilkanLihatDetail] false saat dibuka dari Detail Sirkel, agar
+/// tombol "Lihat detail sirkel" tidak menumpuk Detail yang sama dua kali.
 Future<void> showSesiSheet(
   BuildContext context, {
   required Sirkel sirkel,
   required Sesi sesi,
+  bool tampilkanLihatDetail = true,
 }) async {
   // 7-C5: showSheetPilihan = isScrollControlled + useSafeArea + drag handle +
   // lebar maks; seluruh isi sheet berada di area gulir (aman di HP landscape
   // 915×412 dengan status bar & nav bar).
   final lanjut = await showSheetPilihan<_Lanjut>(
     context,
-    builder: (_) => _SesiSheet(sirkel: sirkel, sesi: sesi),
+    builder: (_) => _SesiSheet(
+      sirkel: sirkel,
+      sesi: sesi,
+      tampilkanLihatDetail: tampilkanLihatDetail,
+    ),
   );
   if (!context.mounted) return;
   // Halaman lanjutan dibuka dari context pemanggil setelah sheet tertutup.
@@ -49,10 +57,17 @@ Future<void> showSesiSheet(
 }
 
 class _SesiSheet extends StatefulWidget {
-  const _SesiSheet({required this.sirkel, required this.sesi});
+  const _SesiSheet({
+    required this.sirkel,
+    required this.sesi,
+    required this.tampilkanLihatDetail,
+  });
 
   final Sirkel sirkel;
   final Sesi sesi;
+
+  /// false = tanpa tombol "Lihat detail sirkel" (dibuka dari Detail Sirkel).
+  final bool tampilkanLihatDetail;
 
   @override
   State<_SesiSheet> createState() => _SesiSheetState();
@@ -230,11 +245,13 @@ class _SesiSheetState extends State<_SesiSheet> {
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
-          const SizedBox(height: AppSizes.s),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
-            child: const Text(SirkelSayaStrings.lihatDetailSirkel),
-          ),
+          if (widget.tampilkanLihatDetail) ...[
+            const SizedBox(height: AppSizes.s),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
+              child: const Text(SirkelSayaStrings.lihatDetailSirkel),
+            ),
+          ],
         ],
       ),
     );

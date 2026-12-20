@@ -40,8 +40,9 @@ class SirkelStrings {
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
   static const lainnya = 'Lainnya';
-  static const disimpan = 'Sirkel disimpan.';
-  static const dihapusDariSimpanan = 'Sirkel dihapus dari simpanan.';
+  // 9-J2 (T10): SnackBar tanpa titik, sama dengan Detail Materi & Simpanan.
+  static const disimpan = 'Sirkel disimpan';
+  static const dihapusDariSimpanan = 'Sirkel dihapus dari simpanan';
   static String terverifikasi(String nilai, String mataKuliah) =>
       'Terverifikasi · Nilai $nilai $mataKuliah';
   static String ratingUlasan(String rating, int jumlah) =>

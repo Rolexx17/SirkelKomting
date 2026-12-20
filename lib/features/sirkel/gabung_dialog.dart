@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
@@ -14,6 +15,9 @@ import 'widgets/lingkaran_kursi.dart';
 
 /// Menampilkan dialog "Kamu resmi gabung!" setelah pengguna bergabung ke [sirkel].
 Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
+  // 9-J2: getar sekali di momen puncak gabung, bersamaan dengan konfeti
+  // (peak–end rule, umpan balik multisensori).
+  AppHaptik.berhasil();
   return showDialog<void>(
     context: context,
     builder: (_) => _GabungDialog(sirkel: sirkel),
