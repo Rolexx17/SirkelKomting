@@ -69,6 +69,20 @@ class PembacaMateriScreen extends StatefulWidget {
   /// Indeks bagian yang langsung dibuka; null = bagian terakhir dibaca.
   final int? bagianAwal;
 
+  /// Tinggi deretan thumbnail pada skala teks 1.
+  static const tinggiCarouselDasar = 80.0;
+
+  /// Tinggi isi thumbnail pada skala teks 1 (80 − padding carousel 2×4 −
+  /// padding thumbnail 2×8 = 56): label 1 baris + judul maks 2 baris.
+  static const tinggiIsiThumbnail = 56.0;
+
+  /// 9-E4 (A1): tinggi deretan thumbnail untuk [skala] teks. Padding tetap,
+  /// isi (teks) mengikuti skala; pada skala 1 hasilnya [tinggiCarouselDasar].
+  static double tinggiCarousel(TextScaler skala) =>
+      tinggiCarouselDasar -
+      tinggiIsiThumbnail +
+      skala.scale(tinggiIsiThumbnail);
+
   @override
   State<PembacaMateriScreen> createState() => _PembacaMateriScreenState();
 }
@@ -78,7 +92,6 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
   late final CarouselController _carouselController;
   late int _bagian;
 
-  static const _tinggiCarousel = 80.0;
   static const _lebarThumbnail = 140.0;
   static const _tinggiBilah = 3.0;
 
@@ -266,7 +279,12 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen> {
           ),
           if (!landscapeHp && _jumlah > 1)
             SizedBox(
-              height: _tinggiCarousel,
+              // 9-E4 (A1): bagian isi thumbnail ikut skala teks pengguna agar
+              // label + judul 2 baris tidak terpotong saat font sistem besar
+              // (pola sama dengan carousel Mata kuliahmu di Beranda).
+              height: PembacaMateriScreen.tinggiCarousel(
+                MediaQuery.textScalerOf(context),
+              ),
               // P6: CarouselView (Material 3) berisi thumbnail bagian; ketuk untuk lompat.
               child: CarouselView(
                 controller: _carouselController,
@@ -380,8 +398,9 @@ class _Thumbnail extends StatelessWidget {
           children: [
             // 7.4b: label satu baris. Item tepi CarouselView menyempit saat
             // digeser; tanpa batas ini "Bagian N" terlipat beberapa baris dan
-            // melebihi tinggi isi thumbnail (80 − 2×4 − 2×8 = 56 px). Judul
-            // Flexible mengisi sisa tinggi (maks 2 baris).
+            // melebihi tinggi isi thumbnail (80 − 2×4 − 2×8 = 56 px pada skala
+            // teks 1; ikut skala sejak 9-E4). Judul Flexible mengisi sisa
+            // tinggi (maks 2 baris).
             Text(
               label,
               maxLines: 1,

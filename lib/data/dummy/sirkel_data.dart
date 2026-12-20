@@ -40,21 +40,12 @@ class SirkelData {
   /// ikuti, agar Rekomendasi Beranda akun demo tidak kosong (6-E4 a).
   static const idRekomendasiNadia = ['r1', 'r2'];
 
-  /// Peserta yang bisa mengisi sirkel buatan generator (Nadia tidak termasuk,
-  /// agar daftar sirkel yang ia ikuti tetap seperti di atas).
-  static const _calonPeserta = [
-    AkunData.raka,
-    AkunData.sinta,
-    AkunData.dimas,
-    AkunData.lia,
-    AkunData.kevin,
-    AkunData.bima,
-    AkunData.putri,
-    AkunData.rizky,
-    AkunData.maya,
-    AkunData.fajar,
-    AkunData.citra,
-  ];
+  /// Peserta yang mengisi sirkel buatan generator. 9.2b: hanya mahasiswa
+  /// contoh TANPA AKUN ([PesertaContoh]); akun yang bisa masuk (termasuk Nadia)
+  /// tidak pernah menjadi peserta generator, sehingga jadwalnya tidak
+  /// bertabrakan dengan sesi yang ia pandu atau ikuti. Pool berisi ≥ 9 orang,
+  /// jadi jumlah peserta tiap sirkel sama seperti sebelumnya.
+  static const _calonPeserta = PesertaContoh.semua;
 
   /// Mentor per prodi (bergantian bila lebih dari satu) dan rancangan sirkelnya.
   static const _rancanganProdi = <String, (List<AppUser>, List<_Rancangan>)>{
@@ -737,10 +728,12 @@ class SirkelData {
         lokasi: 'Google Meet',
         level: levelBawaan,
         mentor: AkunData.raka,
+        // 9.2b: Dimas diganti peserta tanpa akun karena ia memandu s7 pada jam
+        // yang sama (s7 tetap bentrok dengan s1 untuk demo dialog Nadia).
         anggota: const [
           AkunData.nadia,
           AkunData.sinta,
-          AkunData.dimas,
+          PesertaContoh.galih,
           AkunData.lia,
           AkunData.kevin,
         ],
@@ -757,11 +750,13 @@ class SirkelData {
         lokasi: 'Perpustakaan Lt. 2',
         level: levelBawaan,
         mentor: AkunData.sinta,
+        // 9.2b: Lia diganti peserta tanpa akun (ia memandu sesi pada jam yang
+        // bertabrakan).
         anggota: const [
           AkunData.nadia,
           AkunData.raka,
           AkunData.dimas,
-          AkunData.lia,
+          PesertaContoh.salsabila,
           AkunData.kevin,
           AkunData.bima,
         ],
@@ -778,7 +773,9 @@ class SirkelData {
         lokasi: 'Ruang Diskusi B',
         level: levelBawaan,
         mentor: AkunData.kevin,
-        anggota: const [AkunData.nadia, AkunData.lia, AkunData.dimas],
+        // 9.2b: Lia diganti peserta tanpa akun (bentrok dengan sesi yang ia
+        // pandu).
+        anggota: const [AkunData.nadia, PesertaContoh.reza, AkunData.dimas],
         mode: ModeBelajar.offline,
         kuota: 6,
       ),
@@ -915,17 +912,7 @@ class SirkelData {
         in _rancanganProdi.entries) {
       for (final (i, (mataKuliah, judul, deskripsi)) in daftar.indexed) {
         final selesai = i == 0;
-        final penuh = i == 1;
-        final kuota = selesai
-            ? 6
-            : penuh
-            ? 4
-            : const [6, 8, 10][g % 3];
-        final jumlahPeserta = selesai
-            ? 3
-            : penuh
-            ? kuota
-            : 1 + (g * 3) % (kuota - 2);
+        final (:kuota, :peserta) = _aturanProdi(g, i);
         final jam = 8 + (g * 5) % 13;
         final waktu = selesai
             ? pada(-1 - g % 3, 10)
@@ -947,7 +934,7 @@ class SirkelData {
                 : ruangKampus[g % ruangKampus.length],
             level: levelBawaan,
             mentor: pemandu,
-            anggota: _pilihPeserta(pemandu, jumlahPeserta, g),
+            anggota: _pilihPeserta(pemandu, peserta, g),
             mode: online ? ModeBelajar.online : ModeBelajar.offline,
             kuota: kuota,
           ),
@@ -970,8 +957,7 @@ class SirkelData {
       (jumlah, prodi) => jumlah + prodi.$2.length,
     );
     for (final (mentor, (mataKuliah, judul, deskripsi)) in _rancanganLanjut) {
-      final kuota = const [6, 8, 10][g % 3];
-      final sisa = 1 + (g * 3) % (kuota - 2);
+      final (:kuota, :peserta) = _aturanLanjut(g);
       final jam = 8 + (g * 5) % 13;
       // Pengali 13 (berbeda dari generator lama) dipilih agar tidak ada sesi
       // satu mentor yang tumpang tindih (diperiksa test 7-E1).
@@ -993,12 +979,48 @@ class SirkelData {
               : ruangKampus[g % ruangKampus.length],
           level: levelBawaan,
           mentor: mentor,
-          anggota: _pilihPeserta(mentor, kuota - sisa, g),
+          anggota: _pilihPeserta(mentor, peserta, g),
           mode: online ? ModeBelajar.online : ModeBelajar.offline,
           kuota: kuota,
         ),
       );
       g++;
+    }
+    return hasil;
+  }
+
+  /// Kuota & jumlah peserta sirkel [_rancanganProdi] ke-[g] (rancangan ke-[i]
+  /// dalam prodinya): ke-0 sudah selesai (3 dari 6), ke-1 penuh (4 dari 4),
+  /// selebihnya kuota 6/8/10 dengan sisa ≥ 2 kursi.
+  static ({int kuota, int peserta}) _aturanProdi(int g, int i) {
+    if (i == 0) return (kuota: 6, peserta: 3);
+    if (i == 1) return (kuota: 4, peserta: 4);
+    final kuota = const [6, 8, 10][g % 3];
+    return (kuota: kuota, peserta: 1 + (g * 3) % (kuota - 2));
+  }
+
+  /// Kuota & jumlah peserta sirkel [_rancanganLanjut] ke-[g]: sisa 1 s.d.
+  /// kuota − 2 kursi (sebagian tinggal 1–2 kursi).
+  static ({int kuota, int peserta}) _aturanLanjut(int g) {
+    final kuota = const [6, 8, 10][g % 3];
+    final sisa = 1 + (g * 3) % (kuota - 2);
+    return (kuota: kuota, peserta: kuota - sisa);
+  }
+
+  /// 9.2b: kuota & jumlah peserta yang DIMINTA aturan untuk setiap sirkel
+  /// generator, berurutan sama dengan sirkel generator di [buat]. Dipakai test
+  /// untuk memastikan pool [_calonPeserta] cukup (jumlah anggota tidak
+  /// berkurang setelah peserta diganti mahasiswa tanpa akun).
+  static List<({int kuota, int peserta})> get aturanGenerator {
+    final hasil = <({int kuota, int peserta})>[];
+    var g = 0;
+    for (final (_, daftar) in _rancanganProdi.values) {
+      for (var i = 0; i < daftar.length; i++) {
+        hasil.add(_aturanProdi(g++, i));
+      }
+    }
+    for (var j = 0; j < _rancanganLanjut.length; j++) {
+      hasil.add(_aturanLanjut(g++));
     }
     return hasil;
   }

@@ -5,6 +5,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
@@ -22,10 +23,31 @@ import 'aksi_mata_kuliah.dart';
 import 'filter_sheet.dart';
 import 'jelajah_strings.dart';
 
+/// 9-J1: kode mata kuliah per nama (huruf kecil), dari kurikulum semua prodi.
+/// Nama yang sama di beberapa prodi punya beberapa kode (misalnya Basis Data).
+final Map<String, List<String>> _kodePerNama = () {
+  final hasil = <String, List<String>>{};
+  for (final mk in KurikulumData.semua) {
+    (hasil[mk.nama] ??= []).add(mk.kode.toLowerCase());
+  }
+  return hasil;
+}();
+
+/// 9-J1: true bila [kunci] (huruf kecil, tidak kosong) cocok dengan mata
+/// kuliah, judul, nama mentor, atau kode mata kuliah sirkel [s].
+bool _cocokKataKunci(Sirkel s, String kunci) =>
+    s.mataKuliah.toLowerCase().contains(kunci) ||
+    s.judul.toLowerCase().contains(kunci) ||
+    s.mentor.nama.toLowerCase().contains(kunci) ||
+    (_kodePerNama[s.mataKuliah] ?? const <String>[]).any(
+      (kode) => kode.contains(kunci),
+    );
+
 /// Menyaring daftar sirkel untuk Jelajah. Dipisah dari widget agar mudah diuji.
 ///
 /// - [sumber]: biasanya `SirkelProvider.mendatang()` (sirkel selesai tidak ikut).
-/// - [kataKunci]: dicocokkan ke mata kuliah atau judul, tidak peka huruf besar/kecil.
+/// - [kataKunci]: dicocokkan ke mata kuliah, judul, nama mentor, atau kode mata
+///   kuliah (9-J1), tidak peka huruf besar/kecil.
 /// - [filter]: pilihan dari chip mode dan bottom sheet Filter.
 /// - [mingguIni]: hanya sirkel yang tanggal sesinya dari hari ini sampai Minggu,
 ///   diurutkan dari sesi terdekat. [hariIni] bisa diisi tanggal tetap saat pengujian.
@@ -51,11 +73,7 @@ List<Sirkel> saringSirkel(
   );
 
   final hasil = sumber.where((s) {
-    if (kunci.isNotEmpty &&
-        !s.mataKuliah.toLowerCase().contains(kunci) &&
-        !s.judul.toLowerCase().contains(kunci)) {
-      return false;
-    }
+    if (kunci.isNotEmpty && !_cocokKataKunci(s, kunci)) return false;
     if (mingguIni &&
         (s.waktuMulai.isBefore(awalHariIni) ||
             !s.waktuMulai.isBefore(seninDepan))) {
@@ -253,6 +271,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
   void _pilihMode(ModeBelajar mode, bool pilih) =>
       _ubahHasil(() => _filter = _filter.denganMode(pilih ? mode : null));
 
+  /// 9-J3: chip "KRS saya" — KRS dibaca saat diketuk, jadi selalu milik
+  /// pengguna yang sedang masuk.
+  void _pilihKrs(bool aktif) {
+    final krs = context.read<AuthProvider>().akademik.krs.toSet();
+    _ubahHasil(() => _filter = _filter.denganKrs(aktif, krs));
+  }
+
   @override
   Widget build(BuildContext context) {
     final sirkelProvider = context.watch<SirkelProvider>();
@@ -363,7 +388,20 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     AppSizes.pagePadding,
                     mentor ? ruangFab : AppSizes.pagePadding,
                   ),
-                  child: _kosong(mendatang, kosongKarenaChipWaktu),
+                  child: _kosong(
+                    mendatang,
+                    kosongKarenaChipWaktu,
+                    // 9-J3: KRS saya sendiri sudah tanpa hasil.
+                    kosongKarenaKrs:
+                        _filter.hanyaKrs &&
+                        saringSirkel(
+                          mendatang,
+                          filter: const FilterSirkel().denganKrs(
+                            true,
+                            _filter.krs,
+                          ),
+                        ).isEmpty,
+                  ),
                 ),
               )
             else
@@ -594,8 +632,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// (aksi utama OutlinedButton, aksi tambahan TextButton):
   /// a. tepat satu filter mata kuliah yang belum punya sirkel mendatang;
   /// b. chip Hari ini/Minggu ini yang membuat kosong;
-  /// c. kata kunci atau filter lain.
-  Widget _kosong(List<Sirkel> mendatang, bool kosongKarenaChipWaktu) {
+  /// c. 9-J3: chip KRS saya yang membuat kosong;
+  /// d. kata kunci atau filter lain.
+  Widget _kosong(
+    List<Sirkel> mendatang,
+    bool kosongKarenaChipWaktu, {
+    bool kosongKarenaKrs = false,
+  }) {
     final mataKuliah = _filter.mataKuliah.length == 1
         ? _filter.mataKuliah.first
         : null;
@@ -610,6 +653,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
           _aturUlangSemua,
           tambahan: _aksiMataKuliah(mataKuliah),
         ),
+      );
+    }
+    if (kosongKarenaKrs) {
+      return EmptyState(
+        ikon: Icons.school_outlined,
+        title: JelajahStrings.kosongKrsJudul,
+        message: JelajahStrings.kosongKrsPesan,
+        action: _aksiKosong(JelajahStrings.lihatSemuaSirkel, _aturUlangSemua),
       );
     }
     if (kosongKarenaChipWaktu) {
@@ -686,6 +737,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
               onDeleted: () => _hapusMataKuliah(mk),
               deleteButtonTooltipMessage: JelajahStrings.hapusFilterMataKuliah,
             ),
+          // 9-J3: KRS saya sebelum Online/Offline, sama seperti Ruang materi.
+          // Dasar: otonomi (SDT) — saringan yang paling sering dipakai cukup
+          // satu ketukan.
+          FilterChip(
+            avatar: const Icon(Icons.school_outlined),
+            label: const Text(JelajahStrings.chipKrs),
+            selected: _filter.hanyaKrs,
+            onSelected: _pilihKrs,
+          ),
           FilterChip(
             avatar: const Icon(Icons.videocam),
             label: const Text(SirkelStrings.online),

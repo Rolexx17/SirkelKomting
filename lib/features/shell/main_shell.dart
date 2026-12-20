@@ -77,6 +77,10 @@ class MainShellState extends State<MainShell> {
   // dibuat ulang, saat layout berganti antara NavigationBar dan NavigationRail.
   final _kunciIsi = GlobalKey();
 
+  /// 9-C1: Scaffold MainShell (ponsel & layar lebar), untuk menutup drawer
+  /// lewat tombol kembali.
+  final _kunciScaffold = GlobalKey<ScaffoldState>();
+
   // Setiap kali nilainya naik, key Jelajah berubah sehingga JelajahScreen dibuat
   // ulang dengan kata kunci/mata kuliah baru (bukaJelajah). Data sirkel sendiri
   // sudah diperbarui lewat SirkelProvider.
@@ -135,9 +139,29 @@ class MainShellState extends State<MainShell> {
   }
 
   /// Key tujuan navigasi yang disorot tur pengenalan (null = tidak disorot).
+  /// 9-R1: Jelajah ikut disorot (langkah "Ketuk tab Jelajah").
   static GlobalKey? _kunciTur(int index) => switch (index) {
+    MainShell.tabJelajah => TurKunci.navJelajah,
     MainShell.tabMateri => TurKunci.navMateri,
     MainShell.tabProfil => TurKunci.navProfil,
+    _ => null,
+  };
+
+  /// 9-R1: key ikon & label destinasi rail yang disorot tur (Jelajah, Materi,
+  /// Profil); null = tidak disorot.
+  static (GlobalKey, GlobalKey)? _kunciTurRail(int index) => switch (index) {
+    MainShell.tabJelajah => (
+      TurKunci.navJelajahRail,
+      TurKunci.navJelajahRailLabel,
+    ),
+    MainShell.tabMateri => (
+      TurKunci.navMateriRail,
+      TurKunci.navMateriRailLabel,
+    ),
+    MainShell.tabProfil => (
+      TurKunci.navProfilRail,
+      TurKunci.navProfilRailLabel,
+    ),
     _ => null,
   };
 
@@ -202,36 +226,59 @@ class MainShellState extends State<MainShell> {
     // layar lebar (dibuka dari ikon menu di NavigationRail).
     final drawer = AppDrawer(shell: this);
     if (ukuran == WindowSize.compact) {
-      return Scaffold(
-        drawer: drawer,
-        body: isi,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: pindahTab,
-          destinations: [
-            for (var i = 0; i < _ikon.length; i++)
-              NavigationDestination(
-                key: _kunciTur(i),
-                icon: Icon(_ikon[i]),
-                selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
-                label: _label[i],
-              ),
-          ],
+      return _denganTombolKembali(
+        Scaffold(
+          key: _kunciScaffold,
+          drawer: drawer,
+          body: isi,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: pindahTab,
+            destinations: [
+              for (var i = 0; i < _ikon.length; i++)
+                NavigationDestination(
+                  key: _kunciTur(i),
+                  icon: Icon(_ikon[i]),
+                  selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
+                  label: _label[i],
+                ),
+            ],
+          ),
         ),
       );
     }
 
-    return Scaffold(
-      drawer: drawer,
-      body: Row(
-        children: [
-          _rail(tampilLabel: ukuran == WindowSize.expanded),
-          const VerticalDivider(width: 1),
-          Expanded(child: isi),
-        ],
+    return _denganTombolKembali(
+      Scaffold(
+        key: _kunciScaffold,
+        drawer: drawer,
+        body: Row(
+          children: [
+            _rail(tampilLabel: ukuran == WindowSize.expanded),
+            const VerticalDivider(width: 1),
+            Expanded(child: isi),
+          ],
+        ),
       ),
     );
   }
+
+  /// 9-C1: tombol kembali Android. Dari tab selain Beranda → pindah ke
+  /// Beranda; di Beranda → perilaku sistem (keluar aplikasi). Drawer yang
+  /// terbuka selalu ditutup lebih dulu.
+  Widget _denganTombolKembali(Widget isi) => PopScope(
+    canPop: _index == MainShell.tabBeranda,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return;
+      final scaffold = _kunciScaffold.currentState;
+      if (scaffold != null && scaffold.isDrawerOpen) {
+        scaffold.closeDrawer();
+        return;
+      }
+      pindahTab(MainShell.tabBeranda);
+    },
+    child: isi,
+  );
 
   Widget _rail({required bool tampilLabel}) {
     return SafeArea(
@@ -267,23 +314,20 @@ class MainShellState extends State<MainShell> {
               destinations: [
                 for (var i = 0; i < _ikon.length; i++)
                   NavigationRailDestination(
-                    // Ikon Materi diberi key agar bisa disorot tur pengenalan;
-                    // ikon terpilih dibuat terpisah supaya key tidak dobel.
-                    icon: i == MainShell.tabMateri
-                        ? KeyedSubtree(
-                            key: TurKunci.navMateriRail,
-                            child: Icon(_ikon[i]),
-                          )
-                        : Icon(_ikon[i]),
+                    // Ikon Jelajah/Materi/Profil diberi key agar bisa disorot
+                    // tur pengenalan (9-R1); ikon terpilih dibuat terpisah
+                    // supaya key tidak dobel.
+                    icon: switch (_kunciTurRail(i)) {
+                      (final ikon, _) => KeyedSubtree(
+                        key: ikon,
+                        child: Icon(_ikon[i]),
+                      ),
+                      null => Icon(_ikon[i]),
+                    },
                     selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
-                    // 6.3b: label Materi juga diberi key agar sorotan tur
-                    // mencakup seluruh destinasi (ikon + label).
-                    label: Text(
-                      _label[i],
-                      key: i == MainShell.tabMateri
-                          ? TurKunci.navMateriRailLabel
-                          : null,
-                    ),
+                    // 6.3b: label juga diberi key agar sorotan tur mencakup
+                    // seluruh destinasi (ikon + label).
+                    label: Text(_label[i], key: _kunciTurRail(i)?.$2),
                   ),
               ],
             ),

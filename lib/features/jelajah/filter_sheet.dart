@@ -26,6 +26,8 @@ class FilterSirkel {
     this.jamSampai = jamMaksimum,
     this.hanyaAdaKursi = false,
     this.urutan = UrutanSirkel.relevan,
+    this.hanyaKrs = false,
+    this.krs = const <String>{},
   });
 
   /// Batas RangeSlider "Jam mulai": 07.00–21.00.
@@ -46,6 +48,16 @@ class FilterSirkel {
   /// Urutan hasil; bukan penyaring, jadi tidak dihitung di [aktif].
   final UrutanSirkel urutan;
 
+  /// 9-J3: chip "KRS saya" aktif — hanya sirkel mata kuliah di [krs].
+  /// Boleh aktif bersama filter mata kuliah: hasilnya IRISAN keduanya (mata
+  /// kuliah tunggal lebih spesifik, jadi tidak saling menggantikan seperti
+  /// di Ruang materi yang hanya punya satu filter).
+  final bool hanyaKrs;
+
+  /// Mata kuliah KRS pengguna saat chip diaktifkan (dibaca dari akademik
+  /// pengguna yang sedang masuk); dipakai hanya bila [hanyaKrs].
+  final Set<String> krs;
+
   bool get rentangJamAktif => jamDari > jamMinimum || jamSampai < jamMaksimum;
 
   bool get aktif =>
@@ -53,7 +65,8 @@ class FilterSirkel {
       mode != null ||
       tanggal != null ||
       rentangJamAktif ||
-      hanyaAdaKursi;
+      hanyaAdaKursi ||
+      hanyaKrs;
 
   /// 8-J2: jumlah filter aktif untuk Badge tombol filter Jelajah (getter
   /// turunan, hanya-baca): setiap mata kuliah terpilih dihitung satu, lalu
@@ -64,7 +77,8 @@ class FilterSirkel {
       (mode != null ? 1 : 0) +
       (tanggal != null ? 1 : 0) +
       (rentangJamAktif ? 1 : 0) +
-      (hanyaAdaKursi ? 1 : 0);
+      (hanyaAdaKursi ? 1 : 0) +
+      (hanyaKrs ? 1 : 0);
 
   /// Salinan dengan mode baru (null = semua mode). Dipakai chip Online/Offline di Jelajah.
   FilterSirkel denganMode(ModeBelajar? modeBaru) => FilterSirkel(
@@ -75,6 +89,21 @@ class FilterSirkel {
     jamSampai: jamSampai,
     hanyaAdaKursi: hanyaAdaKursi,
     urutan: urutan,
+    hanyaKrs: hanyaKrs,
+    krs: krs,
+  );
+
+  /// 9-J3: salinan dengan chip "KRS saya" [aktif] untuk mata kuliah [krsBaru].
+  FilterSirkel denganKrs(bool aktif, Set<String> krsBaru) => FilterSirkel(
+    mataKuliah: mataKuliah,
+    mode: mode,
+    tanggal: tanggal,
+    jamDari: jamDari,
+    jamSampai: jamSampai,
+    hanyaAdaKursi: hanyaAdaKursi,
+    urutan: urutan,
+    hanyaKrs: aktif,
+    krs: aktif ? krsBaru : const <String>{},
   );
 
   /// Salinan dengan mata kuliah baru (kosong = semua). Dipakai InputChip mata
@@ -87,6 +116,8 @@ class FilterSirkel {
     jamSampai: jamSampai,
     hanyaAdaKursi: hanyaAdaKursi,
     urutan: urutan,
+    hanyaKrs: hanyaKrs,
+    krs: krs,
   );
 
   /// true bila [s] lolos semua syarat filter. Syarat yang kosong dilewati.
@@ -94,6 +125,7 @@ class FilterSirkel {
     if (mataKuliah.isNotEmpty && !mataKuliah.contains(s.mataKuliah)) {
       return false;
     }
+    if (hanyaKrs && !krs.contains(s.mataKuliah)) return false;
     if (mode != null && s.mode != mode) return false;
     final tgl = tanggal;
     if (tgl != null && !tanggalSama(s.waktuMulai, tgl)) return false;
@@ -150,6 +182,10 @@ class _FilterSheetState extends State<_FilterSheet> {
   DateTime? _tanggal;
   late RangeValues _jam;
   late bool _hanyaAdaKursi;
+
+  /// 9.3b: chip "KRS saya" (diatur di baris chip Jelajah) ikut disimpan di
+  /// sheet agar "Atur ulang" bisa mematikannya; badge lalu kembali 0.
+  late bool _hanyaKrs;
   late UrutanSirkel _urutan;
 
   @override
@@ -163,6 +199,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       widget.awal.jamSampai.toDouble(),
     );
     _hanyaAdaKursi = widget.awal.hanyaAdaKursi;
+    _hanyaKrs = widget.awal.hanyaKrs;
     _urutan = widget.awal.urutan;
     _mode = switch (widget.awal.mode) {
       ModeBelajar.online => _PilihanMode.online,
@@ -183,6 +220,10 @@ class _FilterSheetState extends State<_FilterSheet> {
     jamSampai: _jam.end.round(),
     hanyaAdaKursi: _hanyaAdaKursi,
     urutan: _urutan,
+    // 9-J3/9.3b: chip "KRS saya" diatur di baris chip Jelajah; sheet hanya
+    // bisa mematikannya lewat "Atur ulang". Daftar KRS tetap dibawa.
+    hanyaKrs: _hanyaKrs,
+    krs: widget.awal.krs,
   );
 
   static const _rentangPenuh = RangeValues(
@@ -201,6 +242,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       _jam = _rentangPenuh;
       _hanyaAdaKursi = false;
       _urutan = UrutanSirkel.relevan;
+      _hanyaKrs = false;
     });
   }
 

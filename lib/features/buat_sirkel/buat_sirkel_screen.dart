@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
@@ -21,9 +24,15 @@ import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
 
-/// Formulir mentor untuk menerbitkan sirkel baru.
+/// Formulir mentor untuk menerbitkan sirkel baru. 9-E3: juga MODE UBAH bila
+/// diberi [sirkelId] (atau argumen route berupa id sirkel): form terisi data
+/// sirkel itu, mata kuliah terkunci, dan tombolnya "Simpan perubahan".
 class BuatSirkelScreen extends StatefulWidget {
-  const BuatSirkelScreen({super.key});
+  const BuatSirkelScreen({super.key, this.sirkelId});
+
+  /// Id sirkel yang diubah; null = membuat sirkel baru (kecuali argumen route
+  /// berisi id).
+  final String? sirkelId;
 
   @override
   State<BuatSirkelScreen> createState() => _BuatSirkelScreenState();
@@ -58,6 +67,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// true setelah "Terbitkan sirkel" pernah ditekan (untuk menyegarkan pesan validasi).
   bool _sudahKirim = false;
 
+  /// 9-E1: sesi bentrok yang dilaporkan penjaga data saat terbit ditolak.
+  /// Ditampilkan di kolom jadwal sampai tanggal, jam, atau durasi diubah.
+  Sirkel? _bentrokTerbit;
+
   static const _jamBawaan = TimeOfDay(hour: 16, minute: 0);
 
   /// Pilihan durasi sesi (menit).
@@ -78,11 +91,57 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// Arah perubahan kuota terakhir: 1 = tambah (angka masuk dari bawah), −1 = kurang.
   int _arahKuota = 1;
 
+  /// 9-E3: id sirkel yang diubah (mode ubah); null = buat baru.
+  String? _idUbah;
+
+  /// 9-E3: data sirkel saat form mode ubah dibuka (null bila tidak ditemukan).
+  Sirkel? _sirkelAwal;
+
+  bool _sudahDisiapkan = false;
+
+  bool get _modeUbah => _idUbah != null;
+
+  /// 9-E3: kuota tidak boleh di bawah jumlah anggota saat ini (mode ubah).
+  int get _jumlahAnggota => _sirkelAwal?.anggota.length ?? 0;
+  int get _kuotaMinimal => math.max(_kuotaMin, _jumlahAnggota);
+  int get _kuotaMaksimal => math.max(_kuotaMaks, _sirkelAwal?.kuota ?? 0);
+
   @override
-  void initState() {
-    super.initState();
-    // Pratinjau ikut berubah seketika saat judul diketik.
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sudahDisiapkan) return;
+    _sudahDisiapkan = true;
+    final argumen = ModalRoute.of(context)?.settings.arguments;
+    _idUbah = widget.sirkelId ?? (argumen is String ? argumen : null);
+    final id = _idUbah;
+    if (id != null) {
+      _isiDariSirkel(
+        Provider.of<SirkelProvider>(context, listen: false).cari(id),
+      );
+    }
+    // Pratinjau ikut berubah seketika saat judul diketik. Dipasang SETELAH
+    // isian awal mode ubah agar pengisian itu tidak memanggil setState.
     _judul.addListener(_segarkanPratinjau);
+  }
+
+  /// 9-E3: mengisi form dari sirkel yang diubah (semua kolom, termasuk
+  /// sampul, jadwal, durasi, dan kuota).
+  void _isiDariSirkel(Sirkel? s) {
+    _sirkelAwal = s;
+    if (s == null) return;
+    final mulai = s.waktuMulai;
+    _judul.text = s.judul;
+    _deskripsi.text = s.deskripsi;
+    _sampul = s.cover;
+    _mataKuliah = s.mataKuliah;
+    _mode = s.mode;
+    _lokasi = s.lokasi;
+    _tanggal = DateTime(mulai.year, mulai.month, mulai.day);
+    _jam = TimeOfDay(hour: mulai.hour, minute: mulai.minute);
+    _tanggalTeks.text = formatTanggalSingkat(mulai);
+    _jamTeks.text = _teksJam(_jam!);
+    _durasi = s.durasi;
+    _kuota = s.kuota;
   }
 
   void _segarkanPratinjau() => setState(() {});
@@ -113,17 +172,31 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   // locale aplikasi (id), jadi nama hari & bulan tampil dalam Bahasa Indonesia.
   Future<void> _pilihTanggal() async {
     final besok = _besok;
+    // 9-E3: di mode ubah, tanggal sesi lama (bisa hari ini) tetap boleh
+    // dipilih agar initialDate selalu berada di dalam rentang.
+    final awal = _sirkelAwal?.waktuMulai;
+    final tanggalAwal = awal == null
+        ? null
+        : DateTime(awal.year, awal.month, awal.day);
+    final pertama = tanggalAwal != null && tanggalAwal.isBefore(besok)
+        ? tanggalAwal
+        : besok;
+    final batas = besok.add(const Duration(days: _rentangHari - 1));
+    final terakhir = tanggalAwal != null && tanggalAwal.isAfter(batas)
+        ? tanggalAwal
+        : batas;
     final hasil = await showDatePicker(
       context: context,
       initialDate: _tanggal ?? besok,
-      firstDate: besok,
-      lastDate: besok.add(const Duration(days: _rentangHari - 1)),
+      firstDate: pertama,
+      lastDate: terakhir,
       helpText: BuatSirkelStrings.pilihTanggal,
     );
     if (hasil == null || !mounted) return;
     setState(() {
       _tanggal = hasil;
       _tanggalTeks.text = formatTanggalSingkat(hasil);
+      _bentrokTerbit = null;
     });
     // Bila tombol Terbitkan sudah pernah ditekan, segarkan pesan validasi.
     if (_sudahKirim) _formKey.currentState?.validate();
@@ -145,6 +218,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     setState(() {
       _jam = hasil;
       _jamTeks.text = _teksJam(hasil);
+      _bentrokTerbit = null;
     });
     if (_sudahKirim) _formKey.currentState?.validate();
   }
@@ -172,12 +246,18 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// Sesi lain milik pengguna (yang ia pandu atau ikuti) yang waktunya tumpang
   /// tindih dengan isian form; null bila aman atau waktu belum lengkap.
+  /// 9-E1: memakai pemeriksa bentrok terpadu yang sama dengan penjaga
+  /// tambahSirkel, ditambah bentrok yang dilaporkan saat terbit ditolak.
   Sirkel? _sesiBentrok() {
     final waktu = _waktuMulai();
     if (waktu == null) return null;
-    return context.read<SirkelProvider>().cariBentrok(
-      _sirkelPratinjau().copyWith(waktuMulai: waktu, durasi: _durasi),
-    );
+    // 9-E3: mode ubah melewati sirkel itu sendiri.
+    return context.read<SirkelProvider>().cariBentrokJadwal(
+          waktu,
+          _durasi,
+          kecualiId: _idUbah,
+        ) ??
+        _bentrokTerbit;
   }
 
   /// Sirkel sementara dari isian form, untuk pratinjau kartu. Bagian yang belum
@@ -201,7 +281,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       lokasi: _lokasi ?? '',
       level: DummyData.levelBawaan,
       mentor: pengguna,
-      anggota: const [],
+      // 9-E3: mode ubah menampilkan kursi terisi sesuai anggota saat ini.
+      anggota: _sirkelAwal?.anggota ?? const [],
       mode: _mode,
       kuota: _kuota,
     );
@@ -224,6 +305,56 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// Tombol utama: terbitkan (buat baru) atau simpan perubahan (mode ubah).
+  void _kirim() => _modeUbah ? _simpanPerubahan() : _terbitkan();
+
+  /// 9-E3: menyimpan perubahan sirkel. Berhasil → kembali ke Detail (pop) +
+  /// SnackBar + getar; ditolak → tetap di form dengan pesan yang sesuai.
+  void _simpanPerubahan() {
+    _sudahKirim = true;
+    if (!_formKey.currentState!.validate()) return;
+    final id = _idUbah;
+    final waktu = _waktuMulai();
+    if (id == null || waktu == null) return;
+
+    final hasil = context.read<SirkelProvider>().ubahSirkel(
+      id,
+      judul: _judul.text.trim(),
+      deskripsi: _deskripsi.text.trim(),
+      mode: _mode,
+      lokasi: _lokasi,
+      waktuMulai: waktu,
+      durasi: _durasi,
+      kuota: _kuota,
+      cover: _sampul,
+    );
+
+    final messenger = ScaffoldMessenger.of(context);
+    void pesan(String teks) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
+
+    switch (hasil.status) {
+      case StatusUbah.berhasil:
+        AppHaptik.berhasil();
+        Navigator.pop(context);
+        pesan(BuatSirkelStrings.perubahanDisimpan);
+      case StatusUbah.bentrok:
+        setState(() => _bentrokTerbit = hasil.bentrok);
+        _formKey.currentState?.validate();
+      case StatusUbah.kuotaKurang:
+        pesan(BuatSirkelStrings.kuotaMinimalAnggota(_jumlahAnggota));
+      case StatusUbah.waktuLewat:
+        _formKey.currentState?.validate();
+        pesan(BuatSirkelStrings.jamLewat);
+      case StatusUbah.tidakDitemukan:
+      case StatusUbah.bukanMentor:
+      case StatusUbah.dibatalkan:
+      case StatusUbah.sudahDimulai:
+        pesan(BuatSirkelStrings.gagalUbah);
+    }
+  }
+
   void _terbitkan() {
     _sudahKirim = true;
     // validate() menjalankan semua validator: mata kuliah, judul, deskripsi,
@@ -237,7 +368,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final waktu = _waktuMulai();
     if (waktu == null) return;
 
-    final id = context.read<SirkelProvider>().tambahSirkel(
+    final hasil = context.read<SirkelProvider>().tambahSirkel(
       mataKuliah: mataKuliah,
       judul: _judul.text.trim(),
       deskripsi: _deskripsi.text.trim(),
@@ -249,6 +380,16 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       cover: sampul,
     );
 
+    // 9-E1: hanya hasil berhasil yang pindah ke Detail + SnackBar terbit.
+    // Bila ditolak penjaga data, pengguna tetap di form dengan pesan yang sesuai.
+    final id = hasil.id;
+    if (id == null) {
+      _tampilkanPenolakan(hasil);
+      return;
+    }
+
+    // 9-E2: sirkel terbit = momen puncak mentor → getar sekali.
+    AppHaptik.berhasil();
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
@@ -263,12 +404,34 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// 9-E1: pesan saat terbit ditolak. Bentrok → pesan bentrok di kolom jadwal
+  /// (sama dengan validasi form); tidak berhak → SnackBar galat yang lugas.
+  void _tampilkanPenolakan(HasilTerbit hasil) {
+    switch (hasil.status) {
+      case StatusTerbit.bentrok:
+        setState(() => _bentrokTerbit = hasil.bentrok);
+        _formKey.currentState?.validate();
+      case StatusTerbit.tidakBerhak:
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text(BuatSirkelStrings.gagalTidakBerhak)),
+          );
+      case StatusTerbit.berhasil:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // 7.3b: dibaca dari provider (bukan initState), jadi setelah kembali dari
     // Kelola mata kuliah dan tambahan terverifikasi, form langsung tampil.
     final auth = context.watch<AuthProvider>();
-    if (auth.statusMentor == StatusMentor.mentor &&
+    // 9-E3: mode ubah tidak bergantung pada mata kuliah terverifikasi (mata
+    // kuliah sirkel terkunci); sirkel yang tidak ditemukan → EmptyState.
+    if (_modeUbah && _sirkelAwal == null) return _ubahTidakDitemukan();
+    if (!_modeUbah &&
+        auth.statusMentor == StatusMentor.mentor &&
         auth.mataKuliahTerverifikasi.isEmpty) {
       return _tanpaMataKuliah();
     }
@@ -299,7 +462,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text(BuatSirkelStrings.judulHalaman)),
+      appBar: AppBar(
+        title: Text(
+          _modeUbah
+              ? BuatSirkelStrings.judulUbah
+              : BuatSirkelStrings.judulHalaman,
+        ),
+      ),
       body: SafeArea(
         top: false,
         // P6/P7: scroll agar form tetap bisa diisi di landscape 800×360.
@@ -325,8 +494,41 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             ? AppSizes.maxContentWidth * 2
             : AppSizes.maxContentWidth,
         child: FilledButton(
-          onPressed: _terbitkan,
-          child: const Text(BuatSirkelStrings.terbitkan),
+          onPressed: _kirim,
+          child: Text(
+            _modeUbah
+                ? BuatSirkelStrings.simpanPerubahan
+                : BuatSirkelStrings.terbitkan,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 9-E3: mode ubah untuk sirkel yang tidak ada lagi (tanpa jalan buntu).
+  Widget _ubahTidakDitemukan() {
+    return Scaffold(
+      appBar: AppBar(title: const Text(BuatSirkelStrings.judulUbah)),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSizes.pagePadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.maxContentWidth,
+              ),
+              child: EmptyState(
+                ikon: Icons.event_busy_outlined,
+                title: BuatSirkelStrings.ubahTidakDitemukanJudul,
+                message: BuatSirkelStrings.ubahTidakDitemukanPesan,
+                action: OutlinedButton(
+                  onPressed: () => Navigator.maybePop(context),
+                  child: const Text(BuatSirkelStrings.kembali),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -430,18 +632,25 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               builder: (field) => DropdownMenu<String>(
                 expandedInsets: EdgeInsets.zero,
                 requestFocusOnTap: false,
+                // 9-E3: mode ubah → mata kuliah tampil tetapi terkunci.
+                enabled: !_modeUbah,
                 label: const Text(BuatSirkelStrings.mataKuliah),
                 leadingIcon: const Icon(Icons.menu_book),
-                helperText: BuatSirkelStrings.mataKuliahBantuan,
+                helperText: _modeUbah
+                    ? BuatSirkelStrings.mataKuliahTerkunci
+                    : BuatSirkelStrings.mataKuliahBantuan,
                 errorText: field.errorText,
                 initialSelection: _mataKuliah,
                 dropdownMenuEntries: [
-                  // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
-                  for (final mk in Provider.of<AuthProvider>(
-                    context,
-                    listen: false,
-                  ).mataKuliahTerverifikasi)
-                    DropdownMenuEntry(value: mk, label: mk),
+                  if (_modeUbah && _mataKuliah != null)
+                    DropdownMenuEntry(value: _mataKuliah!, label: _mataKuliah!)
+                  else
+                    // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
+                    for (final mk in Provider.of<AuthProvider>(
+                      context,
+                      listen: false,
+                    ).mataKuliahTerverifikasi)
+                      DropdownMenuEntry(value: mk, label: mk),
                 ],
                 onSelected: (mk) {
                   setState(() => _mataKuliah = mk);
@@ -562,13 +771,22 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                     icon: Icons.schedule,
                     controller: _jamTeks,
                     onTap: _pilihJam,
-                    validator: (_) =>
-                        _jam == null ? BuatSirkelStrings.jamWajib : null,
+                    validator: (_) {
+                      if (_jam == null) return BuatSirkelStrings.jamWajib;
+                      // 9-E3: mode ubah bisa memuat tanggal hari ini; jam
+                      // yang sudah lewat ditolak (sama dengan penjaga data).
+                      final waktu = _waktuMulai();
+                      if (waktu != null && !waktu.isAfter(DateTime.now())) {
+                        return BuatSirkelStrings.jamLewat;
+                      }
+                      return null;
+                    },
                   ),
                 ),
               ],
             ),
-            // Jadwal tidak boleh bertabrakan dengan sesi lain milik mentor.
+            // Jadwal tidak boleh bertabrakan dengan sesi lain yang ia ikuti
+            // atau pandu (9-E1: pemeriksa bentrok terpadu).
             // Dibungkus FormField agar ikut validate(); pesannya selebar form.
             FormField<void>(
               validator: (_) {
@@ -606,7 +824,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               ],
               selected: {_durasi.inMinutes},
               onSelectionChanged: (pilihan) {
-                setState(() => _durasi = Duration(minutes: pilihan.first));
+                setState(() {
+                  _durasi = Duration(minutes: pilihan.first);
+                  _bentrokTerbit = null;
+                });
                 if (_sudahKirim) _formKey.currentState?.validate();
               },
             ),
@@ -621,6 +842,14 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               alignment: Alignment.centerLeft,
               child: SizedBox(width: _lebarKuota, child: _buildKuota()),
             ),
+            // 9-E3: alasan batas bawah kuota di mode ubah.
+            if (_modeUbah && _jumlahAnggota >= _kuotaMin) ...[
+              const SizedBox(height: AppSizes.xs),
+              Text(
+                BuatSirkelStrings.kuotaMinimalAnggota(_jumlahAnggota),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
           ],
         ),
       ],
@@ -670,7 +899,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             tooltip: BuatSirkelStrings.kurangiKuota,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.remove),
-            onPressed: _kuota > _kuotaMin
+            onPressed: _kuota > _kuotaMinimal
                 ? () => setState(() {
                     _arahKuota = -1;
                     _kuota--;
@@ -710,7 +939,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             tooltip: BuatSirkelStrings.tambahKuota,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add),
-            onPressed: _kuota < _kuotaMaks
+            onPressed: _kuota < _kuotaMaksimal
                 ? () => setState(() {
                     _arahKuota = 1;
                     _kuota++;

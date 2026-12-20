@@ -12,6 +12,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../state/materi_provider.dart';
+import '../tur/tur_kunci.dart';
 import 'detail_materi_screen.dart';
 import 'materi_strings.dart';
 
@@ -241,11 +242,9 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     );
 
     // P7: tinggi sel = sampul + isi kartu dikali skala teks pengguna,
-    // supaya kartu tidak overflow ketika ukuran huruf diperbesar.
-    final skalaTeks =
-        MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
-    final tinggiSel =
-        MateriCard.tinggiSampul + MateriCard.tinggiIsi * skalaTeks;
+    // supaya kartu tidak overflow ketika ukuran huruf diperbesar
+    // (9-E4b: satu sumber di MateriCard.tinggiKartu).
+    final tinggiSel = MateriCard.tinggiKartu(context);
 
     return SafeArea(
       bottom: false,
@@ -373,6 +372,8 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         ),
         const SizedBox(width: AppSizes.s),
         FilterChip(
+          // 9-R1: disorot tur pengenalan (langkah "KRS saya").
+          key: TurKunci.materiKrs,
           label: const Text(MateriStrings.krsSaya),
           selected: materiProvider.hanyaKrs,
           // Mengetuk lagi saat aktif mengembalikan ke "Semua".

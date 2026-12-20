@@ -31,6 +31,8 @@ class SirkelStrings {
   // Label status sesi (seragam di semua layar).
   static const selesai = 'Selesai';
   static const sedangBerlangsung = 'Sedang berlangsung';
+  // 9-J3: label status sirkel yang dibatalkan mentor.
+  static const dibatalkan = 'Dibatalkan';
   static const hariIni = 'Hari ini';
   static const besok = 'Besok';
   static String hariLagi(int n) => '$n hari lagi';
@@ -40,8 +42,9 @@ class SirkelStrings {
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
   static const lainnya = 'Lainnya';
-  static const disimpan = 'Sirkel disimpan.';
-  static const dihapusDariSimpanan = 'Sirkel dihapus dari simpanan.';
+  // 9-J2 (T10): SnackBar tanpa titik, sama dengan Detail Materi & Simpanan.
+  static const disimpan = 'Sirkel disimpan';
+  static const dihapusDariSimpanan = 'Sirkel dihapus dari simpanan';
   static String terverifikasi(String nilai, String mataKuliah) =>
       'Terverifikasi · Nilai $nilai $mataKuliah';
   static String ratingUlasan(String rating, int jumlah) =>
@@ -80,6 +83,9 @@ class SirkelStrings {
   static const gabungLewat = 'Sesi sirkel ini sudah dimulai';
   static const keluarBerhasil = 'Kamu keluar dari sirkel';
 
+  /// 9-J1: SnackBar bila keluar ditolak karena sesi sudah dimulai (lugas).
+  static const keluarDitolakDimulai = 'Sesi sudah dimulai, tidak bisa keluar';
+
   // Sheet profil mentor
   static const mataKuliahTerverifikasi = 'Mata kuliah terverifikasi';
 
@@ -99,6 +105,24 @@ class SirkelStrings {
 
   // Laporkan sirkel
   static const laporkan = 'Laporkan sirkel';
+
+  // 9-J3: menu mentor (Ubah/Batalkan) dan Detail sirkel dibatalkan.
+  static const ubahSirkel = 'Ubah sirkel';
+  static const batalkanSirkel = 'Batalkan sirkel';
+  static String batalkanJudul(String judul) => 'Batalkan $judul?';
+  static const batalkanPesan =
+      'Anggota akan dikabari dan sirkel hilang dari Jelajah.';
+  static const kembali = 'Kembali';
+  static const batalkanGagal = 'Sirkel ini sudah tidak bisa dibatalkan';
+  static const sirkelDibatalkan = 'Sirkel dibatalkan';
+  // 9-J4: SnackBar setelah membatalkan = teks tombol nonaktif (satu sumber).
+  static const sirkelDibatalkanSnack = sirkelDibatalkan;
+  static const cariSirkelLain = 'Cari sirkel lain';
+
+  // 9-J3: ajak teman (salin tautan sirkel, simulasi).
+  static const ajakTeman = 'Ajak teman';
+  static String tautanSirkel(String id) => 'sirkel.app/s/$id';
+  static const tautanDisalin = 'Tautan sirkel disalin';
   static const laporkanPesan =
       'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
@@ -121,6 +145,17 @@ class SirkelStrings {
   }) =>
       '$judul ($jadwal) bertabrakan dengan $judulBentrok ($jadwalBentrok) '
       'yang sudah kamu ikuti. Pilih sirkel lain atau keluar dari sirkel itu dulu.';
+
+  /// 9-J1: varian bila yang bertabrakan adalah sesi yang kamu pandu (mentor
+  /// tidak bisa keluar dari sirkelnya sendiri, jadi sarannya berbeda).
+  static String bentrokPesanDipandu({
+    required String judul,
+    required String jadwal,
+    required String judulBentrok,
+    required String jadwalBentrok,
+  }) =>
+      '$judul ($jadwal) bertabrakan dengan sesi yang kamu pandu: '
+      '$judulBentrok ($jadwalBentrok). Pilih sirkel lain di jam yang berbeda.';
   static const mengerti = 'Mengerti';
   static const keluar = 'Keluar';
   static const judulDetail = 'Detail sirkel';

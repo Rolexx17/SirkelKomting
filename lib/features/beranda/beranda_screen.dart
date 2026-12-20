@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
@@ -23,17 +24,22 @@ import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../jelajah/aksi_mata_kuliah.dart';
+import '../materi/pembaca_materi_screen.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../profil/lencana_progres.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../shell/main_shell.dart';
 import '../shell/shell_strings.dart';
 import '../sirkel_saya/jadwal_util.dart';
+import '../sirkel_saya/widgets/penilaian_sheet.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
 import '../tur/tur_kunci.dart';
 import 'beranda_strings.dart';
+import 'widgets/ajakan_penilaian_card.dart';
+import 'widgets/ajakan_sesi_card.dart';
 import 'widgets/atur_mata_kuliah_sheet.dart';
 import 'widgets/hari_ini_card.dart';
+import 'widgets/lanjut_baca_card.dart';
 import 'widgets/mata_kuliah_sheet.dart';
 
 /// Tab Beranda: sapaan, kartu sesi berikutnya, carousel mata kuliah, jadwal
@@ -122,6 +128,27 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
 
+  /// 9-C2 (U1): "Cari sirkel" di kartu ajakan → tab Jelajah, ber-filter mata
+  /// kuliah KRS pertama yang punya sirkel mendatang (bila tidak ada, semua).
+  void _cariSirkel() {
+    final mendatang = context.read<SirkelProvider>().mendatang();
+    final mk = context
+        .read<AuthProvider>()
+        .akademik
+        .krs
+        .where((m) => mendatang.any((s) => s.mataKuliah == m))
+        .firstOrNull;
+    MainShell.maybeOf(context)?.bukaJelajah(mataKuliah: mk);
+  }
+
+  /// 9-C2 (U2): bintang di kartu ajakan diketuk → sheet penilaian dengan
+  /// bintang itu sudah terisi. Setelah terkirim, kartu hilang sendiri karena
+  /// sesi tidak lagi "perlu dinilai".
+  Future<void> _nilaiSesi(Sesi sesi, int bintang) async {
+    AppHaptik.ringan();
+    await showPenilaianSheet(context, sesi: sesi, bintangAwal: bintang);
+  }
+
   Future<void> _bukaNotifikasi() async {
     final hasil = await Navigator.of(context).pushNamed(AppRoutes.notifikasi);
     if (!mounted) return;
@@ -183,6 +210,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
         .where((s) => !identical(s, sesi))
         .take(_maksJadwalTerdekat)
         .toList();
+    // 9-C2 (U2): maks satu ajakan penilaian, sesi selesai terbaru.
+    final perluDinilai = sirkelProvider.perluDinilai(sekarang);
+    final sesiDinilai = perluDinilai.isEmpty ? null : perluDinilai.first;
 
     return SafeArea(
       bottom: false,
@@ -209,12 +239,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
               const SizedBox(height: AppSizes.l),
             ],
             // KeyedSubtree: posisi kartu sesi & mata kuliah dibaca tur pengenalan.
-            if (kartuSesi != null) ...[
-              KeyedSubtree(key: TurKunci.berandaSesi, child: kartuSesi),
-              const SizedBox(height: AppSizes.sm),
-            ],
+            // 9-C2 (U1): tanpa sesi mendatang, slot diisi kartu ajakan (tanpa
+            // TurKunci; tur memakai Mata kuliahmu bila kartu sesi tidak ada).
+            if (kartuSesi != null)
+              KeyedSubtree(key: TurKunci.berandaSesi, child: kartuSesi)
+            else
+              AjakanSesiCard(onCariSirkel: _cariSirkel),
+            const SizedBox(height: AppSizes.sm),
             // 8-C2: bento 2 ubin progres nyata pengguna.
             _bento(context),
+            // 9-C2 (U2): slot tetap ada; kartu masuk/keluar beranimasi.
+            // 9-C3: urutan sorotan → bento → penilaian (sesinya sudah lewat)
+            // → lanjutkan bacaan → Mata kuliahmu → Rekomendasi.
+            _ajakanPenilaian(context, sesiDinilai, sekarang),
+            _lanjutBaca(context),
             const SizedBox(height: AppSizes.xl),
             KeyedSubtree(
               key: TurKunci.berandaMataKuliah,
@@ -326,6 +364,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              _ringkasanMinggu(context),
             ],
           ),
         ),
@@ -365,7 +404,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// dari data yang sudah ada (MateriProvider, progres lencana).
   ///
   /// Dasar: Self-Determination Theory (rasa kompeten) + goal-gradient —
-  /// progres nyata terlihat, dan lencana terdekat ditulis "Tinggal N lagi!".
+  /// progres nyata terlihat, dan lencana terdekat ditulis "Tinggal N lagi".
   /// Tanpa streak atau hitungan palsu (tanpa dark pattern).
   Widget _bento(BuildContext context) {
     final warna = context.warna;
@@ -461,6 +500,109 @@ class _BerandaScreenState extends State<BerandaScreen> {
           Expanded(child: ubinLencana),
         ],
       ),
+    );
+  }
+
+  /// 9-C2 (U2): kartu ajakan penilaian di bawah bento untuk [sesi] (null =
+  /// tidak ada yang perlu dinilai). Keluar dengan animasi singkat (menyusut +
+  /// memudar, 0 ms bila animasi dimatikan) setelah sesi dinilai.
+  /// 9-C3 (F3): satu baris "Minggu ini: N sesi · M jam belajar" di bawah nama
+  /// (bukan kartu baru, Beranda tetap lapang). Angka dari getter data
+  /// (SirkelProvider.ringkasanMingguIni). Bila 0: kalimat netral tanpa nada
+  /// menyalahkan. Dasar: progres terlihat per minggu, tanpa streak.
+  Widget _ringkasanMinggu(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final ringkas = context.watch<SirkelProvider>().ringkasanMingguIni();
+    final jam = formatJam(ringkas.jam);
+    final teks = ringkas.sesi == 0
+        ? BerandaStrings.mingguIniKosong
+        : BerandaStrings.ringkasanMinggu(ringkas.sesi, jam);
+    return Semantics(
+      label: ringkas.sesi == 0
+          ? BerandaStrings.mingguIniKosong
+          : BerandaStrings.semantikRingkasanMinggu(ringkas.sesi, jam),
+      excludeSemantics: true,
+      child: Text(
+        teks,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    );
+  }
+
+  /// 9-C3 (F4): kartu "Lanjut baca" untuk materi terakhir dibuka yang belum
+  /// selesai, di bawah kartu penilaian. Masuk/keluar beranimasi seperti
+  /// kartu penilaian; hilang sendiri setelah materi selesai.
+  Widget _lanjutBaca(BuildContext context) {
+    final materiProvider = context.watch<MateriProvider>();
+    final materi = materiProvider.materiTerakhirDibaca;
+    final Widget isi = materi == null
+        ? const SizedBox(
+            key: ValueKey('tanpa-lanjut-baca'),
+            width: double.infinity,
+          )
+        : Padding(
+            key: ValueKey('lanjut-baca-${materi.id}'),
+            padding: const EdgeInsets.only(top: AppSizes.sm),
+            child: LanjutBacaCard(
+              materi: materi,
+              rasio: materiProvider.rasioBaca(materi.id),
+              // Pembaca dibuka di bagian terakhir (bagianAwal null).
+              onTap: () => bukaPembacaMateri(context, materi.id),
+            ),
+          );
+    return AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      switchInCurve: AppMotion.kurva,
+      switchOutCurve: AppMotion.kurva,
+      transitionBuilder: (child, animasi) => SizeTransition(
+        sizeFactor: animasi,
+        alignment: Alignment.topLeft,
+        child: FadeTransition(opacity: animasi, child: child),
+      ),
+      child: isi,
+    );
+  }
+
+  Widget _ajakanPenilaian(BuildContext context, Sesi? sesi, DateTime sekarang) {
+    final sirkel = sesi == null
+        ? null
+        : Provider.of<SirkelProvider>(
+            context,
+            listen: false,
+          ).cari(sesi.sirkelId);
+    final Widget isi;
+    if (sesi == null || sirkel == null) {
+      isi = const SizedBox(
+        key: ValueKey('tanpa-penilaian'),
+        width: double.infinity,
+      );
+    } else {
+      final dinilai = sesi;
+      isi = Padding(
+        key: ValueKey('penilaian-${dinilai.sirkelId}'),
+        padding: const EdgeInsets.only(top: AppSizes.sm),
+        child: AjakanPenilaianCard(
+          sirkel: sirkel,
+          sesi: dinilai,
+          sekarang: sekarang,
+          onPilihBintang: (bintang) => _nilaiSesi(dinilai, bintang),
+        ),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      switchInCurve: AppMotion.kurva,
+      switchOutCurve: AppMotion.kurva,
+      transitionBuilder: (child, animasi) => SizeTransition(
+        sizeFactor: animasi,
+        // Pengganti axisAlignment -1 (rata atas) sejak Flutter 3.41.
+        alignment: Alignment.topLeft,
+        child: FadeTransition(opacity: animasi, child: child),
+      ),
+      child: isi,
     );
   }
 

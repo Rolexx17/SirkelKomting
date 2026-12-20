@@ -16,5 +16,5 @@ class OnboardingStrings {
 
   static const judul3 = 'Pantau progres belajarmu';
   static const deskripsi3 =
-      'Lihat jadwal sesi, jam belajar, dan lencana yang kamu kumpulkan setiap minggu.';
+      'Lihat jadwal sesi, jam belajar, dan lencana yang kamu kumpulkan.';
 }

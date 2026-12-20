@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
@@ -11,18 +12,26 @@ import '../sirkel_saya_strings.dart';
 
 /// Membuka sheet penilaian mentor untuk [sesi] yang sudah selesai:
 /// 5 bintang (wajib) dan komentar opsional. Mengembalikan true bila terkirim.
-Future<bool?> showPenilaianSheet(BuildContext context, {required Sesi sesi}) {
+///
+/// 9-C2: [bintangAwal] 1–5 = bintang yang sudah diketuk di kartu ajakan
+/// Beranda (langsung terisi); 0 = belum memilih.
+Future<bool?> showPenilaianSheet(
+  BuildContext context, {
+  required Sesi sesi,
+  int bintangAwal = 0,
+}) {
   // Aman keyboard: kolom komentar & tombol Kirim tetap terjangkau (6-C5).
   return showSheetForm<bool>(
     context,
-    builder: (_) => _PenilaianSheet(sesi: sesi),
+    builder: (_) => _PenilaianSheet(sesi: sesi, bintangAwal: bintangAwal),
   );
 }
 
 class _PenilaianSheet extends StatefulWidget {
-  const _PenilaianSheet({required this.sesi});
+  const _PenilaianSheet({required this.sesi, required this.bintangAwal});
 
   final Sesi sesi;
+  final int bintangAwal;
 
   @override
   State<_PenilaianSheet> createState() => _PenilaianSheetState();
@@ -45,6 +54,13 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   static const _ukuranBintang = 40.0;
 
   @override
+  void initState() {
+    super.initState();
+    final awal = widget.bintangAwal;
+    _bintang = awal < 0 || awal > _jumlahBintang ? 0 : awal;
+  }
+
+  @override
   void dispose() {
     _komentar.dispose();
     super.dispose();
@@ -56,6 +72,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
       bintang: _bintang,
       komentar: _komentar.text,
     );
+    // 9-C2: penilaian terkirim = momen puncak kecil → getar sekali.
+    AppHaptik.berhasil();
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
     messenger
@@ -98,10 +116,14 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
                   IconButton(
                     iconSize: _ukuranBintang,
                     tooltip: SirkelSayaStrings.labelBintang(i),
-                    onPressed: () => setState(() {
-                      _bintang = i;
-                      _denyut = i;
-                    }),
+                    onPressed: () {
+                      // 9-C2: pilihan kecil → getar ringan.
+                      AppHaptik.ringan();
+                      setState(() {
+                        _bintang = i;
+                        _denyut = i;
+                      });
+                    },
                     // Umpan balik: bintang yang diketuk membesar sesaat
                     // (kurva pegas, 8-C3).
                     icon: AnimatedScale(
@@ -126,12 +148,13 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
               ],
             ),
           ),
-          // 8-C3: label nilai di bawah bintang ("4 bintang"); slot tetap ada
-          // agar tinggi sheet tidak melompat saat bintang pertama dipilih.
+          // 8-C3: label nilai di bawah bintang; slot tetap ada agar tinggi
+          // sheet tidak melompat saat bintang pertama dipilih. 9-C2 (U3):
+          // label berisi makna ("Membantu"), bukan "4 bintang".
           AnimatedSwitcher(
             duration: AppMotion.durasi(context, AppMotion.pendek),
             child: Text(
-              _bintang == 0 ? '' : SirkelSayaStrings.labelBintang(_bintang),
+              _bintang == 0 ? '' : SirkelSayaStrings.maknaBintang(_bintang),
               key: ValueKey(_bintang),
               textAlign: TextAlign.center,
               style: text.labelLarge?.copyWith(

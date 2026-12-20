@@ -27,6 +27,17 @@ class SirkelProvider extends ChangeNotifier {
   /// Sirkel yang diikuti pengguna aktif (peserta atau mentor).
   List<Sirkel> get diikuti => DummyData.sirkelDiikuti;
 
+  /// 9-E3: sirkel dibatalkan yang pernah diikuti pengguna (tab Riwayat).
+  List<Sirkel> get dibatalkanDiikuti => DummyData.sirkelDibatalkanDiikuti;
+
+  /// 9-E3: jumlah sesi selesai & jam belajar minggu ini (Beranda, 9-C3).
+  ({int sesi, double jam}) ringkasanMingguIni([DateTime? sekarang]) =>
+      DummyData.ringkasanMingguIniSejak(sekarang ?? DateTime.now());
+
+  /// 9-E3: banyak sirkel belum selesai yang dipandu [userId] (Profil, 9-R3).
+  int jumlahDipanduMendatang(String userId) =>
+      DummyData.jumlahSirkelDipanduMendatang(userId);
+
   List<Sesi> jadwal([DateTime? sekarang]) => DummyData.jadwalPengguna(sekarang);
 
   List<Sesi> riwayat([DateTime? sekarang]) =>
@@ -40,6 +51,14 @@ class SirkelProvider extends ChangeNotifier {
 
   Sirkel? cariBentrok(Sirkel target) => DummyData.cariBentrok(target);
 
+  /// 9-E1: sesi pengguna (diikuti atau dipandu) yang bertabrakan dengan sesi
+  /// [mulai]–[mulai] + [durasi]; null bila aman (validator Buat Sirkel).
+  Sirkel? cariBentrokJadwal(
+    DateTime mulai,
+    Duration durasi, {
+    String? kecualiId,
+  }) => DummyData.cariBentrokJadwal(mulai, durasi, kecualiId: kecualiId);
+
   /// Bergabung ke sirkel; ditolak bila penuh, bentrok, sudah lewat, atau sudah ikut.
   HasilGabung gabung(String id, {DateTime? sekarang}) {
     final hasil = DummyData.gabung(id, sekarang: sekarang);
@@ -51,16 +70,23 @@ class SirkelProvider extends ChangeNotifier {
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: id,
+      // 9-C1: gabung sudah diberi umpan balik dialog, jadi tanpa banner.
+      tampilkanBanner: false,
     );
     notifyListeners();
     return hasil;
   }
 
-  void keluar(String id) {
-    DummyData.keluarSirkel(id);
+  /// Keluar dari sirkel. 9-E1: ditolak bila sesi sudah dimulai, pengguna
+  /// mentornya, atau belum bergabung; hasilnya dipakai UI untuk memberi pesan.
+  HasilKeluar keluar(String id, {DateTime? sekarang}) {
+    final hasil = DummyData.keluarSirkel(id, sekarang: sekarang);
+    if (hasil != HasilKeluar.berhasil) return hasil;
     notifyListeners();
-    // Pengingat sesi terdekat bisa berganti setelah keluar.
-    notifikasi?.segarkan();
+    // Pengingat sesi terdekat bisa berganti setelah keluar (aksi pengguna,
+    // jadi tanpa banner, 9-C1).
+    notifikasi?.segarkan(tampilkanBanner: false);
+    return hasil;
   }
 
   // ---------------- Simpanan ----------------
@@ -101,6 +127,8 @@ class SirkelProvider extends ChangeNotifier {
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: sirkelId,
+      // 9-C1: laporan sudah diberi umpan balik SnackBar.
+      tampilkanBanner: false,
     );
     notifyListeners();
   }
@@ -112,13 +140,19 @@ class SirkelProvider extends ChangeNotifier {
   /// Bintang yang diberikan pengguna untuk [sesi]; null bila belum dinilai.
   int? bintangSesi(Sesi sesi) => DummyData.bintangSesi(sesi);
 
-  void beriPenilaian({
+  /// Menyimpan penilaian; false bila ditolak (mis. sirkel dibatalkan, 9-E3).
+  bool beriPenilaian({
     required Sesi sesi,
     required int bintang,
     String komentar = '',
   }) {
-    DummyData.beriPenilaian(sesi: sesi, bintang: bintang, komentar: komentar);
-    notifyListeners();
+    final berhasil = DummyData.beriPenilaian(
+      sesi: sesi,
+      bintang: bintang,
+      komentar: komentar,
+    );
+    if (berhasil) notifyListeners();
+    return berhasil;
   }
 
   // ---------------- Riwayat pencarian Jelajah ----------------
@@ -131,8 +165,9 @@ class SirkelProvider extends ChangeNotifier {
 
   // ---------------- Sirkel buatan mentor ----------------
   /// Menerbitkan sirkel baru (hanya mentor terverifikasi untuk [mataKuliah]).
-  /// Mengembalikan id barunya, atau string kosong bila ditolak.
-  String tambahSirkel({
+  /// 9-E1: mengembalikan [HasilTerbit]; notifikasi & notifyListeners hanya
+  /// bila berhasil, jadi penolakan tidak pernah terlihat seperti sukses.
+  HasilTerbit tambahSirkel({
     required String mataKuliah,
     required String judul,
     required String deskripsi,
@@ -143,7 +178,7 @@ class SirkelProvider extends ChangeNotifier {
     required int kuota,
     required String cover,
   }) {
-    final id = DummyData.tambahSirkel(
+    final hasil = DummyData.tambahSirkel(
       mataKuliah: mataKuliah,
       judul: judul,
       deskripsi: deskripsi,
@@ -154,14 +189,69 @@ class SirkelProvider extends ChangeNotifier {
       kuota: kuota,
       cover: cover,
     );
-    if (id.isEmpty) return id;
+    final id = hasil.id;
+    if (id == null) return hasil;
     notifikasi?.tambah(
       teks: 'Sirkel **$judul** berhasil diterbitkan.',
       jenis: JenisNotifikasi.diterima,
       gambar: cover,
       sirkelId: id,
+      // 9-C1: terbit sudah diberi umpan balik SnackBar.
+      tampilkanBanner: false,
     );
     notifyListeners();
-    return id;
+    return hasil;
+  }
+
+  // ---------------- Urus sirkel oleh mentor (9-E3) ----------------
+  /// Mengubah sirkel milik mentor (lihat [DummyData.ubahSirkel]). Mata kuliah
+  /// tidak bisa diubah. Anggota dikabari di data akunnya bila jadwal berubah;
+  /// mentor diberi umpan balik SnackBar oleh layar, jadi tanpa notifikasi gema.
+  HasilUbah ubahSirkel(
+    String id, {
+    String? judul,
+    String? deskripsi,
+    ModeBelajar? mode,
+    String? lokasi,
+    DateTime? waktuMulai,
+    Duration? durasi,
+    int? kuota,
+    String? cover,
+  }) {
+    final hasil = DummyData.ubahSirkel(
+      id,
+      judul: judul,
+      deskripsi: deskripsi,
+      mode: mode,
+      lokasi: lokasi,
+      waktuMulai: waktuMulai,
+      durasi: durasi,
+      kuota: kuota,
+      cover: cover,
+    );
+    if (!hasil.berhasil) return hasil;
+    notifyListeners();
+    // Pengingat sesi terdekat bisa berganti setelah jadwal berubah (aksi
+    // pengguna, jadi tanpa banner).
+    notifikasi?.segarkan(tampilkanBanner: false);
+    return hasil;
+  }
+
+  /// Membatalkan sirkel milik mentor: sirkel ditandai dibatalkan, anggota
+  /// dikabari di data akunnya, dan mentor mendapat notifikasi gema (tanpa
+  /// banner karena layar sudah memberi SnackBar).
+  HasilBatal batalkanSirkel(String id) {
+    final hasil = DummyData.batalkanSirkel(id);
+    if (hasil != HasilBatal.berhasil) return hasil;
+    final sirkel = cari(id)!;
+    notifikasi?.tambah(
+      teks: 'Sirkel **${sirkel.judul}** dibatalkan. Anggota sudah dikabari.',
+      jenis: JenisNotifikasi.jadwal,
+      gambar: sirkel.cover,
+      sirkelId: id,
+      tampilkanBanner: false,
+    );
+    notifyListeners();
+    return hasil;
   }
 }

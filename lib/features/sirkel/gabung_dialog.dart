@@ -3,17 +3,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/konfeti.dart';
 import '../../state/auth_provider.dart';
+import 'ajak_teman.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 import 'widgets/lingkaran_kursi.dart';
 
 /// Menampilkan dialog "Kamu resmi gabung!" setelah pengguna bergabung ke [sirkel].
 Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
+  // 9-J2: getar sekali di momen puncak gabung, bersamaan dengan konfeti
+  // (peak–end rule, umpan balik multisensori).
+  AppHaptik.berhasil();
   return showDialog<void>(
     context: context,
     builder: (_) => _GabungDialog(sirkel: sirkel),
@@ -94,6 +99,12 @@ class _GabungDialog extends StatelessWidget {
           child: const Text(SirkelStrings.lihatJadwal),
         ),
         const SizedBox(height: AppSizes.xs),
+        // 9-J3: ajak teman langsung dari momen gabung (dialog tetap terbuka).
+        TextButton.icon(
+          onPressed: () => salinTautanSirkel(context, sirkel.id),
+          icon: const Icon(Icons.share_outlined),
+          label: const Text(SirkelStrings.ajakTeman),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(SirkelStrings.nanti),

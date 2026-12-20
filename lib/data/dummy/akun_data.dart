@@ -232,3 +232,152 @@ class AkunData {
     },
   };
 }
+
+/// 9.2b (9-E2): mahasiswa contoh TANPA AKUN, hanya untuk mengisi kursi sirkel
+/// buatan generator (dan beberapa kursi sirkel buatan tangan). Tidak termasuk
+/// [AkunData.semuaPengguna]/[AkunData.akunAwal], jadi tidak bisa masuk dan
+/// tidak memengaruhi pemeriksaan NIM/email unik saat Daftar. NIM 9 digit
+/// mengikuti aturan (angkatan + kode prodi + nomor urut 3xx yang tidak dipakai
+/// akun mana pun); email .ac.id tidak didaftarkan. Tanpa foto (inisial).
+///
+/// Dengan ini akun yang bisa masuk hanya menjadi peserta di sirkel buatan
+/// tangan, sehingga jadwal akun terdaftar tidak pernah bertabrakan.
+class PesertaContoh {
+  PesertaContoh._();
+
+  static const galih = AppUser(
+    id: 'p1',
+    nama: 'Galih Prasetyo',
+    prodi: KurikulumData.ti,
+    angkatan: '2025',
+    avatar: '',
+    nim: '251100301',
+    email: 'galih.prasetyo@kampus.ac.id',
+  );
+
+  static const salsabila = AppUser(
+    id: 'p2',
+    nama: 'Salsabila Rahma',
+    prodi: KurikulumData.si,
+    angkatan: '2024',
+    avatar: '',
+    nim: '241200302',
+    email: 'salsabila.rahma@kampus.ac.id',
+  );
+
+  static const yoga = AppUser(
+    id: 'p3',
+    nama: 'Yoga Permana',
+    prodi: KurikulumData.bd,
+    angkatan: '2025',
+    avatar: '',
+    nim: '251300303',
+    email: 'yoga.permana@kampus.ac.id',
+  );
+
+  static const intan = AppUser(
+    id: 'p4',
+    nama: 'Intan Permatasari',
+    prodi: KurikulumData.te,
+    angkatan: '2024',
+    avatar: '',
+    nim: '241400304',
+    email: 'intan.permatasari@kampus.ac.id',
+  );
+
+  static const fikri = AppUser(
+    id: 'p5',
+    nama: 'Fikri Hidayat',
+    prodi: KurikulumData.mn,
+    angkatan: '2023',
+    avatar: '',
+    nim: '232100305',
+    email: 'fikri.hidayat@kampus.ac.id',
+  );
+
+  static const nabila = AppUser(
+    id: 'p6',
+    nama: 'Nabila Zahra',
+    prodi: KurikulumData.ak,
+    angkatan: '2026',
+    avatar: '',
+    nim: '262200306',
+    email: 'nabila.zahra@kampus.ac.id',
+  );
+
+  static const reza = AppUser(
+    id: 'p7',
+    nama: 'Reza Kurniawan',
+    prodi: KurikulumData.ti,
+    angkatan: '2024',
+    avatar: '',
+    nim: '241100307',
+    email: 'reza.kurniawan@kampus.ac.id',
+  );
+
+  static const dewi = AppUser(
+    id: 'p8',
+    nama: 'Dewi Anggraini',
+    prodi: KurikulumData.si,
+    angkatan: '2023',
+    avatar: '',
+    nim: '231200308',
+    email: 'dewi.anggraini@kampus.ac.id',
+  );
+
+  static const arif = AppUser(
+    id: 'p9',
+    nama: 'Arif Setiawan',
+    prodi: KurikulumData.te,
+    angkatan: '2025',
+    avatar: '',
+    nim: '251400309',
+    email: 'arif.setiawan@kampus.ac.id',
+  );
+
+  static const larasati = AppUser(
+    id: 'p10',
+    nama: 'Larasati Wulandari',
+    prodi: KurikulumData.mn,
+    angkatan: '2026',
+    avatar: '',
+    nim: '262100310',
+    email: 'larasati.wulandari@kampus.ac.id',
+  );
+
+  static const bayu = AppUser(
+    id: 'p11',
+    nama: 'Bayu Saputro',
+    prodi: KurikulumData.bd,
+    angkatan: '2024',
+    avatar: '',
+    nim: '241300311',
+    email: 'bayu.saputro@kampus.ac.id',
+  );
+
+  static const kirana = AppUser(
+    id: 'p12',
+    nama: 'Kirana Maheswari',
+    prodi: KurikulumData.ak,
+    angkatan: '2025',
+    avatar: '',
+    nim: '252200312',
+    email: 'kirana.maheswari@kampus.ac.id',
+  );
+
+  /// Urutan pool dipakai generator sirkel (`SirkelData._pilihPeserta`).
+  static const semua = [
+    galih,
+    salsabila,
+    yoga,
+    intan,
+    fikri,
+    nabila,
+    reza,
+    dewi,
+    arif,
+    larasati,
+    bayu,
+    kirana,
+  ];
+}

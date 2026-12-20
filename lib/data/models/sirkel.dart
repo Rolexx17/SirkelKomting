@@ -4,7 +4,8 @@ import 'sesi.dart';
 /// Cara sesi sirkel berlangsung. Ditaruh di file ini karena selalu dipakai bersama [Sirkel].
 enum ModeBelajar { online, offline }
 
-/// Hasil percobaan bergabung ke sirkel.
+/// Hasil percobaan bergabung ke sirkel. 9-E3: [dibatalkan] bila mentor sudah
+/// membatalkan sirkel itu.
 enum HasilGabung {
   berhasil,
   tidakDitemukan,
@@ -12,6 +13,83 @@ enum HasilGabung {
   sudahLewat,
   penuh,
   bentrok,
+  dibatalkan,
+}
+
+/// 9-E1: hasil keluar dari sirkel. Ditolak bila belum bergabung, pengguna
+/// mentornya, atau sesi sudah dimulai (sedang berlangsung/selesai).
+/// 9-E3: [dibatalkan] bila sirkel sudah dibatalkan mentor (tidak ada lagi
+/// yang perlu ditinggalkan).
+enum HasilKeluar { berhasil, bukanAnggota, mentor, sudahDimulai, dibatalkan }
+
+/// 9-E3: alasan perubahan sirkel oleh mentor ditolak (lihat [HasilUbah]).
+enum StatusUbah {
+  berhasil,
+  tidakDitemukan,
+  bukanMentor,
+  dibatalkan,
+  sudahDimulai,
+
+  /// Jadwal baru sudah lewat (sesi harus dimulai setelah sekarang).
+  waktuLewat,
+  kuotaKurang,
+  bentrok,
+}
+
+/// 9-E3: hasil mengubah sirkel. Hanya [StatusUbah.bentrok] yang membawa sesi
+/// bertabrakan; hasil ditolak tidak mengubah data.
+class HasilUbah {
+  const HasilUbah(this.status) : bentrok = null;
+
+  const HasilUbah.bentrok(Sirkel this.bentrok) : status = StatusUbah.bentrok;
+
+  final StatusUbah status;
+
+  /// Sesi mentor yang bertabrakan dengan jadwal baru.
+  final Sirkel? bentrok;
+
+  bool get berhasil => status == StatusUbah.berhasil;
+}
+
+/// 9-E3: hasil membatalkan sirkel oleh mentornya.
+enum HasilBatal {
+  berhasil,
+  tidakDitemukan,
+  bukanMentor,
+  sudahDimulai,
+  sudahDibatalkan,
+}
+
+/// 9-E1: alasan penerbitan sirkel baru ditolak (lihat [HasilTerbit]).
+enum StatusTerbit { berhasil, bentrok, tidakBerhak }
+
+/// 9-E1: hasil menerbitkan sirkel baru. Hanya hasil berhasil yang membawa
+/// [id]; hasil bentrok membawa sesi yang bertabrakan, sehingga penolakan tidak
+/// pernah dianggap berhasil.
+class HasilTerbit {
+  const HasilTerbit.berhasil(String this.id)
+    : status = StatusTerbit.berhasil,
+      bentrok = null;
+
+  const HasilTerbit.bentrok(Sirkel this.bentrok)
+    : status = StatusTerbit.bentrok,
+      id = null;
+
+  /// Pengguna belum terverifikasi sebagai mentor mata kuliah itu.
+  const HasilTerbit.tidakBerhak()
+    : status = StatusTerbit.tidakBerhak,
+      id = null,
+      bentrok = null;
+
+  final StatusTerbit status;
+
+  /// Id sirkel baru; null bila ditolak.
+  final String? id;
+
+  /// Sesi milik pengguna yang bertabrakan; hanya pada [StatusTerbit.bentrok].
+  final Sirkel? bentrok;
+
+  bool get berhasil => status == StatusTerbit.berhasil;
 }
 
 /// Satu kelompok belajar (sirkel) untuk satu mata kuliah yang dipandu mentor
@@ -32,6 +110,7 @@ class Sirkel {
     required this.anggota,
     required this.mode,
     required this.kuota,
+    this.dibatalkan = false,
   });
 
   final String id;
@@ -55,6 +134,11 @@ class Sirkel {
 
   /// Jumlah kursi peserta (mentor tidak termasuk).
   final int kuota;
+
+  /// 9-E3: true setelah mentor membatalkan sirkel. Sirkel DITANDAI, tidak
+  /// dihapus, agar anggota yang dikabari tetap bisa membukanya dari
+  /// notifikasi, Simpanan, dan Riwayat (tanpa "Sirkel tidak ditemukan").
+  final bool dibatalkan;
 
   DateTime get waktuSelesai => waktuMulai.add(durasi);
 
@@ -91,6 +175,7 @@ class Sirkel {
     List<AppUser>? anggota,
     ModeBelajar? mode,
     int? kuota,
+    bool? dibatalkan,
   }) {
     return Sirkel(
       id: id ?? this.id,
@@ -106,6 +191,7 @@ class Sirkel {
       anggota: anggota ?? this.anggota,
       mode: mode ?? this.mode,
       kuota: kuota ?? this.kuota,
+      dibatalkan: dibatalkan ?? this.dibatalkan,
     );
   }
 }

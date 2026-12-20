@@ -67,7 +67,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   // Pengajuan 2 tahap di halaman sendiri (6-R3). Status berubah menjadi
-  // "Sedang diverifikasi" lewat AuthProvider; SnackBar dari halaman pengajuan.
+  // "Sedang ditinjau" lewat AuthProvider; SnackBar dari halaman pengajuan.
   Future<void> _jadiMentor() => bukaPengajuanMentor(context);
 
   // 7-R3: mentor menambah/melepas mata kuliah bimbingan (mode kelola).
@@ -180,11 +180,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       // kartu sorotan status mentor + Manfaat mentor.
                       if (statusMentor == StatusMentor.peserta) ...[
                         const SizedBox(height: AppSizes.xl),
-                        _kartuAjakanMentor(),
+                        // 9-R1: seluruh kartu disorot tur (langkah 8).
+                        KeyedSubtree(
+                          key: TurKunci.kartuJadiMentor,
+                          child: _kartuAjakanMentor(),
+                        ),
                       ],
                       if (mentor) ...[
                         const SizedBox(height: AppSizes.xl),
-                        _kartuStatusMentor(),
+                        KeyedSubtree(
+                          key: TurKunci.kartuStatusMentor,
+                          child: _kartuStatusMentor(),
+                        ),
                         const SizedBox(height: AppSizes.m),
                         _kartuManfaatMentor(pengguna.id),
                       ],
@@ -296,12 +303,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
           teks: labelPeran,
           gaya: text.labelLarge,
         ),
-        // Keterangan pendek "Sedang diverifikasi" (menunggu). Keterangan
-        // mentor ("Membimbing …") ada di kartu status mentor (8-R2).
-        if (statusMentor == StatusMentor.menunggu) ...[
-          const SizedBox(height: AppSizes.xs),
-          _barisStatus(statusMentor),
-        ],
+        // 9-R4 (T2): saat pengajuan ditinjau label peran sudah berbunyi
+        // "Sedang ditinjau", jadi keterangan "Sedang diverifikasi" di bawahnya
+        // dihapus (dulu dobel). Keterangan mentor ("Membimbing …") ada di
+        // kartu status mentor (8-R2).
         const SizedBox(height: AppSizes.m),
         OutlinedButton.icon(
           onPressed: _ubahProfil,
@@ -368,6 +373,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
               warna: warna.onSorotan,
             ),
           ],
+          const SizedBox(height: AppSizes.xs),
+          _barisDipandu(),
         ],
       ),
       aksi: FilledButton.icon(
@@ -382,36 +389,39 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  /// "Sedang diverifikasi" atau "Membimbing Kalkulus I, …" dengan ikon kecil.
-  /// Keterangan di bawah label peran: "Sedang diverifikasi" atau "Membimbing …".
-  /// Teks biasa tanpa ikon, karena ikonnya sudah ada di label peran.
-  /// 7-R3: mata kuliah tambahan yang masih ditinjau tampil sebagai LabelStatus
-  /// "Menunggu tinjauan: …" di bawahnya.
-  Widget _barisStatus(StatusMentor status) {
-    final scheme = Theme.of(context).colorScheme;
+  /// 9-R3: "Memandu N sirkel mendatang" (dari data; tanpa angka batas karena
+  /// batas 3 tidak ditegakkan) — ketuk → Sirkel saya, tempat sesi yang dipandu
+  /// tampil di Jadwal/Diikuti. Target ketuk ≥ 48.
+  Widget _barisDipandu() {
+    final warna = context.warna;
     final text = Theme.of(context).textTheme;
     final auth = Provider.of<AuthProvider>(context, listen: false);
-    final menunggu = status == StatusMentor.mentor
-        ? auth.mataKuliahMenunggu
-        : const <String>[];
-
-    return Column(
-      children: [
-        Text(
-          status == StatusMentor.menunggu
-              ? ProfilStrings.sedangDiverifikasi
-              : ProfilStrings.membimbing(auth.mataKuliahTerverifikasi),
-          textAlign: TextAlign.center,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+    final id = auth.pengguna?.id;
+    final jumlah = id == null
+        ? 0
+        : Provider.of<SirkelProvider>(
+            context,
+            listen: false,
+          ).jumlahDipanduMendatang(id);
+    return InkWell(
+      onTap: _bukaSirkelSaya,
+      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Row(
+          children: [
+            Icon(Icons.groups_outlined, color: warna.onSorotan),
+            const SizedBox(width: AppSizes.s),
+            Expanded(
+              child: Text(
+                ProfilStrings.memanduSirkel(jumlah),
+                style: text.labelLarge?.copyWith(color: warna.onSorotan),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: warna.onSorotan),
+          ],
         ),
-        if (menunggu.isNotEmpty) ...[
-          const SizedBox(height: AppSizes.xs),
-          LabelStatus(
-            JenisStatus.menunggu,
-            teks: ProfilStrings.menungguMataKuliah(menunggu),
-          ),
-        ],
-      ],
+      ),
     );
   }
 

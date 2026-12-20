@@ -184,32 +184,38 @@ class SirkelCard extends StatelessWidget {
     // Sedang berlangsung, Penuh, atau pil "Sisa N kursi" merah bila sisa ≤ 2.
     // Sisa kursi yang masih lega ditulis di baris jadwal (bukan di sampul),
     // jadi "Sisa N kursi" selalu tampil satu kali per kartu.
-    final Widget? statusSampul = switch (tahap) {
-      TahapSesi.selesai => const _PilSampul(
-        child: LabelStatus(JenisStatus.selesai, maxBaris: 1),
-      ),
-      TahapSesi.berlangsung => const _PilSampul(
-        child: LabelStatus(JenisStatus.berlangsung, maxBaris: 1),
-      ),
-      TahapSesi.mendatang when sirkel.penuh => const _PilSampul(
-        child: LabelStatus(JenisStatus.penuh, maxBaris: 1),
-      ),
-      // Dasar: tanpa dark pattern — "Sisa N kursi" adalah data asli, hanya
-      // ditonjolkan saat memang tinggal sedikit.
-      TahapSesi.mendatang when kritis => _PilSampul(
-        warna: scheme.errorContainer,
-        child: Text(
-          SirkelStrings.sisaKursi(sirkel.sisaKursi),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: text.labelMedium?.copyWith(
-            color: scheme.onErrorContainer,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      TahapSesi.mendatang => null,
-    };
+    // 9-J3: sirkel dibatalkan (mis. di Simpanan) berlabel Dibatalkan,
+    // menggantikan label kursi/penuh/tahap.
+    final Widget? statusSampul = sirkel.dibatalkan
+        ? const _PilSampul(
+            child: LabelStatus(JenisStatus.dibatalkan, maxBaris: 1),
+          )
+        : switch (tahap) {
+            TahapSesi.selesai => const _PilSampul(
+              child: LabelStatus(JenisStatus.selesai, maxBaris: 1),
+            ),
+            TahapSesi.berlangsung => const _PilSampul(
+              child: LabelStatus(JenisStatus.berlangsung, maxBaris: 1),
+            ),
+            TahapSesi.mendatang when sirkel.penuh => const _PilSampul(
+              child: LabelStatus(JenisStatus.penuh, maxBaris: 1),
+            ),
+            // Dasar: tanpa dark pattern — "Sisa N kursi" adalah data asli, hanya
+            // ditonjolkan saat memang tinggal sedikit.
+            TahapSesi.mendatang when kritis => _PilSampul(
+              warna: scheme.errorContainer,
+              child: Text(
+                SirkelStrings.sisaKursi(sirkel.sisaKursi),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelMedium?.copyWith(
+                  color: scheme.onErrorContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TahapSesi.mendatang => null,
+          };
     final sisaDiBaris = statusSampul == null;
     final disimpan = context.select<SirkelProvider, bool>(
       (p) => p.disimpan(sirkel.id),
@@ -345,6 +351,13 @@ class SirkelCard extends StatelessWidget {
                                   // tidak terbaca sebagai jumlah kursi.
                                   AvatarStack(
                                     images: fotoAnggota,
+                                    // 9-C3: inisial untuk peserta tanpa foto.
+                                    nama: [
+                                      for (final a in sirkel.anggota.take(
+                                        _maksAvatar,
+                                      ))
+                                        a.nama,
+                                    ],
                                     size: AppSizes.avatarS,
                                     extra:
                                         sirkel.anggota.length -

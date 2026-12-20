@@ -79,12 +79,20 @@ class _DataPengguna {
   /// Bagian terakhir yang dibuka per materi (id materi → indeks bagian).
   Map<String, int> bagianMateri = {};
 
+  /// 9-E3: id materi urut waktu dibuka (lama → baru, tanpa duplikat), untuk
+  /// kartu "Lanjutkan bacaan" Beranda ([DummyData.materiTerakhirDibaca]).
+  List<String> urutanBukaMateri = [];
+
   /// Id materi yang sudah selesai dibaca sampai bagian terakhir (7-E3).
   Set<String> materiSelesai = {};
 
   /// true setelah kartu "Baru di Sirkel?" di Beranda ditutup atau Panduan
   /// pengguna dibuka (7-C2).
   bool kartuPanduanDitutup = false;
+
+  /// 9-E1: id lencana yang pernah didapat akun ini. Tetap tercatat walau
+  /// syaratnya kemudian tidak terpenuhi lagi (dipakai 9-R2).
+  Set<String> lencanaDidapat = {};
 }
 
 /// Data contoh seluruh aplikasi, disimpan di memori selama aplikasi berjalan
@@ -152,7 +160,10 @@ class DummyData {
     ),
     Notifikasi(
       id: 'n4',
-      teks: 'Lencana baru: **Rajin Hadir**. Kamu hadir 3 sesi berturut-turut.',
+      // 9.2b: lencana yang benar-benar didapat Nadia di data awal (24 jam
+      // belajar ≥ 20), berformat sama dengan ProfilStrings.kabarLencanaBaru
+      // (data tidak mengimpor features; kecocokannya diuji).
+      teks: 'Lencana baru: **Rajin Hadir**! Mengumpulkan 20 jam belajar.',
       waktu: '2 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.lencana,
@@ -354,12 +365,24 @@ class DummyData {
   static _DataPengguna get _d =>
       _dataPengguna.putIfAbsent(_aktif.id, () => _dataAwal(_aktif.id));
 
-  static _DataPengguna _dataAwal(String userId) => userId == AkunData.nadia.id
-      ? _DataPengguna(
-          diikuti: SirkelData.diikutiNadia,
-          jamRiwayat: _jamRiwayatNadia,
-        )
-      : _DataPengguna();
+  /// 9-E2: data awal satu akun. SATU sumber keanggotaan: sirkel yang diikuti
+  /// sejak awal = sirkel yang daftar `anggota`-nya memuat akun itu. Dulu hanya
+  /// Nadia yang diberi `diikuti` (dari [SirkelData.diikutiNadia]); akun contoh
+  /// lain (mis. Raka di s2) tercatat di `anggota` tetapi `diikuti`-nya kosong,
+  /// sehingga sesinya tidak tampil di jadwal, lolos pemeriksaan bentrok, dan
+  /// akun itu bisa gabung lagi (namanya tercatat dua kali).
+  ///
+  /// Untuk Nadia hasilnya tetap s1, s2, s3, s8 (= [SirkelData.diikutiNadia],
+  /// diuji). Jam riwayat sebelum aplikasi hanya milik Nadia; akun lain mulai
+  /// dari 0 dan jam belajarnya dihitung dari sesi selesai yang ia ikuti
+  /// ([jumlahJamBelajarSejak]).
+  static _DataPengguna _dataAwal(String userId) => _DataPengguna(
+    diikuti: [
+      for (final s in _sirkel)
+        if (s.anggota.any((a) => a.id == userId)) s.id,
+    ],
+    jamRiwayat: userId == AkunData.nadia.id ? _jamRiwayatNadia : 0,
+  );
 
   // ---------------- Pengguna & akun ----------------
   /// Pengguna yang sedang aktif di data (status masuk/keluar diatur AuthProvider).
@@ -534,9 +557,9 @@ class DummyData {
   static List<String> get mataKuliahKrs => akademikAktif().krs;
 
   /// Mata kuliah yang punya sirkel, urut abjad tanpa peka huruf besar/kecil
-  /// (dipakai filter dan pilihan).
+  /// (dipakai filter dan pilihan). 9-E3: sirkel dibatalkan tidak dihitung.
   static List<String> get daftarMataKuliah =>
-      {for (final s in _sirkel) s.mataKuliah}.toList()
+      {for (final s in _sirkelAktif) s.mataKuliah}.toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
   // ---------------- Syarat mentor ----------------
@@ -764,10 +787,11 @@ class DummyData {
   }
 
   /// true bila pengguna aktif masih memandu sirkel [mataKuliah] yang belum
-  /// selesai (mata kuliah itu belum boleh dilepas).
+  /// selesai (mata kuliah itu belum boleh dilepas). Sirkel dibatalkan tidak
+  /// dihitung (9-E3).
   static bool masihMemanduMataKuliah(String mataKuliah, {DateTime? sekarang}) {
     final waktu = sekarang ?? DateTime.now();
-    return _sirkel.any(
+    return _sirkelAktif.any(
       (s) =>
           s.mentor.id == _aktif.id &&
           s.mataKuliah == mataKuliah &&
@@ -796,7 +820,9 @@ class DummyData {
     return HasilLepasMataKuliah.berhasil;
   }
 
-  /// Mata kuliah sirkel yang dipandu [userId], urut abjad.
+  /// Mata kuliah sirkel yang dipandu [userId], urut abjad. Sengaja memakai
+  /// SEMUA sirkel (termasuk yang dibatalkan, 9-E3): membatalkan satu sesi
+  /// tidak mencabut status terverifikasi mentor contoh.
   static List<String> _mataKuliahDipandu(String userId) => {
     for (final s in _sirkel)
       if (s.mentor.id == userId) s.mataKuliah,
@@ -824,7 +850,17 @@ class DummyData {
 
   // ---------------- Sirkel ----------------
   /// Salinan tak-bisa-diubah; perubahan hanya lewat fungsi di kelas ini.
+  /// Termasuk sirkel dibatalkan (data mentah, dipakai test invarian).
   static List<Sirkel> get semuaSirkel => List.unmodifiable(_sirkel);
+
+  /// 9-E3: SATU penyaring sirkel yang masih berjalan (tidak dibatalkan).
+  /// Dipakai semua kueri daftar: mendatang/Jelajah, rekomendasi, jadwal &
+  /// diikuti, selesai/riwayat, bentrok, jam belajar, ringkasan minggu ini,
+  /// sesi dipandu, mata kuliah bersirkel, pengingat, dan ajakan penilaian,
+  /// sehingga sirkel dibatalkan tidak bocor ke mana pun. [cariSirkel] tetap
+  /// menemukannya (Detail Sirkel, Simpanan, notifikasi).
+  static Iterable<Sirkel> get _sirkelAktif =>
+      _sirkel.where((s) => !s.dibatalkan);
 
   static Sirkel? cariSirkel(String id) =>
       _sirkel.where((s) => s.id == id).firstOrNull;
@@ -833,18 +869,35 @@ class DummyData {
   static List<Sirkel> sirkelMendatang([DateTime? sekarang]) {
     final waktu = sekarang ?? DateTime.now();
     return [
-      for (final s in _sirkel)
+      for (final s in _sirkelAktif)
         if (!s.sudahSelesai(waktu)) s,
     ]..sort((a, b) => a.waktuMulai.compareTo(b.waktuMulai));
   }
 
-  /// Sirkel yang sudah selesai, yang terbaru di atas.
+  /// Sirkel yang sudah selesai, yang terbaru di atas. Sirkel dibatalkan tidak
+  /// dianggap "selesai" walau waktunya sudah lewat (9-E3).
   static List<Sirkel> sirkelSelesai([DateTime? sekarang]) {
     final waktu = sekarang ?? DateTime.now();
     return [
-      for (final s in _sirkel)
+      for (final s in _sirkelAktif)
         if (s.sudahSelesai(waktu)) s,
     ]..sort((a, b) => b.waktuMulai.compareTo(a.waktuMulai));
+  }
+
+  /// 9-E3: sirkel dibatalkan yang anggotanya memuat pengguna aktif (untuk tab
+  /// Riwayat Sirkel saya), yang terbaru di atas.
+  static List<Sirkel> get sirkelDibatalkanDiikuti => [
+    for (final s in _sirkel)
+      if (s.dibatalkan && s.anggota.any((a) => a.id == _aktif.id)) s,
+  ]..sort((a, b) => b.waktuMulai.compareTo(a.waktuMulai));
+
+  /// 9-E3: banyak sirkel belum selesai yang dipandu [userId] (kartu status
+  /// mentor di Profil). Tanpa batas (aturan maks 3 tidak ditegakkan, 9-E1).
+  static int jumlahSirkelDipanduMendatang(String userId, {DateTime? sekarang}) {
+    final waktu = sekarang ?? DateTime.now();
+    return _sirkelAktif
+        .where((s) => s.mentor.id == userId && !s.sudahSelesai(waktu))
+        .length;
   }
 
   /// true bila pengguna aktif adalah mentor sirkel tersebut.
@@ -855,32 +908,54 @@ class DummyData {
   static bool sudahGabung(String sirkelId) =>
       _d.diikuti.contains(sirkelId) || adalahMentorSirkel(sirkelId);
 
-  /// Sirkel yang diikuti pengguna aktif sebagai peserta atau mentor.
+  /// Sirkel yang diikuti pengguna aktif sebagai peserta atau mentor (tanpa
+  /// sirkel dibatalkan, 9-E3). Menjadi dasar jadwal, riwayat, bentrok, jam
+  /// belajar, pengingat, dan ajakan penilaian.
   static List<Sirkel> get sirkelDiikuti => [
-    for (final s in _sirkel)
+    for (final s in _sirkelAktif)
       if (sudahGabung(s.id)) s,
   ];
 
-  /// Sirkel lain yang diikuti dan waktunya tumpang tindih dengan [target]
-  /// (mulaiA < selesaiB dan mulaiB < selesaiA); null bila aman.
-  static Sirkel? cariBentrok(Sirkel target) {
-    for (final s in sirkelDiikuti) {
-      if (s.id == target.id) continue;
-      if (target.waktuMulai.isBefore(s.waktuSelesai) &&
-          s.waktuMulai.isBefore(target.waktuSelesai)) {
+  /// 9-E1: satu-satunya pemeriksa bentrok jadwal. Memeriksa SEMUA sesi
+  /// pengguna aktif yang belum selesai: sirkel yang ia ikuti sebagai peserta
+  /// DAN sirkel yang ia pandu sebagai mentor. Mengembalikan sesi bentrok yang
+  /// paling awal (waktu tumpang tindih: mulaiA < selesaiB dan mulaiB <
+  /// selesaiA), atau null bila aman. [kecualiId] dilewati (sirkel yang sedang
+  /// diperiksa). Dipakai gabung, validator Buat Sirkel, dan penjaga
+  /// [tambahSirkel], sehingga ketiganya selalu sepakat.
+  static Sirkel? cariBentrokJadwal(
+    DateTime mulai,
+    Duration durasi, {
+    String? kecualiId,
+  }) {
+    final selesai = mulai.add(durasi);
+    final sekarang = DateTime.now();
+    final sesi = [
+      for (final s in sirkelDiikuti)
+        if (s.id != kecualiId && !s.sudahSelesai(sekarang)) s,
+    ]..sort((a, b) => a.waktuMulai.compareTo(b.waktuMulai));
+    for (final s in sesi) {
+      if (mulai.isBefore(s.waktuSelesai) && s.waktuMulai.isBefore(selesai)) {
         return s;
       }
     }
     return null;
   }
 
+  /// Pembungkus [cariBentrokJadwal] untuk sirkel yang sudah ada (dipakai
+  /// gabung dan dialog bentrok Detail Sirkel).
+  static Sirkel? cariBentrok(Sirkel target) =>
+      cariBentrokJadwal(target.waktuMulai, target.durasi, kecualiId: target.id);
+
   /// Menambah pengguna aktif ke anggota sirkel. Ditolak bila sirkel tidak ada,
-  /// sudah bergabung, sudah selesai/dimulai, penuh, atau bentrok jadwal.
+  /// sudah bergabung, sudah selesai/dimulai, penuh, atau bentrok dengan sesi
+  /// lain yang ia ikuti maupun pandu ([cariBentrokJadwal]).
   static HasilGabung gabung(String sirkelId, {DateTime? sekarang}) {
     final i = _sirkel.indexWhere((s) => s.id == sirkelId);
     if (i == -1) return HasilGabung.tidakDitemukan;
     final lama = _sirkel[i];
     final waktu = sekarang ?? DateTime.now();
+    if (lama.dibatalkan) return HasilGabung.dibatalkan;
     if (sudahGabung(sirkelId)) return HasilGabung.sudahGabung;
     if (!lama.waktuMulai.isAfter(waktu)) return HasilGabung.sudahLewat;
     if (lama.penuh) return HasilGabung.penuh;
@@ -893,42 +968,36 @@ class DummyData {
     return HasilGabung.berhasil;
   }
 
-  /// Kebalikan [gabung]. Diabaikan bila belum bergabung atau bila pengguna adalah
-  /// mentor sirkel tersebut (mentor tidak bisa meninggalkan sirkelnya).
-  static void keluarSirkel(String sirkelId) {
-    if (!sudahGabung(sirkelId) || adalahMentorSirkel(sirkelId)) return;
-
+  /// Kebalikan [gabung]. Ditolak (tanpa perubahan data) bila belum bergabung,
+  /// pengguna adalah mentor sirkel tersebut (mentor tidak bisa meninggalkan
+  /// sirkelnya), atau 9-E1: sesi sudah dimulai (waktuMulai ≤ sekarang).
+  static HasilKeluar keluarSirkel(String sirkelId, {DateTime? sekarang}) {
+    if (cariSirkel(sirkelId)?.dibatalkan ?? false) {
+      return HasilKeluar.dibatalkan;
+    }
+    if (!sudahGabung(sirkelId)) return HasilKeluar.bukanAnggota;
+    if (adalahMentorSirkel(sirkelId)) return HasilKeluar.mentor;
     final i = _sirkel.indexWhere((s) => s.id == sirkelId);
     if (i != -1) {
       final lama = _sirkel[i];
+      if (!lama.waktuMulai.isAfter(sekarang ?? DateTime.now())) {
+        return HasilKeluar.sudahDimulai;
+      }
       _sirkel[i] = lama.copyWith(
         anggota: lama.anggota.where((a) => a.id != _aktif.id).toList(),
       );
     }
     _d.diikuti.remove(sirkelId);
     _d.waktuGabung.remove(sirkelId);
+    return HasilKeluar.berhasil;
   }
 
-  /// Sirkel lain yang dipandu pengguna aktif (sebagai mentor) dan waktunya
-  /// tumpang tindih dengan sesi [waktuMulai]–[waktuMulai] + [durasi]; null bila aman.
-  static Sirkel? cariBentrokMentor(DateTime waktuMulai, Duration durasi) {
-    final selesai = waktuMulai.add(durasi);
-    for (final s in _sirkel) {
-      if (s.mentor.id != _aktif.id) continue;
-      if (waktuMulai.isBefore(s.waktuSelesai) &&
-          s.waktuMulai.isBefore(selesai)) {
-        return s;
-      }
-    }
-    return null;
-  }
-
-  /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya, lalu mengembalikan
-  /// id barunya. Hanya mentor terverifikasi untuk [mataKuliah] yang boleh membuatnya,
-  /// dan jadwalnya tidak boleh bentrok dengan sesi lain yang ia pandu (guard
-  /// lapisan data, selain validasi form). Selain itu diabaikan dan mengembalikan
-  /// string kosong.
-  static String tambahSirkel({
+  /// Membuat sirkel baru dengan pengguna aktif sebagai mentornya. Penjaga
+  /// lapisan data (selain validasi form): hanya mentor terverifikasi untuk
+  /// [mataKuliah] ([HasilTerbit.tidakBerhak]), dan jadwalnya tidak boleh
+  /// bentrok dengan sesi mana pun yang ia ikuti atau pandu
+  /// ([HasilTerbit.bentrok], 9-E1). Hasil ditolak tidak mengubah data.
+  static HasilTerbit tambahSirkel({
     required String mataKuliah,
     required String judul,
     required String deskripsi,
@@ -939,8 +1008,11 @@ class DummyData {
     required int kuota,
     required String cover,
   }) {
-    if (!mataKuliahMentorAktif.contains(mataKuliah)) return '';
-    if (cariBentrokMentor(waktuMulai, durasi) != null) return '';
+    if (!mataKuliahMentorAktif.contains(mataKuliah)) {
+      return const HasilTerbit.tidakBerhak();
+    }
+    final bentrok = cariBentrokJadwal(waktuMulai, durasi);
+    if (bentrok != null) return HasilTerbit.bentrok(bentrok);
 
     final id = 's${_nomorBerikut++}';
     _sirkel.insert(
@@ -963,7 +1035,126 @@ class DummyData {
     );
     _d.diikuti.add(id);
     _d.waktuGabung[id] = DateTime.now();
-    return id;
+    return HasilTerbit.berhasil(id);
+  }
+
+  // ---------------- Urus sirkel oleh mentor (9-E3) ----------------
+  // Dasar: fungsi lengkap untuk peran mentor — sirkel yang dibuat harus bisa
+  // diurus (diubah atau dibatalkan), dan anggotanya selalu dikabari.
+
+  /// Mengubah sirkel [id] milik pengguna aktif. Aturan: hanya mentor sirkel
+  /// itu, hanya sebelum sesi dimulai, sirkel belum dibatalkan, mata kuliah
+  /// TIDAK bisa diubah (tidak ada parameternya), kuota ≥ jumlah anggota saat
+  /// ini, jadwal baru setelah [sekarang] dan tidak bentrok dengan jadwal mentor
+  /// ([cariBentrokJadwal] dengan kecualiId = sirkel itu). Anggota tetap.
+  /// Bila jadwal, durasi, mode, atau lokasi berubah, setiap anggota yang punya
+  /// akun dikabari lewat notifikasi di data akunnya (simulasi).
+  static HasilUbah ubahSirkel(
+    String id, {
+    String? judul,
+    String? deskripsi,
+    ModeBelajar? mode,
+    String? lokasi,
+    DateTime? waktuMulai,
+    Duration? durasi,
+    int? kuota,
+    String? cover,
+    DateTime? sekarang,
+  }) {
+    final waktu = sekarang ?? DateTime.now();
+    final i = _sirkel.indexWhere((s) => s.id == id);
+    if (i == -1) return const HasilUbah(StatusUbah.tidakDitemukan);
+    final lama = _sirkel[i];
+    if (lama.mentor.id != _aktif.id) {
+      return const HasilUbah(StatusUbah.bukanMentor);
+    }
+    if (lama.dibatalkan) return const HasilUbah(StatusUbah.dibatalkan);
+    if (!lama.waktuMulai.isAfter(waktu)) {
+      return const HasilUbah(StatusUbah.sudahDimulai);
+    }
+    final mulaiBaru = waktuMulai ?? lama.waktuMulai;
+    final durasiBaru = durasi ?? lama.durasi;
+    if (!mulaiBaru.isAfter(waktu)) {
+      return const HasilUbah(StatusUbah.waktuLewat);
+    }
+    if ((kuota ?? lama.kuota) < lama.anggota.length) {
+      return const HasilUbah(StatusUbah.kuotaKurang);
+    }
+    final bentrok = cariBentrokJadwal(mulaiBaru, durasiBaru, kecualiId: id);
+    if (bentrok != null) return HasilUbah.bentrok(bentrok);
+
+    final baru = lama.copyWith(
+      judul: judul,
+      deskripsi: deskripsi,
+      mode: mode,
+      lokasi: lokasi,
+      waktuMulai: mulaiBaru,
+      durasi: durasiBaru,
+      kuota: kuota,
+      cover: cover,
+    );
+    _sirkel[i] = baru;
+
+    final jadwalBerubah =
+        baru.waktuMulai != lama.waktuMulai ||
+        baru.durasi != lama.durasi ||
+        baru.mode != lama.mode ||
+        baru.lokasi != lama.lokasi;
+    if (jadwalBerubah) {
+      _kabariAnggota(
+        baru,
+        'Jadwal sirkel **${baru.judul}** diubah mentor: '
+        '${formatTanggalJamSingkat(baru.waktuMulai)} · ${baru.lokasi}.',
+      );
+    }
+    return const HasilUbah(StatusUbah.berhasil);
+  }
+
+  /// Membatalkan sirkel [id] milik pengguna aktif: sirkel DITANDAI
+  /// [Sirkel.dibatalkan] (tidak dihapus) dan setiap anggota yang punya akun
+  /// dikabari. Ditolak bila bukan mentornya, sesi sudah dimulai, atau sudah
+  /// dibatalkan. Notifikasi gema untuk mentor dikirim SirkelProvider.
+  static HasilBatal batalkanSirkel(String id, {DateTime? sekarang}) {
+    final waktu = sekarang ?? DateTime.now();
+    final i = _sirkel.indexWhere((s) => s.id == id);
+    if (i == -1) return HasilBatal.tidakDitemukan;
+    final lama = _sirkel[i];
+    if (lama.mentor.id != _aktif.id) return HasilBatal.bukanMentor;
+    if (lama.dibatalkan) return HasilBatal.sudahDibatalkan;
+    if (!lama.waktuMulai.isAfter(waktu)) return HasilBatal.sudahDimulai;
+
+    final batal = lama.copyWith(dibatalkan: true);
+    _sirkel[i] = batal;
+    _kabariAnggota(
+      batal,
+      'Sirkel **${batal.judul}** (${formatTanggalJamSingkat(batal.waktuMulai)}) '
+      'dibatalkan mentor.',
+    );
+    return HasilBatal.berhasil;
+  }
+
+  /// Menambah notifikasi [teks] ke data akun SETIAP anggota [sirkel] yang
+  /// punya akun terdaftar (bukan ke akun aktif). Peserta tanpa akun
+  /// (PesertaContoh) tidak dicatat. Jenis jadwal + sirkelId, jadi ketukannya
+  /// membuka Detail Sirkel.
+  static void _kabariAnggota(Sirkel sirkel, String teks) {
+    for (final a in sirkel.anggota) {
+      if (a.id == _aktif.id || !_akun.any((k) => k.userId == a.id)) continue;
+      final data = _dataPengguna.putIfAbsent(a.id, () => _dataAwal(a.id));
+      data.notifikasiTambahan.insert(
+        0,
+        Notifikasi(
+          id: 'n-baru-${_nomorNotifikasi++}',
+          teks: teks,
+          waktu: _waktuBaru,
+          grup: _grupHariIni,
+          jenis: JenisNotifikasi.jadwal,
+          belumDibaca: true,
+          gambar: sirkel.cover,
+          sirkelId: sirkel.id,
+        ),
+      );
+    }
   }
 
   // ---------------- Jadwal & jam belajar ----------------
@@ -993,13 +1184,54 @@ class DummyData {
   /// aplikasi hanya dihitung bila sesinya dimulai setelah waktu bergabung.
   static double jumlahJamBelajarSejak(DateTime sekarang) {
     var menit = 0;
-    for (final s in sirkelDiikuti) {
-      if (s.mentor.id == _aktif.id || !s.sudahSelesai(sekarang)) continue;
-      final gabung = _d.waktuGabung[s.id];
-      if (gabung != null && s.waktuMulai.isBefore(gabung)) continue;
+    for (final s in _sesiBelajarSelesai(sekarang)) {
       menit += s.durasi.inMinutes;
     }
     return _d.jamRiwayat + menit / 60;
+  }
+
+  /// Sirkel diikuti sebagai PESERTA yang sudah selesai dan dihitung sebagai
+  /// jam belajar (sesi yang digabung lewat aplikasi hanya bila dimulai setelah
+  /// waktu bergabung). Sirkel dibatalkan sudah tersaring [sirkelDiikuti].
+  /// Dipakai bersama jam belajar Profil dan [ringkasanMingguIniSejak].
+  static Iterable<Sirkel> _sesiBelajarSelesai(DateTime sekarang) =>
+      sirkelDiikuti.where((s) {
+        if (s.mentor.id == _aktif.id || !s.sudahSelesai(sekarang)) {
+          return false;
+        }
+        final gabung = _d.waktuGabung[s.id];
+        return gabung == null || !s.waktuMulai.isBefore(gabung);
+      });
+
+  /// 9-E3: ringkasan minggu ini untuk Beranda (lihat [ringkasanMingguIniSejak]).
+  static ({int sesi, double jam}) get ringkasanMingguIni =>
+      ringkasanMingguIniSejak(DateTime.now());
+
+  /// Jumlah sesi selesai dan jam belajar MINGGU INI (Senin 00.00 s.d. Minggu
+  /// 23.59 waktu lokal; acuan = waktu mulai sesi). Keputusan: hanya sesi
+  /// sebagai PESERTA, dengan aturan yang sama dengan "Jam belajar" di Profil
+  /// ([_sesiBelajarSelesai]); sesi yang dipandu tidak dihitung, karena jam
+  /// membimbing sudah punya tempat sendiri (kartu status mentor). Jam riwayat
+  /// sebelum aplikasi tidak termasuk (tidak bertanggal).
+  static ({int sesi, double jam}) ringkasanMingguIniSejak(DateTime sekarang) {
+    final hariIni = DateTime(sekarang.year, sekarang.month, sekarang.day);
+    // weekday: Senin = 1 … Minggu = 7.
+    final senin = DateTime(
+      hariIni.year,
+      hariIni.month,
+      hariIni.day - (hariIni.weekday - DateTime.monday),
+    );
+    final seninDepan = DateTime(senin.year, senin.month, senin.day + 7);
+    var sesi = 0;
+    var menit = 0;
+    for (final s in _sesiBelajarSelesai(sekarang)) {
+      if (s.waktuMulai.isBefore(senin) || !s.waktuMulai.isBefore(seninDepan)) {
+        continue;
+      }
+      sesi++;
+      menit += s.durasi.inMinutes;
+    }
+    return (sesi: sesi, jam: menit / 60);
   }
 
   // ---------------- Notifikasi ----------------
@@ -1165,8 +1397,32 @@ class DummyData {
     return KurikulumData.cari(materi.mataKuliah, prodi: materi.prodi)?.semester;
   }
 
-  static void catatBagianMateri(String id, int bagian) =>
-      _d.bagianMateri[id] = bagian;
+  static void catatBagianMateri(String id, int bagian) {
+    _d.bagianMateri[id] = bagian;
+    tandaiMateriDibuka(id);
+  }
+
+  /// 9-E3: memindahkan [id] ke ujung urutan materi yang dibuka. Mengembalikan
+  /// true bila urutannya berubah (materi lain dibuka sesudahnya).
+  static bool tandaiMateriDibuka(String id) {
+    final urutan = _d.urutanBukaMateri;
+    if (urutan.isNotEmpty && urutan.last == id) return false;
+    urutan
+      ..remove(id)
+      ..add(id);
+    return true;
+  }
+
+  /// 9-E3: materi yang pernah dibuka, belum selesai, dan PALING TERAKHIR
+  /// dibuka (kartu "Lanjutkan bacaan" Beranda); null bila tidak ada.
+  static Materi? get materiTerakhirDibaca {
+    for (final id in _d.urutanBukaMateri.reversed) {
+      if (materiSelesaiDibaca(id)) continue;
+      final materi = cariMateri(id);
+      if (materi != null) return materi;
+    }
+    return null;
+  }
 
   /// true bila materi [id] sudah ditandai selesai dibaca (7-E3). Tetap true
   /// walau materi dibaca lagi dari awal.
@@ -1175,13 +1431,22 @@ class DummyData {
   /// Menandai materi [id] selesai; false bila sudah ditandai sebelumnya.
   static bool tandaiMateriSelesai(String id) => _d.materiSelesai.add(id);
 
+  // ---------------- Lencana didapat (9-E1) ----------------
+  /// Mencatat lencana [id] sebagai sudah didapat pengguna aktif. Mengembalikan
+  /// true hanya saat pertama kali dicatat (untuk kabar lencana baru di 9-R2).
+  /// Disimpan per akun, ikut reset dan berganti bersama akun.
+  static bool catatLencanaDidapat(String id) => _d.lencanaDidapat.add(id);
+
+  /// true bila lencana [id] pernah didapat pengguna aktif.
+  static bool lencanaSudahDidapat(String id) => _d.lencanaDidapat.contains(id);
+
   // ---------------- Manfaat mentor ----------------
   /// Jumlah sesi yang sudah dipandu. Mentor contoh memakai data riwayat ditambah
   /// sirkelnya yang sudah selesai; mentor baru dihitung dari sirkel buatannya.
   static int sesiDipandu(String userId, {DateTime? sekarang}) {
     final waktu = sekarang ?? DateTime.now();
     var jumlah = _sesiDipanduContoh[userId] ?? 0;
-    for (final s in _sirkel) {
+    for (final s in _sirkelAktif) {
       if (s.mentor.id == userId && s.sudahSelesai(waktu)) jumlah++;
     }
     return jumlah;
@@ -1227,14 +1492,15 @@ class DummyData {
   }
 
   /// Menyimpan ulasan pengguna aktif untuk mentor sirkel dari [sesi] dan menandai
-  /// sesi itu sudah dinilai. [bintang] dibatasi 1–5.
-  static void beriPenilaian({
+  /// sesi itu sudah dinilai. [bintang] dibatasi 1–5. 9-E3: mengembalikan false
+  /// (tanpa perubahan) bila sirkel tidak ada atau sudah dibatalkan.
+  static bool beriPenilaian({
     required Sesi sesi,
     required int bintang,
     String komentar = '',
   }) {
     final sirkel = cariSirkel(sesi.sirkelId);
-    if (sirkel == null) return;
+    if (sirkel == null || sirkel.dibatalkan) return false;
     _ulasanTambahan.insert(
       0,
       Ulasan(
@@ -1249,6 +1515,7 @@ class DummyData {
     );
     _d.sesiDinilai.add(_kunciSesi(sesi));
     _d.bintangSesi[_kunciSesi(sesi)] = bintang.clamp(1, 5);
+    return true;
   }
 
   /// Bintang yang diberikan pengguna aktif untuk [sesi]; null bila belum dinilai.

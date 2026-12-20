@@ -3,17 +3,45 @@ import 'package:flutter/material.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/lencana.dart';
+import '../../data/models/notifikasi.dart';
+import '../../state/notifikasi_provider.dart';
 import 'profil_strings.dart';
+
+/// 9-R2: id tetap setiap lencana, dipakai catatan "sudah didapat" per akun
+/// (`DummyData.catatLencanaDidapat`). Nama tampilan boleh berubah, id tidak.
+class IdLencana {
+  IdLencana._();
+
+  static const sirkelPertama = 'sirkel-pertama';
+  static const rajinHadir = 'rajin-hadir';
+  static const anggotaAktif = 'anggota-aktif';
+  static const kolektorMateri = 'kolektor-materi';
+  static const penjelajah = 'penjelajah';
+  static const mentorSebaya = 'mentor-sebaya';
+
+  static const semua = [
+    sirkelPertama,
+    rajinHadir,
+    anggotaAktif,
+    kolektorMateri,
+    penjelajah,
+    mentorSebaya,
+  ];
+}
 
 /// Satu lencana beserta syarat dan kemajuan pengguna menuju syarat itu.
 class ProgresLencana {
   const ProgresLencana({
+    required this.id,
     required this.lencana,
     required this.syarat,
     required this.nilai,
     required this.target,
+    this.tercatat = false,
   });
 
+  /// Id tetap lencana (lihat [IdLencana]).
+  final String id;
   final Lencana lencana;
   final String syarat;
 
@@ -23,10 +51,22 @@ class ProgresLencana {
   /// Capaian yang dibutuhkan agar lencana didapat.
   final int target;
 
-  bool get didapat => nilai >= target;
+  /// 9-R2 (L5): lencana pernah didapat akun ini (tercatat di DummyData).
+  final bool tercatat;
 
-  /// Nilai yang ditampilkan tidak melebihi target ("4/4", bukan "6/4").
-  int get nilaiTampil => nilai > target ? target : nilai;
+  /// true bila syarat terpenuhi SAAT INI (tanpa melihat catatan).
+  bool get syaratTerpenuhi => nilai >= target;
+
+  /// 9-R2 (L5): lencana permanen — sekali didapat tetap didapat walau nilai
+  /// turun (keluar sirkel, hapus simpanan).
+  ///
+  /// Dasar: Self-Determination Theory (rasa mampu) & tanpa dark pattern —
+  /// pencapaian tidak dicabut diam-diam.
+  bool get didapat => tercatat || syaratTerpenuhi;
+
+  /// Nilai yang ditampilkan tidak melebihi target ("4/4", bukan "6/4"); lencana
+  /// yang sudah didapat selalu tampil penuh.
+  int get nilaiTampil => didapat || nilai > target ? target : nilai;
 
   /// 0.0–1.0 untuk LinearProgressIndicator.
   double get rasio => target <= 0 ? 1.0 : nilaiTampil / target;
@@ -39,7 +79,8 @@ const targetKolektorMateri = 3;
 const targetPenjelajah = 3;
 
 /// Menghitung semua lencana dari capaian pengguna. Fungsi murni (tanpa membaca
-/// DummyData) supaya bisa diuji dengan angka apa pun.
+/// DummyData) supaya bisa diuji dengan angka apa pun. [tercatat] = id lencana
+/// yang pernah didapat (9-R2), tetap didapat walau nilainya kini di bawah target.
 ///
 /// Urutan hasil: lencana yang sudah didapat lebih dulu, lalu yang belum didapat
 /// diurutkan dari yang paling dekat tercapai (rasio terbesar).
@@ -49,18 +90,22 @@ List<ProgresLencana> hitungProgresLencana({
   required int materiTersimpan,
   required int sirkelTersimpan,
   required bool mentor,
+  Set<String> tercatat = const {},
 }) {
   final semua = [
     ProgresLencana(
+      id: IdLencana.sirkelPertama,
       lencana: const Lencana(
-        nama: ProfilStrings.lencanaSesiPertama,
+        nama: ProfilStrings.lencanaSirkelPertama,
         ikon: Icons.star,
       ),
-      syarat: ProfilStrings.syaratSesiPertama,
+      syarat: ProfilStrings.syaratSirkelPertama,
       nilai: sirkelDiikuti,
       target: 1,
+      tercatat: tercatat.contains(IdLencana.sirkelPertama),
     ),
     ProgresLencana(
+      id: IdLencana.rajinHadir,
       lencana: const Lencana(
         nama: ProfilStrings.lencanaRajinHadir,
         ikon: Icons.emoji_events,
@@ -68,8 +113,10 @@ List<ProgresLencana> hitungProgresLencana({
       syarat: ProfilStrings.syaratRajinHadir(targetRajinHadir),
       nilai: jamBelajar,
       target: targetRajinHadir,
+      tercatat: tercatat.contains(IdLencana.rajinHadir),
     ),
     ProgresLencana(
+      id: IdLencana.anggotaAktif,
       lencana: const Lencana(
         nama: ProfilStrings.lencanaAnggotaAktif,
         ikon: Icons.groups,
@@ -77,8 +124,10 @@ List<ProgresLencana> hitungProgresLencana({
       syarat: ProfilStrings.syaratAnggotaAktif(targetAnggotaAktif),
       nilai: sirkelDiikuti,
       target: targetAnggotaAktif,
+      tercatat: tercatat.contains(IdLencana.anggotaAktif),
     ),
     ProgresLencana(
+      id: IdLencana.kolektorMateri,
       lencana: const Lencana(
         nama: ProfilStrings.lencanaKolektorMateri,
         ikon: Icons.menu_book,
@@ -86,8 +135,10 @@ List<ProgresLencana> hitungProgresLencana({
       syarat: ProfilStrings.syaratKolektorMateri(targetKolektorMateri),
       nilai: materiTersimpan,
       target: targetKolektorMateri,
+      tercatat: tercatat.contains(IdLencana.kolektorMateri),
     ),
     ProgresLencana(
+      id: IdLencana.penjelajah,
       lencana: const Lencana(
         nama: ProfilStrings.lencanaPenjelajah,
         ikon: Icons.explore,
@@ -95,8 +146,10 @@ List<ProgresLencana> hitungProgresLencana({
       syarat: ProfilStrings.syaratPenjelajah(targetPenjelajah),
       nilai: sirkelTersimpan,
       target: targetPenjelajah,
+      tercatat: tercatat.contains(IdLencana.penjelajah),
     ),
     ProgresLencana(
+      id: IdLencana.mentorSebaya,
       lencana: const Lencana(
         nama: ProfilStrings.lencanaMentorSebaya,
         ikon: Icons.school,
@@ -104,6 +157,7 @@ List<ProgresLencana> hitungProgresLencana({
       syarat: ProfilStrings.syaratMentorSebaya,
       nilai: mentor ? 1 : 0,
       target: 1,
+      tercatat: tercatat.contains(IdLencana.mentorSebaya),
     ),
   ];
 
@@ -130,4 +184,35 @@ List<ProgresLencana> progresLencanaSaatIni() => hitungProgresLencana(
   materiTersimpan: DummyData.materiTersimpan.length,
   sirkelTersimpan: DummyData.sirkelTersimpan.length,
   mentor: DummyData.statusMentor == StatusMentor.mentor,
+  // 9-R2: lencana yang pernah didapat akun aktif tetap didapat.
+  tercatat: {
+    for (final id in IdLencana.semua)
+      if (DummyData.lencanaSudahDidapat(id)) id,
+  },
 );
+
+/// 9-R2 (L5, U5): SATU pemeriksa lencana baru. Mencatat setiap lencana yang
+/// syaratnya kini terpenuhi (`DummyData.catatLencanaDidapat`) dan
+/// mengembalikan yang baru PERTAMA KALI didapat. Bila [notifikasi] diisi,
+/// setiap lencana baru menjadi notifikasi jenis lencana → tampil sebagai
+/// banner kabar (kabar asinkron, jadi tidak diredam seperti gema aksi) dan
+/// diketuk membuka tab Profil.
+///
+/// [notifikasi] null = pencatatan diam (dasar awal saat masuk/ganti akun),
+/// agar lencana yang sudah dimiliki sejak awal tidak dirayakan ulang.
+/// Dipanggil `PemantauLencana` setelah aksi yang mengubah nilai lencana.
+List<ProgresLencana> periksaLencanaBaru({NotifikasiProvider? notifikasi}) {
+  final baru = [
+    for (final p in progresLencanaSaatIni())
+      if (p.syaratTerpenuhi && DummyData.catatLencanaDidapat(p.id)) p,
+  ];
+  if (notifikasi != null) {
+    for (final p in baru) {
+      notifikasi.tambah(
+        teks: ProfilStrings.kabarLencanaBaru(p.lencana.nama, p.syarat),
+        jenis: JenisNotifikasi.lencana,
+      );
+    }
+  }
+  return baru;
+}

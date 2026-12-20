@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/constants/app_assets.dart';
@@ -11,7 +12,10 @@ import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
+import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/app_user.dart';
+import 'package:sirkel_mobile/data/models/notifikasi.dart';
+import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/auth/auth_strings.dart';
 import 'package:sirkel_mobile/features/auth/auth_validator.dart';
@@ -24,6 +28,9 @@ import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/materi/materi_strings.dart';
+import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
+import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
@@ -33,8 +40,13 @@ import 'package:sirkel_mobile/features/profil/profil_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
+import 'package:sirkel_mobile/features/profil/widgets/semua_lencana_sheet.dart';
 import 'package:sirkel_mobile/features/profil/widgets/ubah_sandi_sheet.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
+import 'package:sirkel_mobile/features/shell/shell_strings.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
+import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
+import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/splash/splash_screen.dart';
 import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/features/tur/tur_pengenalan.dart';
@@ -53,8 +65,10 @@ import 'package:sirkel_mobile/shared/widgets/spinner_tombol.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
+import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
+import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
 /// Penanda halaman tujuan setelah Masuk/Daftar berhasil (pengganti MainShell khusus di test ini).
 const _tandaBeranda = 'Halaman Beranda (uji)';
@@ -149,9 +163,11 @@ Future<void> _ujiRender(
   Widget Function() bangun, {
   Future<void> Function(WidgetTester tester)? siapkan,
   VoidCallback? sebelum,
+  List<Size> daftarUkuran = _ukuranRender,
+  String? label,
 }) async {
   addTearDown(tester.view.reset);
-  for (final ukuran in _ukuranRender) {
+  for (final ukuran in daftarUkuran) {
     for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
       // 6.5b: kosongkan pohon lama dulu. MainShell, Beranda, dan Jelajah
       // memakai GlobalKey static tur (TurKunci); bila pohon baru langsung
@@ -187,7 +203,9 @@ Future<void> _ujiRender(
       expect(
         tester.takeException(),
         isNull,
-        reason: '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
+        reason:
+            '${label == null ? '' : '$label · '}'
+            '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
       );
     }
   }
@@ -245,11 +263,54 @@ Future<void> _ujiKeyboard(
   expect(tester.takeException(), isNull);
 }
 
-/// 7-R2: indikator titik tur pada langkah [ke] (dari 6), dicari lewat label
-/// pembaca layarnya ("Langkah 2 dari 6").
+/// 9-R1: jumlah langkah tur (sebelumnya 6).
+const jumlahLangkahTur = 8;
+
+/// 7-R2: indikator titik tur pada langkah [ke] (dari [jumlahLangkahTur]),
+/// dicari lewat label pembaca layarnya ("Langkah 2 dari 8").
 Finder indikatorTur(int ke) => find.byWidgetPredicate(
-  (w) => w is PageIndicator && w.semanticsLabel == TurStrings.langkah(ke, 6),
+  (w) =>
+      w is PageIndicator &&
+      w.semanticsLabel == TurStrings.langkah(ke, jumlahLangkahTur),
 );
+
+/// 9-R1: kandidat elemen yang disorot setiap langkah tur (yang pertama
+/// terpasang dipakai): ponsel memakai NavigationBar, layar lebar NavigationRail.
+final langkahTurUji = <List<GlobalKey>>[
+  [TurKunci.berandaSesi, TurKunci.berandaMataKuliah],
+  [TurKunci.navJelajah, TurKunci.navJelajahRail],
+  [TurKunci.cariJelajah],
+  [TurKunci.kartuSirkel],
+  [TurKunci.navMateri, TurKunci.navMateriRail],
+  [TurKunci.materiKrs],
+  [TurKunci.navProfil, TurKunci.navProfilRail],
+  [TurKunci.kartuJadiMentor, TurKunci.kartuStatusMentor],
+];
+
+/// 9-R1: tab tempat setiap langkah tur tampil (Beranda, Beranda, Jelajah,
+/// Jelajah, Jelajah, Materi, Materi, Profil).
+const tabLangkahTurUji = [
+  MainShell.tabBeranda,
+  MainShell.tabBeranda,
+  MainShell.tabJelajah,
+  MainShell.tabJelajah,
+  MainShell.tabJelajah,
+  MainShell.tabMateri,
+  MainShell.tabMateri,
+  MainShell.tabProfil,
+];
+
+/// 9-R1: kotak lubang sorotan tur yang sedang tampil (null = tanpa lubang).
+Rect? lubangSorotanTur(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.painter.runtimeType.toString() == '_PelukisSorotan',
+    ),
+  );
+  return (paint.painter as dynamic).lubang as Rect?;
+}
 
 /// 7-R2: nilai denyut sorotan tur (0 = diam), dibaca dari CustomPainter-nya.
 double denyutTur(WidgetTester tester) {
@@ -275,6 +336,96 @@ Color? warnaLabelStatus(WidgetTester tester, String teks) => tester
     )
     .style
     ?.color;
+
+// ---------------- 9-R4 (A1): uji font besar ----------------
+
+/// 9-R4: skala teks sistem besar (130%), banyak dipakai pengguna HP.
+const _skalaFontBesarR = 1.3;
+
+/// 9-R4: font besar diuji di dua ukuran tersempit: HP potret dan HP
+/// landscape Pixel 8 (keduanya dengan padding sistem 24).
+const _ukuranFontBesarR = [Size(360, 800), _hpLandscape];
+
+/// 9-R4: true setelah font aplikasi dimuat di isolate file test ini.
+var _fontAplikasiDimuatR = false;
+
+/// 9-R4: memuat font aplikasi (Plus Jakarta Sans) sekali per file, pola sama
+/// dengan grup 7.1b di buat_sirkel_test. Font bawaan test (1 em per huruf)
+/// jauh lebih lebar daripada di HP, sehingga skala 1,3 dengan font itu tidak
+/// bermakna. Font yang dimuat berlaku untuk test sesudahnya, jadi grup font
+/// besar diletakkan paling akhir file.
+Future<void> _muatFontAplikasiR(WidgetTester tester) async {
+  if (_fontAplikasiDimuatR) return;
+  await tester.runAsync(() async {
+    final font = FontLoader(AppTheme.fontFamily);
+    for (final berat in const [
+      'Regular',
+      'Medium',
+      'SemiBold',
+      'Bold',
+      'ExtraBold',
+    ]) {
+      font.addFont(rootBundle.load('assets/fonts/PlusJakartaSans-$berat.ttf'));
+    }
+    await font.load();
+  });
+  _fontAplikasiDimuatR = true;
+}
+
+/// 9-R4 (A1): uji render dengan font aplikasi dan skala teks 1,3 di
+/// [_ukuranFontBesarR] × tema terang & gelap. Memakai [_ujiRender] (pohon
+/// dikosongkan dulu, data direset, [sebelum], layar dipasang, [siapkan]
+/// membuka sheet/dialog sungguhan), lalu gagal bila ada overflow.
+Future<void> _ujiFontBesarR(
+  WidgetTester tester,
+  String label,
+  Widget Function() bangun, {
+  Future<void> Function(WidgetTester tester)? siapkan,
+  VoidCallback? sebelum,
+}) async {
+  await _muatFontAplikasiR(tester);
+  tester.platformDispatcher.textScaleFactorTestValue = _skalaFontBesarR;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await _ujiRender(
+    tester,
+    bangun,
+    siapkan: siapkan,
+    sebelum: sebelum,
+    daftarUkuran: _ukuranFontBesarR,
+    label: 'font 1,3 · $label',
+  );
+}
+
+/// 9-R4: menggulir setiap Scrollable vertikal yang tampil (atau hanya yang
+/// [terakhir], mis. isi sheet/dialog di atas halaman) sampai ujung bawah, agar
+/// item yang dibangun lazy ikut di-layout dan diperiksa overflow-nya.
+/// Scrollable yang ikut dibuang saat Scrollable lain digulir dilewati.
+Future<void> _gulirSampaiUjungR(
+  WidgetTester tester, {
+  bool terakhir = false,
+}) async {
+  final vertikal = tester
+      .stateList<ScrollableState>(find.byType(Scrollable))
+      .where((s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical)
+      .toList();
+  if (vertikal.isEmpty) return;
+  for (final state in terakhir ? [vertikal.last] : vertikal) {
+    for (var i = 0; i < _maksLangkahGulirR; i++) {
+      if (!state.mounted) break;
+      final posisi = state.position;
+      if (posisi.pixels >= posisi.maxScrollExtent) break;
+      posisi.jumpTo(
+        (posisi.pixels + _langkahGulirR).clamp(0.0, posisi.maxScrollExtent),
+      );
+      await tester.pump();
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
+/// 9-R4: jarak satu langkah gulir dan batas langkah [_gulirSampaiUjungR].
+const _langkahGulirR = 300.0;
+const _maksLangkahGulirR = 60;
 
 void main() {
   // Data disimpan statis; dikembalikan ke kondisi awal agar test tidak saling memengaruhi.
@@ -893,7 +1044,7 @@ void main() {
 
       expect(hasil.where((p) => p.didapat), hasLength(2));
       expect(nama(hasil).take(3).toList(), [
-        ProfilStrings.lencanaSesiPertama,
+        ProfilStrings.lencanaSirkelPertama,
         ProfilStrings.lencanaRajinHadir,
         ProfilStrings.lencanaAnggotaAktif, // 3/4, paling dekat
       ]);
@@ -1328,19 +1479,23 @@ void main() {
       );
     });
 
+    // 9-R4 (T2): label peran "Sedang ditinjau"; keterangan "Sedang
+    // diverifikasi" di bawahnya dihapus (dulu dobel).
     testWidgets(
-      'menunggu: "Menunggu tinjauan" tertiary + "Sedang diverifikasi"',
+      'menunggu: "Sedang ditinjau" tertiary, tanpa keterangan dobel',
       (tester) async {
         masukSebagaiKakakTingkat();
         AuthProvider().ajukanMentor(['Kalkulus I']);
         await pasang(tester, const ProfilScreen());
 
         expect(find.byType(Chip), findsNothing);
+        expect(ProfilStrings.peranMenunggu, 'Sedang ditinjau');
         expect(
           warnaLabel(tester, ProfilStrings.peranMenunggu),
           skema(tester).tertiary,
         );
-        expect(find.text(ProfilStrings.sedangDiverifikasi), findsOneWidget);
+        expect(find.text(ProfilStrings.peranMenunggu), findsNothing);
+        expect(labelStatus(ProfilStrings.peranMenunggu), findsOneWidget);
       },
     );
 
@@ -1554,7 +1709,7 @@ void main() {
         );
         await tester.pump();
         // Dialog proses dengan CircularProgressIndicator.
-        expect(find.text(ProfilStrings.memverifikasi), findsOneWidget);
+        expect(find.text(ProfilStrings.memeriksaData), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
@@ -1627,7 +1782,7 @@ void main() {
         expect(find.text(ProfilStrings.syaratKetentuan.first), findsOneWidget);
         await ketuk(tester, find.text(ProfilStrings.setujuSk));
         expect(tester.widget<FilledButton>(ajukan).onPressed, isNotNull);
-        expect(find.text(ProfilStrings.manfaatRuang), findsOneWidget);
+        expect(find.text(ProfilStrings.manfaatJadwal), findsOneWidget);
 
         await ketuk(tester, ajukan);
 
@@ -1717,8 +1872,23 @@ void main() {
         expect(DummyData.statusMentor, StatusMentor.mentor);
         expect(labelStatus(ProfilStrings.peranMenunggu), findsNothing);
         expect(labelStatus(ProfilStrings.peranMentor), findsWidgets);
-        // Kabar "Pengajuan mentor disetujui".
-        expect(lonceng(tester), awal + 2);
+        // Kabar "Pengajuan mentor disetujui" + 9-R2: kabar lencana baru
+        // Mentor Sebaya (PemantauLencana), jadi bertambah 2 sejak pengajuan.
+        expect(lonceng(tester), awal + 3);
+        final daftar = Provider.of<NotifikasiProvider>(
+          tester.element(find.byType(ProfilScreen)),
+          listen: false,
+        ).daftar;
+        expect(daftar.any((n) => n.id == DummyData.idMentorDisetujui), isTrue);
+        expect(
+          daftar.map((n) => n.teks),
+          contains(
+            ProfilStrings.kabarLencanaBaru(
+              ProfilStrings.lencanaMentorSebaya,
+              ProfilStrings.syaratMentorSebaya,
+            ),
+          ),
+        );
       },
     );
 
@@ -1781,8 +1951,12 @@ void main() {
         await ketuk(tester, find.text(TurStrings.mulaiTur));
         expect(find.text(TurStrings.sambutanJudul), findsNothing);
         expect(indikatorTur(1), findsOneWidget);
-        // Petunjuk aksi yang jelas ("Ketuk … untuk lanjut").
-        expect(find.textContaining('untuk lanjut'), findsOneWidget);
+        // 9-R1: langkah 1 = langkah lihat: tombol Lanjut, tanpa "Ketuk …".
+        expect(find.textContaining('untuk lanjut'), findsNothing);
+        expect(
+          find.widgetWithText(FilledButton, TurStrings.lanjut),
+          findsOneWidget,
+        );
         expect(find.text('Lewati'), findsNothing);
 
         // Ketukan di luar sorotan tidak memajukan tur.
@@ -1792,21 +1966,10 @@ void main() {
 
         MainShellState shell() =>
             tester.state<MainShellState>(find.byType(MainShell));
-        final langkah = <(List<GlobalKey>, int)>[
-          (
-            [TurKunci.berandaSesi, TurKunci.berandaMataKuliah],
-            MainShell.tabBeranda,
-          ),
-          ([TurKunci.cariJelajah], MainShell.tabJelajah),
-          ([TurKunci.filterJelajah], MainShell.tabJelajah),
-          ([TurKunci.kartuSirkel], MainShell.tabJelajah),
-          ([TurKunci.navMateri], MainShell.tabJelajah),
-          ([TurKunci.jadiMentor], MainShell.tabProfil),
-        ];
-        for (final (i, (kunci, tab)) in langkah.indexed) {
+        // 9-R1: 8 langkah; tab hanya berubah lewat langkah tab.
+        for (final (i, kunci) in langkahTurUji.indexed) {
           expect(indikatorTur(i + 1), findsOneWidget);
-          // Langkah boleh berpindah tab otomatis.
-          expect(shell().indexAktif, tab);
+          expect(shell().indexAktif, tabLangkahTurUji[i]);
           final target = kunci.firstWhere((k) => k.currentContext != null);
           await tester.tapAt(tester.getCenter(find.byKey(target)));
           await tester.pumpAndSettle();
@@ -1854,11 +2017,11 @@ void main() {
         await tester.tap(find.text(TurStrings.mulaiTur));
         await tester.pumpAndSettle();
 
-        // Langkah 1–4: ketuk elemen yang disorot.
+        // 9-R1: langkah 1–4 (Beranda, tab Jelajah di rail, cari, kartu).
         for (final (i, kunci) in [
           TurKunci.berandaSesi,
+          TurKunci.navJelajahRailLabel,
           TurKunci.cariJelajah,
-          TurKunci.filterJelajah,
           TurKunci.kartuSirkel,
         ].indexed) {
           expect(indikatorTur(i + 1), findsOneWidget);
@@ -2484,23 +2647,29 @@ void main() {
     );
 
     testWidgets(
-      'Kembali dari langkah 2 ke langkah 1 beserta tab-nya; indikator titik + '
-      'semantics "Langkah 2 dari 6"',
+      'Kembali dari langkah 3 ke langkah 2 beserta tab-nya; indikator titik + '
+      'semantics "Langkah 3 dari 8"',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final shell = await mulaiTurUji(tester);
         await tester.tap(find.text(TurStrings.mulaiTur));
         await tester.pumpAndSettle();
         await ketukSorotanLangkah1(tester);
+        // 9-R1: langkah 2 = tab Jelajah, mengetuknya memindah tab.
+        await tester.tapAt(tester.getCenter(find.byKey(TurKunci.navJelajah)));
+        await tester.pumpAndSettle();
 
-        expect(indikatorTur(2), findsOneWidget);
-        expect(find.text('2/6'), findsNothing);
-        expect(find.bySemanticsLabel(TurStrings.langkah(2, 6)), findsOneWidget);
+        expect(indikatorTur(3), findsOneWidget);
+        expect(find.text('3/8'), findsNothing);
+        expect(
+          find.bySemanticsLabel(TurStrings.langkah(3, jumlahLangkahTur)),
+          findsOneWidget,
+        );
         expect(shell.indexAktif, MainShell.tabJelajah);
 
         await tester.tap(find.widgetWithText(TextButton, TurStrings.kembali));
         await tester.pumpAndSettle();
-        expect(indikatorTur(1), findsOneWidget);
+        expect(indikatorTur(2), findsOneWidget);
         expect(shell.indexAktif, MainShell.tabBeranda);
         semantics.dispose();
       },
@@ -2801,7 +2970,7 @@ void main() {
       );
     });
 
-    testWidgets('7-R5: dialog verifikasi pengajuan (Memverifikasi …)', (
+    testWidgets('7-R5: dialog verifikasi pengajuan (Memeriksa data…)', (
       tester,
     ) async {
       // Verifikasi dibuat 1 detik agar dialognya sempat dirender, lalu
@@ -2827,7 +2996,7 @@ void main() {
           // pumpAndSettle (pumpAndSettle akan menunggu sampai dialog tertutup).
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 100));
-          expect(find.text(ProfilStrings.memverifikasi), findsOneWidget);
+          expect(find.text(ProfilStrings.memeriksaData), findsOneWidget);
           expect(
             tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
             isTrue,
@@ -2835,7 +3004,7 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.pump(lamaVerifikasi);
           await tester.pumpAndSettle();
-          expect(find.text(ProfilStrings.memverifikasi), findsNothing);
+          expect(find.text(ProfilStrings.memeriksaData), findsNothing);
         },
       );
     });
@@ -2908,14 +3077,8 @@ void main() {
     testWidgets('Tur pengenalan: setiap langkah di 4 ukuran × 2 tema', (
       tester,
     ) async {
-      final langkah = [
-        [TurKunci.berandaSesi, TurKunci.berandaMataKuliah],
-        [TurKunci.cariJelajah],
-        [TurKunci.filterJelajah],
-        [TurKunci.kartuSirkel],
-        [TurKunci.navMateri, TurKunci.navMateriRail],
-        [TurKunci.jadiMentor],
-      ];
+      // 9-R1: 8 langkah (bar di ponsel, rail di layar lebar).
+      final langkah = langkahTurUji;
       await _ujiRender(
         tester,
         () => const MainShell(),
@@ -3436,17 +3599,10 @@ void main() {
       expect(sudut1, greaterThan(0));
       expect(sudut1, lessThanOrEqualTo(lubang1.shortestSide / 2));
 
-      final langkah = <List<GlobalKey>>[
-        [TurKunci.berandaSesi, TurKunci.berandaMataKuliah],
-        [TurKunci.cariJelajah],
-        [TurKunci.filterJelajah],
-        [TurKunci.kartuSirkel],
-        [TurKunci.navMateri],
-        [TurKunci.jadiMentor],
-      ];
-      for (final (i, kunci) in langkah.indexed) {
-        if (i == 1) {
-          // Langkah 2 (kolom cari berbentuk pil): lubang ikut berbentuk pil.
+      // 9-R1: 8 langkah; kolom cari + filter kini langkah 3.
+      for (final (i, kunci) in langkahTurUji.indexed) {
+        if (i == 2) {
+          // Langkah 3 (kolom cari + filter berbentuk pil): lubang ikut pil.
           final lubang = pelukisTur(tester).lubang as Rect;
           expect(
             pelukisTur(tester).sudut as double,
@@ -3548,7 +3704,8 @@ void main() {
       final lingkaran = tester.widget<Container>(
         find
             .ancestor(
-              of: find.byIcon(Icons.meeting_room_outlined),
+              // 9-R4: manfaat jadwal (dulu ruang diskusi) berikon event.
+              of: find.byIcon(Icons.event_available_outlined),
               matching: find.byType(Container),
             )
             .first,
@@ -3667,6 +3824,1069 @@ void main() {
       await tester.pump();
       expect(find.text(OnboardingStrings.judul3), findsOneWidget);
       expect(find.text(OnboardingStrings.mulaiSekarang), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 9 (9-R1): tur 8 langkah yang jujur', () {
+    /// MainShell berukuran [ukuran] dengan tur sudah di langkah 1.
+    Future<MainShellState> mulaiTurR91(
+      WidgetTester tester, {
+      Size ukuran = const Size(360, 800),
+    }) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = ukuran;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const MainShell()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      // Tidak di-await: Future selesai saat tur ditutup.
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+      return shell;
+    }
+
+    /// Elemen yang disorot langkah [ke] (1–8): kandidat pertama yang terpasang.
+    GlobalKey targetLangkah(int ke) =>
+        langkahTurUji[ke - 1].firstWhere((k) => k.currentContext != null);
+
+    /// true bila pusat elemen [kunci] berada di dalam lubang sorotan.
+    bool disorot(WidgetTester tester, GlobalKey kunci) {
+      final lubang = lubangSorotanTur(tester);
+      return lubang != null &&
+          lubang.contains(tester.getCenter(find.byKey(kunci)));
+    }
+
+    Future<void> ketukSorotanR91(WidgetTester tester, int ke) async {
+      await tester.tapAt(tester.getCenter(find.byKey(targetLangkah(ke))));
+      await tester.pumpAndSettle();
+    }
+
+    Finder tombolLanjutTur() =>
+        find.widgetWithText(FilledButton, TurStrings.lanjut);
+
+    /// Petunjuk langkah tab (langkah 2, 5, 7).
+    const petunjukTab = {
+      2: TurStrings.jelajahPetunjuk,
+      5: TurStrings.materiPetunjuk,
+      7: TurStrings.profilPetunjuk,
+    };
+
+    testWidgets('urutan 8 langkah: langkah lihat (ketuk sorotan/Lanjut) tidak '
+        'mengubah tab; langkah tab memindah tab dan langkah berikutnya '
+        'menyorot elemen di tab itu', (tester) async {
+      final shell = await mulaiTurR91(tester);
+
+      for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+        final alasan = 'langkah $ke';
+        expect(indikatorTur(ke), findsOneWidget, reason: alasan);
+        expect(shell.indexAktif, tabLangkahTurUji[ke - 1], reason: alasan);
+        expect(disorot(tester, targetLangkah(ke)), isTrue, reason: alasan);
+        final petunjuk = petunjukTab[ke];
+        if (petunjuk == null) {
+          // Langkah lihat: tombol Lanjut, tanpa petunjuk "Ketuk tab …".
+          expect(tombolLanjutTur(), findsOneWidget, reason: alasan);
+          for (final p in petunjukTab.values) {
+            expect(find.text(p), findsNothing, reason: alasan);
+          }
+          final tabSebelum = shell.indexAktif;
+          // Bergantian: ketuk di dalam sorotan, lalu tombol Lanjut.
+          if (ke.isOdd) {
+            await ketukSorotanR91(tester, ke);
+          } else {
+            await tester.tap(tombolLanjutTur());
+            await tester.pumpAndSettle();
+          }
+          expect(shell.indexAktif, tabSebelum, reason: alasan);
+        } else {
+          // Langkah tab: petunjuk "Ketuk tab …", tanpa tombol Lanjut.
+          expect(find.text(petunjuk), findsOneWidget, reason: alasan);
+          expect(tombolLanjutTur(), findsNothing, reason: alasan);
+          await ketukSorotanR91(tester, ke);
+          expect(shell.indexAktif, tabLangkahTurUji[ke], reason: alasan);
+        }
+      }
+
+      expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabProfil);
+    });
+
+    testWidgets('tidak ada perpindahan tab tanpa ketukan: setelah tab Materi '
+        'diketuk, tab tetap Materi sampai tab Profil diketuk', (tester) async {
+      final shell = await mulaiTurR91(tester);
+      for (var ke = 1; ke <= 5; ke++) {
+        await ketukSorotanR91(tester, ke);
+      }
+      expect(indikatorTur(6), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabMateri);
+
+      // Langkah 6 (lihat) → Lanjut: masih di Materi.
+      await tester.tap(tombolLanjutTur());
+      await tester.pumpAndSettle();
+      expect(indikatorTur(7), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabMateri);
+
+      // Ketukan di luar sorotan dan waktu yang berlalu tidak memindah tab.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      expect(indikatorTur(7), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabMateri);
+
+      await ketukSorotanR91(tester, 7);
+      expect(indikatorTur(8), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabProfil);
+    });
+
+    testWidgets('Kembali: langkah sebelumnya beserta tab tempat langkah itu '
+        'tampil', (tester) async {
+      final shell = await mulaiTurR91(tester);
+      for (var ke = 1; ke <= 7; ke++) {
+        await ketukSorotanR91(tester, ke);
+      }
+      expect(indikatorTur(8), findsOneWidget);
+      Future<void> kembali() async {
+        await tester.tap(find.widgetWithText(TextButton, TurStrings.kembali));
+        await tester.pumpAndSettle();
+      }
+
+      await kembali();
+      expect(indikatorTur(7), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabMateri);
+      await kembali();
+      expect(indikatorTur(6), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabMateri);
+      await kembali();
+      expect(indikatorTur(5), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      expect(disorot(tester, TurKunci.navMateri), isTrue);
+      await kembali();
+      await kembali();
+      await kembali();
+      expect(indikatorTur(2), findsOneWidget);
+      expect(shell.indexAktif, MainShell.tabBeranda);
+      expect(disorot(tester, TurKunci.navJelajah), isTrue);
+    });
+
+    testWidgets('layar lebar 1280×800: langkah tab memakai destinasi '
+        'NavigationRail (ikon + label) sampai ringkasan', (tester) async {
+      final shell = await mulaiTurR91(tester, ukuran: const Size(1280, 800));
+      expect(find.byType(NavigationRail), findsOneWidget);
+      final labelRail = {
+        2: TurKunci.navJelajahRailLabel,
+        5: TurKunci.navMateriRailLabel,
+        7: TurKunci.navProfilRailLabel,
+      };
+      for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+        final alasan = 'langkah $ke';
+        expect(indikatorTur(ke), findsOneWidget, reason: alasan);
+        expect(shell.indexAktif, tabLangkahTurUji[ke - 1], reason: alasan);
+        final label = labelRail[ke];
+        if (label != null) {
+          // Sorotan mencakup ikon dan label destinasi rail.
+          expect(disorot(tester, targetLangkah(ke)), isTrue, reason: alasan);
+          expect(disorot(tester, label), isTrue, reason: alasan);
+        }
+        await ketukSorotanR91(tester, ke);
+      }
+      expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
+    });
+
+    testWidgets('akun mentor: langkah 8 menyorot kartu status mentor', (
+      tester,
+    ) async {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      await mulaiTurR91(tester);
+      for (var ke = 1; ke <= 7; ke++) {
+        await ketukSorotanR91(tester, ke);
+      }
+      expect(indikatorTur(8), findsOneWidget);
+      expect(targetLangkah(8), TurKunci.kartuStatusMentor);
+      expect(disorot(tester, TurKunci.kartuStatusMentor), isTrue);
+      expect(find.text(TurStrings.statusMentorIsi), findsOneWidget);
+      expect(find.text(TurStrings.mentorIsi), findsNothing);
+      await tester.tap(tombolLanjutTur());
+      await tester.pumpAndSettle();
+      expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
+    });
+
+    testWidgets('9.1b regresi: ganti filter Ruang materi (Semua → KRS saya → '
+        'dropdown → Semua) tanpa galat, kunci tur chip KRS tetap terpasang', (
+      tester,
+    ) async {
+      await pasang(tester, const Scaffold(body: RuangMateriScreen()));
+      await tester.pumpAndSettle();
+      Finder chip(String label) => find.widgetWithText(FilterChip, label);
+      void periksa(String langkah) {
+        expect(tester.takeException(), isNull, reason: langkah);
+        expect(TurKunci.materiKrs.currentContext, isNotNull, reason: langkah);
+      }
+
+      periksa('awal');
+      await tester.tap(chip(MateriStrings.krsSaya));
+      await tester.pumpAndSettle();
+      periksa('KRS saya');
+
+      // Mata kuliah lewat DropdownMenu (ketik sebagian nama lalu pilih).
+      final kolom = find
+          .descendant(
+            of: find.byType(DropdownMenu<String>),
+            matching: find.byType(TextField),
+          )
+          .first;
+      await tester.tap(kolom);
+      await tester.pumpAndSettle();
+      await tester.enterText(kolom, 'statis');
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(MenuItemButton, 'Statistika').hitTestable().first,
+      );
+      await tester.pumpAndSettle();
+      periksa('dropdown Statistika');
+
+      await tester.tap(chip(MateriStrings.semua));
+      await tester.pumpAndSettle();
+      periksa('Semua');
+    });
+
+    test('teks: syarat mentor memakai "minimal", petunjuk hanya "Ketuk tab", '
+        'onboarding tanpa "setiap minggu"', () {
+      expect(TurStrings.mentorIsi, startsWith('Minimal semester 3'));
+      expect(TurStrings.mentorIsi, contains('minimal A-'));
+      for (final p in petunjukTab.values) {
+        expect(p, startsWith('Ketuk tab '));
+        expect(p, isNot(contains('untuk lanjut')));
+      }
+      expect(OnboardingStrings.deskripsi3, isNot(contains('setiap minggu')));
+      expect(TurStrings.langkah(3, jumlahLangkahTur), 'Langkah 3 dari 8');
+    });
+  });
+
+  group('Iterasi 9 (9-R2): lencana permanen, Sirkel Pertama, kabar lencana '
+      'baru', () {
+    T baca<T>(WidgetTester tester) => Provider.of<T>(
+      tester.element(find.byType(Navigator).first),
+      listen: false,
+    );
+
+    /// Banyak notifikasi lencana yang menyebut lencana [nama].
+    int jumlahKabarLencana(String nama) => DummyData.notifikasi
+        .where(
+          (n) =>
+              n.jenis == JenisNotifikasi.lencana &&
+              n.teks.contains('**$nama**'),
+        )
+        .length;
+
+    /// Akun baru TI 2024: tanpa sirkel, simpanan, dan lencana.
+    void daftarAkunBaruLencana() => expect(
+      DummyData.daftarAkun(
+        nama: 'Uji Lencana',
+        nim: '241100123',
+        email: 'ti2024.uji@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      ),
+      HasilDaftar.berhasil,
+    );
+
+    /// Sirkel mendatang pertama yang bisa digabung akun aktif saat ini.
+    String sirkelBisaDigabung() {
+      final sekarang = DateTime.now();
+      return DummyData.sirkelMendatang()
+          .firstWhere(
+            (s) =>
+                !s.penuh &&
+                !s.sedangBerlangsung(sekarang) &&
+                !DummyData.sudahGabung(s.id) &&
+                !DummyData.adalahMentorSirkel(s.id) &&
+                DummyData.cariBentrok(s) == null,
+          )
+          .id;
+    }
+
+    /// Mencatat panggilan HapticFeedback (argumen 'HapticFeedbackType.*').
+    List<String> catatGetar(WidgetTester tester) {
+      final log = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    /// Aplikasi uji dengan BannerKabar seperti SirkelApp (navigatorKey +
+    /// MaterialApp.builder), MainShell sebagai beranda.
+    Future<void> pasangAplikasiBanner(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final kunci = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(
+              navigatorKey: kunci,
+              theme: AppTheme.light(),
+              builder: BannerKabar.builder(kunci),
+              home: const MainShell(),
+              routes: {
+                for (final e in AppRoutes.routes.entries)
+                  if (e.key != AppRoutes.splash) e.key: e.value,
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('nama lencana "Sirkel Pertama" dengan syarat tetap', () {
+      expect(ProfilStrings.lencanaSirkelPertama, 'Sirkel Pertama');
+      expect(ProfilStrings.syaratSirkelPertama, 'Bergabung ke 1 sirkel');
+      final pertama = hitungProgresLencana(
+        sirkelDiikuti: 1,
+        jamBelajar: 0,
+        materiTersimpan: 0,
+        sirkelTersimpan: 0,
+        mentor: false,
+      ).first;
+      expect(pertama.id, IdLencana.sirkelPertama);
+      expect(pertama.lencana.nama, ProfilStrings.lencanaSirkelPertama);
+      expect(
+        ProfilStrings.kabarLencanaBaru(pertama.lencana.nama, pertama.syarat),
+        'Lencana baru: **Sirkel Pertama**! Bergabung ke 1 sirkel.',
+      );
+    });
+
+    test('lencana tercatat tetap didapat walau nilai di bawah target (tampil '
+        'penuh); yang belum tercatat tetap nilai kini/target', () {
+      final hasil = hitungProgresLencana(
+        sirkelDiikuti: 0,
+        jamBelajar: 0,
+        materiTersimpan: 1,
+        sirkelTersimpan: 2,
+        mentor: false,
+        tercatat: {IdLencana.kolektorMateri},
+      );
+      final kolektor = hasil.firstWhere(
+        (p) => p.id == IdLencana.kolektorMateri,
+      );
+      expect(kolektor.syaratTerpenuhi, isFalse);
+      expect(kolektor.didapat, isTrue);
+      expect(kolektor.nilaiTampil, targetKolektorMateri);
+      expect(kolektor.rasio, 1.0);
+      // Lencana didapat tetap diurutkan paling depan.
+      expect(hasil.first.id, IdLencana.kolektorMateri);
+
+      final penjelajah = hasil.firstWhere((p) => p.id == IdLencana.penjelajah);
+      expect(penjelajah.didapat, isFalse);
+      expect(penjelajah.nilaiTampil, 2);
+      expect(penjelajah.target, targetPenjelajah);
+    });
+
+    testWidgets('akun baru gabung pertama di Detail → Sirkel Pertama tercatat; '
+        'banner kabar lencana tampil SETELAH dialog gabung ditutup; ketuk → '
+        'tab Profil', (tester) async {
+      daftarAkunBaruLencana();
+      final id = sirkelBisaDigabung();
+      await pasangAplikasiBanner(tester);
+      final getar = catatGetar(tester);
+      final banner = find.byKey(BannerKabar.kunciKartu);
+
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .pushNamed(AppRoutes.detailSirkel, arguments: id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelStrings.gabungJudul), findsOneWidget);
+      expect(DummyData.lencanaSudahDidapat(IdLencana.sirkelPertama), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+      // Selama dialog terbuka kabar menunggu di antrean (tidak menimpa dialog).
+      final notifikasi = baca<NotifikasiProvider>(tester);
+      expect(notifikasi.kabarDitahan, isTrue);
+      expect(notifikasi.kabarAktif, isNull);
+      expect(notifikasi.jumlahKabar, 1);
+      expect(banner, findsNothing);
+      expect(getar, ['HapticFeedbackType.mediumImpact']);
+
+      await tester.tap(find.text(SirkelStrings.nanti));
+      await tester.pumpAndSettle();
+      expect(notifikasi.kabarDitahan, isFalse);
+      expect(banner, findsOneWidget);
+      expect(
+        find.descendant(
+          of: banner,
+          matching: find.textContaining(ProfilStrings.lencanaSirkelPertama),
+        ),
+        findsOneWidget,
+      );
+      // Getar kedua tepat saat kabar lencana terlihat (tidak dobel di dialog).
+      expect(getar, hasLength(2));
+
+      await tester.tap(banner);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailSirkelScreen), findsNothing);
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabProfil,
+      );
+      // Membuang pohon: Timer banner & provider ikut dibatalkan.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('keluar sirkel → Sirkel Pertama tetap didapat (tampil penuh); '
+        'gabung lagi → kabar lencana tidak dobel', (tester) async {
+      daftarAkunBaruLencana();
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      final sirkel = baca<SirkelProvider>(tester);
+      final id = sirkelBisaDigabung();
+
+      expect(sirkel.gabung(id), HasilGabung.berhasil);
+      await tester.pump();
+      expect(DummyData.lencanaSudahDidapat(IdLencana.sirkelPertama), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+
+      expect(sirkel.keluar(id), HasilKeluar.berhasil);
+      await tester.pump();
+      final pertama = progresLencanaSaatIni().firstWhere(
+        (p) => p.id == IdLencana.sirkelPertama,
+      );
+      expect(pertama.syaratTerpenuhi, isFalse);
+      expect(pertama.didapat, isTrue);
+      expect(pertama.nilaiTampil, pertama.target);
+
+      expect(sirkel.gabung(sirkelBisaDigabung()), HasilGabung.berhasil);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+    });
+
+    testWidgets('hapus simpanan di bawah target → Penjelajah & Kolektor Materi '
+        'tetap didapat; tercapai lagi → kabar tidak dobel', (tester) async {
+      DummyData.aturSirkelDisimpan([]);
+      DummyData.aturMateriDisimpan([]);
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      final sirkel = baca<SirkelProvider>(tester);
+      final materi = baca<MateriProvider>(tester);
+      final idSirkel = [
+        for (final s in DummyData.semuaSirkel.take(targetPenjelajah)) s.id,
+      ];
+      final idMateri = [
+        for (final m in DummyData.semuaMateri.take(targetKolektorMateri)) m.id,
+      ];
+      bool didapat(String id) =>
+          progresLencanaSaatIni().firstWhere((p) => p.id == id).didapat;
+
+      for (final id in idSirkel) {
+        sirkel.toggleSimpan(id);
+      }
+      for (final id in idMateri) {
+        materi.toggleSimpan(id);
+      }
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaPenjelajah), 1);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaKolektorMateri), 1);
+
+      // Satu simpanan dihapus: nilai di bawah target, lencana tetap.
+      sirkel.toggleSimpan(idSirkel.first);
+      materi.toggleSimpan(idMateri.first);
+      await tester.pump();
+      expect(DummyData.sirkelTersimpan, hasLength(targetPenjelajah - 1));
+      expect(DummyData.materiTersimpan, hasLength(targetKolektorMateri - 1));
+      expect(didapat(IdLencana.penjelajah), isTrue);
+      expect(didapat(IdLencana.kolektorMateri), isTrue);
+
+      // Disimpan lagi: syarat tercapai lagi, tetapi tanpa kabar kedua.
+      sirkel.toggleSimpan(idSirkel.first);
+      materi.toggleSimpan(idMateri.first);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaPenjelajah), 1);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaKolektorMateri), 1);
+    });
+
+    testWidgets('lencana yang sudah dimiliki saat masuk tidak dirayakan ulang; '
+        'mentor disetujui → kabar Mentor Sebaya sekali', (tester) async {
+      masukSebagaiKakakTingkat();
+      final notifikasiAwal = DummyData.notifikasi.length;
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      // Dasar awal dicatat diam-diam.
+      expect(DummyData.notifikasi.length, notifikasiAwal);
+
+      expect(authDari(tester).ajukanMentor(['Kalkulus I']), isTrue);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaMentorSebaya), 0);
+
+      // Timer peninjauan 30 detik selesai → mentor → lencana baru.
+      await tester.pump(DummyData.lamaPeninjauanMentor);
+      await tester.pumpAndSettle();
+      expect(authDari(tester).statusMentor, StatusMentor.mentor);
+      expect(DummyData.lencanaSudahDidapat(IdLencana.mentorSebaya), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaMentorSebaya), 1);
+    });
+
+    testWidgets('Profil menampilkan "Sirkel Pertama", tanpa "Sesi Pertama"', (
+      tester,
+    ) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.lencanaSirkelPertama), findsWidgets);
+      expect(find.textContaining('Sesi Pertama'), findsNothing);
+    });
+
+    testWidgets('render Profil dengan lencana permanen di bawah target, 4 '
+        'ukuran × 2 tema', (tester) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: () {
+          DummyData.aturMateriDisimpan([]);
+          DummyData.catatLencanaDidapat(IdLencana.kolektorMateri);
+        },
+      );
+      expect(
+        progresLencanaSaatIni()
+            .firstWhere((p) => p.id == IdLencana.kolektorMateri)
+            .didapat,
+        isTrue,
+      );
+    });
+  });
+
+  group('Iterasi 9 (9-R3): lencana bisa ditindaklanjuti, kartu status '
+      'mentor', () {
+    /// Akun baru TI 2024: semua lencana belum didapat.
+    void akunBaruR93() => expect(
+      DummyData.daftarAkun(
+        nama: 'Uji Aksi Lencana',
+        nim: '241100124',
+        email: 'aksi.lencana@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      ),
+      HasilDaftar.berhasil,
+    );
+
+    /// MainShell (semua route aplikasi) di tab Profil.
+    Future<void> pasangProfilR93(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 3.0;
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .state<MainShellState>(find.byType(MainShell))
+          .pindahTab(MainShell.tabProfil);
+      await tester.pumpAndSettle();
+    }
+
+    /// Membuka sheet detail lencana [id] dari context Profil.
+    Future<void> bukaDetailR93(WidgetTester tester, String id) async {
+      final konteks = tester.element(find.byType(ProfilScreen));
+      final progres = progresLencanaSaatIni().firstWhere((p) => p.id == id);
+      final (latar, ikon) = LencanaItem.warnaKe(konteks, 0);
+      showDetailLencanaSheet(
+        konteks,
+        progres: progres,
+        latar: latar,
+        warnaIkon: ikon,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('aksiLencana: setiap lencana punya aksi ke tempat syaratnya; Mentor '
+        'Sebaya hanya untuk peserta', () {
+      const peserta = StatusMentor.peserta;
+      expect(
+        aksiLencana(IdLencana.sirkelPertama, peserta)?.label,
+        ProfilStrings.aksiCariSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.anggotaAktif, peserta)?.label,
+        ProfilStrings.aksiCariSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.rajinHadir, peserta)?.label,
+        ProfilStrings.aksiLihatJadwal,
+      );
+      expect(
+        aksiLencana(IdLencana.kolektorMateri, peserta)?.label,
+        ProfilStrings.aksiLihatMateri,
+      );
+      expect(
+        aksiLencana(IdLencana.penjelajah, peserta)?.label,
+        ProfilStrings.aksiJelajahiSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.mentorSebaya, peserta)?.label,
+        ProfilStrings.jadiMentor,
+      );
+      expect(
+        aksiLencana(IdLencana.mentorSebaya, StatusMentor.menunggu),
+        isNull,
+      );
+      expect(aksiLencana(IdLencana.mentorSebaya, StatusMentor.mentor), isNull);
+      for (final id in IdLencana.semua) {
+        if (id == IdLencana.mentorSebaya) continue;
+        expect(aksiLencana(id, peserta), isNotNull, reason: id);
+      }
+      expect(ProfilStrings.sisaMenujuLencana(2), 'Tinggal 2 lagi');
+    });
+
+    testWidgets('lencana belum didapat: "Tinggal N lagi" + aksi membuka '
+        'tujuan yang benar', (tester) async {
+      // Tujuan tiap aksi: tab MainShell atau route di atasnya.
+      final tujuan = <String, void Function()>{
+        IdLencana.sirkelPertama: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.anggotaAktif: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.penjelajah: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.kolektorMateri: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabMateri,
+        ),
+        IdLencana.rajinHadir: () =>
+            expect(find.byType(SirkelSayaScreen), findsOneWidget),
+        IdLencana.mentorSebaya: () =>
+            expect(find.byType(PengajuanMentorScreen), findsOneWidget),
+      };
+      for (final MapEntry(key: id, value: periksa) in tujuan.entries) {
+        DummyData.resetUntukTes();
+        akunBaruR93();
+        await pasangProfilR93(tester);
+        final progres = progresLencanaSaatIni().firstWhere((p) => p.id == id);
+        expect(progres.didapat, isFalse, reason: id);
+        await bukaDetailR93(tester, id);
+        expect(
+          find.text(
+            ProfilStrings.sisaMenujuLencana(
+              progres.target - progres.nilaiTampil,
+            ),
+          ),
+          findsOneWidget,
+          reason: id,
+        );
+        final aksi = find.widgetWithText(
+          OutlinedButton,
+          aksiLencana(id, StatusMentor.peserta)!.label,
+        );
+        await tester.ensureVisible(aksi);
+        await tester.pumpAndSettle();
+        await tester.tap(aksi);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing, reason: id);
+        periksa();
+      }
+    });
+
+    testWidgets('lencana sudah didapat: "Sudah didapat" tanpa tombol aksi', (
+      tester,
+    ) async {
+      // Nadia sudah mendapat Sirkel Pertama (4 sirkel diikuti).
+      await pasangProfilR93(tester);
+      expect(
+        progresLencanaSaatIni()
+            .firstWhere((p) => p.id == IdLencana.sirkelPertama)
+            .didapat,
+        isTrue,
+      );
+      await bukaDetailR93(tester, IdLencana.sirkelPertama);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(ProfilStrings.didapat),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(OutlinedButton),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('kartu status mentor: "Memandu N sirkel mendatang" dari data; '
+        'ketuk membuka Sirkel saya', (tester) async {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final jumlah = DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id);
+      expect(
+        jumlah,
+        DummyData.sirkelMendatang()
+            .where((s) => s.mentor.id == AkunData.raka.id)
+            .length,
+      );
+      await pasangProfilR93(tester);
+      final baris = find.text(ProfilStrings.memanduSirkel(jumlah));
+      expect(baris, findsOneWidget);
+      expect(find.textContaining('/3'), findsNothing);
+      await Scrollable.ensureVisible(tester.element(baris), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(baris);
+      await tester.pumpAndSettle();
+      expect(find.byType(SirkelSayaScreen), findsOneWidget);
+    });
+
+    testWidgets('render Profil mentor 4 ukuran × 2 tema', (tester) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+        siapkan: (tester) async {
+          expect(
+            find.text(
+              ProfilStrings.memanduSirkel(
+                DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id),
+              ),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('render sheet detail lencana beraksi 4 ukuran × 2 tema', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: akunBaruR93,
+        siapkan: (tester) async {
+          await bukaDetailR93(tester, IdLencana.anggotaAktif);
+          expect(
+            find.widgetWithText(OutlinedButton, ProfilStrings.aksiCariSirkel),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+  });
+
+  group('Iterasi 9 (9-R4): teks Profil & pengajuan', () {
+    test('satu kosakata pengajuan: "Sedang ditinjau", "Memeriksa data…", '
+        '"Terverifikasi"; teks kembar satu sumber', () {
+      expect(ProfilStrings.peranMenunggu, 'Sedang ditinjau');
+      expect(
+        LabelStatus.teksBawaan(JenisStatus.menunggu),
+        ProfilStrings.peranMenunggu,
+      );
+      expect(
+        ProfilStrings.menungguMataKuliah(['Kalkulus I']),
+        'Sedang ditinjau: Kalkulus I',
+      );
+      expect(ProfilStrings.memeriksaData, 'Memeriksa data…');
+      expect(ProfilStrings.hasilJudul, 'Hasil pemeriksaan');
+      expect(ProfilStrings.terverifikasi, 'Terverifikasi');
+      // SnackBar pengajuan: "ditinjau", tanpa titik.
+      for (final snack in [
+        ProfilStrings.pengajuanDikirim,
+        ProfilStrings.tambahanDikirim,
+      ]) {
+        expect(snack, endsWith('untuk ditinjau'));
+        expect(snack.toLowerCase(), isNot(contains('verifikasi')));
+      }
+      expect(ProfilStrings.manfaatMentor, 'Manfaat mentor');
+      expect(ProfilStrings.bagianKetersediaan, 'Ketersediaan membimbing');
+      expect(
+        ProfilStrings.manfaatJadwal,
+        'Atur jadwal dan ruang kampus sesimu sendiri',
+      );
+      // Teks kembar merujuk ke konstanta pemilik layar (pola urungkan 9.2).
+      expect(
+        identical(
+          ProfilStrings.sirkelDihapus,
+          SirkelStrings.dihapusDariSimpanan,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          ProfilStrings.materiDihapus,
+          MateriStrings.dihapusDariSimpanan,
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('pengajuan ditinjau: Drawer berlabel "Sedang ditinjau"', (
+      tester,
+    ) async {
+      masukSebagaiKakakTingkat();
+      AuthProvider().ajukanMentor(['Kalkulus I']);
+      await pasang(tester, const MainShell());
+      await tester.tap(find.byTooltip(ShellStrings.menu));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: labelStatus(ProfilStrings.peranMenunggu),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('pengajuan: "Ketersediaan membimbing", lalu tahap 2 '
+        '"Manfaat mentor" berisi manfaat jadwal, tanpa "Benefit"', (
+      tester,
+    ) async {
+      masukSebagaiKakakTingkat();
+      await pasang(tester, const ProfilScreen());
+      await ketuk(tester, find.text(ProfilStrings.jadiMentor));
+      expect(find.text(ProfilStrings.bagianKetersediaan), findsOneWidget);
+      expect(find.textContaining('mengajar'), findsNothing);
+
+      await isiDataPengajuan(tester);
+      await ketuk(
+        tester,
+        find.widgetWithText(FilledButton, ProfilStrings.kirimData),
+      );
+      expect(find.text(ProfilStrings.pilihJudul), findsOneWidget);
+
+      final manfaat = find.text(ProfilStrings.manfaatJadwal);
+      await tester.scrollUntilVisible(
+        manfaat,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(manfaat, findsOneWidget);
+      expect(find.text(ProfilStrings.manfaatMentor), findsOneWidget);
+      expect(find.textContaining('Benefit'), findsNothing);
+      expect(find.textContaining('ruang diskusi'), findsNothing);
+    });
+  });
+
+  // 9-R4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
+  // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
+  group('Iterasi 9 (9-R4): font besar', () {
+    testWidgets('Masuk & Daftar', (tester) async {
+      await _ujiFontBesarR(tester, 'Masuk', () => const MasukScreen());
+      await _ujiFontBesarR(
+        tester,
+        'Daftar',
+        () => const DaftarScreen(),
+        siapkan: _gulirSampaiUjungR,
+      );
+    });
+
+    testWidgets('Profil peserta: lencana & kartu Jadi mentor', (tester) async {
+      await _ujiFontBesarR(
+        tester,
+        'Profil peserta',
+        () => const ProfilScreen(),
+        siapkan: (tester) async {
+          expect(find.text(ProfilStrings.ajakanMentorJudul), findsOneWidget);
+          await _gulirSampaiUjungR(tester);
+        },
+      );
+    });
+
+    testWidgets('Profil mentor: kartu status & "Memandu N sirkel mendatang"', (
+      tester,
+    ) async {
+      await _ujiFontBesarR(
+        tester,
+        'Profil mentor',
+        () => const ProfilScreen(),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+        siapkan: (tester) async {
+          expect(
+            find.text(
+              ProfilStrings.memanduSirkel(
+                DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id),
+              ),
+            ),
+            findsOneWidget,
+          );
+          await _gulirSampaiUjungR(tester);
+        },
+      );
+      // Pengajuan masih ditinjau: label peran "Sedang ditinjau".
+      await _ujiFontBesarR(
+        tester,
+        'Profil sedang ditinjau',
+        () => const ProfilScreen(),
+        sebelum: () {
+          masukSebagaiKakakTingkat();
+          AuthProvider().ajukanMentor(['Kalkulus I']);
+        },
+      );
+    });
+
+    testWidgets('sheet Semua lencana & detail lencana dengan tombol aksi', (
+      tester,
+    ) async {
+      await _ujiFontBesarR(
+        tester,
+        'Semua lencana',
+        () => const ProfilScreen(),
+        siapkan: (tester) async {
+          await ketuk(tester, find.text(ProfilStrings.semua));
+          await _gulirSampaiUjungR(tester, terakhir: true);
+        },
+      );
+      await _ujiFontBesarR(
+        tester,
+        'Detail lencana belum didapat',
+        () => const ProfilScreen(),
+        siapkan: (tester) async {
+          await ketuk(
+            tester,
+            find
+                .byWidgetPredicate(
+                  (w) => w is LencanaItem && !w.progres.didapat,
+                )
+                .first,
+          );
+          // Lencana belum didapat: "Tinggal N lagi" + satu tombol aksi.
+          expect(find.textContaining('Tinggal '), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('pengajuan mentor: tahap 1, hasil, tahap 2', (tester) async {
+      PengajuanMentorScreen layar() => const PengajuanMentorScreen(
+        lamaUnggah: Duration(milliseconds: 10),
+        lamaVerifikasi: Duration(milliseconds: 10),
+      );
+      Future<void> kirimData(WidgetTester tester) async {
+        await isiDataPengajuan(tester);
+        await ketuk(
+          tester,
+          find.widgetWithText(FilledButton, ProfilStrings.kirimData),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pumpAndSettle();
+      }
+
+      await _ujiFontBesarR(
+        tester,
+        'Pengajuan tahap 1',
+        layar,
+        sebelum: masukSebagaiKakakTingkat,
+        siapkan: _gulirSampaiUjungR,
+      );
+      await _ujiFontBesarR(
+        tester,
+        'Pengajuan hasil',
+        layar,
+        siapkan: (tester) async {
+          await kirimData(tester);
+          expect(find.text(ProfilStrings.belumMemenuhiJudul), findsOneWidget);
+          await _gulirSampaiUjungR(tester);
+        },
+      );
+      await _ujiFontBesarR(
+        tester,
+        'Pengajuan tahap 2',
+        layar,
+        sebelum: masukSebagaiKakakTingkat,
+        siapkan: (tester) async {
+          await kirimData(tester);
+          expect(find.text(ProfilStrings.pilihJudul), findsWidgets);
+          await _gulirSampaiUjungR(tester);
+        },
+      );
+    });
+
+    testWidgets('Simpanan: tab Sirkel (dengan sirkel dibatalkan) & Materi', (
+      tester,
+    ) async {
+      void siapkanSimpanan() {
+        // Raka (mentor s1) membatalkan s1; Nadia menyimpan s1 & s2.
+        DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+        expect(DummyData.batalkanSirkel('s1'), HasilBatal.berhasil);
+        DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+        DummyData.toggleSimpanSirkel('s1');
+        DummyData.toggleSimpanSirkel('s2');
+        DummyData.toggleSimpanMateri('m1');
+      }
+
+      await _ujiFontBesarR(
+        tester,
+        'Simpanan sirkel',
+        () => const SimpananScreen(),
+        sebelum: siapkanSimpanan,
+        siapkan: (tester) async {
+          expect(labelStatus(SirkelStrings.dibatalkan), findsOneWidget);
+        },
+      );
+      await _ujiFontBesarR(
+        tester,
+        'Simpanan materi',
+        () => const SimpananScreen(),
+        sebelum: siapkanSimpanan,
+        siapkan: (tester) => ketuk(tester, find.byType(Tab).last),
+      );
+    });
+
+    testWidgets('kartu tur: langkah lihat & langkah tab', (tester) async {
+      await _ujiFontBesarR(
+        tester,
+        'Tur',
+        () => const MainShell(),
+        siapkan: (tester) async {
+          final shell = tester.state<MainShellState>(find.byType(MainShell));
+          // Tidak di-await: Future selesai saat tur ditutup.
+          mulaiTur(shell.context, shell: shell);
+          await tester.pumpAndSettle();
+          expect(find.text(TurStrings.sambutanJudul), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text(TurStrings.mulaiTur));
+          await tester.pumpAndSettle();
+          for (final kunci in langkahTurUji) {
+            expect(tester.takeException(), isNull);
+            final target = kunci.where((k) => k.currentContext != null);
+            if (target.isEmpty) break;
+            await tester.tapAt(tester.getCenter(find.byKey(target.first)));
+            await tester.pumpAndSettle();
+          }
+        },
+      );
     });
   });
 }

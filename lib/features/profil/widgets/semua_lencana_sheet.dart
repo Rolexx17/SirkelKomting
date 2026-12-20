@@ -1,9 +1,70 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../data/models/app_user.dart';
+import '../../../routes/app_routes.dart';
+import '../../../state/auth_provider.dart';
+import '../../shell/main_shell.dart';
 import '../lencana_progres.dart';
+import '../pengajuan_mentor_screen.dart';
 import '../profil_strings.dart';
 import 'lencana_item.dart';
+
+/// 9-R3 (F6): aksi menuju syarat lencana [id] yang belum didapat, sesuai
+/// status mentor [status]; null bila tidak ada langkah yang bisa diambil
+/// (mis. Mentor Sebaya saat pengajuan sedang ditinjau).
+///
+/// Dasar: goal-gradient — tunjukkan langkah berikutnya, bukan hanya angka.
+({String label, IconData ikon})? aksiLencana(String id, StatusMentor status) =>
+    switch (id) {
+      IdLencana.sirkelPertama || IdLencana.anggotaAktif => (
+        label: ProfilStrings.aksiCariSirkel,
+        ikon: Icons.search,
+      ),
+      IdLencana.rajinHadir => (
+        label: ProfilStrings.aksiLihatJadwal,
+        ikon: Icons.event_outlined,
+      ),
+      IdLencana.kolektorMateri => (
+        label: ProfilStrings.aksiLihatMateri,
+        ikon: Icons.menu_book_outlined,
+      ),
+      IdLencana.penjelajah => (
+        label: ProfilStrings.aksiJelajahiSirkel,
+        ikon: Icons.explore_outlined,
+      ),
+      IdLencana.mentorSebaya when status == StatusMentor.peserta => (
+        label: ProfilStrings.jadiMentor,
+        ikon: Icons.school_outlined,
+      ),
+      _ => null,
+    };
+
+/// 9-R3: menjalankan aksi lencana [id] dari [context] (layar di bawah sheet)
+/// memakai helper navigasi yang sudah ada.
+Future<void> jalankanAksiLencana(BuildContext context, String id) async {
+  switch (id) {
+    case IdLencana.sirkelPertama ||
+        IdLencana.anggotaAktif ||
+        IdLencana.penjelajah:
+      MainShell.kembaliKeShell(
+        context,
+        (shell) => shell.bukaJelajah(),
+        tabCadangan: MainShell.tabJelajah,
+      );
+    case IdLencana.rajinHadir:
+      await Navigator.of(context).pushNamed(AppRoutes.sirkelSaya);
+    case IdLencana.kolektorMateri:
+      MainShell.kembaliKeShell(
+        context,
+        (shell) => shell.bukaMateri(),
+        tabCadangan: MainShell.tabMateri,
+      );
+    case IdLencana.mentorSebaya:
+      await bukaPengajuanMentor(context);
+  }
+}
 
 /// Membuka bottom sheet berisi semua lencana beserta syarat dan progresnya.
 Future<void> showSemuaLencanaSheet(BuildContext context) {
@@ -18,13 +79,15 @@ Future<void> showSemuaLencanaSheet(BuildContext context) {
 }
 
 /// Membuka bottom sheet detail satu lencana: syarat, progres, dan sisa langkahnya.
+/// 9-R3: bila aksi lencana diketuk, sheet ditutup lalu aksinya dijalankan
+/// dari [context] pemanggil (Profil), bukan dari context sheet.
 Future<void> showDetailLencanaSheet(
   BuildContext context, {
   required ProgresLencana progres,
   required Color latar,
   required Color warnaIkon,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final aksi = await showModalBottomSheet<String>(
     context: context,
     // 7-R5: tinggi mengikuti isi (tidak dibatasi 9/16 layar); isi sudah
     // SingleChildScrollView sehingga utuh di HP landscape 915×412.
@@ -35,6 +98,8 @@ Future<void> showDetailLencanaSheet(
     builder: (_) =>
         _DetailLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
   );
+  if (aksi == null || !context.mounted) return;
+  await jalankanAksiLencana(context, aksi);
 }
 
 class _SemuaLencanaSheet extends StatelessWidget {
@@ -146,6 +211,13 @@ class _DetailLencana extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final didapat = progres.didapat;
     final sisa = progres.target - progres.nilaiTampil;
+    // 9-R3: lencana yang sudah didapat tanpa aksi.
+    final aksi = didapat
+        ? null
+        : aksiLencana(
+            progres.id,
+            Provider.of<AuthProvider>(context, listen: false).statusMentor,
+          );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -209,6 +281,19 @@ class _DetailLencana extends StatelessWidget {
               ),
             ),
           ),
+          if (aksi != null) ...[
+            const SizedBox(height: AppSizes.m),
+            // Aksi tunggal ke tempat syaratnya bisa dipenuhi; sheet ditutup
+            // dengan id lencana, lalu pemanggil menjalankan aksinya.
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(progres.id),
+                icon: Icon(aksi.ikon),
+                label: Text(aksi.label),
+              ),
+            ),
+          ],
         ],
       ),
     );

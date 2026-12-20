@@ -1,3 +1,7 @@
+import '../../core/constants/app_strings.dart';
+import '../materi/materi_strings.dart';
+import '../sirkel/sirkel_strings.dart';
+
 /// Teks statis halaman Profil.
 class ProfilStrings {
   ProfilStrings._();
@@ -5,7 +9,10 @@ class ProfilStrings {
   static const judul = 'Profil';
   static const peranPeserta = 'Peserta';
   static const peranMentor = 'Mentor';
-  static const peranMenunggu = 'Menunggu tinjauan';
+  // 9-R4 (T2): satu kosakata pengajuan — status menunggu "Sedang ditinjau",
+  // proses "Memeriksa data…", status akhir "Terverifikasi". Dipakai label
+  // peran Profil & Drawer serta teks bawaan LabelStatus menunggu.
+  static const peranMenunggu = 'Sedang ditinjau';
 
   /// 8-R2: kepala Profil, contoh "Sistem Informasi · Semester 1".
   static String prodiSemester(String prodi, String semester) =>
@@ -36,11 +43,24 @@ class ProfilStrings {
   static const didapat = 'Sudah didapat';
   static const belumDidapat = 'Belum didapat';
   static const syaratLabel = 'Syarat';
-  static String sisaMenujuLencana(int sisa) => 'Kurang $sisa lagi';
+  // 9-R3: "Tinggal N lagi" (sama dengan Beranda; T3 dikerjakan lebih awal).
+  static String sisaMenujuLencana(int sisa) => 'Tinggal $sisa lagi';
+
+  // 9-R3 (F6): aksi detail lencana yang belum didapat.
+  // 9-C4: teks sama dengan Beranda & Sirkel saya (satu sumber).
+  static const aksiCariSirkel = AppStrings.cariSirkel;
+  static const aksiLihatJadwal = 'Lihat jadwal';
+  static const aksiLihatMateri = 'Lihat materi';
+  static const aksiJelajahiSirkel = 'Jelajahi sirkel';
+
+  // 9-R3: kartu status mentor.
+  static String memanduSirkel(int n) => 'Memandu $n sirkel mendatang';
 
   // Nama dan syarat lencana (target dihitung di lencana_progres.dart)
-  static const lencanaSesiPertama = 'Sesi Pertama';
-  static const syaratSesiPertama = 'Bergabung ke 1 sirkel';
+  // 9-R2 (L6): "Sesi Pertama" → "Sirkel Pertama", sesuai syaratnya (didapat
+  // saat bergabung, bukan setelah mengikuti sesi).
+  static const lencanaSirkelPertama = 'Sirkel Pertama';
+  static const syaratSirkelPertama = 'Bergabung ke 1 sirkel';
   static const lencanaRajinHadir = 'Rajin Hadir';
   static String syaratRajinHadir(int jam) => 'Mengumpulkan $jam jam belajar';
   static const lencanaAnggotaAktif = 'Anggota Aktif';
@@ -51,6 +71,11 @@ class ProfilStrings {
   static String syaratPenjelajah(int n) => 'Menyimpan $n sirkel';
   static const lencanaMentorSebaya = 'Mentor Sebaya';
   static const syaratMentorSebaya = 'Pengajuan mentor disetujui';
+
+  /// 9-R2 (U5): teks notifikasi lencana baru (tampil juga sebagai banner).
+  /// Penanda ** menebalkan nama lencana.
+  static String kabarLencanaBaru(String nama, String syarat) =>
+      'Lencana baru: **$nama**! $syarat.';
 
   // Ubah profil
   static const ubahProfil = 'Ubah profil';
@@ -75,7 +100,6 @@ class ProfilStrings {
 
   // Status & manfaat mentor (kepala Profil)
   static const jadiMentor = 'Jadi mentor';
-  static const sedangDiverifikasi = 'Sedang diverifikasi';
   static String membimbing(List<String> mataKuliah) => mataKuliah.isEmpty
       ? 'Belum membimbing mata kuliah'
       : 'Membimbing ${mataKuliah.join(', ')}';
@@ -106,7 +130,7 @@ class ProfilStrings {
   static const labelIpk = 'IPK';
   static String angkaIpk(double ipk) =>
       ipk.toStringAsFixed(2).replaceAll('.', ',');
-  static const bagianKetersediaan = 'Ketersediaan mengajar';
+  static const bagianKetersediaan = 'Ketersediaan membimbing';
 
   /// Label FilterChip hari, urut Senin–Sabtu (DateTime.monday = indeks 0).
   static const namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -129,10 +153,10 @@ class ProfilStrings {
   static const ganti = 'Ganti';
   static const setujuData = 'Data akademik saya boleh dipakai untuk verifikasi';
   static const kirimData = 'Kirim data';
-  static const memverifikasi = 'Memverifikasi data…';
+  static const memeriksaData = 'Memeriksa data…';
 
   // Pengajuan mentor — hasil tidak memenuhi syarat umum
-  static const hasilJudul = 'Hasil verifikasi';
+  static const hasilJudul = 'Hasil pemeriksaan';
   static const belumMemenuhiJudul = 'Belum memenuhi syarat';
   static const belumMemenuhiPesan =
       'Kamu bisa mengajukan lagi setelah syarat terpenuhi.';
@@ -163,20 +187,23 @@ class ProfilStrings {
   static const syaratKetentuan = [
     'Hadir tepat waktu dan memandu sesi sampai selesai.',
     'Materi sesuai mata kuliah yang diajukan.',
-    'Memandu maksimal 3 sirkel aktif sekaligus.',
+    // 9-E1: data contoh memuat mentor yang memandu lebih dari 3 sirkel
+    // mendatang, jadi aturan "maksimal 3" diganti aturan yang memang dijaga.
+    'Jadwal sesi tidak bertabrakan dengan sesi lain yang kamu ikuti atau pandu.',
     'Menjaga etika dan bahasa yang sopan.',
     'Sesi offline hanya di area kampus.',
     'Status mentor dapat dicabut bila dilaporkan dan terbukti melanggar.',
   ];
   static const setujuSk = 'Saya menyetujui syarat & ketentuan';
-  static const benefitJudul = 'Benefit mentor';
   static const manfaatSertifikat = 'Sertifikat kegiatan untuk poin keaktifan';
   static const manfaatJam = 'Jam membimbing tercatat otomatis';
   static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
-  static const manfaatRuang = 'Prioritas memesan ruang diskusi';
+  // 9-R4 (T5): manfaat yang memang ada fiturnya (Buat Sirkel: tanggal, jam,
+  // ruang offline), menggantikan "prioritas memesan ruang" yang tanpa fitur.
+  static const manfaatJadwal = 'Atur jadwal dan ruang kampus sesimu sendiri';
   static const ajukan = 'Ajukan';
   static String ajukanJumlah(int n) => 'Ajukan $n mata kuliah';
-  static const pengajuanDikirim = 'Pengajuan dikirim untuk diverifikasi';
+  static const pengajuanDikirim = 'Pengajuan dikirim untuk ditinjau';
 
   // Kelola mata kuliah mentor (7-R3)
   static const kelolaMataKuliah = 'Kelola mata kuliah';
@@ -197,7 +224,7 @@ class ProfilStrings {
   static const mengerti = 'Mengerti';
   static String dilepas(String mataKuliah) =>
       'Kamu berhenti memandu $mataKuliah';
-  static const tambahanDikirim = 'Mata kuliah diajukan untuk diverifikasi';
+  static const tambahanDikirim = 'Mata kuliah diajukan untuk ditinjau';
 
   // Menu
   static const menuSirkelSaya = 'Sirkel saya';
@@ -226,7 +253,10 @@ class ProfilStrings {
   static const lihatMateri = 'Lihat materi';
   static const petunjukGeser =
       'Geser kartu ke kiri untuk menghapus dari simpanan.';
-  static const sirkelDihapus = 'Sirkel dihapus dari simpanan';
-  static const materiDihapus = 'Materi dihapus dari simpanan';
-  static const urungkan = 'Urungkan';
+  // 9-R4: teks kembar dirujuk ke satu sumber (pola sama dengan urungkan).
+  static const sirkelDihapus = SirkelStrings.dihapusDariSimpanan;
+  static const materiDihapus = MateriStrings.dihapusDariSimpanan;
+
+  /// 9-J2: sama dengan aksi Urungkan di Detail Sirkel & Detail Materi.
+  static const urungkan = AppStrings.urungkan;
 }

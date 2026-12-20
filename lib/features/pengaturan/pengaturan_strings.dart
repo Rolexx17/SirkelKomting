@@ -21,9 +21,10 @@ class PengaturanStrings {
   static const faq = [
     (
       'Bagaimana cara bergabung ke sirkel?',
-      'Buka Jelajah, pilih sirkel, lalu ketuk Gabung sirkel. Jadwalnya langsung '
-          'masuk ke Sirkel saya. Sirkel yang penuh, sudah dimulai, atau bentrok '
-          'dengan jadwalmu tidak bisa digabung.',
+      // 9-C1: bentrok kini mencakup sesi yang kamu pandu (9-E1).
+      'Buka Jelajah, buka kartu sirkel, lalu ketuk Gabung sirkel. Jadwalnya '
+          'langsung masuk ke Sirkel saya. Sirkel yang penuh, sudah dimulai, atau '
+          'bentrok dengan sesi yang kamu ikuti atau pandu tidak bisa digabung.',
     ),
     (
       'Bagaimana cara menjadi mentor?',
@@ -33,12 +34,14 @@ class PengaturanStrings {
     ),
     (
       'Di mana lokasi sesi offline?',
-      'Buka detail sirkel atau sesi offline, lalu ketuk Lihat denah. Ruang '
-          'tujuan disorot dan rute dari pintu masuk digambar putus-putus.',
+      'Di Detail sirkel atau kartu sesi offline di Sirkel saya, ketuk Lihat '
+          'denah. Ruang tujuan disorot dan rute dari pintu masuk digambar '
+          'putus-putus.',
     ),
     (
       'Bagaimana cara melaporkan sirkel?',
-      'Di Detail Sirkel, ketuk menu titik tiga lalu Laporkan sirkel. Pilih '
+      // 9-C1: nama layar = judul AppBar ("Detail sirkel").
+      'Di Detail sirkel, ketuk menu titik tiga lalu Laporkan sirkel. Pilih '
           'alasan dan tambahkan keterangan bila perlu. Laporan dirahasiakan.',
     ),
     (
@@ -48,13 +51,15 @@ class PengaturanStrings {
     ),
     (
       'Bagaimana mengganti kata sandi?',
-      'Di Profil, ketuk Ubah kata sandi. Masukkan sandi lama, lalu sandi baru '
-          'minimal 6 karakter.',
+      // 9-C1: Ubah kata sandi ada di dalam sheet Ubah profil.
+      'Di Profil, ketuk Ubah profil, lalu Ubah kata sandi. Masukkan sandi '
+          'lama, lalu sandi baru minimal 6 karakter.',
     ),
     (
       'Bagaimana memberi nilai sesi?',
-      'Setelah sesi selesai, buka Sirkel saya tab Riwayat lalu ketuk Beri '
-          'nilai.',
+      // 9-C4: sejak 9-C2 penilaian juga bisa langsung dari kartu di Beranda.
+      'Setelah sesi selesai, ketuk bintang di kartu penilaian Beranda. Bisa '
+          'juga lewat Sirkel saya, tab Riwayat, lalu ketuk Beri nilai.',
     ),
     // 7.5b: Sirkel khusus mahasiswa S1.
     (
@@ -92,13 +97,15 @@ class PengaturanStrings {
     ),
     (
       'Baca materi',
-      'Ringkasan materi tiap mata kuliah ada di tab Materi, lengkap dengan '
-          'contoh soal.',
+      // 9-C1: tidak semua materi berisi contoh soal; sebut chip KRS saya.
+      'Ringkasan materi tiap mata kuliah ada di tab Materi. Pilih KRS saya '
+          'untuk materi semester ini.',
     ),
     (
       'Jadi mentor',
-      'Semester 3 dengan nilai minimal A-? Bimbing adik tingkat dan dapatkan '
-          'sertifikat kegiatan.',
+      // 9-C1: rumusan "minimal" sama dengan tur (9-R1).
+      'Minimal semester 3 dan nilai mata kuliah minimal A-? Bimbing adik '
+          'tingkat dan dapatkan sertifikat kegiatan.',
     ),
   ];
 

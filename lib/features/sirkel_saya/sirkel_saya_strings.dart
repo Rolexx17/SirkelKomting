@@ -1,4 +1,6 @@
-/// Teks statis layar Sirkel Saya. Nama hari/bulan dan format tanggal ada di
+import '../../core/constants/app_strings.dart';
+
+/// Teks statis layar Sirkel saya. Nama hari/bulan dan format tanggal ada di
 /// waktu_data.dart.
 class SirkelSayaStrings {
   SirkelSayaStrings._();
@@ -64,7 +66,20 @@ class SirkelSayaStrings {
   static String hariLalu(String hari) => '$hari lalu';
   static const beriNilai = 'Beri nilai';
   static const beriNilaiJudul = 'Beri nilai sesi';
-  static String labelBintang(int n) => '$n bintang';
+
+  /// Tooltip & label pembaca layar setiap bintang: "4 dari 5 bintang".
+  static String labelBintang(int n) => '$n dari 5 bintang';
+
+  /// 9-C2 (U3): makna nilai di bawah bintang (bukan sekadar "4 bintang").
+  static const _maknaBintang = [
+    'Kurang membantu',
+    'Lumayan',
+    'Cukup membantu',
+    'Membantu',
+    'Sangat membantu',
+  ];
+  static String maknaBintang(int n) =>
+      _maknaBintang[(n < 1 ? 1 : (n > 5 ? 5 : n)) - 1];
   static const komentarOpsional = 'Komentar (opsional)';
   static const kirim = 'Kirim';
   static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';
@@ -75,6 +90,6 @@ class SirkelSayaStrings {
   static const sirkelKosongJudul = 'Kamu belum ikut sirkel';
   static const sirkelKosongPesan = 'Yuk, cari sirkel yang cocok di Jelajah.';
   // 7-C4: aksi lanjutan keadaan kosong (tidak ada jalan buntu).
-  static const cariSirkel = 'Cari sirkel';
+  static const cariSirkel = AppStrings.cariSirkel;
   static const lihatJadwal = 'Lihat jadwal';
 }

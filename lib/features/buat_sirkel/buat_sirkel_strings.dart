@@ -1,8 +1,22 @@
-/// Teks statis layar Buat Sirkel dan bottom sheet pemilih sampul.
+/// Teks statis layar Buat sirkel / Ubah sirkel dan bottom sheet pemilih sampul.
 class BuatSirkelStrings {
   BuatSirkelStrings._();
 
   static const judulHalaman = 'Buat sirkel';
+
+  // 9-E3: mode ubah (mentor mengubah sirkel buatannya).
+  static const judulUbah = 'Ubah sirkel';
+  static const simpanPerubahan = 'Simpan perubahan';
+  static const perubahanDisimpan = 'Perubahan disimpan';
+  static const mataKuliahTerkunci = 'Mata kuliah tidak bisa diubah';
+  static String kuotaMinimalAnggota(int n) =>
+      'Kuota minimal $n, sesuai jumlah anggota';
+  static const jamLewat = 'Jam mulai sudah lewat';
+  static const gagalUbah = 'Sirkel ini sudah tidak bisa diubah';
+  static const ubahTidakDitemukanJudul = 'Sirkel tidak ditemukan';
+  static const ubahTidakDitemukanPesan =
+      'Sirkel ini mungkin sudah dibatalkan atau dihapus.';
+  static const kembali = 'Kembali';
   static const pratinjau = 'Pratinjau';
   static const pilihSampul = 'Pilih sampul';
   static const judulPratinjau = 'Judul sirkelmu';
@@ -11,7 +25,9 @@ class BuatSirkelStrings {
   static const mataKuliah = 'Mata kuliah';
   static const mataKuliahWajib = 'Pilih mata kuliah terlebih dahulu';
 
-  static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah diverifikasi.';
+  // 9-E4 (T2, T10): status akhir = "terverifikasi"; teks bantuan kolom tanpa
+  // titik (sama dengan helperText lain, mis. NIM).
+  static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah terverifikasi';
 
   // 7.3b: mentor tanpa mata kuliah terverifikasi
   // 8-E3: teks santai di keadaan kosong.
@@ -65,6 +81,9 @@ class BuatSirkelStrings {
   static const terbitkan = 'Terbitkan sirkel';
   // 8-E3: SnackBar sukses yang santai.
   static const berhasil = 'Sirkelmu sudah terbit';
+  // 9-E1: terbit ditolak karena mata kuliah belum terverifikasi (galat, lugas).
+  static const gagalTidakBerhak =
+      'Kamu belum terverifikasi untuk mata kuliah ini';
 
   // Pintu masuk Buat Sirkel (hanya untuk mentor yang sudah disetujui)
   static const khususMentorJudul = 'Khusus mentor';

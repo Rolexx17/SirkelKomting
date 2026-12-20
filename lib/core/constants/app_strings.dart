@@ -15,6 +15,14 @@ class AppStrings {
   static const tampilkanSandi = 'Tampilkan kata sandi';
   static const sembunyikanSandi = 'Sembunyikan kata sandi';
 
+  /// 9-J2: aksi SnackBar setelah menghapus dari simpanan (Detail Sirkel,
+  /// Detail Materi, Simpanan). Satu konstanta agar teksnya seragam.
+  static const urungkan = 'Urungkan';
+
+  /// 9-C4: aksi ke Jelajah dari Beranda (kartu ajakan), Sirkel saya (keadaan
+  /// kosong), dan detail lencana. Satu konstanta agar teksnya seragam.
+  static const cariSirkel = 'Cari sirkel';
+
   // 7.5b: semester berjalan pengguna. Semester 1–8 → "Semester N"; semester
   // 9–14 (melewati kurikulum S1) → "Tingkat akhir". Semester mata kuliah atau
   // materi tidak memakai helper ini.

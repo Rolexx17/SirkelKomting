@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
@@ -25,6 +26,8 @@ Future<PilihanMateriTuntas?> showMateriTuntasSheet(
   required Materi materi,
   required bool adaSirkel,
 }) {
+  // 9-E2: getar sekali saat sheet perayaan tampil (peak–end rule).
+  AppHaptik.berhasil();
   return showSheetPilihan<PilihanMateriTuntas>(
     context,
     builder: (_) => MateriTuntasSheet(materi: materi, adaSirkel: adaSirkel),

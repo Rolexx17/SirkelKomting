@@ -76,10 +76,8 @@ class HariIniCard extends StatelessWidget {
 
     final online = sirkel.mode == ModeBelajar.online;
     final mode = online ? BerandaStrings.online : BerandaStrings.offline;
-    final avatar = sirkel.anggota
-        .take(_maksAvatar)
-        .map((a) => a.avatar)
-        .toList();
+    final tampil = sirkel.anggota.take(_maksAvatar).toList();
+    final avatar = [for (final a in tampil) a.avatar];
     // Anggota yang tidak tampil fotonya ditulis sebagai "+N".
     final sisaAnggota = sirkel.anggota.length - avatar.length;
     // Pengguna anggota sirkel → "Kamu + N teman"; mentor sirkelnya sendiri →
@@ -199,6 +197,8 @@ class HariIniCard extends StatelessWidget {
                         // teman satu sirkel tampil di kartu.
                         AvatarStack(
                           images: avatar,
+                          // 9-C3: inisial untuk peserta tanpa foto.
+                          nama: [for (final a in tampil) a.nama],
                           size: _ukuranAvatar,
                           extra: sisaAnggota,
                           warnaLatar: warna.sorotan,
