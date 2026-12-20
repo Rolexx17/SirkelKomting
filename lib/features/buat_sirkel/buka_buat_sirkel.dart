@@ -27,6 +27,11 @@ Future<bool> bukaBuatSirkel(BuildContext context) async {
   return false;
 }
 
+/// 9-E3: membuka Buat Sirkel dalam MODE UBAH untuk sirkel [sirkelId] (menu
+/// mentor di Detail Sirkel). Argumen route = id sirkel; route tetap sama.
+Future<void> bukaUbahSirkel(BuildContext context, String sirkelId) =>
+    Navigator.of(context).pushNamed(AppRoutes.buatSirkel, arguments: sirkelId);
+
 /// Dialog untuk peserta: jelaskan syaratnya, lalu buka form pengajuan mentor.
 Future<void> _tawarkanPengajuan(BuildContext context) async {
   final ajukan = await showDialog<bool>(

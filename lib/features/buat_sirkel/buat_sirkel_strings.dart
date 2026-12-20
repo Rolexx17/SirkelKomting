@@ -3,6 +3,20 @@ class BuatSirkelStrings {
   BuatSirkelStrings._();
 
   static const judulHalaman = 'Buat sirkel';
+
+  // 9-E3: mode ubah (mentor mengubah sirkel buatannya).
+  static const judulUbah = 'Ubah sirkel';
+  static const simpanPerubahan = 'Simpan perubahan';
+  static const perubahanDisimpan = 'Perubahan disimpan';
+  static const mataKuliahTerkunci = 'Mata kuliah tidak bisa diubah';
+  static String kuotaMinimalAnggota(int n) =>
+      'Kuota minimal $n, sesuai jumlah anggota';
+  static const jamLewat = 'Jam mulai sudah lewat';
+  static const gagalUbah = 'Sirkel ini sudah tidak bisa diubah';
+  static const ubahTidakDitemukanJudul = 'Sirkel tidak ditemukan';
+  static const ubahTidakDitemukanPesan =
+      'Sirkel ini mungkin sudah dibatalkan atau dihapus.';
+  static const kembali = 'Kembali';
   static const pratinjau = 'Pratinjau';
   static const pilihSampul = 'Pilih sampul';
   static const judulPratinjau = 'Judul sirkelmu';

@@ -27,6 +27,17 @@ class SirkelProvider extends ChangeNotifier {
   /// Sirkel yang diikuti pengguna aktif (peserta atau mentor).
   List<Sirkel> get diikuti => DummyData.sirkelDiikuti;
 
+  /// 9-E3: sirkel dibatalkan yang pernah diikuti pengguna (tab Riwayat).
+  List<Sirkel> get dibatalkanDiikuti => DummyData.sirkelDibatalkanDiikuti;
+
+  /// 9-E3: jumlah sesi selesai & jam belajar minggu ini (Beranda, 9-C3).
+  ({int sesi, double jam}) ringkasanMingguIni([DateTime? sekarang]) =>
+      DummyData.ringkasanMingguIniSejak(sekarang ?? DateTime.now());
+
+  /// 9-E3: banyak sirkel belum selesai yang dipandu [userId] (Profil, 9-R3).
+  int jumlahDipanduMendatang(String userId) =>
+      DummyData.jumlahSirkelDipanduMendatang(userId);
+
   List<Sesi> jadwal([DateTime? sekarang]) => DummyData.jadwalPengguna(sekarang);
 
   List<Sesi> riwayat([DateTime? sekarang]) =>
@@ -129,13 +140,19 @@ class SirkelProvider extends ChangeNotifier {
   /// Bintang yang diberikan pengguna untuk [sesi]; null bila belum dinilai.
   int? bintangSesi(Sesi sesi) => DummyData.bintangSesi(sesi);
 
-  void beriPenilaian({
+  /// Menyimpan penilaian; false bila ditolak (mis. sirkel dibatalkan, 9-E3).
+  bool beriPenilaian({
     required Sesi sesi,
     required int bintang,
     String komentar = '',
   }) {
-    DummyData.beriPenilaian(sesi: sesi, bintang: bintang, komentar: komentar);
-    notifyListeners();
+    final berhasil = DummyData.beriPenilaian(
+      sesi: sesi,
+      bintang: bintang,
+      komentar: komentar,
+    );
+    if (berhasil) notifyListeners();
+    return berhasil;
   }
 
   // ---------------- Riwayat pencarian Jelajah ----------------
@@ -180,6 +197,58 @@ class SirkelProvider extends ChangeNotifier {
       gambar: cover,
       sirkelId: id,
       // 9-C1: terbit sudah diberi umpan balik SnackBar.
+      tampilkanBanner: false,
+    );
+    notifyListeners();
+    return hasil;
+  }
+
+  // ---------------- Urus sirkel oleh mentor (9-E3) ----------------
+  /// Mengubah sirkel milik mentor (lihat [DummyData.ubahSirkel]). Mata kuliah
+  /// tidak bisa diubah. Anggota dikabari di data akunnya bila jadwal berubah;
+  /// mentor diberi umpan balik SnackBar oleh layar, jadi tanpa notifikasi gema.
+  HasilUbah ubahSirkel(
+    String id, {
+    String? judul,
+    String? deskripsi,
+    ModeBelajar? mode,
+    String? lokasi,
+    DateTime? waktuMulai,
+    Duration? durasi,
+    int? kuota,
+    String? cover,
+  }) {
+    final hasil = DummyData.ubahSirkel(
+      id,
+      judul: judul,
+      deskripsi: deskripsi,
+      mode: mode,
+      lokasi: lokasi,
+      waktuMulai: waktuMulai,
+      durasi: durasi,
+      kuota: kuota,
+      cover: cover,
+    );
+    if (!hasil.berhasil) return hasil;
+    notifyListeners();
+    // Pengingat sesi terdekat bisa berganti setelah jadwal berubah (aksi
+    // pengguna, jadi tanpa banner).
+    notifikasi?.segarkan(tampilkanBanner: false);
+    return hasil;
+  }
+
+  /// Membatalkan sirkel milik mentor: sirkel ditandai dibatalkan, anggota
+  /// dikabari di data akunnya, dan mentor mendapat notifikasi gema (tanpa
+  /// banner karena layar sudah memberi SnackBar).
+  HasilBatal batalkanSirkel(String id) {
+    final hasil = DummyData.batalkanSirkel(id);
+    if (hasil != HasilBatal.berhasil) return hasil;
+    final sirkel = cari(id)!;
+    notifikasi?.tambah(
+      teks: 'Sirkel **${sirkel.judul}** dibatalkan. Anggota sudah dikabari.',
+      jenis: JenisNotifikasi.jadwal,
+      gambar: sirkel.cover,
+      sirkelId: id,
       tampilkanBanner: false,
     );
     notifyListeners();

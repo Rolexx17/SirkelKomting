@@ -124,8 +124,17 @@ class MateriProvider extends ChangeNotifier {
   void catatBagian(String id, int bagian) {
     // Pembukaan pertama di bagian 0 tetap dicatat agar tombol berganti
     // dari "Mulai baca" ke "Lanjut baca".
-    if (pernahDibuka(id) && bagianTerakhir(id) == bagian) return;
+    if (pernahDibuka(id) && bagianTerakhir(id) == bagian) {
+      // 9-E3: dibuka lagi di bagian yang sama tetap menjadikannya materi
+      // terakhir dibuka (kartu "Lanjutkan bacaan" Beranda).
+      if (DummyData.tandaiMateriDibuka(id)) notifyListeners();
+      return;
+    }
     DummyData.catatBagianMateri(id, bagian);
     notifyListeners();
   }
+
+  /// 9-E3: materi yang pernah dibuka, belum selesai, dan paling terakhir
+  /// dibuka; null bila tidak ada (kartu "Lanjutkan bacaan" Beranda, 9-C3).
+  Materi? get materiTerakhirDibaca => DummyData.materiTerakhirDibaca;
 }
