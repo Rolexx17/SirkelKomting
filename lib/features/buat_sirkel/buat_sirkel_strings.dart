@@ -1,4 +1,4 @@
-/// Teks statis layar Buat Sirkel dan bottom sheet pemilih sampul.
+/// Teks statis layar Buat sirkel / Ubah sirkel dan bottom sheet pemilih sampul.
 class BuatSirkelStrings {
   BuatSirkelStrings._();
 
@@ -25,7 +25,9 @@ class BuatSirkelStrings {
   static const mataKuliah = 'Mata kuliah';
   static const mataKuliahWajib = 'Pilih mata kuliah terlebih dahulu';
 
-  static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah diverifikasi.';
+  // 9-E4 (T2, T10): status akhir = "terverifikasi"; teks bantuan kolom tanpa
+  // titik (sama dengan helperText lain, mis. NIM).
+  static const mataKuliahBantuan = 'Hanya mata kuliah yang sudah terverifikasi';
 
   // 7.3b: mentor tanpa mata kuliah terverifikasi
   // 8-E3: teks santai di keadaan kosong.

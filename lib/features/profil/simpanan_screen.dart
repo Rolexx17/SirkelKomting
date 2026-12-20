@@ -301,8 +301,8 @@ class _SimpananScreenState extends State<SimpananScreen> {
       medium: 3,
       expanded: 4,
     );
-    final tinggiSel =
-        MateriCard.tinggiSampul + MateriCard.tinggiIsi * _skalaTeks(context);
+    // 9-E4b: satu sumber tinggi kartu materi (sama dengan Ruang materi).
+    final tinggiSel = MateriCard.tinggiKartu(context);
 
     return SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

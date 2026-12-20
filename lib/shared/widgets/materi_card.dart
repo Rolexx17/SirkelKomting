@@ -37,6 +37,16 @@ class MateriCard extends StatelessWidget {
   /// Dipakai grid untuk menghitung tinggi sel agar kartu tidak terpotong.
   static const tinggiIsi = 124.0;
 
+  /// 9-E4b (A1): tinggi kartu = sampul + bagian teks dikali skala teks
+  /// pengguna. Satu sumber untuk semua wadah bertinggi tetap (sel grid Ruang
+  /// materi & Simpanan, cuplikan Panduan) agar kartu tidak overflow saat
+  /// ukuran huruf sistem diperbesar.
+  static double tinggiKartu(BuildContext context) {
+    final skalaTeks =
+        MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
+    return tinggiSampul + tinggiIsi * skalaTeks;
+  }
+
   /// 8-E2: tinggi bar progres baca di tepi bawah sampul (menumpuk di sampul,
   /// tidak menambah tinggi kartu).
   static const tinggiBarProgres = 4.0;

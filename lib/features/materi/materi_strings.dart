@@ -1,4 +1,4 @@
-/// Teks statis Ruang Materi, Detail Materi, Pembaca Materi, dan MateriCard.
+/// Teks statis Ruang materi, Detail materi, Pembaca, dan MateriCard.
 class MateriStrings {
   MateriStrings._();
 
