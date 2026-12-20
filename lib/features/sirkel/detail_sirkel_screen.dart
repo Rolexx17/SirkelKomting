@@ -25,8 +25,10 @@ import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
+import 'ajak_teman.dart';
 import 'anggota_sheet.dart';
 import 'denah_screen.dart';
 import 'gabung_dialog.dart';
@@ -164,6 +166,8 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
         case HasilGabung.bentrok:
         case HasilGabung.sudahGabung:
         case HasilGabung.tidakDitemukan:
+        // 9-J3: bar bawah sirkel dibatalkan tidak menampilkan Gabung.
+        case HasilGabung.dibatalkan:
           break;
       }
     } finally {
@@ -216,6 +220,43 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
       );
   }
 
+  /// 9-J3: konfirmasi lalu batalkan sirkel (mentor). Berhasil → kembali ke
+  /// layar sebelumnya (atau tab Jelajah bila Detail adalah halaman pertama)
+  /// + SnackBar. Sirkel ditandai dibatalkan, anggota dikabari (9-E3).
+  Future<void> _batalkan(Sirkel sirkel) async {
+    final yakin = await _konfirmasiBatal(context, sirkel);
+    if (yakin != true || !mounted) return;
+    final hasil = context.read<SirkelProvider>().batalkanSirkel(sirkel.id);
+    if (hasil != HasilBatal.berhasil) {
+      _snack(SirkelStrings.batalkanGagal);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      MainShell.kembaliKeShell(
+        context,
+        (shell) => shell.pindahTab(MainShell.tabJelajah),
+        tabCadangan: MainShell.tabJelajah,
+      );
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text(SirkelStrings.sirkelDibatalkanSnack)),
+      );
+  }
+
+  /// 9-J3: dari sirkel dibatalkan ke Jelajah ber-filter mata kuliahnya (tanpa
+  /// jalan buntu; EmptyState Jelajah tetap punya aksi bila kosong).
+  void _cariSirkelLain(Sirkel sirkel) => MainShell.kembaliKeShell(
+    context,
+    (shell) => shell.bukaJelajah(mataKuliah: sirkel.mataKuliah),
+    tabCadangan: MainShell.tabJelajah,
+  );
+
   /// 9-J2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila
   /// sudah disimpan lagi, misalnya Urungkan ditekan dua kali).
   static void _urungkanHapus(SirkelProvider provider, String id, int posisi) {
@@ -239,10 +280,38 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     final disimpan = context.select<SirkelProvider, bool>(
       (p) => id != null && p.disimpan(id),
     );
+    // 9-J3: data yang bisa diubah mentor (mode ubah 9-E3) atau status
+    // dibatalkan ikut membangun ulang halaman. Record dibandingkan per isi,
+    // jadi gabung/keluar (anggota saja) tetap hanya membangun _PantauAnggota.
+    context.select<SirkelProvider, Object?>((p) {
+      final s = id == null ? null : p.cari(id);
+      return s == null
+          ? null
+          : (
+              s.judul,
+              s.deskripsi,
+              s.cover,
+              s.waktuMulai,
+              s.durasi,
+              s.mode,
+              s.lokasi,
+              s.kuota,
+              s.dibatalkan,
+            );
+    });
     final sirkel = id == null ? null : sirkelProvider.cari(id);
     if (sirkel == null) return const _TidakDitemukan();
 
     final mentorSendiri = sirkelProvider.adalahMentor(sirkel.id);
+    final sekarang = DateTime.now();
+    // 9-J3: menu mentor Ubah/Batalkan hanya sebelum sesi dimulai dan selama
+    // sirkel belum dibatalkan.
+    final bisaDiurus =
+        mentorSendiri &&
+        !sirkel.dibatalkan &&
+        sirkel.waktuMulai.isAfter(sekarang);
+    // Ajak teman hanya untuk sirkel yang masih bisa diikuti.
+    final bisaDiajak = !sirkel.dibatalkan && !sirkel.sudahSelesai(sekarang);
 
     // P7: hanya di HP landscape header dipendekkan agar tidak memakan lebih
     // dari setengah layar. Desktop & tablet landscape tetap 220 px.
@@ -263,7 +332,18 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
             ciut: _ciut,
             disimpan: disimpan,
             onSimpan: () => _toggleSimpan(sirkel.id),
-            onLaporkan: () => showLaporanSheet(context, sirkel.id),
+            onAjakTeman: bisaDiajak
+                ? () => salinTautanSirkel(context, sirkel.id)
+                : null,
+            // Peserta: Laporkan sirkel. Mentor: Ubah/Batalkan (sebelum
+            // mulai); setelah itu menu tidak ditampilkan.
+            onLaporkan: mentorSendiri
+                ? null
+                : () => showLaporanSheet(context, sirkel.id),
+            onUbah: bisaDiurus
+                ? () => bukaUbahSirkel(context, sirkel.id)
+                : null,
+            onBatalkan: bisaDiurus ? () => _batalkan(sirkel) : null,
           ),
           // P7: di layar lebar konten dibatasi 560 px dan ditengahkan,
           // sedangkan header di atas tetap selebar layar.
@@ -308,6 +388,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
           mentorSendiri: mentorSendiri,
           onGabung: () => _gabung(terbaru),
           onKeluar: () => _keluar(terbaru),
+          onCariLain: () => _cariSirkelLain(terbaru),
         ),
       ),
     );
@@ -329,13 +410,18 @@ class _PantauAnggota extends StatelessWidget {
     // P10: Selector — hanya bagian ini (judul Anggota, avatar, sisa kursi,
     // tombol Gabung/Keluar) yang dibangun ulang saat gabung/keluar; bagian
     // lain Detail tidak ikut dibangun ulang. Nilai record dibandingkan per isi.
-    return Selector<SirkelProvider, (int anggota, int sisa, bool diikuti)>(
+    // 9-J3: status dibatalkan ikut dipantau agar bar bawah berganti.
+    return Selector<
+      SirkelProvider,
+      (int anggota, int sisa, bool diikuti, bool dibatalkan)
+    >(
       selector: (_, p) {
         final s = p.cari(sirkelId);
         return (
           s?.anggota.length ?? 0,
           s?.sisaKursi ?? 0,
           p.sudahGabung(sirkelId),
+          s?.dibatalkan ?? false,
         );
       },
       builder: (context, status, _) {
@@ -385,6 +471,34 @@ Future<void> _infoBentrok(
   );
 }
 
+/// 9-J3: konfirmasi membatalkan sirkel. true bila "Batalkan sirkel" ditekan.
+Future<bool?> _konfirmasiBatal(BuildContext context, Sirkel sirkel) {
+  return showDialog<bool>(
+    context: context,
+    builder: (context) {
+      final scheme = Theme.of(context).colorScheme;
+      return AlertDialog(
+        scrollable: true,
+        icon: Icon(Icons.event_busy, color: scheme.error),
+        title: Text(SirkelStrings.batalkanJudul(sirkel.judul)),
+        content: const Text(SirkelStrings.batalkanPesan),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(SirkelStrings.kembali),
+          ),
+          // Aksi yang tidak bisa diurungkan berwarna error (sama dengan Keluar).
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: scheme.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(SirkelStrings.batalkanSirkel),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 /// Dialog konfirmasi keluar. Mengembalikan true bila "Keluar" ditekan,
 /// false untuk "Batal", dan null bila dialog ditutup dengan mengetuk di luar.
 Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
@@ -417,7 +531,8 @@ Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
 /// FlexibleSpaceBar dengan Hero yang sama dari kartu asal), lalu menciut
 /// menjadi AppBar biasa.
 /// Judul sirkel muncul halus di AppBar hanya saat [ciut]. Aksi: kembali
-/// (bawaan), Simpan, dan menu Lainnya (Laporkan sirkel), semuanya bertooltip.
+/// (bawaan), Ajak teman (9-J3), Simpan, dan menu Lainnya (peserta: Laporkan
+/// sirkel; mentor sebelum mulai: Ubah/Batalkan sirkel), semuanya bertooltip.
 class _AppBarSampul extends StatelessWidget {
   const _AppBarSampul({
     required this.sirkel,
@@ -426,7 +541,10 @@ class _AppBarSampul extends StatelessWidget {
     required this.ciut,
     required this.disimpan,
     required this.onSimpan,
-    required this.onLaporkan,
+    this.onAjakTeman,
+    this.onLaporkan,
+    this.onUbah,
+    this.onBatalkan,
   });
 
   final Sirkel sirkel;
@@ -435,12 +553,24 @@ class _AppBarSampul extends StatelessWidget {
   final bool ciut;
   final bool disimpan;
   final VoidCallback onSimpan;
-  final VoidCallback onLaporkan;
+
+  /// null = tombol Ajak teman tidak tampil (sirkel dibatalkan/selesai).
+  final VoidCallback? onAjakTeman;
+
+  /// null = item menu tidak tampil. Menu disembunyikan bila semuanya null.
+  final VoidCallback? onLaporkan;
+  final VoidCallback? onUbah;
+  final VoidCallback? onBatalkan;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bisaKembali = ModalRoute.of(context)?.canPop ?? false;
+    final laporkan = onLaporkan;
+    final ubah = onUbah;
+    final batalkan = onBatalkan;
+    final adaMenu = laporkan != null || ubah != null || batalkan != null;
+    final ajak = onAjakTeman;
 
     return SliverAppBar(
       pinned: true,
@@ -458,6 +588,17 @@ class _AppBarSampul extends StatelessWidget {
         child: Text(sirkel.judul, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       actions: [
+        if (ajak != null) ...[
+          _LatarIkon(
+            tampil: !ciut,
+            child: IconButton(
+              tooltip: SirkelStrings.ajakTeman,
+              onPressed: ajak,
+              icon: Icon(Icons.share_outlined, color: scheme.onSurface),
+            ),
+          ),
+          const SizedBox(width: AppSizes.xs),
+        ],
         _LatarIkon(
           tampil: !ciut,
           child: IconButton(
@@ -473,24 +614,48 @@ class _AppBarSampul extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSizes.xs),
-        _LatarIkon(
-          tampil: !ciut,
-          child: PopupMenuButton<void>(
-            tooltip: SirkelStrings.lainnya,
-            icon: Icon(Icons.more_vert, color: scheme.onSurface),
-            itemBuilder: (_) => [
-              PopupMenuItem<void>(
-                onTap: onLaporkan,
-                child: const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.flag_outlined),
-                  title: Text(SirkelStrings.laporkan),
-                ),
-              ),
-            ],
+        if (adaMenu) ...[
+          const SizedBox(width: AppSizes.xs),
+          _LatarIkon(
+            tampil: !ciut,
+            child: PopupMenuButton<void>(
+              tooltip: SirkelStrings.lainnya,
+              icon: Icon(Icons.more_vert, color: scheme.onSurface),
+              itemBuilder: (_) => [
+                if (ubah != null)
+                  PopupMenuItem<void>(
+                    onTap: ubah,
+                    child: const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.edit_outlined),
+                      title: Text(SirkelStrings.ubahSirkel),
+                    ),
+                  ),
+                if (batalkan != null)
+                  PopupMenuItem<void>(
+                    onTap: batalkan,
+                    // Aksi merusak berwarna error (ikon & teks).
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      iconColor: scheme.error,
+                      textColor: scheme.error,
+                      leading: const Icon(Icons.event_busy_outlined),
+                      title: const Text(SirkelStrings.batalkanSirkel),
+                    ),
+                  ),
+                if (laporkan != null)
+                  PopupMenuItem<void>(
+                    onTap: laporkan,
+                    child: const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.flag_outlined),
+                      title: Text(SirkelStrings.laporkan),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(width: AppSizes.s),
       ],
       // 8-J2: tepi atas lembar isi (sudut 28) menumpuk 24 px di atas sampul.
@@ -663,6 +828,11 @@ class _Konten extends StatelessWidget {
                 ),
               ],
             ),
+            // 9-J3: sirkel dibatalkan diberi label status error di header.
+            if (sirkel.dibatalkan) ...[
+              const SizedBox(height: AppSizes.sm),
+              LabelStatus(JenisStatus.dibatalkan, gaya: text.titleSmall),
+            ],
           ],
         ),
         const SizedBox(height: AppSizes.xl),
@@ -1013,6 +1183,7 @@ class _BarBawah extends StatelessWidget {
     required this.mentorSendiri,
     required this.onGabung,
     required this.onKeluar,
+    required this.onCariLain,
   });
 
   final Sirkel sirkel;
@@ -1021,10 +1192,44 @@ class _BarBawah extends StatelessWidget {
   final VoidCallback onGabung;
   final VoidCallback onKeluar;
 
+  /// 9-J3: "Cari sirkel lain" untuk sirkel dibatalkan.
+  final VoidCallback onCariLain;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+
+    // 9-J3: sirkel dibatalkan → tombol nonaktif "Sirkel dibatalkan" + "Cari
+    // sirkel lain" (tanpa Gabung/Keluar/Masuk sesi; tidak ada jalan buntu).
+    if (sirkel.dibatalkan) {
+      Widget teksTombol(String teks) => Text(
+        teks,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      );
+      return BarAksiBawah(
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                key: const ValueKey('dibatalkan'),
+                onPressed: null,
+                child: teksTombol(SirkelStrings.sirkelDibatalkan),
+              ),
+            ),
+            const SizedBox(width: AppSizes.sm),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onCariLain,
+                child: teksTombol(SirkelStrings.cariSirkelLain),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     // Gabung hanya aktif bila masih ada kursi; sirkel yang sudah selesai tidak
     // bisa digabung lagi.

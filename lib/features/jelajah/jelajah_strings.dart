@@ -10,6 +10,12 @@ class JelajahStrings {
   // 9-J1: pencarian juga mencocokkan nama mentor dan kode mata kuliah.
   static const cariHint = 'Cari mata kuliah, topik, atau mentor';
   static const tooltipFilter = 'Filter';
+  // 9-J3: chip cepat KRS saya (sama dengan Ruang materi) + keadaan kosongnya.
+  static const chipKrs = 'KRS saya';
+  static const kosongKrsJudul = 'Sirkel KRS-mu belum dibuka';
+  static const kosongKrsPesan =
+      'Belum ada sirkel mendatang untuk mata kuliah semester ini. '
+      'Lihat sirkel lain dulu, yuk.';
   static const chipHariIni = 'Hari ini';
   static const chipMingguIni = 'Minggu ini';
   static const kosongJudul = 'Belum ketemu sirkelnya';

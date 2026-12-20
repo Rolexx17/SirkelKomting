@@ -17,6 +17,9 @@ enum JenisStatus {
 
   /// Materi sudah selesai dibaca (MateriCard & Detail Materi, 7-E3).
   selesaiBaca,
+
+  /// 9-J3: sirkel dibatalkan mentor (Detail Sirkel, SirkelCard, Riwayat).
+  dibatalkan,
 }
 
 /// Warna dan ikon tetap tiap status. Satu sumber untuk semua layar, jadi
@@ -44,6 +47,7 @@ enum JenisStatus {
     ikon: Icons.person_outline,
   ),
   JenisStatus.selesaiBaca => (warna: scheme.primary, ikon: Icons.task_alt),
+  JenisStatus.dibatalkan => (warna: scheme.error, ikon: Icons.event_busy),
 };
 
 /// Label status statis (ikon kecil + teks, tanpa bentuk chip agar tidak tampak
@@ -81,6 +85,7 @@ class LabelStatus extends StatelessWidget {
     JenisStatus.menunggu => ProfilStrings.peranMenunggu,
     JenisStatus.peserta => ProfilStrings.peranPeserta,
     JenisStatus.selesaiBaca => MateriStrings.selesaiDibaca,
+    JenisStatus.dibatalkan => SirkelStrings.dibatalkan,
   };
 
   /// Teks yang tampil: [teks] bila diisi, selain itu [teksBawaan].

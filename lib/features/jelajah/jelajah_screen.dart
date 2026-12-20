@@ -271,6 +271,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
   void _pilihMode(ModeBelajar mode, bool pilih) =>
       _ubahHasil(() => _filter = _filter.denganMode(pilih ? mode : null));
 
+  /// 9-J3: chip "KRS saya" — KRS dibaca saat diketuk, jadi selalu milik
+  /// pengguna yang sedang masuk.
+  void _pilihKrs(bool aktif) {
+    final krs = context.read<AuthProvider>().akademik.krs.toSet();
+    _ubahHasil(() => _filter = _filter.denganKrs(aktif, krs));
+  }
+
   @override
   Widget build(BuildContext context) {
     final sirkelProvider = context.watch<SirkelProvider>();
@@ -381,7 +388,20 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     AppSizes.pagePadding,
                     mentor ? ruangFab : AppSizes.pagePadding,
                   ),
-                  child: _kosong(mendatang, kosongKarenaChipWaktu),
+                  child: _kosong(
+                    mendatang,
+                    kosongKarenaChipWaktu,
+                    // 9-J3: KRS saya sendiri sudah tanpa hasil.
+                    kosongKarenaKrs:
+                        _filter.hanyaKrs &&
+                        saringSirkel(
+                          mendatang,
+                          filter: const FilterSirkel().denganKrs(
+                            true,
+                            _filter.krs,
+                          ),
+                        ).isEmpty,
+                  ),
                 ),
               )
             else
@@ -612,8 +632,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// (aksi utama OutlinedButton, aksi tambahan TextButton):
   /// a. tepat satu filter mata kuliah yang belum punya sirkel mendatang;
   /// b. chip Hari ini/Minggu ini yang membuat kosong;
-  /// c. kata kunci atau filter lain.
-  Widget _kosong(List<Sirkel> mendatang, bool kosongKarenaChipWaktu) {
+  /// c. 9-J3: chip KRS saya yang membuat kosong;
+  /// d. kata kunci atau filter lain.
+  Widget _kosong(
+    List<Sirkel> mendatang,
+    bool kosongKarenaChipWaktu, {
+    bool kosongKarenaKrs = false,
+  }) {
     final mataKuliah = _filter.mataKuliah.length == 1
         ? _filter.mataKuliah.first
         : null;
@@ -628,6 +653,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
           _aturUlangSemua,
           tambahan: _aksiMataKuliah(mataKuliah),
         ),
+      );
+    }
+    if (kosongKarenaKrs) {
+      return EmptyState(
+        ikon: Icons.school_outlined,
+        title: JelajahStrings.kosongKrsJudul,
+        message: JelajahStrings.kosongKrsPesan,
+        action: _aksiKosong(JelajahStrings.lihatSemuaSirkel, _aturUlangSemua),
       );
     }
     if (kosongKarenaChipWaktu) {
@@ -704,6 +737,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
               onDeleted: () => _hapusMataKuliah(mk),
               deleteButtonTooltipMessage: JelajahStrings.hapusFilterMataKuliah,
             ),
+          // 9-J3: KRS saya sebelum Online/Offline, sama seperti Ruang materi.
+          // Dasar: otonomi (SDT) — saringan yang paling sering dipakai cukup
+          // satu ketukan.
+          FilterChip(
+            avatar: const Icon(Icons.school_outlined),
+            label: const Text(JelajahStrings.chipKrs),
+            selected: _filter.hanyaKrs,
+            onSelected: _pilihKrs,
+          ),
           FilterChip(
             avatar: const Icon(Icons.videocam),
             label: const Text(SirkelStrings.online),

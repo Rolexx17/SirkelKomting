@@ -9,6 +9,7 @@ import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/konfeti.dart';
 import '../../state/auth_provider.dart';
+import 'ajak_teman.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 import 'widgets/lingkaran_kursi.dart';
@@ -98,6 +99,12 @@ class _GabungDialog extends StatelessWidget {
           child: const Text(SirkelStrings.lihatJadwal),
         ),
         const SizedBox(height: AppSizes.xs),
+        // 9-J3: ajak teman langsung dari momen gabung (dialog tetap terbuka).
+        TextButton.icon(
+          onPressed: () => salinTautanSirkel(context, sirkel.id),
+          icon: const Icon(Icons.share_outlined),
+          label: const Text(SirkelStrings.ajakTeman),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(SirkelStrings.nanti),

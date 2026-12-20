@@ -31,6 +31,8 @@ class SirkelStrings {
   // Label status sesi (seragam di semua layar).
   static const selesai = 'Selesai';
   static const sedangBerlangsung = 'Sedang berlangsung';
+  // 9-J3: label status sirkel yang dibatalkan mentor.
+  static const dibatalkan = 'Dibatalkan';
   static const hariIni = 'Hari ini';
   static const besok = 'Besok';
   static String hariLagi(int n) => '$n hari lagi';
@@ -103,6 +105,23 @@ class SirkelStrings {
 
   // Laporkan sirkel
   static const laporkan = 'Laporkan sirkel';
+
+  // 9-J3: menu mentor (Ubah/Batalkan) dan Detail sirkel dibatalkan.
+  static const ubahSirkel = 'Ubah sirkel';
+  static const batalkanSirkel = 'Batalkan sirkel';
+  static String batalkanJudul(String judul) => 'Batalkan $judul?';
+  static const batalkanPesan =
+      'Anggota akan dikabari dan sirkel hilang dari Jelajah.';
+  static const kembali = 'Kembali';
+  static const sirkelDibatalkanSnack = 'Sirkel dibatalkan';
+  static const batalkanGagal = 'Sirkel ini sudah tidak bisa dibatalkan';
+  static const sirkelDibatalkan = 'Sirkel dibatalkan';
+  static const cariSirkelLain = 'Cari sirkel lain';
+
+  // 9-J3: ajak teman (salin tautan sirkel, simulasi).
+  static const ajakTeman = 'Ajak teman';
+  static String tautanSirkel(String id) => 'sirkel.app/s/$id';
+  static const tautanDisalin = 'Tautan sirkel disalin';
   static const laporkanPesan =
       'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
