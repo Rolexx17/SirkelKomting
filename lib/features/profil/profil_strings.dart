@@ -1,3 +1,5 @@
+import '../../core/constants/app_strings.dart';
+
 /// Teks statis halaman Profil.
 class ProfilStrings {
   ProfilStrings._();
@@ -39,8 +41,10 @@ class ProfilStrings {
   static String sisaMenujuLencana(int sisa) => 'Kurang $sisa lagi';
 
   // Nama dan syarat lencana (target dihitung di lencana_progres.dart)
-  static const lencanaSesiPertama = 'Sesi Pertama';
-  static const syaratSesiPertama = 'Bergabung ke 1 sirkel';
+  // 9-R2 (L6): "Sesi Pertama" → "Sirkel Pertama", sesuai syaratnya (didapat
+  // saat bergabung, bukan setelah mengikuti sesi).
+  static const lencanaSirkelPertama = 'Sirkel Pertama';
+  static const syaratSirkelPertama = 'Bergabung ke 1 sirkel';
   static const lencanaRajinHadir = 'Rajin Hadir';
   static String syaratRajinHadir(int jam) => 'Mengumpulkan $jam jam belajar';
   static const lencanaAnggotaAktif = 'Anggota Aktif';
@@ -51,6 +55,11 @@ class ProfilStrings {
   static String syaratPenjelajah(int n) => 'Menyimpan $n sirkel';
   static const lencanaMentorSebaya = 'Mentor Sebaya';
   static const syaratMentorSebaya = 'Pengajuan mentor disetujui';
+
+  /// 9-R2 (U5): teks notifikasi lencana baru (tampil juga sebagai banner).
+  /// Penanda ** menebalkan nama lencana.
+  static String kabarLencanaBaru(String nama, String syarat) =>
+      'Lencana baru: **$nama**! $syarat.';
 
   // Ubah profil
   static const ubahProfil = 'Ubah profil';
@@ -230,5 +239,7 @@ class ProfilStrings {
       'Geser kartu ke kiri untuk menghapus dari simpanan.';
   static const sirkelDihapus = 'Sirkel dihapus dari simpanan';
   static const materiDihapus = 'Materi dihapus dari simpanan';
-  static const urungkan = 'Urungkan';
+
+  /// 9-J2: sama dengan aksi Urungkan di Detail Sirkel & Detail Materi.
+  static const urungkan = AppStrings.urungkan;
 }

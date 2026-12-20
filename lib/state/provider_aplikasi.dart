@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../features/profil/pemantau_lencana.dart';
 import 'auth_provider.dart';
 import 'materi_provider.dart';
 import 'notifikasi_provider.dart';
@@ -12,7 +13,8 @@ import 'sirkel_provider.dart';
 /// Urutan sesuai dependensi: Pengaturan berdiri sendiri; Notifikasi membaca
 /// Pengaturan (pengingat sesi); Auth dan
 /// Sirkel membaca NotifikasiProvider (ChangeNotifierProxyProvider) untuk
-/// menambah notifikasi; Materi berdiri sendiri.
+/// menambah notifikasi; Materi berdiri sendiri. 9-R2: [PemantauLencana]
+/// mendengarkan Auth, Sirkel, dan Materi untuk kabar lencana baru.
 class ProviderAplikasi extends StatelessWidget {
   const ProviderAplikasi({
     super.key,
@@ -49,7 +51,9 @@ class ProviderAplikasi extends StatelessWidget {
           update: (_, notifikasi, sirkel) => sirkel!..notifikasi = notifikasi,
         ),
       ],
-      child: child,
+      // 9-R2: satu pemeriksa lencana baru di bawah semua provider (gabung,
+      // simpan, mentor disetujui → kabar lencana baru).
+      child: PemantauLencana(child: child),
     );
   }
 }

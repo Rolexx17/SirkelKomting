@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/notifikasi.dart';
@@ -126,6 +127,10 @@ class _BannerKabarState extends State<BannerKabar>
       _gerak.value = 0;
       return;
     }
+    // 9-R2 (U5): lencana baru dirayakan dengan getar sekali TEPAT saat
+    // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
+    // dobel dengan getar gabung (peak–end rule).
+    if (kabar.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
     // Animasi mati → durasi 0: muncul tanpa geser, tetap tampil 4 detik.
     _gerak.duration = _lamaGerak;
     _gerak.forward(from: 0);

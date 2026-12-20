@@ -26,8 +26,33 @@ class NotifikasiProvider extends ChangeNotifier {
   final List<Notifikasi> _antrean = [];
   bool _layarNotifikasiTerbuka = false;
 
-  /// Kabar yang sedang ditampilkan banner; null bila antrean kosong.
-  Notifikasi? get kabarAktif => _antrean.isEmpty ? null : _antrean.first;
+  /// 9-R2: banyak penahan banner yang aktif (lihat [tahanKabar]).
+  int _penahan = 0;
+
+  /// Kabar yang sedang ditampilkan banner; null bila antrean kosong atau
+  /// banner sedang ditahan (9-R2).
+  Notifikasi? get kabarAktif =>
+      _penahan > 0 || _antrean.isEmpty ? null : _antrean.first;
+
+  /// true selama banner ditahan (mis. dialog gabung terbuka).
+  bool get kabarDitahan => _penahan > 0;
+
+  /// 9-R2: menahan banner selama sebuah dialog momen puncak terbuka (dialog
+  /// gabung). Kabar baru tetap masuk antrean dan tampil setelah
+  /// [lepasKabar], jadi banner tidak menimpa dialog. Setiap panggilan wajib
+  /// dipasangkan dengan [lepasKabar] (pakai try/finally).
+  void tahanKabar() {
+    _penahan++;
+    // Banner yang sedang tampil disembunyikan dulu (tampil lagi setelah lepas).
+    if (_penahan == 1 && _antrean.isNotEmpty) notifyListeners();
+  }
+
+  /// Melepas satu penahan; bila tidak ada penahan lagi, antrean tampil.
+  void lepasKabar() {
+    if (_penahan == 0) return;
+    _penahan--;
+    if (_penahan == 0 && _antrean.isNotEmpty) notifyListeners();
+  }
 
   /// Jumlah kabar di antrean (termasuk [kabarAktif]).
   int get jumlahKabar => _antrean.length;

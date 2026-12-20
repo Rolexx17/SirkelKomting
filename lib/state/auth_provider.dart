@@ -251,9 +251,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Dipanggil saat status yang dihitung dari waktu (menunggu → mentor) berubah.
+  ///
+  /// 9-R2: notifikasi disegarkan lebih dulu agar kabar "disetujui" masuk
+  /// antrean banner SEBELUM kabar lencana Mentor Sebaya (pemeriksa lencana
+  /// mendengarkan provider ini, lihat PemantauLencana).
   void segarkan() {
-    notifyListeners();
     notifikasi?.segarkan();
+    notifyListeners();
   }
 
   /// Menjadwalkan satu Timer sampai peninjauan terdekat pengguna aktif selesai:
