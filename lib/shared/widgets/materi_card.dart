@@ -209,7 +209,6 @@ class MateriCard extends StatelessWidget {
                                   )
                                 : MateriStrings.infoKartu(
                                     materi.format,
-                                    materi.halaman,
                                     materi.menitBaca,
                                   ),
                             maxLines: 1,

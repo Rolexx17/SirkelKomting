@@ -4,7 +4,8 @@ class MateriStrings {
 
   // Ruang Materi
   static const judul = 'Ruang materi';
-  static const subjudul = 'Rangkuman materi per mata kuliah.';
+  // 9-E2 (T10): subjudul tanpa titik.
+  static const subjudul = 'Rangkuman materi per mata kuliah';
   static const semua = 'Semua';
   static const krsSaya = 'KRS saya';
 
@@ -29,9 +30,13 @@ class MateriStrings {
       '${semester == null ? '' : 'Semester $semester · '}'
       '$format · $halaman halaman · $menit menit baca';
 
-  /// Info singkat di MateriCard, contoh: "PDF · 12 hlm · 9 mnt".
-  static String infoKartu(String format, int halaman, int menit) =>
-      '$format · $halaman hlm · $menit mnt';
+  /// Info singkat di MateriCard, contoh: "PDF · 9 menit".
+  ///
+  /// 9-E2 (T11): "mnt" → "menit" (baku). "PDF · 12 hlm · 9 menit" tidak muat
+  /// satu baris di kartu 2 kolom (lebar teks ±100 px di 360), jadi kartu yang
+  /// belum selesai menampilkan format + waktu baca; jumlah halaman tetap ada
+  /// di Detail Materi (pola sama dengan [infoKartuSelesai]).
+  static String infoKartu(String format, int menit) => '$format · $menit menit';
 
   /// Info MateriCard untuk materi yang sudah selesai dibaca (tanpa waktu
   /// baca), contoh: "PDF · 12 hlm".
@@ -79,7 +84,8 @@ class MateriStrings {
   static const tidakDitemukan = 'Materi tidak ditemukan';
   static const tidakDitemukanPesan =
       'Materi ini mungkin sudah dihapus. Silakan kembali dan pilih materi lain.';
-  static const kembaliKeRuangMateri = 'Kembali ke Ruang Materi';
+  // 9-E2 (T7): nama layar mengikuti judul AppBar "Ruang materi".
+  static const kembaliKeRuangMateri = 'Kembali ke Ruang materi';
 
   // Pembaca Materi
   /// Contoh: "Bagian 1 dari 4 · hlm 1–3" (atau "hlm 1" bila satu halaman).

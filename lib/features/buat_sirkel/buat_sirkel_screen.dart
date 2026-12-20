@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
@@ -264,6 +265,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       return;
     }
 
+    // 9-E2: sirkel terbit = momen puncak mentor → getar sekali.
+    AppHaptik.berhasil();
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali

@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
+import '../../core/constants/app_strings.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
@@ -46,8 +48,12 @@ class DetailMateriScreen extends StatefulWidget {
 class _DetailMateriScreenState extends State<DetailMateriScreen> {
   void _toggleSimpan(Materi materi) {
     // Status simpan disimpan di MateriProvider, jadi tetap sama saat layar dibuka lagi.
-    final materiProvider = context.read<MateriProvider>()
-      ..toggleSimpan(materi.id);
+    final materiProvider = context.read<MateriProvider>();
+    // 9-E2: posisi di daftar Simpanan dicatat agar Urungkan memulihkan urutan.
+    final posisi = materiProvider.idTersimpan.indexOf(materi.id);
+    materiProvider.toggleSimpan(materi.id);
+    // 9-E2: pilihan kecil → getar ringan (simpan maupun hapus).
+    AppHaptik.ringan();
     final tersimpan = materiProvider.disimpan(materi.id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -58,8 +64,26 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
                 ? MateriStrings.disimpan
                 : MateriStrings.dihapusDariSimpanan,
           ),
+          // 9-E2 (U4): hapus dari simpanan bisa diurungkan (konstanta
+          // bersama dengan Detail Sirkel & Simpanan).
+          action: tersimpan
+              ? null
+              : SnackBarAction(
+                  label: AppStrings.urungkan,
+                  onPressed: () =>
+                      _urungkanHapus(materiProvider, materi.id, posisi),
+                ),
         ),
       );
+  }
+
+  /// 9-E2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila
+  /// sudah disimpan lagi, misalnya Urungkan ditekan dua kali).
+  static void _urungkanHapus(MateriProvider provider, String id, int posisi) {
+    if (provider.disimpan(id)) return;
+    final ids = [...provider.idTersimpan];
+    final aman = posisi < 0 || posisi > ids.length ? ids.length : posisi;
+    provider.aturTersimpan(ids..insert(aman, id));
   }
 
   /// Membuka Pembaca di [bagian] (dari Daftar isi) atau di bagian terakhir
