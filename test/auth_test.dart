@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/constants/app_assets.dart';
@@ -11,7 +12,10 @@ import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
+import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/app_user.dart';
+import 'package:sirkel_mobile/data/models/notifikasi.dart';
+import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
 import 'package:sirkel_mobile/features/auth/auth_strings.dart';
 import 'package:sirkel_mobile/features/auth/auth_validator.dart';
@@ -26,6 +30,7 @@ import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
+import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
@@ -37,6 +42,8 @@ import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
 import 'package:sirkel_mobile/features/profil/widgets/ubah_sandi_sheet.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
+import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
+import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/splash/splash_screen.dart';
 import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/features/tur/tur_pengenalan.dart';
@@ -55,8 +62,10 @@ import 'package:sirkel_mobile/shared/widgets/spinner_tombol.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
+import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
+import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
 /// Penanda halaman tujuan setelah Masuk/Daftar berhasil (pengganti MainShell khusus di test ini).
 const _tandaBeranda = 'Halaman Beranda (uji)';
@@ -938,7 +947,7 @@ void main() {
 
       expect(hasil.where((p) => p.didapat), hasLength(2));
       expect(nama(hasil).take(3).toList(), [
-        ProfilStrings.lencanaSesiPertama,
+        ProfilStrings.lencanaSirkelPertama,
         ProfilStrings.lencanaRajinHadir,
         ProfilStrings.lencanaAnggotaAktif, // 3/4, paling dekat
       ]);
@@ -1762,8 +1771,23 @@ void main() {
         expect(DummyData.statusMentor, StatusMentor.mentor);
         expect(labelStatus(ProfilStrings.peranMenunggu), findsNothing);
         expect(labelStatus(ProfilStrings.peranMentor), findsWidgets);
-        // Kabar "Pengajuan mentor disetujui".
-        expect(lonceng(tester), awal + 2);
+        // Kabar "Pengajuan mentor disetujui" + 9-R2: kabar lencana baru
+        // Mentor Sebaya (PemantauLencana), jadi bertambah 2 sejak pengajuan.
+        expect(lonceng(tester), awal + 3);
+        final daftar = Provider.of<NotifikasiProvider>(
+          tester.element(find.byType(ProfilScreen)),
+          listen: false,
+        ).daftar;
+        expect(daftar.any((n) => n.id == DummyData.idMentorDisetujui), isTrue);
+        expect(
+          daftar.map((n) => n.teks),
+          contains(
+            ProfilStrings.kabarLencanaBaru(
+              ProfilStrings.lencanaMentorSebaya,
+              ProfilStrings.syaratMentorSebaya,
+            ),
+          ),
+        );
       },
     );
 
@@ -3938,6 +3962,310 @@ void main() {
       }
       expect(OnboardingStrings.deskripsi3, isNot(contains('setiap minggu')));
       expect(TurStrings.langkah(3, jumlahLangkahTur), 'Langkah 3 dari 8');
+    });
+  });
+
+  group('Iterasi 9 (9-R2): lencana permanen, Sirkel Pertama, kabar lencana '
+      'baru', () {
+    T baca<T>(WidgetTester tester) => Provider.of<T>(
+      tester.element(find.byType(Navigator).first),
+      listen: false,
+    );
+
+    /// Banyak notifikasi lencana yang menyebut lencana [nama].
+    int jumlahKabarLencana(String nama) => DummyData.notifikasi
+        .where(
+          (n) =>
+              n.jenis == JenisNotifikasi.lencana &&
+              n.teks.contains('**$nama**'),
+        )
+        .length;
+
+    /// Akun baru TI 2024: tanpa sirkel, simpanan, dan lencana.
+    void daftarAkunBaruLencana() => expect(
+      DummyData.daftarAkun(
+        nama: 'Uji Lencana',
+        nim: '241100123',
+        email: 'ti2024.uji@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      ),
+      HasilDaftar.berhasil,
+    );
+
+    /// Sirkel mendatang pertama yang bisa digabung akun aktif saat ini.
+    String sirkelBisaDigabung() {
+      final sekarang = DateTime.now();
+      return DummyData.sirkelMendatang()
+          .firstWhere(
+            (s) =>
+                !s.penuh &&
+                !s.sedangBerlangsung(sekarang) &&
+                !DummyData.sudahGabung(s.id) &&
+                !DummyData.adalahMentorSirkel(s.id) &&
+                DummyData.cariBentrok(s) == null,
+          )
+          .id;
+    }
+
+    /// Mencatat panggilan HapticFeedback (argumen 'HapticFeedbackType.*').
+    List<String> catatGetar(WidgetTester tester) {
+      final log = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    /// Aplikasi uji dengan BannerKabar seperti SirkelApp (navigatorKey +
+    /// MaterialApp.builder), MainShell sebagai beranda.
+    Future<void> pasangAplikasiBanner(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final kunci = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(
+              navigatorKey: kunci,
+              theme: AppTheme.light(),
+              builder: BannerKabar.builder(kunci),
+              home: const MainShell(),
+              routes: {
+                for (final e in AppRoutes.routes.entries)
+                  if (e.key != AppRoutes.splash) e.key: e.value,
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('nama lencana "Sirkel Pertama" dengan syarat tetap', () {
+      expect(ProfilStrings.lencanaSirkelPertama, 'Sirkel Pertama');
+      expect(ProfilStrings.syaratSirkelPertama, 'Bergabung ke 1 sirkel');
+      final pertama = hitungProgresLencana(
+        sirkelDiikuti: 1,
+        jamBelajar: 0,
+        materiTersimpan: 0,
+        sirkelTersimpan: 0,
+        mentor: false,
+      ).first;
+      expect(pertama.id, IdLencana.sirkelPertama);
+      expect(pertama.lencana.nama, ProfilStrings.lencanaSirkelPertama);
+      expect(
+        ProfilStrings.kabarLencanaBaru(pertama.lencana.nama, pertama.syarat),
+        'Lencana baru: **Sirkel Pertama**! Bergabung ke 1 sirkel.',
+      );
+    });
+
+    test('lencana tercatat tetap didapat walau nilai di bawah target (tampil '
+        'penuh); yang belum tercatat tetap nilai kini/target', () {
+      final hasil = hitungProgresLencana(
+        sirkelDiikuti: 0,
+        jamBelajar: 0,
+        materiTersimpan: 1,
+        sirkelTersimpan: 2,
+        mentor: false,
+        tercatat: {IdLencana.kolektorMateri},
+      );
+      final kolektor = hasil.firstWhere(
+        (p) => p.id == IdLencana.kolektorMateri,
+      );
+      expect(kolektor.syaratTerpenuhi, isFalse);
+      expect(kolektor.didapat, isTrue);
+      expect(kolektor.nilaiTampil, targetKolektorMateri);
+      expect(kolektor.rasio, 1.0);
+      // Lencana didapat tetap diurutkan paling depan.
+      expect(hasil.first.id, IdLencana.kolektorMateri);
+
+      final penjelajah = hasil.firstWhere((p) => p.id == IdLencana.penjelajah);
+      expect(penjelajah.didapat, isFalse);
+      expect(penjelajah.nilaiTampil, 2);
+      expect(penjelajah.target, targetPenjelajah);
+    });
+
+    testWidgets('akun baru gabung pertama di Detail → Sirkel Pertama tercatat; '
+        'banner kabar lencana tampil SETELAH dialog gabung ditutup; ketuk → '
+        'tab Profil', (tester) async {
+      daftarAkunBaruLencana();
+      final id = sirkelBisaDigabung();
+      await pasangAplikasiBanner(tester);
+      final getar = catatGetar(tester);
+      final banner = find.byKey(BannerKabar.kunciKartu);
+
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .pushNamed(AppRoutes.detailSirkel, arguments: id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+
+      expect(find.text(SirkelStrings.gabungJudul), findsOneWidget);
+      expect(DummyData.lencanaSudahDidapat(IdLencana.sirkelPertama), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+      // Selama dialog terbuka kabar menunggu di antrean (tidak menimpa dialog).
+      final notifikasi = baca<NotifikasiProvider>(tester);
+      expect(notifikasi.kabarDitahan, isTrue);
+      expect(notifikasi.kabarAktif, isNull);
+      expect(notifikasi.jumlahKabar, 1);
+      expect(banner, findsNothing);
+      expect(getar, ['HapticFeedbackType.mediumImpact']);
+
+      await tester.tap(find.text(SirkelStrings.nanti));
+      await tester.pumpAndSettle();
+      expect(notifikasi.kabarDitahan, isFalse);
+      expect(banner, findsOneWidget);
+      expect(
+        find.descendant(
+          of: banner,
+          matching: find.textContaining(ProfilStrings.lencanaSirkelPertama),
+        ),
+        findsOneWidget,
+      );
+      // Getar kedua tepat saat kabar lencana terlihat (tidak dobel di dialog).
+      expect(getar, hasLength(2));
+
+      await tester.tap(banner);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailSirkelScreen), findsNothing);
+      expect(
+        tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+        MainShell.tabProfil,
+      );
+      // Membuang pohon: Timer banner & provider ikut dibatalkan.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('keluar sirkel → Sirkel Pertama tetap didapat (tampil penuh); '
+        'gabung lagi → kabar lencana tidak dobel', (tester) async {
+      daftarAkunBaruLencana();
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      final sirkel = baca<SirkelProvider>(tester);
+      final id = sirkelBisaDigabung();
+
+      expect(sirkel.gabung(id), HasilGabung.berhasil);
+      await tester.pump();
+      expect(DummyData.lencanaSudahDidapat(IdLencana.sirkelPertama), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+
+      expect(sirkel.keluar(id), HasilKeluar.berhasil);
+      await tester.pump();
+      final pertama = progresLencanaSaatIni().firstWhere(
+        (p) => p.id == IdLencana.sirkelPertama,
+      );
+      expect(pertama.syaratTerpenuhi, isFalse);
+      expect(pertama.didapat, isTrue);
+      expect(pertama.nilaiTampil, pertama.target);
+
+      expect(sirkel.gabung(sirkelBisaDigabung()), HasilGabung.berhasil);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaSirkelPertama), 1);
+    });
+
+    testWidgets('hapus simpanan di bawah target → Penjelajah & Kolektor Materi '
+        'tetap didapat; tercapai lagi → kabar tidak dobel', (tester) async {
+      DummyData.aturSirkelDisimpan([]);
+      DummyData.aturMateriDisimpan([]);
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      final sirkel = baca<SirkelProvider>(tester);
+      final materi = baca<MateriProvider>(tester);
+      final idSirkel = [
+        for (final s in DummyData.semuaSirkel.take(targetPenjelajah)) s.id,
+      ];
+      final idMateri = [
+        for (final m in DummyData.semuaMateri.take(targetKolektorMateri)) m.id,
+      ];
+      bool didapat(String id) =>
+          progresLencanaSaatIni().firstWhere((p) => p.id == id).didapat;
+
+      for (final id in idSirkel) {
+        sirkel.toggleSimpan(id);
+      }
+      for (final id in idMateri) {
+        materi.toggleSimpan(id);
+      }
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaPenjelajah), 1);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaKolektorMateri), 1);
+
+      // Satu simpanan dihapus: nilai di bawah target, lencana tetap.
+      sirkel.toggleSimpan(idSirkel.first);
+      materi.toggleSimpan(idMateri.first);
+      await tester.pump();
+      expect(DummyData.sirkelTersimpan, hasLength(targetPenjelajah - 1));
+      expect(DummyData.materiTersimpan, hasLength(targetKolektorMateri - 1));
+      expect(didapat(IdLencana.penjelajah), isTrue);
+      expect(didapat(IdLencana.kolektorMateri), isTrue);
+
+      // Disimpan lagi: syarat tercapai lagi, tetapi tanpa kabar kedua.
+      sirkel.toggleSimpan(idSirkel.first);
+      materi.toggleSimpan(idMateri.first);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaPenjelajah), 1);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaKolektorMateri), 1);
+    });
+
+    testWidgets('lencana yang sudah dimiliki saat masuk tidak dirayakan ulang; '
+        'mentor disetujui → kabar Mentor Sebaya sekali', (tester) async {
+      masukSebagaiKakakTingkat();
+      final notifikasiAwal = DummyData.notifikasi.length;
+      await pasang(tester, const Scaffold(body: SizedBox.shrink()));
+      await tester.pumpAndSettle();
+      // Dasar awal dicatat diam-diam.
+      expect(DummyData.notifikasi.length, notifikasiAwal);
+
+      expect(authDari(tester).ajukanMentor(['Kalkulus I']), isTrue);
+      await tester.pump();
+      expect(jumlahKabarLencana(ProfilStrings.lencanaMentorSebaya), 0);
+
+      // Timer peninjauan 30 detik selesai → mentor → lencana baru.
+      await tester.pump(DummyData.lamaPeninjauanMentor);
+      await tester.pumpAndSettle();
+      expect(authDari(tester).statusMentor, StatusMentor.mentor);
+      expect(DummyData.lencanaSudahDidapat(IdLencana.mentorSebaya), isTrue);
+      expect(jumlahKabarLencana(ProfilStrings.lencanaMentorSebaya), 1);
+    });
+
+    testWidgets('Profil menampilkan "Sirkel Pertama", tanpa "Sesi Pertama"', (
+      tester,
+    ) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.lencanaSirkelPertama), findsWidgets);
+      expect(find.textContaining('Sesi Pertama'), findsNothing);
+    });
+
+    testWidgets('render Profil dengan lencana permanen di bawah target, 4 '
+        'ukuran × 2 tema', (tester) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: () {
+          DummyData.aturMateriDisimpan([]);
+          DummyData.catatLencanaDidapat(IdLencana.kolektorMateri);
+        },
+      );
+      expect(
+        progresLencanaSaatIni()
+            .firstWhere((p) => p.id == IdLencana.kolektorMateri)
+            .didapat,
+        isTrue,
+      );
     });
   });
 }

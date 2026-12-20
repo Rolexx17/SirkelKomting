@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/constants/app_assets.dart';
@@ -23,6 +24,7 @@ import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
+import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_data.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_painter.dart';
@@ -35,6 +37,7 @@ import 'package:sirkel_mobile/features/sirkel/sirkel_waktu.dart';
 import 'package:sirkel_mobile/features/sirkel/widgets/lingkaran_kursi.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
@@ -4185,6 +4188,152 @@ void main() {
           kakakTingkat: true,
         ),
       );
+    });
+  });
+
+  group('Iterasi 9 (9-J2): getar halus, Urungkan, Detail tidak bertumpuk', () {
+    /// Mencatat setiap panggilan HapticFeedback lewat kanal platform tiruan.
+    /// Isi daftar = argumen 'HapticFeedbackType.<jenis>'.
+    List<String> catatHaptik(WidgetTester tester) {
+      final log = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    const getarRingan = 'HapticFeedbackType.selectionClick';
+    const getarBerhasil = 'HapticFeedbackType.mediumImpact';
+
+    test('SnackBar simpan Detail Sirkel tanpa titik; Urungkan dari konstanta '
+        'bersama', () {
+      expect(SirkelStrings.disimpan, 'Sirkel disimpan');
+      expect(SirkelStrings.dihapusDariSimpanan, isNot(endsWith('.')));
+      expect(ProfilStrings.urungkan, same(AppStrings.urungkan));
+    });
+
+    testWidgets('simpan → SnackBar "Sirkel disimpan" + getar ringan sekali', (
+      tester,
+    ) async {
+      DummyData.aturSirkelDisimpan([]);
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's4'));
+      await tester.pumpAndSettle();
+      final haptik = catatHaptik(tester);
+
+      await tester.tap(find.byTooltip(SirkelStrings.simpan));
+      await tester.pumpAndSettle();
+
+      expect(DummyData.sirkelDisimpan('s4'), isTrue);
+      expect(find.text(SirkelStrings.disimpan), findsOneWidget);
+      // Simpan bukan aksi yang bisa merugikan: tanpa Urungkan.
+      expect(find.byType(SnackBarAction), findsNothing);
+      expect(haptik, [getarRingan]);
+    });
+
+    testWidgets('hapus simpanan → SnackBar + Urungkan memulihkan simpanan di '
+        'posisi semula', (tester) async {
+      DummyData.aturSirkelDisimpan(['s1', 's4', 's5']);
+      final awal = DummyData.idSirkelDisimpan;
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's4'));
+      await tester.pumpAndSettle();
+      final haptik = catatHaptik(tester);
+
+      await tester.tap(find.byTooltip(SirkelStrings.hapusSimpanan));
+      await tester.pumpAndSettle();
+      expect(DummyData.sirkelDisimpan('s4'), isFalse);
+      expect(find.text(SirkelStrings.dihapusDariSimpanan), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+      expect(haptik, [getarRingan]);
+
+      await tester.tap(find.text(AppStrings.urungkan));
+      await tester.pumpAndSettle();
+      expect(DummyData.sirkelDisimpan('s4'), isTrue);
+      expect(DummyData.idSirkelDisimpan, awal);
+      // Ikon AppBar ikut kembali terisi (context.select status simpan).
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(find.byTooltip(SirkelStrings.hapusSimpanan), findsOneWidget);
+    });
+
+    testWidgets('gabung berhasil → getar berhasil sekali saat dialog tampil', (
+      tester,
+    ) async {
+      expect(DummyData.sudahGabung('s4'), isFalse);
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's4'));
+      await tester.pumpAndSettle();
+      final haptik = catatHaptik(tester);
+
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+      expect(find.text(SirkelStrings.gabungJudul), findsOneWidget);
+      expect(haptik.where((h) => h == getarBerhasil), hasLength(1));
+      expect(haptik.where((h) => h == getarRingan), isEmpty);
+
+      await tester.tap(find.text(SirkelStrings.nanti));
+      await tester.pumpAndSettle();
+      // Menutup dialog tidak menambah getar.
+      expect(haptik.where((h) => h == getarBerhasil), hasLength(1));
+    });
+
+    testWidgets('gabung ditolak (bentrok, s7) → tanpa getar', (tester) async {
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's7'));
+      await tester.pumpAndSettle();
+      final haptik = catatHaptik(tester);
+      await tester.tap(find.text(SirkelStrings.gabung));
+      await tester.pumpAndSettle();
+      expect(find.text(SirkelStrings.bentrokJudul), findsOneWidget);
+      expect(haptik, isEmpty);
+    });
+
+    testWidgets('Masuk sesi di Detail → sheet sesi TANPA "Lihat detail '
+        'sirkel" (Detail tidak bertumpuk)', (tester) async {
+      // Sirkel online yang sedang berlangsung, dipandu Nadia → bar Detail
+      // berisi aksi "Masuk sesi".
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      final id = DummyData.tambahSirkel(
+        mataKuliah: 'Kalkulus I',
+        judul: 'Sesi Berjalan',
+        deskripsi: 'Latihan soal limit yang sedang berlangsung.',
+        mode: ModeBelajar.online,
+        lokasi: 'Zoom',
+        waktuMulai: DateTime.now().subtract(const Duration(minutes: 10)),
+        kuota: 6,
+        cover: AppAssets.coverKalkulus,
+      ).id!;
+      await pasang(tester, DetailSirkelScreen(sirkelId: id));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BarAksiBawah),
+          matching: find.text(SirkelSayaStrings.masukSesi),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text(SirkelSayaStrings.lihatDetailSirkel), findsNothing);
+      expect(find.byType(DetailSirkelScreen), findsOneWidget);
+    });
+
+    testWidgets('sheet sesi dari Sirkel saya/Beranda (bawaan) tetap berisi '
+        '"Lihat detail sirkel"', (tester) async {
+      await pasang(tester, const Scaffold(body: SizedBox.expand()));
+      final s1 = DummyData.cariSirkel('s1')!;
+      showSesiSheet(
+        tester.element(find.byType(Scaffold).first),
+        sirkel: s1,
+        sesi: s1.sesi,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(SirkelSayaStrings.lihatDetailSirkel), findsOneWidget);
     });
   });
 }
