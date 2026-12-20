@@ -4921,6 +4921,452 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-E3): ubah & batalkan sirkel, ringkasan minggu ini, '
+      'bacaan terakhir', () {
+    /// Email akun pemilik [userId] (akun terdaftar).
+    String emailE93(String userId) =>
+        AkunData.akunAwal.firstWhere((a) => a.userId == userId).email;
+
+    /// Jadwal kosong pertama (lusa dst., 10.00–18.00) bagi pengguna aktif
+    /// untuk memindahkan sirkel [id] berdurasi [durasi].
+    DateTime slotKosongE93(String id, Duration durasi) {
+      final s = DateTime.now();
+      for (var hari = 2; hari < 30; hari++) {
+        for (var jam = 10; jam <= 18; jam++) {
+          final t = DateTime(s.year, s.month, s.day + hari, jam);
+          if (DummyData.cariBentrokJadwal(t, durasi, kecualiId: id) == null) {
+            return t;
+          }
+        }
+      }
+      fail('tidak ada jadwal kosong untuk $id');
+    }
+
+    /// Ringkasan minggu ini dihitung ulang di test (tanpa angka tetap):
+    /// sesi peserta yang sudah selesai pada [sekarang] dan dimulai pada
+    /// Senin–Minggu minggu itu.
+    ({int sesi, double jam}) ringkasanHitungE93(DateTime sekarang) {
+      final senin = DateTime(
+        sekarang.year,
+        sekarang.month,
+        sekarang.day - sekarang.weekday + 1,
+      );
+      final seninDepan = DateTime(senin.year, senin.month, senin.day + 7);
+      var sesi = 0;
+      var menit = 0;
+      for (final s in DummyData.sirkelDiikuti) {
+        if (s.mentor.id == DummyData.penggunaAktif.id) continue;
+        if (!s.sudahSelesai(sekarang)) continue;
+        if (s.waktuMulai.isBefore(senin) ||
+            !s.waktuMulai.isBefore(seninDepan)) {
+          continue;
+        }
+        sesi++;
+        menit += s.durasi.inMinutes;
+      }
+      return (sesi: sesi, jam: menit / 60);
+    }
+
+    Future<void> ketukE93(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    /// Detail [id] sebagai halaman pertama; form mode ubah dibuka lewat route
+    /// /buat-sirkel dengan argumen id (sama seperti menu mentor).
+    Future<void> pasangDetailLaluUbahE93(WidgetTester tester, String id) async {
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {AppRoutes.buatSirkel: (_) => const BuatSirkelScreen()},
+            home: DetailSirkelScreen(sirkelId: id),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushNamed(AppRoutes.buatSirkel, arguments: id);
+      await tester.pumpAndSettle();
+    }
+
+    test('ubahSirkel: jadwal & kuota berubah, mata kuliah & anggota tetap, '
+        'anggota berakun dikabari', () {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final lama = DummyData.cariSirkel('s1')!;
+      final mulai = slotKosongE93('s1', lama.durasi);
+      final kuota = lama.kuota + 2;
+
+      final hasil = SirkelProvider().ubahSirkel(
+        's1',
+        waktuMulai: mulai,
+        kuota: kuota,
+        lokasi: 'Discord',
+      );
+      expect(hasil.status, StatusUbah.berhasil);
+      final baru = DummyData.cariSirkel('s1')!;
+      expect(baru.waktuMulai, mulai);
+      expect(baru.kuota, kuota);
+      expect(baru.lokasi, 'Discord');
+      expect(baru.mataKuliah, lama.mataKuliah);
+      expect(
+        baru.anggota.map((a) => a.id).toList(),
+        lama.anggota.map((a) => a.id).toList(),
+      );
+
+      // Nadia (anggota s1) mendapat kabar jadwal di data akunnya.
+      DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+      final kabar = DummyData.notifikasi.where(
+        (n) => n.sirkelId == 's1' && n.jenis == JenisNotifikasi.jadwal,
+      );
+      expect(kabar, isNotEmpty);
+      expect(kabar.first.teks, contains(baru.judul));
+      expect(kabar.first.belumDibaca, isTrue);
+    });
+
+    test('ubahSirkel bentrok dengan jadwal mentor ditolak tanpa mengubah data; '
+        'kuota di bawah jumlah anggota ditolak', () {
+      // Nadia memandu sirkel baru; s3 (besok 16.00) ia ikuti sebagai peserta.
+      final id = buatSirkelKalkulus();
+      final s3 = DummyData.cariSirkel('s3')!;
+      final hasil = DummyData.ubahSirkel(id, waktuMulai: s3.waktuMulai);
+      expect(hasil.status, StatusUbah.bentrok);
+      expect(hasil.bentrok?.id, 's3');
+      expect(DummyData.cariSirkel(id)!.waktuMulai, besokJam13());
+
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final s1 = DummyData.cariSirkel('s1')!;
+      final anggota = s1.anggota.length;
+      expect(anggota, greaterThan(0));
+      expect(
+        DummyData.ubahSirkel('s1', kuota: anggota - 1).status,
+        StatusUbah.kuotaKurang,
+      );
+      expect(DummyData.cariSirkel('s1')!.kuota, s1.kuota);
+      expect(DummyData.ubahSirkel('s1', kuota: anggota).berhasil, isTrue);
+      expect(DummyData.cariSirkel('s1')!.kuota, anggota);
+    });
+
+    test('ubah & batalkan: bukan mentor, sudah dimulai, dan jadwal lewat '
+        'ditolak', () {
+      final s1 = DummyData.cariSirkel('s1')!;
+      // Nadia bukan mentor s1.
+      expect(
+        DummyData.ubahSirkel('s1', kuota: s1.kuota + 1).status,
+        StatusUbah.bukanMentor,
+      );
+      expect(DummyData.batalkanSirkel('s1'), HasilBatal.bukanMentor);
+
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final berjalan = s1.waktuMulai.add(const Duration(minutes: 1));
+      expect(
+        DummyData.ubahSirkel('s1', kuota: s1.kuota, sekarang: berjalan).status,
+        StatusUbah.sudahDimulai,
+      );
+      expect(
+        DummyData.batalkanSirkel('s1', sekarang: berjalan),
+        HasilBatal.sudahDimulai,
+      );
+      expect(
+        DummyData.ubahSirkel(
+          's1',
+          waktuMulai: DateTime.now().subtract(const Duration(hours: 1)),
+        ).status,
+        StatusUbah.waktuLewat,
+      );
+      expect(DummyData.cariSirkel('s1')!.dibatalkan, isFalse);
+    });
+
+    test('batalkan s1 (Raka): hilang dari Jelajah, jadwal, bentrok, jam '
+        'belajar, ringkasan; tetap di cariSirkel, Simpanan, Riwayat Nadia', () {
+      final s1 = DummyData.cariSirkel('s1')!;
+      final setelahSelesai = s1.waktuSelesai.add(const Duration(minutes: 1));
+      // Kondisi awal Nadia: s1 tersimpan, di jadwal, terhitung jam belajar.
+      SirkelProvider().toggleSimpan('s1');
+      final jamDengan = DummyData.jumlahJamBelajarSejak(setelahSelesai);
+      final ringkasDengan = DummyData.ringkasanMingguIniSejak(setelahSelesai);
+      expect(DummyData.jadwalPengguna().map((x) => x.sirkelId), contains('s1'));
+      expect(DummyData.cariBentrokJadwal(s1.waktuMulai, s1.durasi)?.id, 's1');
+
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final notifikasi = NotifikasiProvider();
+      final hasil = SirkelProvider(notifikasi: notifikasi).batalkanSirkel('s1');
+      expect(hasil, HasilBatal.berhasil);
+      // Notifikasi gema untuk mentor (tanpa banner).
+      expect(
+        DummyData.notifikasi.any(
+          (n) => n.teks.contains('dibatalkan. Anggota sudah dikabari'),
+        ),
+        isTrue,
+      );
+      expect(notifikasi.kabarAktif, isNull);
+      expect(
+        DummyData.sirkelMendatang().map((x) => x.id),
+        isNot(contains('s1')),
+      );
+      // Jumlah dipandu (kartu status mentor) tidak menghitung s1 lagi.
+      expect(
+        DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id),
+        DummyData.sirkelMendatang()
+            .where((x) => x.mentor.id == AkunData.raka.id)
+            .length,
+      );
+
+      DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+      final batal = DummyData.cariSirkel('s1');
+      expect(batal?.dibatalkan, isTrue);
+      expect(DummyData.sirkelDiikuti.map((x) => x.id), isNot(contains('s1')));
+      expect(
+        DummyData.jadwalPengguna().map((x) => x.sirkelId),
+        isNot(contains('s1')),
+      );
+      expect(
+        DummyData.cariBentrokJadwal(s1.waktuMulai, s1.durasi)?.id,
+        isNot('s1'),
+      );
+      expect(
+        DummyData.jumlahJamBelajarSejak(setelahSelesai),
+        closeTo(jamDengan - s1.durasi.inMinutes / 60, 1e-9),
+      );
+      expect(
+        DummyData.ringkasanMingguIniSejak(setelahSelesai).sesi,
+        ringkasDengan.sesi - 1,
+      );
+      expect(
+        DummyData.sirkelSelesai(setelahSelesai).map((x) => x.id),
+        isNot(contains('s1')),
+      );
+      expect(DummyData.sirkelTersimpan.map((x) => x.id), contains('s1'));
+      expect(
+        DummyData.sirkelDibatalkanDiikuti.map((x) => x.id),
+        contains('s1'),
+      );
+      // Kabar pembatalan di data akun Nadia; ketukannya membuka Detail.
+      final kabar = DummyData.notifikasi.firstWhere(
+        (n) => n.sirkelId == 's1' && n.teks.contains('dibatalkan mentor'),
+      );
+      expect(kabar.teks, contains(s1.judul));
+      expect(kabar.belumDibaca, isTrue);
+    });
+
+    test('rekomendasi Beranda tidak memuat sirkel yang dibatalkan', () {
+      final r1 = DummyData.cariSirkel('r1')!;
+      expect(rekomendasiBeranda().map((s) => s.id), contains('r1'));
+      DummyData.aktifkanAkunUntukTes(emailE93(r1.mentor.id));
+      expect(DummyData.batalkanSirkel('r1'), HasilBatal.berhasil);
+      DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+      expect(rekomendasiBeranda().map((s) => s.id), isNot(contains('r1')));
+    });
+
+    test('sirkel dibatalkan: gabung, keluar, ubah, batalkan ulang, dan nilai '
+        'ditolak', () {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      expect(DummyData.batalkanSirkel('s1'), HasilBatal.berhasil);
+      expect(DummyData.batalkanSirkel('s1'), HasilBatal.sudahDibatalkan);
+      expect(
+        DummyData.ubahSirkel('s1', kuota: 9).status,
+        StatusUbah.dibatalkan,
+      );
+
+      // Nadia anggota s1: keluar & gabung ditolak dibatalkan.
+      DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+      expect(SirkelProvider().keluar('s1'), HasilKeluar.dibatalkan);
+      expect(DummyData.gabung('s1'), HasilGabung.dibatalkan);
+      final sesi = DummyData.cariSirkel('s1')!.sesi;
+      expect(SirkelProvider().beriPenilaian(sesi: sesi, bintang: 5), isFalse);
+      expect(DummyData.bintangSesi(sesi), isNull);
+
+      // Bukan anggota juga tidak bisa bergabung.
+      masukSebagaiKakakTingkat();
+      expect(DummyData.gabung('s1'), HasilGabung.dibatalkan);
+      expect(DummyData.sudahGabung('s1'), isFalse);
+    });
+
+    test('ringkasanMingguIni dihitung dari data (Senin–Minggu, hanya sesi '
+        'peserta)', () {
+      final s8 = DummyData.cariSirkel(SirkelData.idSelesaiNadia)!;
+      // Nadia juga memandu satu sesi (tidak dihitung).
+      buatSirkelKalkulus();
+      for (final sekarang in [
+        DateTime.now(),
+        s8.waktuSelesai.add(const Duration(minutes: 1)),
+        besokJam13().add(const Duration(hours: 3)),
+        s8.waktuMulai.add(const Duration(days: 8)),
+      ]) {
+        final hasil = DummyData.ringkasanMingguIniSejak(sekarang);
+        final harapan = ringkasanHitungE93(sekarang);
+        expect(hasil.sesi, harapan.sesi, reason: '$sekarang');
+        expect(hasil.jam, harapan.jam, reason: '$sekarang');
+      }
+      final saatS8 = DummyData.ringkasanMingguIniSejak(
+        s8.waktuSelesai.add(const Duration(minutes: 1)),
+      );
+      expect(saatS8.sesi, greaterThanOrEqualTo(1));
+      expect(
+        SirkelProvider().ringkasanMingguIni().sesi,
+        DummyData.ringkasanMingguIni.sesi,
+      );
+    });
+
+    test('materiTerakhirDibaca mengikuti urutan buka dan melewati materi '
+        'selesai', () {
+      final materi = MateriProvider();
+      final m1 = DummyData.semuaMateri[0].id;
+      final m2 = DummyData.semuaMateri[1].id;
+      expect(materi.materiTerakhirDibaca, isNull);
+
+      materi.catatBagian(m1, 0);
+      expect(materi.materiTerakhirDibaca?.id, m1);
+      materi.catatBagian(m2, 1);
+      expect(materi.materiTerakhirDibaca?.id, m2);
+      // Dibuka lagi di bagian yang sama tetap menjadi yang terakhir.
+      materi.catatBagian(m1, 0);
+      expect(materi.materiTerakhirDibaca?.id, m1);
+      // Materi selesai dilewati → kembali ke m2.
+      materi.tandaiSelesai(m1);
+      expect(materi.materiTerakhirDibaca?.id, m2);
+      materi.tandaiSelesai(m2);
+      expect(materi.materiTerakhirDibaca, isNull);
+    });
+
+    testWidgets('mode ubah: form terisi, mata kuliah terkunci, judul & tombol '
+        'mode ubah', (tester) async {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final s1 = DummyData.cariSirkel('s1')!;
+      await pasangDetailLaluUbahE93(tester, 's1');
+
+      expect(
+        find.widgetWithText(AppBar, BuatSirkelStrings.judulUbah),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(FilledButton, BuatSirkelStrings.simpanPerubahan),
+        findsOneWidget,
+      );
+      expect(find.text(BuatSirkelStrings.terbitkan), findsNothing);
+      final dropdown = tester.widget<DropdownMenu<String>>(
+        find.byType(DropdownMenu<String>).first,
+      );
+      expect(dropdown.enabled, isFalse);
+      expect(dropdown.initialSelection, s1.mataKuliah);
+      expect(find.text(BuatSirkelStrings.mataKuliahTerkunci), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+            )
+            .controller
+            ?.text,
+        s1.judul,
+      );
+      expect(find.text(formatTanggalSingkat(s1.waktuMulai)), findsWidgets);
+    });
+
+    testWidgets('mode ubah: kuota tidak bisa di bawah jumlah anggota; simpan → '
+        'kembali ke Detail dengan data baru + SnackBar', (tester) async {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final getar = _catatGetar(tester);
+      final s1 = DummyData.cariSirkel('s1')!;
+      final anggota = s1.anggota.length;
+      await pasangDetailLaluUbahE93(tester, 's1');
+
+      final kurangi = find.widgetWithIcon(IconButton, Icons.remove);
+      // Kurangi sampai tombol nonaktif: berhenti di max(2, anggota).
+      for (var i = 0; i < 20; i++) {
+        await tester.ensureVisible(kurangi);
+        await tester.pumpAndSettle();
+        if (tester.widget<IconButton>(kurangi).onPressed == null) break;
+        await tester.tap(kurangi);
+        await tester.pumpAndSettle();
+      }
+      final minimal = math.max(2, anggota);
+      expect(find.text('$minimal'), findsWidgets);
+      if (anggota >= 2) {
+        expect(
+          find.text(BuatSirkelStrings.kuotaMinimalAnggota(anggota)),
+          findsOneWidget,
+        );
+      }
+
+      await ketukE93(
+        tester,
+        find.widgetWithText(FilledButton, BuatSirkelStrings.simpanPerubahan),
+      );
+      expect(find.byType(BuatSirkelScreen), findsNothing);
+      expect(find.byType(DetailSirkelScreen), findsOneWidget);
+      expect(find.text(BuatSirkelStrings.perubahanDisimpan), findsOneWidget);
+      expect(DummyData.cariSirkel('s1')!.kuota, minimal);
+      // Detail ikut berubah: "Anggota (n/kuota baru)".
+      expect(find.text(SirkelStrings.anggota(anggota, minimal)), findsWidgets);
+      expect(getar, contains(_getarBerhasil));
+    });
+
+    testWidgets('mode ubah: durasi baru bentrok dengan sesi yang diikuti → '
+        'tetap di form dengan pesan bentrok, data tidak berubah', (
+      tester,
+    ) async {
+      // Nadia memandu sesi besok 14.30–16.00 (tepat sebelum s3 besok 16.00).
+      final besok = besokJam13();
+      final mulai = DateTime(besok.year, besok.month, besok.day, 14, 30);
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      final terbit = DummyData.tambahSirkel(
+        mataKuliah: 'Kalkulus I',
+        judul: 'Latihan Turunan',
+        deskripsi: 'Latihan soal turunan berantai bersama-sama.',
+        mode: ModeBelajar.online,
+        lokasi: 'Zoom',
+        waktuMulai: mulai,
+        kuota: 6,
+        cover: DummyData.cariSirkel('s1')!.cover,
+      );
+      expect(terbit.berhasil, isTrue);
+      final id = terbit.id!;
+      final s3 = DummyData.cariSirkel('s3')!;
+      expect(s3.waktuMulai, DateTime(besok.year, besok.month, besok.day, 16));
+      await pasangDetailLaluUbahE93(tester, id);
+
+      // Durasi 120 menit → 14.30–16.30, tumpang tindih dengan s3.
+      await ketukE93(tester, find.text('120'));
+      await ketukE93(
+        tester,
+        find.widgetWithText(FilledButton, BuatSirkelStrings.simpanPerubahan),
+      );
+      expect(find.byType(BuatSirkelScreen), findsOneWidget);
+      expect(
+        find.textContaining('${s3.mataKuliah} · ${s3.judul}'),
+        findsOneWidget,
+      );
+      expect(find.text(BuatSirkelStrings.perubahanDisimpan), findsNothing);
+      expect(DummyData.cariSirkel(id)!.durasi, Sesi.durasiBawaan);
+    });
+
+    testWidgets('render form mode ubah 4 ukuran × 2 tema', (tester) async {
+      await _ujiRender(
+        tester,
+        () => const BuatSirkelScreen(sirkelId: 's1'),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+        label: 'Ubah sirkel',
+      );
+    });
+
+    testWidgets('form mode ubah aman keyboard di HP landscape 915×412', (
+      tester,
+    ) async {
+      await _ujiKeyboard(
+        tester,
+        () => const BuatSirkelScreen(sirkelId: 's1'),
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+      );
+    });
+  });
+
   group('Iterasi 7 (7.1b): menu dropdown di atas keyboard & kartu selesai', () {
     testWidgets(
       '915×412 + keyboard: entri menu di atas keyboard, ≥2 terlihat, memilih memfilter',

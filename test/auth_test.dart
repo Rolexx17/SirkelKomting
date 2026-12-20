@@ -40,8 +40,10 @@ import 'package:sirkel_mobile/features/profil/profil_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
+import 'package:sirkel_mobile/features/profil/widgets/semua_lencana_sheet.dart';
 import 'package:sirkel_mobile/features/profil/widgets/ubah_sandi_sheet.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/splash/splash_screen.dart';
@@ -4265,6 +4267,233 @@ void main() {
             .firstWhere((p) => p.id == IdLencana.kolektorMateri)
             .didapat,
         isTrue,
+      );
+    });
+  });
+
+  group('Iterasi 9 (9-R3): lencana bisa ditindaklanjuti, kartu status '
+      'mentor', () {
+    /// Akun baru TI 2024: semua lencana belum didapat.
+    void akunBaruR93() => expect(
+      DummyData.daftarAkun(
+        nama: 'Uji Aksi Lencana',
+        nim: '241100124',
+        email: 'aksi.lencana@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      ),
+      HasilDaftar.berhasil,
+    );
+
+    /// MainShell (semua route aplikasi) di tab Profil.
+    Future<void> pasangProfilR93(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 3.0;
+      tester.view.physicalSize = const Size(360, 800) * 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const MainShell(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .state<MainShellState>(find.byType(MainShell))
+          .pindahTab(MainShell.tabProfil);
+      await tester.pumpAndSettle();
+    }
+
+    /// Membuka sheet detail lencana [id] dari context Profil.
+    Future<void> bukaDetailR93(WidgetTester tester, String id) async {
+      final konteks = tester.element(find.byType(ProfilScreen));
+      final progres = progresLencanaSaatIni().firstWhere((p) => p.id == id);
+      final (latar, ikon) = LencanaItem.warnaKe(konteks, 0);
+      showDetailLencanaSheet(
+        konteks,
+        progres: progres,
+        latar: latar,
+        warnaIkon: ikon,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('aksiLencana: setiap lencana punya aksi ke tempat syaratnya; Mentor '
+        'Sebaya hanya untuk peserta', () {
+      const peserta = StatusMentor.peserta;
+      expect(
+        aksiLencana(IdLencana.sirkelPertama, peserta)?.label,
+        ProfilStrings.aksiCariSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.anggotaAktif, peserta)?.label,
+        ProfilStrings.aksiCariSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.rajinHadir, peserta)?.label,
+        ProfilStrings.aksiLihatJadwal,
+      );
+      expect(
+        aksiLencana(IdLencana.kolektorMateri, peserta)?.label,
+        ProfilStrings.aksiLihatMateri,
+      );
+      expect(
+        aksiLencana(IdLencana.penjelajah, peserta)?.label,
+        ProfilStrings.aksiJelajahiSirkel,
+      );
+      expect(
+        aksiLencana(IdLencana.mentorSebaya, peserta)?.label,
+        ProfilStrings.jadiMentor,
+      );
+      expect(
+        aksiLencana(IdLencana.mentorSebaya, StatusMentor.menunggu),
+        isNull,
+      );
+      expect(aksiLencana(IdLencana.mentorSebaya, StatusMentor.mentor), isNull);
+      for (final id in IdLencana.semua) {
+        if (id == IdLencana.mentorSebaya) continue;
+        expect(aksiLencana(id, peserta), isNotNull, reason: id);
+      }
+      expect(ProfilStrings.sisaMenujuLencana(2), 'Tinggal 2 lagi');
+    });
+
+    testWidgets('lencana belum didapat: "Tinggal N lagi" + aksi membuka '
+        'tujuan yang benar', (tester) async {
+      // Tujuan tiap aksi: tab MainShell atau route di atasnya.
+      final tujuan = <String, void Function()>{
+        IdLencana.sirkelPertama: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.anggotaAktif: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.penjelajah: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabJelajah,
+        ),
+        IdLencana.kolektorMateri: () => expect(
+          tester.state<MainShellState>(find.byType(MainShell)).indexAktif,
+          MainShell.tabMateri,
+        ),
+        IdLencana.rajinHadir: () =>
+            expect(find.byType(SirkelSayaScreen), findsOneWidget),
+        IdLencana.mentorSebaya: () =>
+            expect(find.byType(PengajuanMentorScreen), findsOneWidget),
+      };
+      for (final MapEntry(key: id, value: periksa) in tujuan.entries) {
+        DummyData.resetUntukTes();
+        akunBaruR93();
+        await pasangProfilR93(tester);
+        final progres = progresLencanaSaatIni().firstWhere((p) => p.id == id);
+        expect(progres.didapat, isFalse, reason: id);
+        await bukaDetailR93(tester, id);
+        expect(
+          find.text(
+            ProfilStrings.sisaMenujuLencana(
+              progres.target - progres.nilaiTampil,
+            ),
+          ),
+          findsOneWidget,
+          reason: id,
+        );
+        final aksi = find.widgetWithText(
+          OutlinedButton,
+          aksiLencana(id, StatusMentor.peserta)!.label,
+        );
+        await tester.ensureVisible(aksi);
+        await tester.pumpAndSettle();
+        await tester.tap(aksi);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing, reason: id);
+        periksa();
+      }
+    });
+
+    testWidgets('lencana sudah didapat: "Sudah didapat" tanpa tombol aksi', (
+      tester,
+    ) async {
+      // Nadia sudah mendapat Sirkel Pertama (4 sirkel diikuti).
+      await pasangProfilR93(tester);
+      expect(
+        progresLencanaSaatIni()
+            .firstWhere((p) => p.id == IdLencana.sirkelPertama)
+            .didapat,
+        isTrue,
+      );
+      await bukaDetailR93(tester, IdLencana.sirkelPertama);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(ProfilStrings.didapat),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(OutlinedButton),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('kartu status mentor: "Memandu N sirkel mendatang" dari data; '
+        'ketuk membuka Sirkel saya', (tester) async {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final jumlah = DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id);
+      expect(
+        jumlah,
+        DummyData.sirkelMendatang()
+            .where((s) => s.mentor.id == AkunData.raka.id)
+            .length,
+      );
+      await pasangProfilR93(tester);
+      final baris = find.text(ProfilStrings.memanduSirkel(jumlah));
+      expect(baris, findsOneWidget);
+      expect(find.textContaining('/3'), findsNothing);
+      await Scrollable.ensureVisible(tester.element(baris), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(baris);
+      await tester.pumpAndSettle();
+      expect(find.byType(SirkelSayaScreen), findsOneWidget);
+    });
+
+    testWidgets('render Profil mentor 4 ukuran × 2 tema', (tester) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+        siapkan: (tester) async {
+          expect(
+            find.text(
+              ProfilStrings.memanduSirkel(
+                DummyData.jumlahSirkelDipanduMendatang(AkunData.raka.id),
+              ),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('render sheet detail lencana beraksi 4 ukuran × 2 tema', (
+      tester,
+    ) async {
+      await _ujiRender(
+        tester,
+        () => const ProfilScreen(),
+        sebelum: akunBaruR93,
+        siapkan: (tester) async {
+          await bukaDetailR93(tester, IdLencana.anggotaAktif);
+          expect(
+            find.widgetWithText(OutlinedButton, ProfilStrings.aksiCariSirkel),
+            findsOneWidget,
+          );
+        },
       );
     });
   });
