@@ -38,7 +38,17 @@ class ProfilStrings {
   static const didapat = 'Sudah didapat';
   static const belumDidapat = 'Belum didapat';
   static const syaratLabel = 'Syarat';
-  static String sisaMenujuLencana(int sisa) => 'Kurang $sisa lagi';
+  // 9-R3: "Tinggal N lagi" (sama dengan Beranda; T3 dikerjakan lebih awal).
+  static String sisaMenujuLencana(int sisa) => 'Tinggal $sisa lagi';
+
+  // 9-R3 (F6): aksi detail lencana yang belum didapat.
+  static const aksiCariSirkel = 'Cari sirkel';
+  static const aksiLihatJadwal = 'Lihat jadwal';
+  static const aksiLihatMateri = 'Lihat materi';
+  static const aksiJelajahiSirkel = 'Jelajahi sirkel';
+
+  // 9-R3: kartu status mentor.
+  static String memanduSirkel(int n) => 'Memandu $n sirkel mendatang';
 
   // Nama dan syarat lencana (target dihitung di lencana_progres.dart)
   // 9-R2 (L6): "Sesi Pertama" → "Sirkel Pertama", sesuai syaratnya (didapat

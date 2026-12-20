@@ -375,6 +375,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
               warna: warna.onSorotan,
             ),
           ],
+          const SizedBox(height: AppSizes.xs),
+          _barisDipandu(),
         ],
       ),
       aksi: FilledButton.icon(
@@ -385,6 +387,42 @@ class _ProfilScreenState extends State<ProfilScreen> {
         onPressed: _kelolaMataKuliah,
         icon: const Icon(Icons.edit_note),
         label: const Text(ProfilStrings.kelolaMataKuliah),
+      ),
+    );
+  }
+
+  /// 9-R3: "Memandu N sirkel mendatang" (dari data; tanpa angka batas karena
+  /// batas 3 tidak ditegakkan) — ketuk → Sirkel saya, tempat sesi yang dipandu
+  /// tampil di Jadwal/Diikuti. Target ketuk ≥ 48.
+  Widget _barisDipandu() {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final id = auth.pengguna?.id;
+    final jumlah = id == null
+        ? 0
+        : Provider.of<SirkelProvider>(
+            context,
+            listen: false,
+          ).jumlahDipanduMendatang(id);
+    return InkWell(
+      onTap: _bukaSirkelSaya,
+      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Row(
+          children: [
+            Icon(Icons.groups_outlined, color: warna.onSorotan),
+            const SizedBox(width: AppSizes.s),
+            Expanded(
+              child: Text(
+                ProfilStrings.memanduSirkel(jumlah),
+                style: text.labelLarge?.copyWith(color: warna.onSorotan),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: warna.onSorotan),
+          ],
+        ),
       ),
     );
   }
