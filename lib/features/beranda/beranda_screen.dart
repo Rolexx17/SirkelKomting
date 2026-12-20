@@ -404,7 +404,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// dari data yang sudah ada (MateriProvider, progres lencana).
   ///
   /// Dasar: Self-Determination Theory (rasa kompeten) + goal-gradient —
-  /// progres nyata terlihat, dan lencana terdekat ditulis "Tinggal N lagi!".
+  /// progres nyata terlihat, dan lencana terdekat ditulis "Tinggal N lagi".
   /// Tanpa streak atau hitungan palsu (tanpa dark pattern).
   Widget _bento(BuildContext context) {
     final warna = context.warna;

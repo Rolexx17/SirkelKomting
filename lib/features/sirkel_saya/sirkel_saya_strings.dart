@@ -1,4 +1,6 @@
-/// Teks statis layar Sirkel Saya. Nama hari/bulan dan format tanggal ada di
+import '../../core/constants/app_strings.dart';
+
+/// Teks statis layar Sirkel saya. Nama hari/bulan dan format tanggal ada di
 /// waktu_data.dart.
 class SirkelSayaStrings {
   SirkelSayaStrings._();
@@ -88,6 +90,6 @@ class SirkelSayaStrings {
   static const sirkelKosongJudul = 'Kamu belum ikut sirkel';
   static const sirkelKosongPesan = 'Yuk, cari sirkel yang cocok di Jelajah.';
   // 7-C4: aksi lanjutan keadaan kosong (tidak ada jalan buntu).
-  static const cariSirkel = 'Cari sirkel';
+  static const cariSirkel = AppStrings.cariSirkel;
   static const lihatJadwal = 'Lihat jadwal';
 }

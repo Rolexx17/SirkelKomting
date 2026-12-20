@@ -355,9 +355,11 @@ class _CuplikanMateri extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Tinggi sama dengan sel grid Ruang Materi (sampul + bagian teks).
+    // Tinggi sama dengan sel grid Ruang materi (sampul + bagian teks).
+    // 9-C4b: ikut skala teks lewat satu sumber, agar tidak overflow saat
+    // ukuran huruf sistem diperbesar (FittedBox hanya mengecilkan hasil).
     return SizedBox(
-      height: MateriCard.tinggiSampul + MateriCard.tinggiIsi,
+      height: MateriCard.tinggiKartu(context),
       child: MateriCard(materi: DummyData.semuaMateri.first),
     );
   }

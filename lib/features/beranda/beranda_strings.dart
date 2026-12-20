@@ -1,3 +1,5 @@
+import '../../core/constants/app_strings.dart';
+
 /// Teks statis layar Beranda, kartu sesi berikutnya, dan sheet Atur mata kuliah.
 class BerandaStrings {
   BerandaStrings._();
@@ -53,7 +55,7 @@ class BerandaStrings {
   static const ajakanSesiJudul = 'Jadwalmu masih kosong';
   static const ajakanSesiPesan =
       'Gabung satu sirkel, nanti sesi berikutnya muncul di sini.';
-  static const cariSirkel = 'Cari sirkel';
+  static const cariSirkel = AppStrings.cariSirkel;
   static const semantikJadwalKosong = 'Belum ada sesi terjadwal';
 
   // 8-C2: bento progres
@@ -65,7 +67,9 @@ class BerandaStrings {
   static const dariMateriDibuka = 'dari materi yang kamu buka';
   static const ajakMateriPertama = 'Yuk buka materi pertamamu';
   static const lencanaBerikutnya = 'Lencana berikutnya';
-  static String tinggalLagi(int n) => 'Tinggal $n lagi!';
+  // 9-C4 (T3): sama dengan detail lencana Profil ("Tinggal N lagi", tanpa
+  // tanda seru) agar satu konsep satu rumusan.
+  static String tinggalLagi(int n) => 'Tinggal $n lagi';
   static const semuaLencana = 'Semua lencana terkumpul';
   static String semantikCincinLencana(String nama, int nilai, int target) =>
       'Lencana $nama: $nilai dari $target';

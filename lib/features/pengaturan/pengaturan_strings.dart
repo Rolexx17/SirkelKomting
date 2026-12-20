@@ -57,8 +57,9 @@ class PengaturanStrings {
     ),
     (
       'Bagaimana memberi nilai sesi?',
-      'Setelah sesi selesai, buka Sirkel saya, pilih tab Riwayat, lalu ketuk '
-          'Beri nilai.',
+      // 9-C4: sejak 9-C2 penilaian juga bisa langsung dari kartu di Beranda.
+      'Setelah sesi selesai, ketuk bintang di kartu penilaian Beranda. Bisa '
+          'juga lewat Sirkel saya, tab Riwayat, lalu ketuk Beri nilai.',
     ),
     // 7.5b: Sirkel khusus mahasiswa S1.
     (
