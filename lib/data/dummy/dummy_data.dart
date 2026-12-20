@@ -156,7 +156,10 @@ class DummyData {
     ),
     Notifikasi(
       id: 'n4',
-      teks: 'Lencana baru: **Rajin Hadir**. Kamu hadir 3 sesi berturut-turut.',
+      // 9.2b: lencana yang benar-benar didapat Nadia di data awal (24 jam
+      // belajar ≥ 20), berformat sama dengan ProfilStrings.kabarLencanaBaru
+      // (data tidak mengimpor features; kecocokannya diuji).
+      teks: 'Lencana baru: **Rajin Hadir**! Mengumpulkan 20 jam belajar.',
       waktu: '2 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.lencana,
@@ -358,12 +361,24 @@ class DummyData {
   static _DataPengguna get _d =>
       _dataPengguna.putIfAbsent(_aktif.id, () => _dataAwal(_aktif.id));
 
-  static _DataPengguna _dataAwal(String userId) => userId == AkunData.nadia.id
-      ? _DataPengguna(
-          diikuti: SirkelData.diikutiNadia,
-          jamRiwayat: _jamRiwayatNadia,
-        )
-      : _DataPengguna();
+  /// 9-E2: data awal satu akun. SATU sumber keanggotaan: sirkel yang diikuti
+  /// sejak awal = sirkel yang daftar `anggota`-nya memuat akun itu. Dulu hanya
+  /// Nadia yang diberi `diikuti` (dari [SirkelData.diikutiNadia]); akun contoh
+  /// lain (mis. Raka di s2) tercatat di `anggota` tetapi `diikuti`-nya kosong,
+  /// sehingga sesinya tidak tampil di jadwal, lolos pemeriksaan bentrok, dan
+  /// akun itu bisa gabung lagi (namanya tercatat dua kali).
+  ///
+  /// Untuk Nadia hasilnya tetap s1, s2, s3, s8 (= [SirkelData.diikutiNadia],
+  /// diuji). Jam riwayat sebelum aplikasi hanya milik Nadia; akun lain mulai
+  /// dari 0 dan jam belajarnya dihitung dari sesi selesai yang ia ikuti
+  /// ([jumlahJamBelajarSejak]).
+  static _DataPengguna _dataAwal(String userId) => _DataPengguna(
+    diikuti: [
+      for (final s in _sirkel)
+        if (s.anggota.any((a) => a.id == userId)) s.id,
+    ],
+    jamRiwayat: userId == AkunData.nadia.id ? _jamRiwayatNadia : 0,
+  );
 
   // ---------------- Pengguna & akun ----------------
   /// Pengguna yang sedang aktif di data (status masuk/keluar diatur AuthProvider).
