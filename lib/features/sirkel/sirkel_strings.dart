@@ -113,9 +113,10 @@ class SirkelStrings {
   static const batalkanPesan =
       'Anggota akan dikabari dan sirkel hilang dari Jelajah.';
   static const kembali = 'Kembali';
-  static const sirkelDibatalkanSnack = 'Sirkel dibatalkan';
   static const batalkanGagal = 'Sirkel ini sudah tidak bisa dibatalkan';
   static const sirkelDibatalkan = 'Sirkel dibatalkan';
+  // 9-J4: SnackBar setelah membatalkan = teks tombol nonaktif (satu sumber).
+  static const sirkelDibatalkanSnack = sirkelDibatalkan;
   static const cariSirkelLain = 'Cari sirkel lain';
 
   // 9-J3: ajak teman (salin tautan sirkel, simulasi).

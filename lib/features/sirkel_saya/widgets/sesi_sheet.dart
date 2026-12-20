@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
@@ -11,6 +10,7 @@ import '../../../shared/widgets/info_row.dart';
 import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/user_avatar.dart';
+import '../../sirkel/ajak_teman.dart';
 import '../../sirkel/denah_screen.dart';
 import '../jadwal_util.dart';
 import '../sirkel_saya_strings.dart';
@@ -84,7 +84,8 @@ class _SesiSheetState extends State<_SesiSheet> {
   static const _indentInfo = InfoRow.indentTeks;
 
   Future<void> _salin(String tautan) async {
-    await Clipboard.setData(ClipboardData(text: tautan));
+    // 9-J4: lewat helper bersama (Clipboard hanya di ajak_teman.dart).
+    await salinKeClipboard(tautan);
     if (!mounted) return;
     // Umpan balik di tombol itu sendiri: SnackBar akan tertutup sheet ini.
     setState(() => _disalin = true);
