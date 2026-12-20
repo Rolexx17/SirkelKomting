@@ -261,9 +261,10 @@ Future<void> _ujiRender(
   Future<void> Function(WidgetTester tester)? siapkan,
   VoidCallback? sebelum,
   String? label,
+  List<Size> daftarUkuran = _ukuranRender,
 }) async {
   addTearDown(tester.view.reset);
-  for (final ukuran in _ukuranRender) {
+  for (final ukuran in daftarUkuran) {
     for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
       // 6.5b: kosongkan pohon lama dulu. MainShell, Beranda, dan Jelajah
       // memakai GlobalKey static tur (TurKunci); bila pohon baru langsung
@@ -399,6 +400,96 @@ List<String> lolosSyaratMentor() => [
 int barisKodeTerpanjang(BagianMateri b) =>
     b.kode?.isi.split('\n').map((l) => l.length).reduce(math.max) ?? 0;
 int jumlahBarisKode(BagianMateri b) => b.kode?.isi.split('\n').length ?? 0;
+
+// ---------------- 9-E4 (A1): uji font besar ----------------
+
+/// 9-E4: skala teks sistem besar (130%), banyak dipakai pengguna HP.
+const _skalaFontBesarE = 1.3;
+
+/// 9-E4: font besar diuji di dua ukuran tersempit: HP potret dan HP
+/// landscape Pixel 8 (keduanya dengan padding sistem 24).
+const _ukuranFontBesarE = [Size(360, 800), _hpLandscape];
+
+/// 9-E4: true setelah font aplikasi dimuat di isolate file test ini.
+var _fontAplikasiDimuatE = false;
+
+/// 9-E4: memuat font aplikasi (Plus Jakarta Sans) sekali per file, pola sama
+/// dengan grup 7.1b di buat_sirkel_test. Font bawaan test (1 em per huruf)
+/// jauh lebih lebar daripada di HP, sehingga skala 1,3 dengan font itu tidak
+/// bermakna. Font yang dimuat berlaku untuk test sesudahnya, jadi grup font
+/// besar diletakkan paling akhir file.
+Future<void> _muatFontAplikasiE(WidgetTester tester) async {
+  if (_fontAplikasiDimuatE) return;
+  await tester.runAsync(() async {
+    final font = FontLoader(AppTheme.fontFamily);
+    for (final berat in const [
+      'Regular',
+      'Medium',
+      'SemiBold',
+      'Bold',
+      'ExtraBold',
+    ]) {
+      font.addFont(rootBundle.load('assets/fonts/PlusJakartaSans-$berat.ttf'));
+    }
+    await font.load();
+  });
+  _fontAplikasiDimuatE = true;
+}
+
+/// 9-E4 (A1): uji render dengan font aplikasi dan skala teks 1,3 di
+/// [_ukuranFontBesarE] × tema terang & gelap. Memakai [_ujiRender] (pohon
+/// dikosongkan dulu, data direset, [sebelum], layar dipasang, [siapkan]
+/// membuka sheet/dialog sungguhan), lalu gagal bila ada overflow.
+Future<void> _ujiFontBesarE(
+  WidgetTester tester,
+  String label,
+  Widget Function() bangun, {
+  Future<void> Function(WidgetTester tester)? siapkan,
+  VoidCallback? sebelum,
+}) async {
+  await _muatFontAplikasiE(tester);
+  tester.platformDispatcher.textScaleFactorTestValue = _skalaFontBesarE;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await _ujiRender(
+    tester,
+    bangun,
+    siapkan: siapkan,
+    sebelum: sebelum,
+    daftarUkuran: _ukuranFontBesarE,
+    label: 'font 1,3 · $label',
+  );
+}
+
+/// 9-E4: menggulir setiap Scrollable vertikal yang tampil (atau hanya yang
+/// [terakhir], mis. isi sheet/dialog di atas halaman) sampai ujung bawah, agar
+/// item yang dibangun lazy ikut di-layout dan diperiksa overflow-nya.
+/// Scrollable yang ikut dibuang saat Scrollable lain digulir dilewati.
+Future<void> _gulirSampaiUjungE(
+  WidgetTester tester, {
+  bool terakhir = false,
+}) async {
+  final vertikal = tester
+      .stateList<ScrollableState>(find.byType(Scrollable))
+      .where((s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical)
+      .toList();
+  if (vertikal.isEmpty) return;
+  for (final state in terakhir ? [vertikal.last] : vertikal) {
+    for (var i = 0; i < _maksLangkahGulirE; i++) {
+      if (!state.mounted) break;
+      final posisi = state.position;
+      if (posisi.pixels >= posisi.maxScrollExtent) break;
+      posisi.jumpTo(
+        (posisi.pixels + _langkahGulirE).clamp(0.0, posisi.maxScrollExtent),
+      );
+      await tester.pump();
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
+/// 9-E4: jarak satu langkah gulir dan batas langkah [_gulirSampaiUjungE].
+const _langkahGulirE = 300.0;
+const _maksLangkahGulirE = 60;
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -5539,6 +5630,251 @@ void main() {
         }
       },
     );
+  });
+
+  group('Iterasi 9 (9-E4): teks Buat Sirkel & Materi, thumbnail Pembaca', () {
+    test('istilah pengajuan & status akhir; bantuan kolom tanpa titik; nama '
+        'layar = judul AppBar', () {
+      expect(
+        BuatSirkelStrings.mataKuliahBantuan,
+        'Hanya mata kuliah yang sudah terverifikasi',
+      );
+      expect(BuatSirkelStrings.mataKuliahBantuan, isNot(endsWith('.')));
+      expect(BuatSirkelStrings.ditinjauJudul, 'Pengajuan sedang ditinjau');
+      expect(BuatSirkelStrings.gagalTidakBerhak, contains('terverifikasi'));
+      // SnackBar tanpa titik.
+      for (final snack in [
+        BuatSirkelStrings.berhasil,
+        BuatSirkelStrings.perubahanDisimpan,
+        BuatSirkelStrings.gagalUbah,
+        MateriStrings.disimpan,
+        MateriStrings.dihapusDariSimpanan,
+      ]) {
+        expect(snack, isNot(endsWith('.')), reason: snack);
+      }
+      // Nama layar di kalimat = judul AppBar (huruf kapital hanya di awal).
+      expect(MateriStrings.judul, 'Ruang materi');
+      expect(MateriStrings.judulDetail, 'Detail materi');
+      expect(BuatSirkelStrings.judulHalaman, 'Buat sirkel');
+      expect(MateriStrings.kembaliKeRuangMateri, endsWith(MateriStrings.judul));
+    });
+
+    test(
+      'tinggi deretan thumbnail Pembaca ikut skala teks (padding tetap)',
+      () {
+        expect(
+          PembacaMateriScreen.tinggiCarousel(const TextScaler.linear(1)),
+          PembacaMateriScreen.tinggiCarouselDasar,
+        );
+        expect(
+          PembacaMateriScreen.tinggiCarousel(const TextScaler.linear(1.3)),
+          closeTo(
+            PembacaMateriScreen.tinggiCarouselDasar +
+                PembacaMateriScreen.tinggiIsiThumbnail * 0.3,
+            0.001,
+          ),
+        );
+      },
+    );
+
+    testWidgets('9.4b: sel grid Ruang materi setinggi MateriCard.tinggiKartu '
+        '(satu sumber, ikut skala teks 1,3)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: _routesRender,
+            home: const Scaffold(body: RuangMateriScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tinggi = MateriCard.tinggiKartu(
+        tester.element(find.byType(RuangMateriScreen)),
+      );
+      expect(
+        tinggi,
+        closeTo(MateriCard.tinggiSampul + MateriCard.tinggiIsi * 1.3, 0.001),
+      );
+      expect(
+        tester.getSize(find.byType(MateriCard).first).height,
+        closeTo(tinggi, 0.001),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Pembaca di skala teks 1,3: deretan thumbnail lebih tinggi', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian >= 3,
+      );
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: _routesRender,
+            home: PembacaMateriScreen(materi: materi),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final kotak = find
+          .ancestor(
+            of: find.byType(CarouselView),
+            matching: find.byType(SizedBox),
+          )
+          .first;
+      expect(
+        tester.getSize(kotak).height,
+        closeTo(
+          PembacaMateriScreen.tinggiCarousel(const TextScaler.linear(1.3)),
+          0.001,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
+  // aplikasi; font berlaku untuk test sesudahnya dalam isolate yang sama).
+  group('Iterasi 9 (9-E4): font besar', () {
+    testWidgets('Ruang materi: chip Semua/KRS saya, DropdownMenu, MateriCard', (
+      tester,
+    ) async {
+      await _ujiFontBesarE(
+        tester,
+        'Ruang materi',
+        () => const Scaffold(body: RuangMateriScreen()),
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Ruang materi KRS saya',
+        () => const Scaffold(body: RuangMateriScreen()),
+        siapkan: (tester) async {
+          await tester.tap(
+            find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+          );
+          await tester.pumpAndSettle();
+          await _gulirSampaiUjungE(tester);
+        },
+      );
+    });
+
+    testWidgets('Detail materi (baru & selesai) dan sheet Materi tuntas', (
+      tester,
+    ) async {
+      await _ujiFontBesarE(
+        tester,
+        'Detail materi',
+        () => const DetailMateriScreen(materiId: 'm1'),
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Detail materi selesai',
+        () => const DetailMateriScreen(materiId: 'm1'),
+        sebelum: () => DummyData.tandaiMateriSelesai('m1'),
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Materi tuntas',
+        () => const DetailMateriScreen(materiId: 'm1'),
+        siapkan: (tester) async {
+          showMateriTuntasSheet(
+            tester.element(find.byType(DetailMateriScreen)),
+            materi: DummyData.cariMateri('m1')!,
+            adaSirkel: true,
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(MateriTuntasSheet), findsOneWidget);
+          await _gulirSampaiUjungE(tester, terakhir: true);
+        },
+      );
+    });
+
+    testWidgets('Pembaca: kertas, thumbnail (tinggi ikut skala), bar aksi', (
+      tester,
+    ) async {
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian >= 3,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Pembaca ${materi.id}',
+        () => PembacaMateriScreen(materi: materi),
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Pembaca ${materi.id} bagian akhir',
+        () => PembacaMateriScreen(
+          materi: materi,
+          bagianAwal: materi.jumlahBagian - 1,
+        ),
+        siapkan: _gulirSampaiUjungE,
+      );
+    });
+
+    testWidgets('Buat sirkel: mode buat, pemilih sampul, mode ubah, kosong', (
+      tester,
+    ) async {
+      await _ujiFontBesarE(
+        tester,
+        'Buat sirkel',
+        () => const BuatSirkelScreen(),
+        sebelum: _jadikanMentor,
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Pemilih sampul',
+        () => const BuatSirkelScreen(),
+        sebelum: _jadikanMentor,
+        siapkan: (tester) async {
+          await tester.ensureVisible(find.byType(SirkelCard));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(SirkelCard));
+          await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await _gulirSampaiUjungE(tester, terakhir: true);
+        },
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Ubah sirkel',
+        () => const BuatSirkelScreen(sirkelId: 's1'),
+        sebelum: () => DummyData.aktifkanAkunUntukTes(AkunData.raka.email),
+        siapkan: (tester) async {
+          expect(find.text(BuatSirkelStrings.simpanPerubahan), findsOneWidget);
+          await _gulirSampaiUjungE(tester);
+        },
+      );
+      await _ujiFontBesarE(
+        tester,
+        'Buat sirkel tanpa mata kuliah',
+        () => const BuatSirkelScreen(),
+        sebelum: _mentorTanpaMataKuliah,
+        siapkan: (tester) async {
+          expect(
+            find.text(BuatSirkelStrings.tanpaMataKuliahJudul),
+            findsOneWidget,
+          );
+        },
+      );
+    });
   });
 }
 

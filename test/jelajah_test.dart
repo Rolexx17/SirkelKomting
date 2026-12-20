@@ -28,6 +28,7 @@ import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
+import 'package:sirkel_mobile/features/sirkel/ajak_teman.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_data.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_painter.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_screen.dart';
@@ -212,9 +213,11 @@ Future<void> ujiRender(
   Future<void> Function(WidgetTester tester)? siapkan,
   VoidCallback? sebelum,
   Map<String, WidgetBuilder> routes = const {},
+  List<Size> daftarUkuran = ukuranRender,
+  String? label,
 }) async {
   addTearDown(tester.view.reset);
-  for (final ukuran in ukuranRender) {
+  for (final ukuran in daftarUkuran) {
     for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
       // 6.5b: kosongkan pohon lama dulu. MainShell, Beranda, dan Jelajah
       // memakai GlobalKey static tur (TurKunci); bila pohon baru langsung
@@ -245,7 +248,9 @@ Future<void> ujiRender(
       expect(
         tester.takeException(),
         isNull,
-        reason: '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
+        reason:
+            '${label == null ? '' : '$label · '}'
+            '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name}',
       );
     }
   }
@@ -330,6 +335,96 @@ Color? warnaLabelStatus(WidgetTester tester, String teks) => tester
     )
     .style
     ?.color;
+
+// ---------------- 9-J4 (A1): uji font besar ----------------
+
+/// 9-J4: skala teks sistem besar (130%), banyak dipakai pengguna HP.
+const _skalaFontBesarJ = 1.3;
+
+/// 9-J4: font besar diuji di dua ukuran tersempit: HP potret dan HP
+/// landscape Pixel 8 (keduanya dengan padding sistem 24).
+const _ukuranFontBesarJ = [Size(360, 800), hpLandscape];
+
+/// 9-J4: true setelah font aplikasi dimuat di isolate file test ini.
+var _fontAplikasiDimuatJ = false;
+
+/// 9-J4: memuat font aplikasi (Plus Jakarta Sans) sekali per file, pola sama
+/// dengan grup 7.1b di buat_sirkel_test. Font bawaan test (1 em per huruf)
+/// jauh lebih lebar daripada di HP, sehingga skala 1,3 dengan font itu tidak
+/// bermakna. Font yang dimuat berlaku untuk test sesudahnya, jadi grup font
+/// besar diletakkan paling akhir file.
+Future<void> _muatFontAplikasiJ(WidgetTester tester) async {
+  if (_fontAplikasiDimuatJ) return;
+  await tester.runAsync(() async {
+    final font = FontLoader(AppTheme.fontFamily);
+    for (final berat in const [
+      'Regular',
+      'Medium',
+      'SemiBold',
+      'Bold',
+      'ExtraBold',
+    ]) {
+      font.addFont(rootBundle.load('assets/fonts/PlusJakartaSans-$berat.ttf'));
+    }
+    await font.load();
+  });
+  _fontAplikasiDimuatJ = true;
+}
+
+/// 9-J4 (A1): uji render dengan font aplikasi dan skala teks 1,3 di
+/// [_ukuranFontBesarJ] × tema terang & gelap. Memakai [ujiRender] (pohon
+/// dikosongkan dulu, data direset, [sebelum], layar dipasang, [siapkan]
+/// membuka sheet/dialog sungguhan), lalu gagal bila ada overflow.
+Future<void> ujiFontBesarJ(
+  WidgetTester tester,
+  String label,
+  Widget Function() bangun, {
+  Future<void> Function(WidgetTester tester)? siapkan,
+  VoidCallback? sebelum,
+}) async {
+  await _muatFontAplikasiJ(tester);
+  tester.platformDispatcher.textScaleFactorTestValue = _skalaFontBesarJ;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await ujiRender(
+    tester,
+    bangun,
+    siapkan: siapkan,
+    sebelum: sebelum,
+    daftarUkuran: _ukuranFontBesarJ,
+    label: 'font 1,3 · $label',
+  );
+}
+
+/// 9-J4: menggulir setiap Scrollable vertikal yang tampil (atau hanya yang
+/// [terakhir], mis. isi sheet/dialog di atas halaman) sampai ujung bawah, agar
+/// item yang dibangun lazy ikut di-layout dan diperiksa overflow-nya.
+/// Scrollable yang ikut dibuang saat Scrollable lain digulir dilewati.
+Future<void> _gulirSampaiUjungJ(
+  WidgetTester tester, {
+  bool terakhir = false,
+}) async {
+  final vertikal = tester
+      .stateList<ScrollableState>(find.byType(Scrollable))
+      .where((s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical)
+      .toList();
+  if (vertikal.isEmpty) return;
+  for (final state in terakhir ? [vertikal.last] : vertikal) {
+    for (var i = 0; i < _maksLangkahGulirJ; i++) {
+      if (!state.mounted) break;
+      final posisi = state.position;
+      if (posisi.pixels >= posisi.maxScrollExtent) break;
+      posisi.jumpTo(
+        (posisi.pixels + _langkahGulirJ).clamp(0.0, posisi.maxScrollExtent),
+      );
+      await tester.pump();
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
+/// 9-J4: jarak satu langkah gulir dan batas langkah [_gulirSampaiUjungJ].
+const _langkahGulirJ = 300.0;
+const _maksLangkahGulirJ = 60;
 
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
@@ -3933,6 +4028,63 @@ void main() {
       expect(langgar, isEmpty, reason: langgar.join('\n'));
     });
 
+    // 9-J4: penjaga Iterasi 9. Getar hanya lewat AppHaptik, Clipboard hanya
+    // lewat ajak_teman.dart, dan skala teks pengguna tidak dibatasi.
+    test('HapticFeedback. hanya di lib/core/constants/app_haptik.dart', () {
+      final langgar = cari(
+        RegExp(r'\bHapticFeedback\.'),
+        dilewati: (path) => path == 'lib/core/constants/app_haptik.dart',
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      expect(
+        bacaLib()['lib/core/constants/app_haptik.dart']!.any(
+          (b) => b.contains('HapticFeedback.'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('Clipboard.setData hanya di lib/features/sirkel/ajak_teman.dart', () {
+      final langgar = cari(
+        RegExp(r'\bClipboard\.setData\('),
+        dilewati: (path) => path == 'lib/features/sirkel/ajak_teman.dart',
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      expect(
+        bacaLib()['lib/features/sirkel/ajak_teman.dart']!.any(
+          (b) => b.contains('Clipboard.setData('),
+        ),
+        isTrue,
+      );
+    });
+
+    // Pengecualian bernama pembatasan skala teks (9-X4 font besar): hanya
+    // elemen bertinggi tetap yang sangat kecil, masing-masing dengan alasan.
+    // Kosong: tidak ada layar yang membatasi skala teks pengguna.
+    const pengecualianSkalaTeks = <String>{};
+
+    test('withClampedTextScaling / TextScaler.noScaling hanya di pengecualian '
+        'bernama', () {
+      final langgar = cari(
+        RegExp(r'withClampedTextScaling|TextScaler\.noScaling'),
+        dilewati: pengecualianSkalaTeks.contains,
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      final berkas = bacaLib();
+      for (final path in pengecualianSkalaTeks) {
+        expect(
+          berkas[path]?.any(
+                (b) =>
+                    b.contains('withClampedTextScaling') ||
+                    b.contains('TextScaler.noScaling'),
+              ) ??
+              false,
+          isTrue,
+          reason: '$path tidak lagi perlu dikecualikan',
+        );
+      }
+    });
+
     testWidgets('LingkaranKursi yang bisa diketuk memakai KetukMengecil dan '
         'onTap tetap jalan; tanpa onTap tanpa efek tekan', (tester) async {
       final s1 = DummyData.cariSirkel('s1')!;
@@ -4846,6 +4998,242 @@ void main() {
         tester,
         () => const DetailSirkelScreen(sirkelId: 's1'),
         sebelum: rakaBatalkanS1J93,
+      );
+    });
+  });
+
+  group('Iterasi 9 (9-J4): audit teks & satu pintu Clipboard', () {
+    test(
+      'SnackBar batal = teks tombol nonaktif (satu sumber), tanpa titik',
+      () {
+        expect(
+          identical(
+            SirkelStrings.sirkelDibatalkanSnack,
+            SirkelStrings.sirkelDibatalkan,
+          ),
+          isTrue,
+        );
+        for (final snack in [
+          SirkelStrings.sirkelDibatalkanSnack,
+          SirkelStrings.tautanDisalin,
+          SirkelStrings.disimpan,
+          SirkelStrings.keluarBerhasil,
+          SirkelStrings.laporanTerkirim,
+          SirkelStrings.keluarDitolakDimulai,
+          SirkelStrings.batalkanGagal,
+        ]) {
+          expect(snack, isNot(endsWith('.')), reason: snack);
+        }
+        // Subjudul Jelajah tanpa titik; nama layar = judul AppBar.
+        expect(JelajahStrings.subjudul, isNot(endsWith('.')));
+        expect(SirkelStrings.judulDetail, 'Detail sirkel');
+      },
+    );
+
+    testWidgets('salinKeClipboard (dipakai Ajak teman & Salin tautan sheet '
+        'sesi) menyalin teks lewat Clipboard.setData', (tester) async {
+      final salin = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'Clipboard.setData') {
+          salin.add('${(panggilan.arguments as Map)['text']}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final tautan = SirkelSayaStrings.tautanOnline('s1');
+      await salinKeClipboard(tautan);
+      expect(salin, [tautan]);
+    });
+  });
+
+  // 9-J4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
+  // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
+  group('Iterasi 9 (9-J4): font besar', () {
+    /// Mata kuliah KRS Nadia pertama yang punya sirkel mendatang (InputChip).
+    String mkKrsJ94() {
+      final ada = {for (final s in DummyData.sirkelMendatang()) s.mataKuliah};
+      return DummyData.mataKuliahKrs.firstWhere(ada.contains);
+    }
+
+    /// Raka (mentor s1) membatalkan s1, lalu Nadia aktif lagi.
+    void rakaBatalkanS1J94() {
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      expect(DummyData.batalkanSirkel('s1'), HasilBatal.berhasil);
+      DummyData.aktifkanAkunUntukTes(AkunData.nadia.email);
+    }
+
+    testWidgets('Jelajah: SearchBar, chip satu baris (KRS saya & InputChip '
+        'mata kuliah), SirkelCard di lebar terkecil', (tester) async {
+      await ujiFontBesarJ(
+        tester,
+        'Jelajah',
+        () => const JelajahScreen(),
+        siapkan: _gulirSampaiUjungJ,
+      );
+      late String mk;
+      await ujiFontBesarJ(
+        tester,
+        'Jelajah mata kuliah + KRS saya',
+        () => JelajahScreen(mataKuliahAwal: mk),
+        sebelum: () => mk = mkKrsJ94(),
+        siapkan: (tester) async {
+          expect(find.byType(InputChip), findsOneWidget);
+          await ketukTerlihat(
+            tester,
+            find.widgetWithText(FilterChip, JelajahStrings.chipKrs),
+          );
+          await _gulirSampaiUjungJ(tester);
+        },
+      );
+    });
+
+    testWidgets('Jelajah mentor (FAB) & sheet Filter', (tester) async {
+      await ujiFontBesarJ(
+        tester,
+        'Jelajah mentor',
+        () => const JelajahScreen(),
+        sebelum: () =>
+            DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']),
+        siapkan: (tester) async {
+          expect(find.byType(FloatingActionButton), findsOneWidget);
+          await _gulirSampaiUjungJ(tester);
+        },
+      );
+      await ujiFontBesarJ(
+        tester,
+        'Filter',
+        () => const JelajahScreen(),
+        siapkan: (tester) async {
+          await tester.tap(find.byTooltip(JelajahStrings.tooltipFilter));
+          await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await _gulirSampaiUjungJ(tester, terakhir: true);
+        },
+      );
+    });
+
+    testWidgets('Detail Sirkel peserta (bar Gabung) & anggota', (tester) async {
+      for (final id in ['s4', 's1']) {
+        await ujiFontBesarJ(
+          tester,
+          'Detail $id',
+          () => DetailSirkelScreen(sirkelId: id),
+          siapkan: _gulirSampaiUjungJ,
+        );
+      }
+    });
+
+    testWidgets('Detail mentor: menu titik tiga + dialog Batalkan sirkel', (
+      tester,
+    ) async {
+      var id = '';
+      await ujiFontBesarJ(
+        tester,
+        'Detail mentor menu',
+        () => DetailSirkelScreen(sirkelId: id),
+        sebelum: () => id = buatSirkelBesok(),
+        siapkan: (tester) async {
+          await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+          await tester.pumpAndSettle();
+          expect(find.text(SirkelStrings.batalkanSirkel), findsOneWidget);
+        },
+      );
+      await ujiFontBesarJ(
+        tester,
+        'Dialog batalkan',
+        () => DetailSirkelScreen(sirkelId: id),
+        sebelum: () => id = buatSirkelBesok(),
+        siapkan: (tester) async {
+          await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(SirkelStrings.batalkanSirkel));
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('Detail sirkel dibatalkan', (tester) async {
+      await ujiFontBesarJ(
+        tester,
+        'Detail dibatalkan',
+        () => const DetailSirkelScreen(sirkelId: 's1'),
+        sebelum: rakaBatalkanS1J94,
+        siapkan: (tester) async {
+          expect(labelStatus(SirkelStrings.dibatalkan), findsWidgets);
+          await _gulirSampaiUjungJ(tester);
+        },
+      );
+    });
+
+    testWidgets('dialog gabung (dengan Ajak teman) & dialog bentrok', (
+      tester,
+    ) async {
+      await ujiFontBesarJ(
+        tester,
+        'Dialog gabung',
+        () => const DetailSirkelScreen(sirkelId: 's4'),
+        siapkan: (tester) async {
+          await ketukTerlihat(tester, find.text(SirkelStrings.gabung));
+          expect(find.text(SirkelStrings.gabungJudul), findsOneWidget);
+          expect(find.text(SirkelStrings.ajakTeman), findsWidgets);
+          await _gulirSampaiUjungJ(tester, terakhir: true);
+        },
+      );
+      await ujiFontBesarJ(
+        tester,
+        'Dialog bentrok',
+        () => const DetailSirkelScreen(sirkelId: 's7'),
+        siapkan: (tester) async {
+          await ketukTerlihat(tester, find.text(SirkelStrings.gabung));
+          expect(find.text(SirkelStrings.bentrokJudul), findsOneWidget);
+          await _gulirSampaiUjungJ(tester, terakhir: true);
+        },
+      );
+    });
+
+    testWidgets('sheet profil mentor, sheet Laporkan, denah', (tester) async {
+      await ujiFontBesarJ(
+        tester,
+        'Profil mentor',
+        () => const DetailSirkelScreen(sirkelId: 's1'),
+        siapkan: (tester) async {
+          await ketukTerlihat(
+            tester,
+            find.text(DummyData.cariSirkel('s1')!.mentor.nama),
+          );
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await _gulirSampaiUjungJ(tester, terakhir: true);
+        },
+      );
+      await ujiFontBesarJ(
+        tester,
+        'Laporkan',
+        () => const DetailSirkelScreen(sirkelId: 's1'),
+        siapkan: (tester) async {
+          await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(SirkelStrings.laporkan));
+          await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await _gulirSampaiUjungJ(tester, terakhir: true);
+        },
+      );
+      await ujiFontBesarJ(
+        tester,
+        'Denah',
+        () => DenahScreen(
+          argumen: DenahArgumen(
+            lokasi: DummyData.cariSirkel('s2')!.lokasi,
+            sirkelId: 's2',
+          ),
+        ),
+        siapkan: _gulirSampaiUjungJ,
       );
     });
   });
