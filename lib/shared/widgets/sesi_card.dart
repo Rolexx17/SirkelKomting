@@ -116,6 +116,11 @@ class SesiCard extends StatelessWidget {
                       children: [
                         AvatarStack(
                           images: wajah,
+                          // 9-C3: inisial untuk mentor/peserta tanpa foto.
+                          nama: [
+                            sirkel.mentor.nama,
+                            for (final a in anggota) a.nama,
+                          ],
                           size: _ukuranAvatar,
                           extra: sisaAnggota,
                           warnaLatar: scheme.surfaceContainerLow,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
 import 'user_avatar.dart';
 
 /// Deretan avatar yang saling menimpa, ditutup lingkaran "+N" bila [extra] > 0.
@@ -13,6 +14,7 @@ class AvatarStack extends StatelessWidget {
   const AvatarStack({
     super.key,
     required this.images,
+    this.nama = const [],
     this.size = 28,
     this.extra = 0,
     this.warnaLatar,
@@ -20,6 +22,11 @@ class AvatarStack extends StatelessWidget {
 
   /// Path aset avatar dari `AppAssets`, urut dari kiri.
   final List<String> images;
+
+  /// 9-C3: nama pemilik tiap avatar (sejajar [images]). Avatar tanpa foto
+  /// (mis. peserta contoh tanpa akun) menampilkan inisial nama ini, bukan
+  /// ikon orang. Boleh lebih pendek dari [images] (sisanya tanpa nama).
+  final List<String> nama;
   final double size;
 
   /// Jumlah orang lain yang tidak ditampilkan fotonya.
@@ -35,7 +42,22 @@ class AvatarStack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Dibaca nullable: AvatarStack juga dipasang di tema tanpa WarnaSirkel
+    // (mis. uji widget kecil); saat itu memakai warna container colorScheme.
+    final warna = Theme.of(context).extension<WarnaSirkel>();
     final bingkai = warnaLatar ?? scheme.surface;
+    // 9-C3: inisial bertumpuk bergantian warna (indigo · kuning · ungu muda,
+    // warna logo) agar tiap orang tetap terbedakan.
+    final latarInisial = [
+      scheme.primaryContainer,
+      warna?.aksenContainer ?? scheme.secondaryContainer,
+      warna?.lembutContainer ?? scheme.tertiaryContainer,
+    ];
+    final teksInisial = [
+      scheme.onPrimaryContainer,
+      warna?.onAksenContainer ?? scheme.onSecondaryContainer,
+      warna?.onLembutContainer ?? scheme.onTertiaryContainer,
+    ];
     final jumlah = images.length + (extra > 0 ? 1 : 0);
     if (jumlah == 0) return const SizedBox.shrink();
 
@@ -55,9 +77,12 @@ class AvatarStack extends StatelessWidget {
               left: langkah * i,
               child: UserAvatar(
                 imagePath: images[i],
+                nama: i < nama.length ? nama[i] : null,
                 size: size,
                 withRing: true,
                 warnaBingkai: bingkai,
+                warnaLatarInisial: latarInisial[i % latarInisial.length],
+                warnaTeksInisial: teksInisial[i % teksInisial.length],
               ),
             ),
           if (extra > 0)

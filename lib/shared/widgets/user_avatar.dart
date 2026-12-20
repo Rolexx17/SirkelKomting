@@ -16,7 +16,15 @@ class UserAvatar extends StatelessWidget {
     this.warnaBingkai,
     this.nama,
     this.cincin,
+    this.warnaLatarInisial,
+    this.warnaTeksInisial,
   });
+
+  /// 9-C3: warna lingkaran & huruf inisial (tanpa foto); null =
+  /// primaryContainer / onPrimaryContainer. AvatarStack memakainya agar
+  /// inisial bertumpuk tampil bergantian warna.
+  final Color? warnaLatarInisial;
+  final Color? warnaTeksInisial;
 
   /// Path aset dari `AppAssets`; string kosong berarti belum ada foto.
   final String imagePath;
@@ -106,8 +114,8 @@ class UserAvatar extends StatelessWidget {
 
     return CircleAvatar(
       radius: diameter / 2,
-      backgroundColor: scheme.primaryContainer,
-      foregroundColor: scheme.onPrimaryContainer,
+      backgroundColor: warnaLatarInisial ?? scheme.primaryContainer,
+      foregroundColor: warnaTeksInisial ?? scheme.onPrimaryContainer,
       child: huruf.isEmpty
           ? Icon(Icons.person, size: ukuranIsi * 1.4)
           : Text(

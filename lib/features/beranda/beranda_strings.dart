@@ -3,6 +3,21 @@ class BerandaStrings {
   BerandaStrings._();
 
   // Sapaan sesuai jam.
+  // 9-C3: ringkasan minggu ini di header (tanpa nada menyalahkan bila 0).
+  static String ringkasanMinggu(int sesi, String jam) =>
+      'Minggu ini: $sesi sesi · $jam jam belajar';
+  static const mingguIniKosong = 'Minggu ini belum ada sesi';
+  static String semantikRingkasanMinggu(int sesi, String jam) =>
+      'Minggu ini $sesi sesi selesai dan $jam jam belajar';
+
+  // 9-C3: kartu lanjutkan bacaan.
+  static const lanjutBaca = 'Lanjut baca';
+  static String semantikLanjutBaca(
+    String judul,
+    String mataKuliah,
+    int persen,
+  ) => 'Lanjut baca $judul, $mataKuliah, $persen persen';
+
   static const pagi = 'Selamat pagi,';
   static const siang = 'Selamat siang,';
   static const sore = 'Selamat sore,';

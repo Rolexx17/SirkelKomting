@@ -24,6 +24,7 @@ import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../jelajah/aksi_mata_kuliah.dart';
+import '../materi/pembaca_materi_screen.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../profil/lencana_progres.dart';
 import '../sirkel/detail_sirkel_screen.dart';
@@ -38,6 +39,7 @@ import 'widgets/ajakan_penilaian_card.dart';
 import 'widgets/ajakan_sesi_card.dart';
 import 'widgets/atur_mata_kuliah_sheet.dart';
 import 'widgets/hari_ini_card.dart';
+import 'widgets/lanjut_baca_card.dart';
 import 'widgets/mata_kuliah_sheet.dart';
 
 /// Tab Beranda: sapaan, kartu sesi berikutnya, carousel mata kuliah, jadwal
@@ -247,7 +249,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // 8-C2: bento 2 ubin progres nyata pengguna.
             _bento(context),
             // 9-C2 (U2): slot tetap ada; kartu masuk/keluar beranimasi.
+            // 9-C3: urutan sorotan → bento → penilaian (sesinya sudah lewat)
+            // → lanjutkan bacaan → Mata kuliahmu → Rekomendasi.
             _ajakanPenilaian(context, sesiDinilai, sekarang),
+            _lanjutBaca(context),
             const SizedBox(height: AppSizes.xl),
             KeyedSubtree(
               key: TurKunci.berandaMataKuliah,
@@ -359,6 +364,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              _ringkasanMinggu(context),
             ],
           ),
         ),
@@ -500,6 +506,66 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// 9-C2 (U2): kartu ajakan penilaian di bawah bento untuk [sesi] (null =
   /// tidak ada yang perlu dinilai). Keluar dengan animasi singkat (menyusut +
   /// memudar, 0 ms bila animasi dimatikan) setelah sesi dinilai.
+  /// 9-C3 (F3): satu baris "Minggu ini: N sesi · M jam belajar" di bawah nama
+  /// (bukan kartu baru, Beranda tetap lapang). Angka dari getter data
+  /// (SirkelProvider.ringkasanMingguIni). Bila 0: kalimat netral tanpa nada
+  /// menyalahkan. Dasar: progres terlihat per minggu, tanpa streak.
+  Widget _ringkasanMinggu(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final ringkas = context.watch<SirkelProvider>().ringkasanMingguIni();
+    final jam = formatJam(ringkas.jam);
+    final teks = ringkas.sesi == 0
+        ? BerandaStrings.mingguIniKosong
+        : BerandaStrings.ringkasanMinggu(ringkas.sesi, jam);
+    return Semantics(
+      label: ringkas.sesi == 0
+          ? BerandaStrings.mingguIniKosong
+          : BerandaStrings.semantikRingkasanMinggu(ringkas.sesi, jam),
+      excludeSemantics: true,
+      child: Text(
+        teks,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    );
+  }
+
+  /// 9-C3 (F4): kartu "Lanjut baca" untuk materi terakhir dibuka yang belum
+  /// selesai, di bawah kartu penilaian. Masuk/keluar beranimasi seperti
+  /// kartu penilaian; hilang sendiri setelah materi selesai.
+  Widget _lanjutBaca(BuildContext context) {
+    final materiProvider = context.watch<MateriProvider>();
+    final materi = materiProvider.materiTerakhirDibaca;
+    final Widget isi = materi == null
+        ? const SizedBox(
+            key: ValueKey('tanpa-lanjut-baca'),
+            width: double.infinity,
+          )
+        : Padding(
+            key: ValueKey('lanjut-baca-${materi.id}'),
+            padding: const EdgeInsets.only(top: AppSizes.sm),
+            child: LanjutBacaCard(
+              materi: materi,
+              rasio: materiProvider.rasioBaca(materi.id),
+              // Pembaca dibuka di bagian terakhir (bagianAwal null).
+              onTap: () => bukaPembacaMateri(context, materi.id),
+            ),
+          );
+    return AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      switchInCurve: AppMotion.kurva,
+      switchOutCurve: AppMotion.kurva,
+      transitionBuilder: (child, animasi) => SizeTransition(
+        sizeFactor: animasi,
+        alignment: Alignment.topLeft,
+        child: FadeTransition(opacity: animasi, child: child),
+      ),
+      child: isi,
+    );
+  }
+
   Widget _ajakanPenilaian(BuildContext context, Sesi? sesi, DateTime sekarang) {
     final sirkel = sesi == null
         ? null

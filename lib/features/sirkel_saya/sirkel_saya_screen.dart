@@ -151,7 +151,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       for (final s in sirkelProvider.diikuti)
         if (!s.sudahSelesai(sekarang)) s,
     ]..sort((a, b) => a.waktuMulai.compareTo(b.waktuMulai));
-    final riwayat = sirkelProvider.riwayat(sekarang);
+    // 9-C3: Riwayat = sesi selesai + sirkel dibatalkan yang pernah diikuti
+    // (9-E3), urut waktu terbaru di atas.
+    final riwayat = <_ItemRiwayat>[
+      for (final s in sirkelProvider.riwayat(sekarang))
+        (sesi: s, dibatalkan: false),
+      for (final s in sirkelProvider.dibatalkanDiikuti)
+        (sesi: s.sesi, dibatalkan: true),
+    ]..sort((a, b) => b.sesi.waktu.compareTo(a.sesi.waktu));
 
     // P7: seluruh Scaffold (termasuk AppBar) dibatasi 560 px dan ditengahkan di atas
     // latar surface, sehingga judul AppBar sejajar dengan isi di layar lebar.
@@ -620,9 +627,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   /// Sirkel yang sudah selesai (terbaru di atas). Peserta: kartu penilaian
   /// "Bagaimana sesi …?" + Beri nilai bila belum dinilai, atau bintang yang
   /// sudah diberikan. Sirkel yang dipandu sendiri tidak dinilai.
+  /// 9-C3: sirkel dibatalkan ikut tampil berlabel Dibatalkan (SirkelCard),
+  /// tanpa penilaian dan tanpa jam belajar; ketuk → Detail Sirkel.
   Widget _tabRiwayat(
     BuildContext context,
-    List<Sesi> riwayat,
+    List<_ItemRiwayat> riwayat,
     DateTime sekarang,
   ) {
     if (riwayat.isEmpty) {
@@ -657,7 +666,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       itemCount: riwayat.length,
       separatorBuilder: (context, i) => const SizedBox(height: AppSizes.l),
       itemBuilder: (context, i) {
-        final sesi = riwayat[i];
+        final (:sesi, :dibatalkan) = riwayat[i];
         final sirkel = sirkelProvider.cari(sesi.sirkelId);
         if (sirkel == null) return const SizedBox.shrink();
         final mentor = sirkelProvider.adalahMentor(sirkel.id);
@@ -673,7 +682,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               onTap: () =>
                   _bukaDetail(DetailSirkelArgumen(sirkel.id, heroTag: tag)),
             ),
-            if (!mentor) ...[
+            if (!mentor && !dibatalkan) ...[
               const SizedBox(height: AppSizes.s),
               // Umpan balik: kartu penilaian berganti menjadi bintang setelah dinilai.
               AnimatedSwitcher(
@@ -695,6 +704,9 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     );
   }
 }
+
+/// 9-C3: satu item tab Riwayat: sesi selesai atau sirkel dibatalkan.
+typedef _ItemRiwayat = ({Sesi sesi, bool dibatalkan});
 
 /// Baris bintang yang sudah diberikan pengguna, misalnya ★★★★☆ "Nilaimu".
 class _NilaiDiberikan extends StatelessWidget {
