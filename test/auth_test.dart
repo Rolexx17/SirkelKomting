@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -4690,6 +4692,142 @@ void main() {
       expect(find.text(ProfilStrings.manfaatMentor), findsOneWidget);
       expect(find.textContaining('Benefit'), findsNothing);
       expect(find.textContaining('ruang diskusi'), findsNothing);
+    });
+  });
+
+  group('Iterasi 9 (9-R5): nama & ikon aplikasi', () {
+    // Test penjaga berkas platform (pola 8-J4: baca file dari root proyek).
+    const resR95 = 'android/app/src/main/res';
+
+    /// Ukuran ikon per folder mipmap (px): legacy 48 dp, foreground 108 dp.
+    const legacyR95 = {
+      'mdpi': 48,
+      'hdpi': 72,
+      'xhdpi': 96,
+      'xxhdpi': 144,
+      'xxxhdpi': 192,
+    };
+    const foregroundR95 = {
+      'mdpi': 108,
+      'hdpi': 162,
+      'xhdpi': 216,
+      'xxhdpi': 324,
+      'xxxhdpi': 432,
+    };
+
+    /// Lebar & tinggi PNG dari header IHDR (byte 16–23, big-endian), setelah
+    /// memastikan tanda tangan PNG.
+    (int, int) ukuranPngR95(List<int> b) {
+      expect(b.sublist(1, 4), 'PNG'.codeUnits);
+      int baca(int i) =>
+          (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+      return (baca(16), baca(20));
+    }
+
+    /// Mendekode PNG di [path] (dart:ui, di luar zona waktu palsu test) dan
+    /// mengembalikan pembaca nilai RGBA piksel (x, y).
+    Future<List<int> Function(int x, int y)> pikselR95(
+      WidgetTester tester,
+      String path,
+    ) async {
+      final baca = await tester.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(
+          File(path).readAsBytesSync(),
+        );
+        final gambar = (await codec.getNextFrame()).image;
+        final lebar = gambar.width;
+        final data = (await gambar.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        gambar.dispose();
+        return (int x, int y) {
+          final i = (y * lebar + x) * 4;
+          return [for (var k = 0; k < 4; k++) data.getUint8(i + k)];
+        };
+      });
+      return baca!;
+    }
+
+    test('AndroidManifest: nama aplikasi "Sirkel"', () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+      expect(manifest, contains('android:label="Sirkel"'));
+      expect(manifest, isNot(contains('sirkel_mobile')));
+      expect(manifest, contains('android:icon="@mipmap/ic_launcher"'));
+    });
+
+    test('ikon adaptif merujuk foreground mipmap & warna latar', () {
+      final xml = File('$resR95/mipmap-anydpi-v26/ic_launcher.xml')
+          .readAsStringSync();
+      expect(xml, contains('<adaptive-icon'));
+      expect(xml, contains('@mipmap/ic_launcher_foreground'));
+      expect(xml, contains('@color/ic_launcher_background'));
+      final warna = File('$resR95/values/ic_launcher_background.xml')
+          .readAsStringSync();
+      expect(warna, contains('name="ic_launcher_background"'));
+    });
+
+    test('ic_launcher.png & ic_launcher_foreground.png ada di kelima folder '
+        'dengan ukuran baku', () {
+      for (final MapEntry(key: folder, value: sisi) in legacyR95.entries) {
+        final f = File('$resR95/mipmap-$folder/ic_launcher.png');
+        expect(f.existsSync(), isTrue, reason: f.path);
+        expect(ukuranPngR95(f.readAsBytesSync()), (sisi, sisi), reason: f.path);
+      }
+      for (final MapEntry(key: folder, value: sisi) in foregroundR95.entries) {
+        final f = File('$resR95/mipmap-$folder/ic_launcher_foreground.png');
+        expect(f.existsSync(), isTrue, reason: f.path);
+        expect(ukuranPngR95(f.readAsBytesSync()), (sisi, sisi), reason: f.path);
+      }
+    });
+
+    // "Bukan ikon bawaan" diuji dari isi gambar, bukan ukuran berkas (ukuran
+    // berkas berubah tiap kali PNG dikompres ulang): ikon legacy = lingkaran
+    // putih (sudut transparan, tepi atas tengah putih); ikon bawaan Flutter
+    // tidak punya latar lingkaran putih.
+    testWidgets('ikon legacy: lingkaran putih penuh, sudut transparan', (
+      tester,
+    ) async {
+      for (final MapEntry(key: folder, value: sisi) in legacyR95.entries) {
+        final rgba = await pikselR95(
+          tester,
+          '$resR95/mipmap-$folder/ic_launcher.png',
+        );
+        expect(rgba(0, 0)[3], 0, reason: '$folder sudut');
+        // 6% dari atas, di tengah: di dalam lingkaran, di luar logo (70%).
+        expect(rgba(sisi ~/ 2, (sisi * 0.06).round()), [
+          255,
+          255,
+          255,
+          255,
+        ], reason: '$folder latar putih');
+      }
+    });
+
+    testWidgets('ikon foreground: latar transparan, logo di tengah (zona '
+        'aman)', (tester) async {
+      for (final MapEntry(key: folder, value: sisi) in foregroundR95.entries) {
+        final rgba = await pikselR95(
+          tester,
+          '$resR95/mipmap-$folder/ic_launcher_foreground.png',
+        );
+        // Di luar zona aman 66 dp (tepi 21 dp dari 108) harus transparan.
+        final tepi = (sisi * 20 / 108).floor();
+        for (final (x, y) in [
+          (tepi, sisi ~/ 2),
+          (sisi - 1 - tepi, sisi ~/ 2),
+          (sisi ~/ 2, tepi),
+          (sisi ~/ 2, sisi - 1 - tepi),
+        ]) {
+          expect(rgba(x, y)[3], 0, reason: '$folder ($x,$y)');
+        }
+        // Titik tengah logo (lingkaran kuning) tidak transparan.
+        expect(
+          rgba(sisi ~/ 2, sisi ~/ 2)[3],
+          greaterThan(0),
+          reason: '$folder tengah',
+        );
+      }
     });
   });
 
