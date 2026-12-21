@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/sheet_form.dart';
+import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
@@ -26,6 +27,9 @@ class _UbahProfilSheet extends StatefulWidget {
 
 class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   final _formKey = GlobalKey<FormState>();
+
+  /// 9-R6 (V1): setelah percobaan pertama, galat hilang begitu diperbaiki.
+  AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
   late final TextEditingController _namaController;
 
   @override
@@ -43,7 +47,11 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
   }
 
   void _simpan() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
+      gulirKeGalatPertama(context);
+      return;
+    }
 
     context.read<AuthProvider>().ubahNama(_namaController.text.trim());
     Navigator.of(context).pop(true);
@@ -61,6 +69,7 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
     return SheetFormBody(
       builder: (context, padat) => Form(
         key: _formKey,
+        autovalidateMode: _modeValidasi,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

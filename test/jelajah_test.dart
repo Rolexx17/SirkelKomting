@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +25,7 @@ import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/jelajah/menu_pilihan.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
@@ -41,6 +43,7 @@ import 'package:sirkel_mobile/features/sirkel/widgets/lingkaran_kursi.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
+import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
@@ -336,6 +339,36 @@ Color? warnaLabelStatus(WidgetTester tester, String teks) => tester
     .style
     ?.color;
 
+/// 9-J5: chip bermenu bernama [nama] (Mode/Waktu), apa pun labelnya saat ini.
+Finder chipMenuJ95(String nama) =>
+    find.byWidgetPredicate((w) => w is ChipMenu && w.nama == nama);
+
+/// 9-J5: membuka menu chip [nama] (baris chip digulir dulu), lalu memilih
+/// [pilihan] di menunya.
+Future<void> pilihChipMenuJ95(
+  WidgetTester tester,
+  String nama,
+  String pilihan,
+) async {
+  await ketukTerlihat(tester, chipMenuJ95(nama));
+  await tester.tap(entriMenuJ95(pilihan));
+  await tester.pumpAndSettle();
+}
+
+/// 9-J5: pilihan bertombol radio berlabel [label] di menu yang sedang terbuka.
+Finder entriMenuJ95(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate((w) => w is RadioMenuButton<int>),
+);
+
+/// 9-J5: paragraf yang digambar widget Text [teks]. Dicari lewat RichText di
+/// dalamnya, karena Text ber-semanticsLabel dibungkus Semantics sehingga
+/// render object terluarnya bukan RenderParagraph.
+RenderParagraph paragrafJ95(WidgetTester tester, Finder teks) =>
+    tester.renderObject<RenderParagraph>(
+      find.descendant(of: teks, matching: find.byType(RichText)).first,
+    );
+
 // ---------------- 9-J4 (A1): uji font besar ----------------
 
 /// 9-J4: skala teks sistem besar (130%), banyak dipakai pengguna HP.
@@ -496,7 +529,12 @@ void main() {
           hariIni.month,
           hariIni.day + 8 - hariIni.weekday,
         );
-        final hasil = saringSirkel(semua(), mingguIni: true, hariIni: hariIni);
+        // 9-J5: waktu cepat kini bagian dari FilterSirkel.
+        final hasil = saringSirkel(
+          semua(),
+          filter: const FilterSirkel(waktu: WaktuCepat.mingguIni),
+          hariIni: hariIni,
+        );
         expect(
           idDari(hasil),
           unorderedEquals(
@@ -516,7 +554,14 @@ void main() {
 
     test('"Minggu ini" jauh setelah semua sesi menghasilkan list kosong', () {
       final nanti = DateTime.now().add(const Duration(days: 60));
-      expect(saringSirkel(semua(), mingguIni: true, hariIni: nanti), isEmpty);
+      expect(
+        saringSirkel(
+          semua(),
+          filter: const FilterSirkel(waktu: WaktuCepat.mingguIni),
+          hariIni: nanti,
+        ),
+        isEmpty,
+      );
     });
 
     test('"Hanya yang masih ada kursi" membuang sirkel penuh', () {
@@ -575,12 +620,12 @@ void main() {
         JelajahScreen(hariIni: DateTime.now().add(const Duration(days: 60))),
       );
 
-      // Chip ada di baris yang bisa digeser; pastikan terlihat sebelum diketuk.
-      final chip = find.text(JelajahStrings.chipMingguIni);
-      await tester.ensureVisible(chip);
-      await tester.pump();
-      await tester.tap(chip);
-      await tester.pump();
+      // 9-J5: dipilih lewat menu chip Waktu.
+      await pilihChipMenuJ95(
+        tester,
+        JelajahStrings.chipWaktu,
+        JelajahStrings.waktuMingguIni,
+      );
 
       expect(find.byType(SirkelCard), findsNothing);
       expect(find.text(JelajahStrings.kosongMingguIniJudul), findsOneWidget);
@@ -1145,15 +1190,16 @@ void main() {
       (tester) async {
         await pasang(tester, const JelajahScreen());
 
-        // Iterasi 6 (6-J3): Online, Offline, Hari ini, Minggu ini.
-        // 9-J3: + KRS saya di depan (jadi 5 chip).
+        // 9-J5: KRS saya + chip bermenu Mode & Waktu (dulu 5 chip: KRS saya,
+        // Online, Offline, Hari ini, Minggu ini).
         final chip = find.byType(FilterChip);
-        expect(chip, findsNWidgets(5));
+        expect(chip, findsNWidgets(3));
+        expect(find.byType(ChipMenu), findsNWidgets(2));
         expect(find.widgetWithText(FilterChip, 'Semua'), findsNothing);
         // 7-J2: satu baris yang bisa digeser (y sama), awal baris sejajar
         // padding halaman, tanpa overflow.
         final atas = {
-          for (var i = 0; i < 5; i++) tester.getRect(chip.at(i)).top,
+          for (var i = 0; i < 3; i++) tester.getRect(chip.at(i)).top,
         };
         expect(atas, hasLength(1));
         expect(tester.getRect(chip.first).left, AppSizes.pagePadding);
@@ -1163,10 +1209,11 @@ void main() {
         await tester.enterText(find.byType(SearchBar), 'graph');
         await tester.pump();
         expect(find.text('Tree & Graph'), findsOneWidget); // s2 offline
-        // 9.3b: digulir dulu (baris chip bisa digeser, kini ada KRS saya).
-        await ketukTerlihat(
+        // 9-J5: mode dipilih lewat menu chip Mode.
+        await pilihChipMenuJ95(
           tester,
-          find.widgetWithText(FilterChip, SirkelStrings.online),
+          JelajahStrings.chipMode,
+          SirkelStrings.online,
         );
         expect(find.text('Tree & Graph'), findsNothing);
       },
@@ -1313,11 +1360,19 @@ void main() {
         FilledButton,
         SirkelStrings.kirimLaporan,
       );
-      expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
-
-      await tester.tap(find.text('Lokasi tidak aman'));
-      await tester.pump();
+      // 9-J5 (V1): tanpa alasan → galat di atas pilihan, belum terkirim (dulu
+      // tombolnya nonaktif).
       await tester.ensureVisible(kirim);
+      await tester.pumpAndSettle();
+      await tester.tap(kirim);
+      await tester.pumpAndSettle();
+      expect(find.text(SirkelStrings.alasanLaporanWajib), findsOneWidget);
+      expect(DummyData.laporanTerkirim, isEmpty);
+
+      await ketukTerlihat(tester, find.text('Lokasi tidak aman'));
+      expect(find.text(SirkelStrings.alasanLaporanWajib), findsNothing);
+      await tester.ensureVisible(kirim);
+      await tester.pumpAndSettle();
       await tester.tap(kirim);
       await tester.pumpAndSettle();
 
@@ -1478,10 +1533,11 @@ void main() {
         final semua = DummyData.sirkelMendatang().length;
         expect(find.text(JelajahStrings.jumlahHasil(semua)), findsOneWidget);
 
-        // 9.3b: digulir dulu (baris chip bisa digeser, kini ada KRS saya).
-        await ketukTerlihat(
+        // 9-J5: mode dipilih lewat menu chip Mode.
+        await pilihChipMenuJ95(
           tester,
-          find.widgetWithText(FilterChip, SirkelStrings.online),
+          JelajahStrings.chipMode,
+          SirkelStrings.online,
         );
 
         final online = DummyData.sirkelMendatang()
@@ -1811,7 +1867,11 @@ void main() {
 
     test('chip "Hari ini": hanya sesi pada tanggal acuan', () {
       final acuan = semua().first.waktuMulai;
-      final hasil = saringSirkel(semua(), hariIniSaja: true, hariIni: acuan);
+      final hasil = saringSirkel(
+        semua(),
+        filter: const FilterSirkel(waktu: WaktuCepat.hariIni),
+        hariIni: acuan,
+      );
       expect(hasil, isNotEmpty);
       expect(hasil.every((s) => tanggalSama(s.waktuMulai, acuan)), isTrue);
     });
@@ -2223,7 +2283,14 @@ void main() {
       );
       final dekorasi = tester.widget<TextField>(kolom).decoration!;
       expect(dekorasi.labelText, SirkelStrings.komentarOpsional);
-      expect((dekorasi.prefixIcon! as Icon).icon, Icons.notes);
+      // 9-R6: ikon kolom beberapa baris digambar sejajar baris pertama.
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byIcon(Icons.notes),
+        ),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(kolom).maxLength, 200);
     });
 
@@ -2374,10 +2441,25 @@ void main() {
               )
               .first,
         );
-        gulir.position.jumpTo(gulir.position.maxScrollExtent);
-        await tester.pumpAndSettle();
-        final kartu = tester.getRect(find.byType(SirkelCard).last);
-        final fab = tester.getRect(fabBuat());
+        // 9-J5: tinggi kartu mengikuti isi, jadi maxScrollExtent hanya
+        // perkiraan sampai kartu terakhir dibangun. Digulir ulang sampai
+        // nilainya tetap (ujung daftar yang sebenarnya).
+        final posisi = gulir.position;
+        for (var i = 0; i < 10; i++) {
+          final ujung = posisi.maxScrollExtent;
+          posisi.jumpTo(ujung);
+          await tester.pumpAndSettle();
+          if (posisi.maxScrollExtent == ujung) break;
+        }
+        expect(posisi.pixels, posisi.maxScrollExtent, reason: '$ukuran');
+        final idTerakhir = saringSirkel(DummyData.sirkelMendatang()).last.id;
+        final kartuTerakhir = find.byWidgetPredicate(
+          (w) => w is SirkelCard && w.sirkel.id == idTerakhir,
+        );
+        expect(kartuTerakhir, findsOneWidget, reason: '$ukuran');
+        final kartu = tester.getRect(kartuTerakhir);
+        // 9-J5: setelah digulir FAB bulat tanpa teks.
+        final fab = tester.getRect(find.byType(FloatingActionButton));
         expect(kartu.bottom, lessThanOrEqualTo(fab.top), reason: '$ukuran');
       }
     });
@@ -2534,14 +2616,18 @@ void main() {
       },
     );
 
-    testWidgets('EmptyState chip waktu: "Lihat semua tanggal" mematikan chip', (
+    testWidgets('EmptyState waktu: "Lihat semua tanggal" → Kapan saja', (
       tester,
     ) async {
       await pasangBaru(
         tester,
         JelajahScreen(hariIni: DateTime.now().add(const Duration(days: 60))),
       );
-      await ketukTerlihat(tester, find.text(JelajahStrings.chipMingguIni));
+      await pilihChipMenuJ95(
+        tester,
+        JelajahStrings.chipWaktu,
+        JelajahStrings.waktuMingguIni,
+      );
       expect(find.text(JelajahStrings.kosongMingguIniJudul), findsOneWidget);
 
       await ketukTerlihat(
@@ -2549,7 +2635,7 @@ void main() {
         find.widgetWithText(OutlinedButton, JelajahStrings.lihatSemuaTanggal),
       );
       final chip = tester.widget<FilterChip>(
-        find.widgetWithText(FilterChip, JelajahStrings.chipMingguIni),
+        find.widgetWithText(FilterChip, JelajahStrings.chipWaktu),
       );
       expect(chip.selected, isFalse);
       expect(find.byType(SirkelCard), findsWidgets);
@@ -3582,11 +3668,11 @@ void main() {
       );
       Badge badge() => tester.widget<Badge>(find.byType(Badge));
       expect(badge().isLabelVisible, isFalse);
+      // 9-J5: cukup nama urutannya (ikon swap_vert sudah menjelaskan).
       expect(
-        find.text(
-          JelajahStrings.urutanAktif(
-            JelajahStrings.labelUrutan(UrutanSirkel.relevan),
-          ),
+        find.widgetWithText(
+          TextButton,
+          JelajahStrings.labelUrutan(UrutanSirkel.relevan),
         ),
         findsOneWidget,
       );
@@ -3605,11 +3691,11 @@ void main() {
         find.descendant(of: find.byType(Badge), matching: find.text('1')),
         findsOneWidget,
       );
-      // 9.3b: baris chip bisa digeser; dengan InputChip mata kuliah + chip
-      // KRS saya, chip Online berada di luar 360 px → digulir dulu.
-      await ketukTerlihat(
+      // 9-J5: Online lewat menu chip Mode (helper menggulir baris chip dulu).
+      await pilihChipMenuJ95(
         tester,
-        find.widgetWithText(FilterChip, SirkelStrings.online),
+        JelajahStrings.chipMode,
+        SirkelStrings.online,
       );
       expect(
         find.descendant(of: find.byType(Badge), matching: find.text('2')),
@@ -3620,6 +3706,8 @@ void main() {
     test('FilterSirkel.jumlahAktif menghitung setiap penyaring', () {
       expect(const FilterSirkel().jumlahAktif, 0);
       expect(const FilterSirkel(urutan: UrutanSirkel.terdekat).jumlahAktif, 0);
+      // 9-J5: waktu cepat dihitung satu, sama dengan tanggal.
+      expect(const FilterSirkel(waktu: WaktuCepat.hariIni).jumlahAktif, 1);
       expect(
         FilterSirkel(
           mataKuliah: const {'Kalkulus I', 'Struktur Data'},
@@ -4333,7 +4421,8 @@ void main() {
     testWidgets('hint pencarian menyebut mentor', (tester) async {
       await pasang(tester, const JelajahScreen());
       await tester.pumpAndSettle();
-      expect(JelajahStrings.cariHint, 'Cari mata kuliah, topik, atau mentor');
+      // 9-J5 (V3): dipendekkan agar utuh di 360; tetap menyebut mentor.
+      expect(JelajahStrings.cariHint, 'Cari sirkel atau mentor');
       expect(
         tester.widget<SearchBar>(find.byType(SearchBar)).hintText,
         JelajahStrings.cariHint,
@@ -4821,12 +4910,14 @@ void main() {
       expect(find.text(JelajahStrings.jumlahHasil(semua)), findsOneWidget);
 
       final chip = find.widgetWithText(FilterChip, JelajahStrings.chipKrs);
-      // Chip KRS saya sebelum chip Online.
+      // Chip KRS saya sebelum chip Mode.
       expect(
         tester.getTopLeft(chip).dx,
         lessThan(
           tester
-              .getTopLeft(find.widgetWithText(FilterChip, SirkelStrings.online))
+              .getTopLeft(
+                find.widgetWithText(FilterChip, JelajahStrings.chipMode),
+              )
               .dx,
         ),
       );
@@ -5051,6 +5142,292 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-J5): chip bermenu, menu urutan, FAB, tinggi kartu', () {
+    int jumlahJ95(FilterSirkel filter, {DateTime? hariIni}) => saringSirkel(
+      DummyData.sirkelMendatang(),
+      filter: filter,
+      hariIni: hariIni,
+    ).length;
+
+    /// Teks label chip bermenu [nama] saat ini.
+    String labelJ95(WidgetTester tester, String nama) => tester
+        .widget<Text>(
+          find.descendant(of: chipMenuJ95(nama), matching: find.byType(Text)),
+        )
+        .data!;
+
+    Badge badgeFilterJ95(WidgetTester tester) => tester.widget<Badge>(
+      find.ancestor(
+        of: find.byTooltip(JelajahStrings.tooltipFilter),
+        matching: find.byType(Badge),
+      ),
+    );
+
+    testWidgets('chip Mode: menu bertombol radio; Online menyaring & jadi '
+        'label chip; Semua mengembalikan', (tester) async {
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      expect(labelJ95(tester, JelajahStrings.chipMode), 'Mode');
+
+      await ketukTerlihat(tester, chipMenuJ95(JelajahStrings.chipMode));
+      expect(
+        find.byWidgetPredicate((w) => w is RadioMenuButton<int>),
+        findsNWidgets(3),
+      );
+      await tester.tap(entriMenuJ95(SirkelStrings.online));
+      await tester.pumpAndSettle();
+      expect(labelJ95(tester, JelajahStrings.chipMode), SirkelStrings.online);
+      expect(
+        find.text(
+          JelajahStrings.jumlahHasil(
+            jumlahJ95(const FilterSirkel(mode: ModeBelajar.online)),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(badgeFilterJ95(tester).isLabelVisible, isTrue);
+      // Pembaca layar & tooltip menyebut nama + nilai.
+      expect(
+        find.byTooltip(
+          JelajahStrings.namaNilai(
+            JelajahStrings.chipMode,
+            SirkelStrings.online,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await pilihChipMenuJ95(
+        tester,
+        JelajahStrings.chipMode,
+        JelajahStrings.modeSemua,
+      );
+      expect(
+        labelJ95(tester, JelajahStrings.chipMode),
+        JelajahStrings.chipMode,
+      );
+      expect(badgeFilterJ95(tester).isLabelVisible, isFalse);
+      expect(
+        find.text(
+          JelajahStrings.jumlahHasil(DummyData.sirkelMendatang().length),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('chip Waktu: Hari ini lalu Minggu ini saling menggantikan; '
+        'Badge menghitung waktu sekali; sheet Filter sinkron', (tester) async {
+      // Acuan = tanggal sesi pertama, agar "Hari ini" pasti berisi.
+      final acuan = DummyData.sirkelMendatang().first.waktuMulai;
+      await pasang(
+        tester,
+        JelajahScreen(hariIni: acuan),
+        ukuran: const Size(400, 900),
+      );
+      await tester.pumpAndSettle();
+      for (final (waktu, label) in [
+        (WaktuCepat.hariIni, JelajahStrings.waktuHariIni),
+        (WaktuCepat.mingguIni, JelajahStrings.waktuMingguIni),
+      ]) {
+        await pilihChipMenuJ95(tester, JelajahStrings.chipWaktu, label);
+        expect(labelJ95(tester, JelajahStrings.chipWaktu), label);
+        expect(
+          find.text(
+            JelajahStrings.jumlahHasil(
+              jumlahJ95(FilterSirkel(waktu: waktu), hariIni: acuan),
+            ),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+        expect(
+          (badgeFilterJ95(tester).label! as Text).data,
+          '1',
+          reason: label,
+        );
+      }
+
+      // Sheet Filter menampilkan Minggu ini sebagai pilihan aktif.
+      await tester.tap(find.byTooltip(JelajahStrings.tooltipFilter));
+      await tester.pumpAndSettle();
+      bool terpilihDiSheet(String label) => tester
+          .widget<ChoiceChip>(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.widgetWithText(ChoiceChip, label),
+            ),
+          )
+          .selected;
+      expect(terpilihDiSheet(JelajahStrings.waktuMingguIni), isTrue);
+      expect(terpilihDiSheet(JelajahStrings.waktuHariIni), isFalse);
+      expect(terpilihDiSheet(JelajahStrings.kapanSaja), isFalse);
+    });
+
+    testWidgets('tanggal dari sheet Filter menjadi label chip Waktu dan '
+        'mengosongkan Hari ini; menunya memuat tanggal itu', (tester) async {
+      await pasang(tester, const JelajahScreen(), ukuran: const Size(400, 900));
+      await tester.pumpAndSettle();
+      await pilihChipMenuJ95(
+        tester,
+        JelajahStrings.chipWaktu,
+        JelajahStrings.waktuMingguIni,
+      );
+
+      await tester.tap(find.byTooltip(JelajahStrings.tooltipFilter));
+      await tester.pumpAndSettle();
+      await ketukTerlihat(tester, find.text(JelajahStrings.pilihTanggal));
+      // Tanggal awal picker = hari ini; langsung OK.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await ketukTerlihat(
+        tester,
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(FilledButton),
+        ),
+      );
+
+      final tanggal = formatTanggalSingkat(DateTime.now());
+      expect(labelJ95(tester, JelajahStrings.chipWaktu), tanggal);
+      expect((badgeFilterJ95(tester).label! as Text).data, '1');
+      expect(
+        find.text(
+          JelajahStrings.jumlahHasil(
+            jumlahJ95(FilterSirkel(tanggal: DateTime.now())),
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await ketukTerlihat(tester, chipMenuJ95(JelajahStrings.chipWaktu));
+      expect(entriMenuJ95(tanggal), findsOneWidget);
+      await tester.tap(entriMenuJ95(JelajahStrings.waktuHariIni));
+      await tester.pumpAndSettle();
+      expect(
+        labelJ95(tester, JelajahStrings.chipWaktu),
+        JelajahStrings.waktuHariIni,
+      );
+      // Tanggal hilang dari menu setelah diganti.
+      await ketukTerlihat(tester, chipMenuJ95(JelajahStrings.chipWaktu));
+      expect(entriMenuJ95(tanggal), findsNothing);
+    });
+
+    testWidgets('menu urutan memilih langsung (tanpa sheet) & label berubah', (
+      tester,
+    ) async {
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(
+          TextButton,
+          JelajahStrings.labelUrutan(UrutanSirkel.relevan),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is RadioMenuButton<int>),
+        findsNWidgets(UrutanSirkel.values.length),
+      );
+      final kursi = JelajahStrings.labelUrutan(UrutanSirkel.kursiTerbanyak);
+      await tester.tap(entriMenuJ95(kursi));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, kursi), findsOneWidget);
+      final harapan = saringSirkel(
+        DummyData.sirkelMendatang(),
+        filter: const FilterSirkel(urutan: UrutanSirkel.kursiTerbanyak),
+      ).first;
+      expect(
+        tester.widget<SirkelCard>(find.byType(SirkelCard).first).sirkel.id,
+        harapan.id,
+      );
+      // Urutan bukan penyaring: Badge tetap tersembunyi.
+      expect(badgeFilterJ95(tester).isLabelVisible, isFalse);
+    });
+
+    testWidgets('FAB: berteks di puncak, bulat setelah digulir, berteks lagi '
+        'di puncak; tooltip tetap', (tester) async {
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      final fab = find.byType(FloatingActionButton);
+      final teks = find.descendant(
+        of: fab,
+        matching: find.text(JelajahStrings.buatSirkel),
+      );
+      expect(teks, findsOneWidget);
+      final lebarAwal = tester.getSize(fab).width;
+
+      final daftar = find.byType(CustomScrollView);
+      await tester.drag(daftar, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(teks, findsNothing);
+      final bulat = tester.getSize(fab);
+      expect(bulat.width, lessThan(lebarAwal));
+      expect(bulat.width, closeTo(bulat.height, 0.5));
+      expect(find.byTooltip(JelajahStrings.buatSirkel), findsOneWidget);
+
+      await tester.drag(daftar, const Offset(0, 1200));
+      await tester.pumpAndSettle();
+      expect(teks, findsOneWidget);
+      expect(tester.getSize(fab).width, closeTo(lebarAwal, 0.5));
+    });
+
+    testWidgets('kartu 1 kolom setinggi isinya (Jelajah & Simpanan); grid '
+        '2 kolom tetap sama tinggi', (tester) async {
+      /// Ruang kosong di bawah bar keterisian kartu pertama.
+      double sisaBawah() {
+        final kartu = find.byType(SirkelCard).first;
+        final bar = find.descendant(
+          of: kartu,
+          matching: find.byType(LinearProgressIndicator),
+        );
+        return tester.getRect(kartu).bottom - tester.getRect(bar).bottom;
+      }
+
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      expect(sisaBawah(), lessThanOrEqualTo(AppSizes.l));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      DummyData.toggleSimpanSirkel('s1');
+      await pasang(tester, const SimpananScreen());
+      await tester.pumpAndSettle();
+      expect(sisaBawah(), lessThanOrEqualTo(AppSizes.l));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasang(
+        tester,
+        const JelajahScreen(),
+        ukuran: const Size(768, 1024),
+      );
+      await tester.pumpAndSettle();
+      final kartu = find.byType(SirkelCard);
+      expect(
+        tester.getSize(kartu.at(0)).height,
+        closeTo(tester.getSize(kartu.at(1)).height, 0.01),
+      );
+      expect(
+        tester.getTopLeft(kartu.at(0)).dy,
+        tester.getTopLeft(kartu.at(1)).dy,
+      );
+    });
+
+    testWidgets('jumlah kolom berubah (rotasi): kunci tur kartu pertama tetap '
+        'terpasang tanpa galat', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      for (final ukuran in [hpLandscape, hpPortrait, desktop]) {
+        tester.view.physicalSize = ukuran;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$ukuran');
+        expect(TurKunci.kartuSirkel.currentContext, isNotNull);
+      }
+      semantics.dispose();
+    });
+  });
+
   // 9-J4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-J4): font besar', () {
@@ -5088,6 +5465,52 @@ void main() {
             find.widgetWithText(FilterChip, JelajahStrings.chipKrs),
           );
           await _gulirSampaiUjungJ(tester);
+        },
+      );
+    });
+
+    // 9-J5 (V3): baris jumlah, urutan, dan chip utuh di huruf besar.
+    testWidgets('Jelajah: jumlah hasil, nama urutan, dan label chip tidak '
+        'terpotong', (tester) async {
+      await ujiFontBesarJ(
+        tester,
+        'Jelajah tidak terpotong',
+        () => const JelajahScreen(),
+        siapkan: (tester) async {
+          for (final u in UrutanSirkel.values) {
+            // Setiap urutan dipilih lewat menunya, lalu diperiksa.
+            await tester.tap(find.byIcon(Icons.swap_vert));
+            await tester.pumpAndSettle();
+            await tester.tap(entriMenuJ95(JelajahStrings.labelUrutan(u)));
+            await tester.pumpAndSettle();
+            final layar = tester.getRect(find.byType(JelajahScreen));
+            for (final teks in [
+              JelajahStrings.labelUrutan(u),
+              JelajahStrings.jumlahHasil(DummyData.sirkelMendatang().length),
+            ]) {
+              expect(
+                paragrafJ95(tester, find.text(teks)).didExceedMaxLines,
+                isFalse,
+                reason: teks,
+              );
+              expect(
+                tester.getRect(find.text(teks)).right,
+                lessThanOrEqualTo(layar.right),
+                reason: teks,
+              );
+            }
+          }
+          for (final nama in [
+            JelajahStrings.chipKrs,
+            JelajahStrings.chipMode,
+            JelajahStrings.chipWaktu,
+          ]) {
+            expect(
+              paragrafJ95(tester, find.text(nama)).didExceedMaxLines,
+              isFalse,
+              reason: nama,
+            );
+          }
         },
       );
     });

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/sheet_form.dart';
+import '../../../shared/widgets/teks_galat.dart';
 import '../auth_strings.dart';
 import '../auth_validator.dart';
 
@@ -30,6 +31,9 @@ class _LupaSandiSheet extends StatefulWidget {
 
 class _LupaSandiSheetState extends State<_LupaSandiSheet> {
   final _formKey = GlobalKey<FormState>();
+
+  /// 9-R6 (V1): setelah percobaan pertama, galat hilang begitu diperbaiki.
+  AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
   late final _emailController = TextEditingController(text: widget.emailAwal);
 
   @override
@@ -39,7 +43,11 @@ class _LupaSandiSheetState extends State<_LupaSandiSheet> {
   }
 
   void _kirim() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
+      gulirKeGalatPertama(context);
+      return;
+    }
     Navigator.of(context).pop(_emailController.text.trim());
   }
 
@@ -51,6 +59,7 @@ class _LupaSandiSheetState extends State<_LupaSandiSheet> {
     return SheetFormBody(
       builder: (context, padat) => Form(
         key: _formKey,
+        autovalidateMode: _modeValidasi,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

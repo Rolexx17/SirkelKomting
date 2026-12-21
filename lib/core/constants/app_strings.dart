@@ -8,6 +8,9 @@ class AppStrings {
   static const tagline = 'Belajar bareng, nggak ada yang ketinggalan.';
   static const sdgLabel = 'Mendukung SDG 4 · Pendidikan Berkualitas';
 
+  /// 9-R6: angka di kotak merah kecil pil SDG 4 (Splash).
+  static const sdgAngka = '4';
+
   /// Label pembaca layar LogoSirkel (8-R1).
   static const logoSirkel = 'Logo Sirkel';
 

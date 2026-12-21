@@ -27,7 +27,8 @@ Future<void> mulaiTur(BuildContext context, {MainShellState? shell}) async {
 }
 
 /// Route transparan berisi lapisan tur. Layar di bawahnya tetap tampil dan
-/// tetap bisa berganti tab; tombol kembali dimatikan (tur tidak bisa dilewati).
+/// tetap bisa berganti tab. 9-R6: tur bisa dilewati (tombol Lewati) dan tombol
+/// kembali Android berfungsi (lihat [_TurPengenalanState._tombolKembali]).
 class _RuteTur extends PageRouteBuilder<void> {
   _RuteTur(MainShellState shell)
     : super(
@@ -58,8 +59,8 @@ class _TargetTur {
   final String judul;
   final String isi;
 
-  /// 9-R1: hanya untuk langkah tab ("Ketuk tab Jelajah"); langkah lihat
-  /// cukup memakai tombol Lanjut.
+  /// 9-R1: hanya untuk langkah tab ("Ketuk tab Jelajah di bawah", atau "di
+  /// samping" untuk rail, 9-R6); langkah lihat cukup memakai tombol Lanjut.
   final String? petunjuk;
 
   /// 9-R1: elemen lain yang digabung ke dalam satu sorotan (kolom cari +
@@ -97,7 +98,8 @@ class _LangkahTur {
 
 /// 9-R1: sorotan satu destinasi tab di NavigationBar ([kunciBar]) atau
 /// NavigationRail (ikon [kunciRail] + label [kunciRailLabel], label hanya
-/// tampil ≥ 840).
+/// tampil ≥ 840). 9-R6: petunjuk menyebut letak tab: [petunjuk] "di bawah"
+/// untuk bar, [petunjukSamping] "di samping" untuk rail.
 List<_TargetTur> _targetTab(
   GlobalKey kunciBar,
   GlobalKey kunciRail,
@@ -105,13 +107,14 @@ List<_TargetTur> _targetTab(
   required String judul,
   required String isi,
   required String petunjuk,
+  required String petunjukSamping,
 }) => [
   _TargetTur(kunciBar, judul, isi, petunjuk: petunjuk),
   _TargetTur(
     kunciRail,
     judul,
     isi,
-    petunjuk: petunjuk,
+    petunjuk: petunjukSamping,
     tambahan: [kunciRailLabel],
   ),
 ];
@@ -150,6 +153,7 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.jelajahJudul,
       isi: TurStrings.jelajahIsi,
       petunjuk: TurStrings.jelajahPetunjuk,
+      petunjukSamping: TurStrings.jelajahPetunjukSamping,
     ),
   ),
   // 3) Jelajah · kolom cari + tombol filter (satu sorotan) — lihat.
@@ -187,6 +191,7 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.materiJudul,
       isi: TurStrings.materiIsi,
       petunjuk: TurStrings.materiPetunjuk,
+      petunjukSamping: TurStrings.materiPetunjukSamping,
     ),
   ),
   // 6) Materi · chip "KRS saya" (selalu dirender di baris filter) — lihat.
@@ -209,6 +214,7 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.profilJudul,
       isi: TurStrings.profilIsi,
       petunjuk: TurStrings.profilPetunjuk,
+      petunjukSamping: TurStrings.profilPetunjukSamping,
     ),
   ),
   // 8) Profil · kartu Jadi mentor (peserta) / kartu status mentor (mentor) — lihat.
@@ -247,10 +253,11 @@ List<_LangkahTur> get _daftarLangkah => [
 enum _Fase { sambutan, langkah, ringkasan }
 
 /// Lapisan tur: tirai gelap dengan lubang sorotan + kartu penjelasan singkat.
-/// Tidak ada tombol Lewati. 9-R1: langkah lihat maju lewat tombol Lanjut atau
-/// ketukan di dalam sorotan; langkah tab maju saat tab yang disorot diketuk
-/// (tombol Lanjut hanya muncul bila elemennya tidak sedang tampil). Mundur
-/// lewat tombol Kembali mulai langkah 2 (7-R2).
+/// 9-R1: langkah lihat maju lewat tombol Lanjut atau ketukan di dalam sorotan;
+/// langkah tab maju saat tab yang disorot diketuk (tombol Lanjut hanya muncul
+/// bila elemennya tidak sedang tampil). Mundur lewat tombol Kembali mulai
+/// langkah 2 (7-R2). 9-R6: tombol Lewati di kartu sambutan dan setiap langkah.
+/// Dasar: kendali & kebebasan pengguna (heuristik Nielsen 3).
 class _TurPengenalan extends StatefulWidget {
   const _TurPengenalan({required this.shell});
 
@@ -436,13 +443,39 @@ class _TurPengenalanState extends State<_TurPengenalan>
     Navigator.of(context).pop();
   }
 
+  /// 9-R6: "Lewati" — tur selesai seperti di akhir (tanpa kartu ringkasan),
+  /// lalu SnackBar memberi tahu tempat membuka tur lagi.
+  void _lewati() {
+    final messenger = ScaffoldMessenger.of(context);
+    _selesai();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(TurStrings.turDilewati)));
+  }
+
+  /// 9-R6: tombol kembali Android. Langkah 2 dan seterusnya = Kembali; kartu
+  /// sambutan & langkah 1 = Lewati; kartu ringkasan = Mulai belajar.
+  void _tombolKembali() {
+    switch (_fase) {
+      case _Fase.langkah when _ke > 0:
+        _mundur();
+      case _Fase.sambutan || _Fase.langkah:
+        _lewati();
+      case _Fase.ringkasan:
+        _selesai();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sorotan = _fase == _Fase.langkah ? _sorotan : null;
 
     return PopScope(
-      // Tombol kembali Android tidak menutup tur.
+      // Tombol kembali Android ditangani tur sendiri (9-R6).
       canPop: false,
+      onPopInvokedWithResult: (sudahKeluar, _) {
+        if (!sudahKeluar) _tombolKembali();
+      },
       child: GestureDetector(
         // opaque: semua ketukan ditangkap lapisan ini, layar di bawah tidak tersentuh.
         behavior: HitTestBehavior.opaque,
@@ -516,7 +549,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
   Widget _kartu() {
     switch (_fase) {
       case _Fase.sambutan:
-        return _KartuSambutan(onMulai: _mulai);
+        return _KartuSambutan(onMulai: _mulai, onLewati: _lewati);
       case _Fase.ringkasan:
         return _KartuRingkasan(onSelesai: _selesai);
       case _Fase.langkah:
@@ -529,6 +562,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
           petunjuk: target.petunjuk,
           langkahTab: _langkah[_ke].langkahTab,
           adaSorotan: _sorotan != null,
+          onLewati: _lewati,
           onLanjut: _maju,
           onKembali: _ke > 0 ? _mundur : null,
         );
@@ -558,11 +592,12 @@ class _BingkaiKartu extends StatelessWidget {
 }
 
 /// 7-R2: kartu sambutan sebelum langkah 1 (tanpa sorotan): ilustrasi, judul,
-/// apa itu Sirkel, dan tombol "Mulai tur".
+/// apa itu Sirkel, dan tombol "Mulai tur" (9-R6: di samping "Lewati").
 class _KartuSambutan extends StatelessWidget {
-  const _KartuSambutan({required this.onMulai});
+  const _KartuSambutan({required this.onMulai, required this.onLewati});
 
   final VoidCallback onMulai;
+  final VoidCallback onLewati;
 
   /// Tinggi ilustrasi di potret; di layar pendek dikecilkan.
   static const _tinggiIlustrasi = 140.0;
@@ -619,9 +654,20 @@ class _KartuSambutan extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSizes.m),
-          FilledButton(
-            onPressed: onMulai,
-            child: const Text(TurStrings.mulaiTur),
+          Row(
+            children: [
+              TextButton(
+                onPressed: onLewati,
+                child: const Text(TurStrings.lewati),
+              ),
+              const SizedBox(width: AppSizes.s),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onMulai,
+                  child: const Text(TurStrings.mulaiTur),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -687,9 +733,10 @@ class _KartuRingkasan extends StatelessWidget {
   }
 }
 
-/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, tombol
-/// Kembali, lalu (9-R1) petunjuk "Ketuk tab …" untuk langkah tab atau tombol
-/// Lanjut untuk langkah lihat (juga untuk langkah tab bila elemennya tidak tampil).
+/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, petunjuk
+/// "Ketuk tab …" (langkah tab), lalu baris tombol: Lewati di kiri, Kembali dan
+/// Lanjut di kanan. Lanjut hanya untuk langkah lihat (juga untuk langkah tab
+/// bila elemennya tidak tampil).
 class _KartuTur extends StatelessWidget {
   const _KartuTur({
     required this.ke,
@@ -699,6 +746,7 @@ class _KartuTur extends StatelessWidget {
     required this.petunjuk,
     required this.langkahTab,
     required this.adaSorotan,
+    required this.onLewati,
     required this.onLanjut,
     required this.onKembali,
   });
@@ -710,6 +758,7 @@ class _KartuTur extends StatelessWidget {
   final String? petunjuk;
   final bool langkahTab;
   final bool adaSorotan;
+  final VoidCallback onLewati;
   final VoidCallback onLanjut;
 
   /// null di langkah 1 (tombol Kembali tidak tampil).
@@ -746,46 +795,63 @@ class _KartuTur extends StatelessWidget {
               isi,
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: AppSizes.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: teksPetunjuk != null
-                      ? Row(
-                          children: [
-                            Icon(
-                              Icons.touch_app,
-                              size: AppSizes.iconS,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: AppSizes.xs),
-                            Flexible(
-                              child: Text(
-                                teksPetunjuk,
-                                style: text.labelLarge?.copyWith(
-                                  color: scheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                if (onKembali case final kembali?)
-                  TextButton(
-                    onPressed: kembali,
-                    child: const Text(TurStrings.kembali),
+            // 9-R6: petunjuk berupa kalimat biasa, bukan gaya tautan/tombol
+            // (yang diketuk adalah tab yang disorot, bukan teks ini).
+            if (teksPetunjuk != null) ...[
+              const SizedBox(height: AppSizes.s),
+              Row(
+                children: [
+                  Icon(
+                    Icons.touch_app,
+                    size: AppSizes.iconS,
+                    color: scheme.onSurfaceVariant,
                   ),
-                // Langkah lihat, atau elemen langkah tab tidak sedang tampil:
-                // maju lewat tombol Lanjut (FilledButton pil).
-                if (tampilLanjut) ...[
-                  const SizedBox(width: AppSizes.s),
-                  FilledButton(
-                    onPressed: onLanjut,
-                    child: const Text(TurStrings.lanjut),
+                  const SizedBox(width: AppSizes.xs),
+                  Flexible(
+                    child: Text(
+                      teksPetunjuk,
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ],
-              ],
+              ),
+            ],
+            const SizedBox(height: AppSizes.sm),
+            SizedBox(
+              width: double.infinity,
+              // Wrap: huruf sangat besar → Lewati turun ke baris sendiri di
+              // bawah, bukan overflow.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                verticalDirection: VerticalDirection.up,
+                children: [
+                  TextButton(
+                    onPressed: onLewati,
+                    child: const Text(TurStrings.lewati),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (onKembali case final kembali?)
+                        TextButton(
+                          onPressed: kembali,
+                          child: const Text(TurStrings.kembali),
+                        ),
+                      // Langkah lihat, atau elemen langkah tab tidak sedang
+                      // tampil: maju lewat tombol Lanjut (FilledButton pil).
+                      if (tampilLanjut) ...[
+                        const SizedBox(width: AppSizes.s),
+                        FilledButton(
+                          onPressed: onLanjut,
+                          child: const Text(TurStrings.lanjut),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -7,6 +7,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/sheet_form.dart';
+import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/sirkel_provider.dart';
 import '../sirkel_saya_strings.dart';
 
@@ -40,8 +41,11 @@ class _PenilaianSheet extends StatefulWidget {
 class _PenilaianSheetState extends State<_PenilaianSheet> {
   final _komentar = TextEditingController();
 
-  /// 0 = belum memilih bintang (tombol Kirim nonaktif).
+  /// 0 = belum memilih bintang (Kirim menampilkan galat, V1).
   int _bintang = 0;
+
+  /// 9-C5 (V1): true setelah "Kirim" ditekan tanpa bintang.
+  bool _sudahKirim = false;
 
   /// Bintang yang baru diketuk; membesar sesaat lalu kembali (null = tidak ada).
   int? _denyut;
@@ -67,6 +71,11 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   }
 
   void _kirim() {
+    if (_bintang == 0) {
+      setState(() => _sudahKirim = true);
+      gulirKeGalatPertama(context);
+      return;
+    }
     context.read<SirkelProvider>().beriPenilaian(
       sesi: widget.sesi,
       bintang: _bintang,
@@ -153,15 +162,25 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
           // label berisi makna ("Membantu"), bukan "4 bintang".
           AnimatedSwitcher(
             duration: AppMotion.durasi(context, AppMotion.pendek),
-            child: Text(
-              _bintang == 0 ? '' : SirkelSayaStrings.maknaBintang(_bintang),
-              key: ValueKey(_bintang),
-              textAlign: TextAlign.center,
-              style: text.labelLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            // 9-C5 (V1): slot yang sama menampilkan galat bila Kirim ditekan
+            // sebelum memilih bintang.
+            child: _bintang == 0 && _sudahKirim
+                ? const TeksGalat(
+                    SirkelSayaStrings.bintangWajib,
+                    key: ValueKey('galat-bintang'),
+                    rata: TextAlign.center,
+                  )
+                : Text(
+                    _bintang == 0
+                        ? ''
+                        : SirkelSayaStrings.maknaBintang(_bintang),
+                    key: ValueKey(_bintang),
+                    textAlign: TextAlign.center,
+                    style: text.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
           ),
           const SizedBox(height: AppSizes.m),
           // 6-C6: kolom isian seragam (AppTextField: ikon awalan, label,
@@ -176,7 +195,7 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
           ),
           const SizedBox(height: AppSizes.m),
           FilledButton(
-            onPressed: _bintang == 0 ? null : _kirim,
+            onPressed: _kirim,
             child: const Text(SirkelSayaStrings.kirim),
           ),
         ],

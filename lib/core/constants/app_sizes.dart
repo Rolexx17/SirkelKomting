@@ -39,7 +39,8 @@ class AppSizes {
   static const coverCard = 120.0;
   static const coverCardCompact = 96.0;
 
-  /// Tinggi bagian teks SirkelCard (tanpa sampul), dipakai menghitung tinggi sel grid.
+  /// Tinggi bagian teks SirkelCard (tanpa sampul), dipakai menghitung tinggi sel
+  /// grid ≥ 2 kolom (9-J5: di 1 kolom tinggi kartu mengikuti isinya).
   /// 8-J2: 144 → 180 (judul maks 2 baris + bar keterisian):
   /// 12 + eyebrow 16 + 4 + judul 2×22 + 8 + mentor 24 + 8 + jadwal 24 + 12 +
   /// bar 6 + 16 = 174, ditambah cadangan 6.

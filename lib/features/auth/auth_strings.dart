@@ -24,7 +24,7 @@ class AuthStrings {
       'Masukkan email kampusmu. Kami akan mengirim tautan untuk membuat kata sandi baru.';
   static const kirimTautan = 'Kirim tautan';
   static String tautanTerkirim(String email) =>
-      'Tautan atur ulang dikirim ke $email (simulasi).';
+      'Tautan atur ulang dikirim ke $email (simulasi)';
 
   // Daftar
   static const kembali = 'Kembali';
@@ -48,6 +48,12 @@ class AuthStrings {
   // Kalimat persetujuan: hanya "ketentuan penggunaan" yang menjadi tautan (7-R1).
   static const setujuAwal = 'Saya setuju dengan ';
   static const tautanKetentuan = 'ketentuan penggunaan';
+  // 9-R6 (V1): galat di bawah centang saat Buat akun ditekan tanpa persetujuan.
+  static const ketentuanWajib =
+      'Centang ketentuan penggunaan untuk melanjutkan';
+
+  /// Label pembaca layar untuk membuka halaman Ketentuan dari baris centang.
+  static const bukaKetentuan = 'Buka ketentuan penggunaan';
   static const buatAkun = 'Buat akun';
   static const akunDibuat = 'Akun berhasil dibuat';
 

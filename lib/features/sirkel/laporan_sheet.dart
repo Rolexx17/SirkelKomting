@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/sheet_form.dart';
+import '../../shared/widgets/teks_galat.dart';
 import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
 
@@ -31,6 +32,9 @@ class _LaporanSheetState extends State<_LaporanSheet> {
   final _komentar = TextEditingController();
   String? _alasan;
 
+  /// 9-J5 (V1): true setelah "Kirim laporan" ditekan tanpa alasan.
+  bool _sudahKirim = false;
+
   static const _maksKomentar = 200;
 
   @override
@@ -40,10 +44,16 @@ class _LaporanSheetState extends State<_LaporanSheet> {
   }
 
   void _kirim() {
+    final alasan = _alasan;
+    if (alasan == null) {
+      setState(() => _sudahKirim = true);
+      gulirKeGalatPertama(context);
+      return;
+    }
     // Lewat provider: laporan disimpan dan notifikasi "laporan diterima" ditambah.
     context.read<SirkelProvider>().laporkan(
       sirkelId: widget.sirkelId,
-      alasan: _alasan!,
+      alasan: alasan,
       komentar: _komentar.text,
     );
     final messenger = ScaffoldMessenger.of(context);
@@ -79,6 +89,10 @@ class _LaporanSheetState extends State<_LaporanSheet> {
                     ),
                   ),
                 ),
+          // Slot tetap (padat atau tidak) agar urutan anak Column tidak bergeser.
+          _alasan == null && _sudahKirim
+              ? const TeksGalat(SirkelStrings.alasanLaporanWajib)
+              : const SizedBox.shrink(),
           const SizedBox(height: AppSizes.s),
           // RadioGroup (Flutter ≥ 3.35) memegang pilihan; RadioListTile cukup value.
           // 8-J3: pilihan alasan dalam kartu bergrup dengan pemisah.
@@ -121,8 +135,7 @@ class _LaporanSheetState extends State<_LaporanSheet> {
           ),
           const SizedBox(height: AppSizes.m),
           FilledButton(
-            // Aktif setelah alasan dipilih.
-            onPressed: _alasan == null ? null : _kirim,
+            onPressed: _kirim,
             child: const Text(SirkelStrings.kirimLaporan),
           ),
         ],

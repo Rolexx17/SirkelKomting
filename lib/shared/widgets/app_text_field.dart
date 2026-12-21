@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 
 /// Kolom isian outlined (Material 3) dengan label dan ikon di depan.
@@ -22,6 +23,7 @@ class AppTextField extends StatefulWidget {
     this.maxLines = 1,
     this.inputFormatters,
     this.helperText,
+    this.hintText,
   });
 
   final String label;
@@ -49,12 +51,23 @@ class AppTextField extends StatefulWidget {
   /// Keterangan kecil di bawah kolom (tertimpa pesan error bila ada).
   final String? helperText;
 
+  /// Contoh isian; tampil saat kolom difokuskan dan masih kosong.
+  final String? hintText;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _tersembunyi;
+
+  /// Lebar ruang ikon awalan (sama dengan ruang prefixIcon bawaan Material).
+  static const _lebarIkon = 48.0;
+
+  /// Padding atas isi kolom (contentPadding tema) dan tinggi satu baris
+  /// bodyLarge (24), untuk menyejajarkan ikon dengan baris pertama.
+  static const _paddingAtas = AppSizes.m;
+  static const _tinggiBaris = 24.0;
 
   @override
   void initState() {
@@ -66,7 +79,7 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final multiBaris = !widget.obscure && widget.maxLines != 1;
 
-    return TextFormField(
+    final kolom = TextFormField(
       controller: widget.controller,
       keyboardType:
           widget.keyboardType ?? (multiBaris ? TextInputType.multiline : null),
@@ -84,9 +97,15 @@ class _AppTextFieldState extends State<AppTextField> {
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helperText,
+        hintText: widget.hintText,
         // Kolom beberapa baris: label sejajar baris pertama, bukan di tengah.
         alignLabelWithHint: multiBaris,
-        prefixIcon: Icon(widget.icon),
+        // 9.5: Material selalu menengahkan prefixIcon secara vertikal, jadi
+        // kolom beberapa baris hanya memesan ruangnya; ikonnya digambar
+        // sejajar baris pertama (lihat bawah).
+        prefixIcon: multiBaris
+            ? const SizedBox(width: _lebarIkon)
+            : Icon(widget.icon),
         // Tombol mata hanya untuk kolom rahasia; setState menukar tampil/sembunyi.
         suffixIcon: widget.obscure
             ? IconButton(
@@ -100,6 +119,28 @@ class _AppTextFieldState extends State<AppTextField> {
               )
             : null,
       ),
+    );
+    if (!multiBaris) return kolom;
+
+    final tinggiBaris = MediaQuery.textScalerOf(context).scale(_tinggiBaris);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        kolom,
+        PositionedDirectional(
+          start: 0,
+          top: _paddingAtas,
+          width: _lebarIkon,
+          height: tinggiBaris,
+          // Ketukan di ikon tetap memfokuskan kolom di bawahnya.
+          child: IgnorePointer(
+            child: Icon(
+              widget.icon,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -52,6 +52,8 @@ class BuatSirkelStrings {
       'Apa yang dibahas dan apa yang perlu dibawa peserta';
   static const deskripsiWajib = 'Deskripsi wajib diisi';
   static String deskripsiMinimal(int n) => 'Deskripsi minimal $n karakter';
+  // 9-E5 (V2): aturan panjang tampil sejak awal di bawah kolom.
+  static String deskripsiBantuan(int n) => 'Minimal $n karakter';
 
   static const lokasi = 'Lokasi';
   static const lokasiWajib = 'Pilih lokasi sesi';

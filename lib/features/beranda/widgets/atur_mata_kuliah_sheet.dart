@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/sheet_form.dart';
+import '../../../shared/widgets/teks_galat.dart';
 import '../beranda_strings.dart';
 
 /// Membuka bottom sheet "Atur mata kuliah". Mengembalikan pilihan baru (urut
@@ -32,6 +33,9 @@ class _AturMataKuliahSheet extends StatefulWidget {
 class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
   late final Set<String> _pilihan = widget.terpilih.toSet();
 
+  /// 9-C5 (V1): true setelah "Simpan" ditekan tanpa pilihan.
+  bool _sudahKirim = false;
+
   void _ubah(String mataKuliah, bool pilih) {
     setState(() {
       if (pilih) {
@@ -40,6 +44,19 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
         _pilihan.remove(mataKuliah);
       }
     });
+  }
+
+  /// 9-C5 (V1): tanpa pilihan → galat di bawah chip, sheet tetap terbuka.
+  void _simpan() {
+    if (_pilihan.isEmpty) {
+      setState(() => _sudahKirim = true);
+      gulirKeGalatPertama(context);
+      return;
+    }
+    Navigator.of(context).pop([
+      for (final mk in widget.semua)
+        if (_pilihan.contains(mk)) mk,
+    ]);
   }
 
   @override
@@ -79,15 +96,11 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
                 ),
             ],
           ),
+          if (_sudahKirim && _pilihan.isEmpty)
+            const TeksGalat(BerandaStrings.aturWajib),
           const SizedBox(height: AppSizes.xl),
           FilledButton(
-            // Validasi: minimal satu mata kuliah; tombol nonaktif bila kosong.
-            onPressed: _pilihan.isEmpty
-                ? null
-                : () => Navigator.of(context).pop([
-                    for (final mk in widget.semua)
-                      if (_pilihan.contains(mk)) mk,
-                  ]),
+            onPressed: _simpan,
             child: const Text(BerandaStrings.simpan),
           ),
         ],

@@ -91,9 +91,10 @@ class SesiCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Eyebrow mata kuliah (labelSmall kapital, primary).
+                    // 9-C5 (V3): boleh dua baris agar tidak terpotong.
                     Text(
                       sirkel.mataKuliah.toUpperCase(),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelSmall?.copyWith(color: scheme.primary),
                     ),

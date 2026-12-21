@@ -84,10 +84,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _maksRekomendasi = 3;
   static const _maksJadwalTerdekat = 3;
 
-  // Ukuran item carousel mata kuliah.
-  static const _lebarItemMk = 140.0;
   static const _ukuranTitikBadge = 6.0;
-  static const _lebarItemMinMk = 100.0;
+
+  /// 9-C5 (V3): lebar teks item carousel mata kuliah pada skala 1,0. Nama
+  /// terpanjang di kurikulum muat dua baris; ikut skala teks pengguna.
+  static const _lebarTeksMk = 164.0;
+
+  /// Item = teks + padding teks (8 + 8) + padding bawaan CarouselView (4 + 4)
+  /// → 188 pada skala 1,0 (sebelumnya 140).
+  static const _paddingItemMk = AppSizes.s * 2 + AppSizes.xs * 2;
   static const _tinggiSampulMk = 84.0;
 
   /// 8-C2: sudut kartu carousel mata kuliah (lebih kecil dari kartu 24 karena
@@ -105,11 +110,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// Opasitas jalur bar progres lencana di atas lembutContainer.
   static const _opasitasJalurBar = 0.24;
 
-  /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20).
+  /// Tinggi satu baris nama mata kuliah (bodyMedium 14/20) dan jumlah barisnya
+  /// (9-C5: dua baris agar nama panjang tidak terpotong).
   static const _tinggiNamaMk = 20.0;
+  static const _barisNamaMk = 2;
 
-  /// 7-C1: tinggi satu baris ringkasan "N sirkel · M materi" (bodySmall 12/16).
+  /// 7-C1: tinggi satu baris ringkasan jumlah sirkel & materi (bodySmall 12/16).
   static const _tinggiRingkasanMk = 16.0;
+
+  /// 9-C5: ikon kecil di depan "N sirkel" dan "N materi".
+  static const _ukuranIkonRingkasan = 14.0;
 
   /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
   /// (data akademik), lalu bisa disaring lewat sheet "Atur".
@@ -611,11 +621,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final text = Theme.of(context).textTheme;
 
     // P7: tinggi carousel ikut skala teks pengguna agar nama mata kuliah tidak terpotong.
-    // Tinggi = sampul + nama + ringkasan (7-C1) + padding teks (atas-bawah) +
-    // padding bawaan item CarouselView (4 + 4).
+    // Tinggi = sampul + nama 2 baris (9-C5) + jarak + ringkasan (7-C1) +
+    // padding teks (atas-bawah) + padding bawaan item CarouselView (4 + 4).
     final skala = MediaQuery.textScalerOf(context);
+    final tinggiNama = skala.scale(_tinggiNamaMk) * _barisNamaMk;
     final tinggiTeks =
-        skala.scale(_tinggiNamaMk) + skala.scale(_tinggiRingkasanMk);
+        tinggiNama + AppSizes.xs + skala.scale(_tinggiRingkasanMk);
+    final lebarItem =
+        _lebarTeksMk * skala.scale(AppSizes.m) / AppSizes.m + _paddingItemMk;
     final tinggiCarousel =
         _tinggiSampulMk + tinggiTeks + AppSizes.s * 2 + AppSizes.xs * 2;
     final krsKosong = context.watch<AuthProvider>().akademik.krs.isEmpty;
@@ -649,12 +662,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
         else
           SizedBox(
             height: tinggiCarousel,
-            // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, item di
-            // tepi mengecil sampai shrinkExtent saat digeser, setiap item sudah
-            // berbentuk kartu yang bisa diketuk (onTap), dan efek riak disediakan otomatis.
+            // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, setiap
+            // item sudah berbentuk kartu yang bisa diketuk (onTap), dan efek riak
+            // disediakan otomatis.
+            // 9-C5 (V3): shrinkExtent = itemExtent, jadi item di tepi tidak
+            // menyempit (nama mata kuliah tidak disusun ulang lalu terpotong);
+            // item berikutnya mengintip sebagai tanda bisa digeser.
             child: CarouselView(
-              itemExtent: _lebarItemMk,
-              shrinkExtent: _lebarItemMinMk,
+              itemExtent: lebarItem,
+              shrinkExtent: lebarItem,
               backgroundColor: scheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(_radiusKartuMk),
@@ -681,22 +697,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              mk,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                            // Tinggi tetap dua baris: ringkasan semua kartu
+                            // sejajar walau namanya hanya satu baris.
+                            SizedBox(
+                              height: tinggiNama,
+                              child: Text(
+                                mk,
+                                maxLines: _barisNamaMk,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                            Text(
-                              _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
+                            const SizedBox(height: AppSizes.xs),
+                            _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
                           ],
                         ),
                       ),
@@ -709,10 +724,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// "N sirkel · M materi", atau "Belum ada sirkel" bila keduanya 0.
-  static String _ringkasan(int sirkel, int materi) => sirkel == 0 && materi == 0
-      ? BerandaStrings.belumAdaSirkel
-      : BerandaStrings.ringkasanMataKuliah(sirkel, materi);
+  /// 9-C5: "N sirkel" dan "N materi" berikon (ringkas, tidak terpotong), atau
+  /// "Belum ada sirkel" bila keduanya 0. Wrap: turun baris bila tidak muat.
+  Widget _ringkasan(int sirkel, int materi) {
+    final scheme = Theme.of(context).colorScheme;
+    final gaya = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurfaceVariant);
+    if (sirkel == 0 && materi == 0) {
+      return Text(BerandaStrings.belumAdaSirkel, style: gaya);
+    }
+    Widget jumlah(IconData ikon, String teks) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: _ukuranIkonRingkasan, color: scheme.onSurfaceVariant),
+        const SizedBox(width: AppSizes.xs),
+        Text(teks, style: gaya),
+      ],
+    );
+    return Wrap(
+      spacing: AppSizes.s,
+      children: [
+        jumlah(Icons.groups_outlined, BerandaStrings.jumlahSirkel(sirkel)),
+        jumlah(Icons.menu_book_outlined, BerandaStrings.jumlahMateri(materi)),
+      ],
+    );
+  }
 
   /// 7-C2: kartu kecil "Baru di Sirkel? Lihat panduan singkat" (tanpa
   /// ilustrasi). "Lihat panduan" membuka /panduan; × menutupnya. Keduanya

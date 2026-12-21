@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +48,7 @@ import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/widgets/penilaian_sheet.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
 import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
@@ -63,6 +65,7 @@ import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/section_header.dart';
 import 'package:sirkel_mobile/shared/widgets/sesi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
+import 'package:sirkel_mobile/shared/widgets/teks_galat.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
@@ -1278,7 +1281,8 @@ void main() {
   });
   group('Iterasi 5 (5-C4, 5-C5): KRS, notifikasi, sesi offline, penilaian', () {
     // Lebar satu item carousel "Mata kuliahmu" (itemExtent di Beranda).
-    const geserItemCarousel = 140.0;
+    // 9-C5: 140 → 188 (teks 164 + padding 24) pada skala 1,0.
+    const geserItemCarousel = 188.0;
 
     testWidgets('carousel berisi mata kuliah KRS + keterangan "KRS …"', (
       tester,
@@ -1455,15 +1459,21 @@ void main() {
         await tester.tap(find.text(SirkelSayaStrings.beriNilai));
         await tester.pumpAndSettle();
 
-        // Kirim nonaktif sebelum bintang dipilih.
+        // 9-C5 (V1): Kirim tanpa bintang → galat di bawah bintang, sheet tetap
+        // terbuka dan tidak ada yang tersimpan (dulu tombolnya nonaktif).
         final kirim = find.widgetWithText(
           FilledButton,
           SirkelSayaStrings.kirim,
         );
-        expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
+        await tester.tap(kirim);
+        await tester.pumpAndSettle();
+        expect(find.text(SirkelSayaStrings.bintangWajib), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(DummyData.jumlahUlasan(sirkel.mentor.id), jumlahAwal);
 
         await tester.tap(find.byTooltip(SirkelSayaStrings.labelBintang(4)));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text(SirkelSayaStrings.bintangWajib), findsNothing);
         await tester.enterText(find.byType(TextField), 'Penjelasannya runtut.');
         await tester.tap(kirim);
         await tester.pumpAndSettle();
@@ -2320,9 +2330,21 @@ void main() {
         ),
       );
       expect(kolom.decoration!.labelText, SirkelSayaStrings.komentarOpsional);
+      // 9-R6: ikon kolom beberapa baris digambar sejajar baris pertama.
+      final ikon = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byIcon(Icons.chat_bubble_outline),
+      );
+      expect(ikon, findsOneWidget);
+      final kotakKolom = tester.getRect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextFormField),
+        ),
+      );
       expect(
-        (kolom.decoration!.prefixIcon! as Icon).icon,
-        Icons.chat_bubble_outline,
+        tester.getCenter(ikon).dy,
+        lessThan(kotakKolom.top + kotakKolom.height / 2),
       );
       expect(kolom.maxLength, 200);
     });
@@ -2370,20 +2392,23 @@ void main() {
       for (final mk in DummyData.mataKuliahKrs.take(2)) {
         final n = jumlahSirkelMk(mk);
         final m = jumlahMateriMk(mk);
+        // 9-C5: ringkasan dipecah "N sirkel" dan "N materi" (berikon).
         final harapan = n == 0 && m == 0
-            ? BerandaStrings.belumAdaSirkel
-            : BerandaStrings.ringkasanMataKuliah(n, m);
+            ? [BerandaStrings.belumAdaSirkel]
+            : [BerandaStrings.jumlahSirkel(n), BerandaStrings.jumlahMateri(m)];
         final kartu = find
             .ancestor(
               of: find.descendant(of: carousel, matching: find.text(mk)),
               matching: find.byType(Column),
             )
             .first;
-        expect(
-          find.descendant(of: kartu, matching: find.text(harapan)),
-          findsOneWidget,
-          reason: mk,
-        );
+        for (final teks in harapan) {
+          expect(
+            find.descendant(of: kartu, matching: find.text(teks)),
+            findsOneWidget,
+            reason: '$mk: $teks',
+          );
+        }
       }
     });
 
@@ -5035,6 +5060,61 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-C5): galat saat ditekan di sheet Beranda', () {
+    testWidgets('Atur mata kuliah tanpa pilihan: Simpan menampilkan galat, '
+        'sheet tetap terbuka; dipilih lagi → tersimpan', (tester) async {
+      await pasangShell(tester, const Size(360, 800));
+      await _ketuk(tester, find.text(BerandaStrings.atur));
+      final sheet = find.byType(BottomSheet);
+      Finder chip(String mk) => find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(FilterChip, mk),
+      );
+      for (final mk in DummyData.mataKuliahKrs) {
+        await _ketuk(tester, chip(mk));
+      }
+      final simpan = find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(FilledButton, BerandaStrings.simpan),
+      );
+      await _ketuk(tester, simpan);
+      expect(find.text(BerandaStrings.aturWajib), findsOneWidget);
+      expect(find.byType(TeksGalat), findsOneWidget);
+      expect(sheet, findsOneWidget);
+
+      await _ketuk(tester, chip(DummyData.mataKuliahKrs.first));
+      expect(find.byType(TeksGalat), findsNothing);
+      await _ketuk(tester, simpan);
+      expect(sheet, findsNothing);
+      expect(find.text(BerandaStrings.aturTersimpan), findsOneWidget);
+    });
+
+    testWidgets('galat bintang diumumkan pembaca layar (liveRegion)', (
+      tester,
+    ) async {
+      await pasangShell(tester, const Size(360, 800));
+      // Sheet dibuka dari Sirkel saya tanpa bintang terpilih.
+      final sesi = providerDari<SirkelProvider>(tester).perluDinilai().first;
+      showPenilaianSheet(tester.element(find.byType(MainShell)), sesi: sesi);
+      await tester.pumpAndSettle();
+      await _ketuk(
+        tester,
+        find.widgetWithText(FilledButton, SirkelSayaStrings.kirim),
+      );
+      final galat = find.text(SirkelSayaStrings.bintangWajib);
+      expect(galat, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: galat,
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.liveRegion ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   // 9-C4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-C4): font besar', () {
@@ -5062,6 +5142,50 @@ void main() {
           expect(find.byType(AjakanPenilaianCard), findsOneWidget);
           expect(find.byType(LanjutBacaCard), findsOneWidget);
           await _gulirSampaiUjungC(tester);
+        },
+      );
+    });
+
+    // 9-C5 (V3): teks penting Beranda utuh di huruf besar.
+    testWidgets('Beranda: nama mata kuliah, ringkasan, dan label ubin tidak '
+        'terpotong', (tester) async {
+      await _ujiFontBesarC(
+        tester,
+        'Beranda tidak terpotong',
+        () => const MainShell(),
+        siapkan: (tester) async {
+          bool terpotong(Finder teks) =>
+              tester.renderObject<RenderParagraph>(teks).didExceedMaxLines;
+          for (final label in [
+            BerandaStrings.materiTuntas,
+            BerandaStrings.lencanaBerikutnya,
+          ]) {
+            expect(terpotong(find.text(label)), isFalse, reason: label);
+          }
+          // Item yang terbangun di carousel (lazy), semuanya selebar penuh.
+          final carousel = find.byType(CarouselView);
+          var diperiksa = 0;
+          for (final mk in DummyData.mataKuliahKrs) {
+            final nama = find.descendant(of: carousel, matching: find.text(mk));
+            if (nama.evaluate().isEmpty) continue;
+            diperiksa++;
+            expect(terpotong(nama), isFalse, reason: mk);
+            final kartu = find
+                .ancestor(of: nama, matching: find.byType(Column))
+                .first;
+            for (final teks in [
+              BerandaStrings.jumlahSirkel(jumlahSirkelMk(mk)),
+              BerandaStrings.jumlahMateri(jumlahMateriMk(mk)),
+            ]) {
+              final ringkasan = find.descendant(
+                of: kartu,
+                matching: find.text(teks),
+              );
+              if (ringkasan.evaluate().isEmpty) continue;
+              expect(terpotong(ringkasan), isFalse, reason: '$mk: $teks');
+            }
+          }
+          expect(diperiksa, greaterThan(0));
         },
       );
     });

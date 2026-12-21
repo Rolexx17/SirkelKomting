@@ -13,14 +13,20 @@ List<String> urutAbjad(Iterable<String> daftar) =>
     [...daftar]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
 /// Pilihan urutan hasil Jelajah. [relevan] = urutan bawaan sumber (sirkel
-/// mendatang, sesi terdekat di atas); chip "Minggu ini" juga mengurutkan dari sesi terdekat.
+/// mendatang, sesi terdekat di atas); waktu "Hari ini"/"Minggu ini" juga
+/// mengurutkan dari sesi terdekat.
 enum UrutanSirkel { relevan, terdekat, kursiTerbanyak, ratingMentor }
+
+/// 9-J5: pilihan waktu cepat (chip "Waktu" dan sheet Filter). Tanggal tertentu
+/// disimpan di [FilterSirkel.tanggal]; keduanya saling meniadakan.
+enum WaktuCepat { hariIni, mingguIni }
 
 /// Pilihan filter sirkel. Kosong/null berarti "tidak menyaring" untuk bagian itu.
 class FilterSirkel {
   const FilterSirkel({
     this.mataKuliah = const {},
     this.mode,
+    this.waktu,
     this.tanggal,
     this.jamDari = jamMinimum,
     this.jamSampai = jamMaksimum,
@@ -28,7 +34,10 @@ class FilterSirkel {
     this.urutan = UrutanSirkel.relevan,
     this.hanyaKrs = false,
     this.krs = const <String>{},
-  });
+  }) : assert(
+         waktu == null || tanggal == null,
+         'waktu cepat dan tanggal saling meniadakan',
+       );
 
   /// Batas RangeSlider "Jam mulai": 07.00–21.00.
   static const jamMinimum = 7;
@@ -36,6 +45,10 @@ class FilterSirkel {
 
   final Set<String> mataKuliah;
   final ModeBelajar? mode;
+
+  /// 9-J5: "Hari ini" atau "Minggu ini"; null bila kapan saja atau [tanggal]
+  /// dipilih. Satu sumber waktu: tidak pernah terisi bersama [tanggal].
+  final WaktuCepat? waktu;
 
   /// Tanggal sesi yang dicari (jam diabaikan); null = kapan saja.
   final DateTime? tanggal;
@@ -60,30 +73,34 @@ class FilterSirkel {
 
   bool get rentangJamAktif => jamDari > jamMinimum || jamSampai < jamMaksimum;
 
+  /// 9-J5: true bila disaring menurut waktu (Hari ini, Minggu ini, atau tanggal).
+  bool get waktuAktif => waktu != null || tanggal != null;
+
   bool get aktif =>
       mataKuliah.isNotEmpty ||
       mode != null ||
-      tanggal != null ||
+      waktuAktif ||
       rentangJamAktif ||
       hanyaAdaKursi ||
       hanyaKrs;
 
   /// 8-J2: jumlah filter aktif untuk Badge tombol filter Jelajah (getter
   /// turunan, hanya-baca): setiap mata kuliah terpilih dihitung satu, lalu
-  /// mode, tanggal, rentang jam, dan "hanya yang masih ada kursi" masing-masing
-  /// satu. Urutan tidak dihitung karena bukan penyaring.
+  /// mode, waktu (9-J5: Hari ini, Minggu ini, atau tanggal), rentang jam, dan
+  /// "hanya yang masih ada kursi" masing-masing satu. Urutan tidak dihitung karena bukan penyaring.
   int get jumlahAktif =>
       mataKuliah.length +
       (mode != null ? 1 : 0) +
-      (tanggal != null ? 1 : 0) +
+      (waktuAktif ? 1 : 0) +
       (rentangJamAktif ? 1 : 0) +
       (hanyaAdaKursi ? 1 : 0) +
       (hanyaKrs ? 1 : 0);
 
-  /// Salinan dengan mode baru (null = semua mode). Dipakai chip Online/Offline di Jelajah.
+  /// Salinan dengan mode baru (null = semua mode). Dipakai chip Mode di Jelajah.
   FilterSirkel denganMode(ModeBelajar? modeBaru) => FilterSirkel(
     mataKuliah: mataKuliah,
     mode: modeBaru,
+    waktu: waktu,
     tanggal: tanggal,
     jamDari: jamDari,
     jamSampai: jamSampai,
@@ -93,10 +110,39 @@ class FilterSirkel {
     krs: krs,
   );
 
+  /// 9-J5: salinan dengan waktu cepat baru (null = kapan saja); tanggal dari
+  /// sheet selalu dikosongkan karena waktu hanya punya satu nilai.
+  FilterSirkel denganWaktu(WaktuCepat? waktuBaru) => FilterSirkel(
+    mataKuliah: mataKuliah,
+    mode: mode,
+    waktu: waktuBaru,
+    jamDari: jamDari,
+    jamSampai: jamSampai,
+    hanyaAdaKursi: hanyaAdaKursi,
+    urutan: urutan,
+    hanyaKrs: hanyaKrs,
+    krs: krs,
+  );
+
+  /// 9-J5: salinan dengan urutan baru. Dipakai menu urutan di Jelajah.
+  FilterSirkel denganUrutan(UrutanSirkel urutanBaru) => FilterSirkel(
+    mataKuliah: mataKuliah,
+    mode: mode,
+    waktu: waktu,
+    tanggal: tanggal,
+    jamDari: jamDari,
+    jamSampai: jamSampai,
+    hanyaAdaKursi: hanyaAdaKursi,
+    urutan: urutanBaru,
+    hanyaKrs: hanyaKrs,
+    krs: krs,
+  );
+
   /// 9-J3: salinan dengan chip "KRS saya" [aktif] untuk mata kuliah [krsBaru].
   FilterSirkel denganKrs(bool aktif, Set<String> krsBaru) => FilterSirkel(
     mataKuliah: mataKuliah,
     mode: mode,
+    waktu: waktu,
     tanggal: tanggal,
     jamDari: jamDari,
     jamSampai: jamSampai,
@@ -111,6 +157,7 @@ class FilterSirkel {
   FilterSirkel denganMataKuliah(Set<String> mataKuliahBaru) => FilterSirkel(
     mataKuliah: mataKuliahBaru,
     mode: mode,
+    waktu: waktu,
     tanggal: tanggal,
     jamDari: jamDari,
     jamSampai: jamSampai,
@@ -121,12 +168,15 @@ class FilterSirkel {
   );
 
   /// true bila [s] lolos semua syarat filter. Syarat yang kosong dilewati.
-  bool cocok(Sirkel s) {
+  /// [hariIni] = tanggal acuan "Hari ini"/"Minggu ini" (null = sekarang; diisi
+  /// tanggal tetap saat pengujian).
+  bool cocok(Sirkel s, {DateTime? hariIni}) {
     if (mataKuliah.isNotEmpty && !mataKuliah.contains(s.mataKuliah)) {
       return false;
     }
     if (hanyaKrs && !krs.contains(s.mataKuliah)) return false;
     if (mode != null && s.mode != mode) return false;
+    if (!_cocokWaktu(s, hariIni ?? DateTime.now())) return false;
     final tgl = tanggal;
     if (tgl != null && !tanggalSama(s.waktuMulai, tgl)) return false;
     // Jam mulai dalam menit sejak tengah malam, dibandingkan dengan batas jam.
@@ -135,6 +185,21 @@ class FilterSirkel {
     if (hanyaAdaKursi && s.penuh) return false;
     return true;
   }
+
+  bool _cocokWaktu(Sirkel s, DateTime acuan) => switch (waktu) {
+    null => true,
+    WaktuCepat.hariIni => tanggalSama(s.waktuMulai, acuan),
+    // Dari hari ini pukul 00.00 sampai sebelum Senin depan pukul 00.00.
+    WaktuCepat.mingguIni =>
+      !s.waktuMulai.isBefore(DateTime(acuan.year, acuan.month, acuan.day)) &&
+          s.waktuMulai.isBefore(
+            DateTime(
+              acuan.year,
+              acuan.month,
+              acuan.day + DateTime.daysPerWeek + 1 - acuan.weekday,
+            ),
+          ),
+  };
 }
 
 /// Membuka bottom sheet Filter. Mengembalikan filter baru bila "Tampilkan" ditekan,
@@ -143,6 +208,7 @@ Future<FilterSirkel?> showFilterSheet(
   BuildContext context, {
   required FilterSirkel awal,
   required List<Sirkel> sumber,
+  DateTime? hariIni,
 }) {
   return showModalBottomSheet<FilterSirkel>(
     context: context,
@@ -151,7 +217,7 @@ Future<FilterSirkel?> showFilterSheet(
     showDragHandle: true,
     // P7: di layar lebar sheet tidak melebar penuh, maksimum 640 px.
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (_) => _FilterSheet(awal: awal, sumber: sumber),
+    builder: (_) => _FilterSheet(awal: awal, sumber: sumber, hariIni: hariIni),
   );
 }
 
@@ -164,10 +230,19 @@ const kunciBadgeFilterSheet = ValueKey('badge-filter-sheet');
 enum _PilihanMode { semua, online, offline }
 
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.awal, required this.sumber});
+  const _FilterSheet({
+    required this.awal,
+    required this.sumber,
+    required this.hariIni,
+  });
 
   final FilterSirkel awal;
+
+  /// Sirkel yang disaring (sudah sesuai kata kunci, belum tersaring filter).
   final List<Sirkel> sumber;
+
+  /// Tanggal acuan "Hari ini"/"Minggu ini" (null = sekarang).
+  final DateTime? hariIni;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -179,6 +254,9 @@ class _FilterSheetState extends State<_FilterSheet> {
   /// true setelah "+N lainnya" diketuk: semua chip mata kuliah tampil.
   bool _semuaMataKuliah = false;
   late _PilihanMode _mode;
+
+  /// 9-J5: waktu cepat dan tanggal saling meniadakan (lihat [_aturWaktu]).
+  WaktuCepat? _waktu;
   DateTime? _tanggal;
   late RangeValues _jam;
   late bool _hanyaAdaKursi;
@@ -193,6 +271,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     super.initState();
     // Salin pilihan awal agar perubahan di sheet tidak langsung mengubah Jelajah.
     _mataKuliah = {...widget.awal.mataKuliah};
+    _waktu = widget.awal.waktu;
     _tanggal = widget.awal.tanggal;
     _jam = RangeValues(
       widget.awal.jamDari.toDouble(),
@@ -215,6 +294,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       _PilihanMode.offline => ModeBelajar.offline,
       _PilihanMode.semua => null,
     },
+    waktu: _waktu,
     tanggal: _tanggal,
     jamDari: _jam.start.round(),
     jamSampai: _jam.end.round(),
@@ -238,6 +318,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     setState(() {
       _mataKuliah = {};
       _mode = _PilihanMode.semua;
+      _waktu = null;
       _tanggal = null;
       _jam = _rentangPenuh;
       _hanyaAdaKursi = false;
@@ -256,6 +337,13 @@ class _FilterSheetState extends State<_FilterSheet> {
     });
   }
 
+  /// 9-J5: memilih waktu cepat mengosongkan tanggal, dan sebaliknya; keduanya
+  /// null = "Kapan saja".
+  void _aturWaktu({WaktuCepat? waktu, DateTime? tanggal}) => setState(() {
+    _waktu = waktu;
+    _tanggal = tanggal;
+  });
+
   // P13: DatePicker. Tanggal terpilih tampil sebagai InputChip yang bisa dihapus.
   Future<void> _pilihTanggal() async {
     final s = DateTime.now();
@@ -267,7 +355,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       lastDate: hariIni.add(const Duration(days: _rentangHari)),
       helpText: JelajahStrings.pilihTanggal,
     );
-    if (hasil != null && mounted) setState(() => _tanggal = hasil);
+    if (hasil != null && mounted) _aturWaktu(tanggal: hasil);
   }
 
   /// Chip mata kuliah (hanya yang punya sirkel di hasil saat ini, plus yang
@@ -331,7 +419,10 @@ class _FilterSheetState extends State<_FilterSheet> {
     final jumlahAktif = _filter.jumlahAktif;
 
     // N dihitung ulang setiap setState, jadi angka di tombol selalu terbaru.
-    final jumlah = widget.sumber.where(_filter.cocok).length;
+    final filter = _filter;
+    final jumlah = widget.sumber
+        .where((s) => filter.cocok(s, hariIni: widget.hariIni))
+        .length;
 
     return SafeArea(
       top: false,
@@ -424,8 +515,21 @@ class _FilterSheetState extends State<_FilterSheet> {
                     children: [
                       ChoiceChip(
                         label: const Text(JelajahStrings.kapanSaja),
-                        selected: _tanggal == null,
-                        onSelected: (_) => setState(() => _tanggal = null),
+                        selected: _waktu == null && _tanggal == null,
+                        onSelected: (_) => _aturWaktu(),
+                      ),
+                      // 9-J5: sama dengan pilihan chip Waktu di Jelajah.
+                      ChoiceChip(
+                        label: const Text(JelajahStrings.waktuHariIni),
+                        selected: _waktu == WaktuCepat.hariIni,
+                        onSelected: (_) =>
+                            _aturWaktu(waktu: WaktuCepat.hariIni),
+                      ),
+                      ChoiceChip(
+                        label: const Text(JelajahStrings.waktuMingguIni),
+                        selected: _waktu == WaktuCepat.mingguIni,
+                        onSelected: (_) =>
+                            _aturWaktu(waktu: WaktuCepat.mingguIni),
                       ),
                       // Sebelum memilih: chip "Pilih tanggal". Sesudahnya: InputChip
                       // bertanggal (ketuk untuk mengganti, × untuk menghapus).
@@ -436,7 +540,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                           selected: true,
                           showCheckmark: false,
                           onPressed: _pilihTanggal,
-                          onDeleted: () => setState(() => _tanggal = null),
+                          onDeleted: _aturWaktu,
                           deleteButtonTooltipMessage:
                               JelajahStrings.hapusTanggal,
                         )

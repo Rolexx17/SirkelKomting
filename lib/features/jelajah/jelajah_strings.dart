@@ -7,8 +7,9 @@ class JelajahStrings {
   // Jelajah
   static const judul = 'Jelajah';
   static const subjudul = 'Cari teman belajar per mata kuliah';
-  // 9-J1: pencarian juga mencocokkan nama mentor dan kode mata kuliah.
-  static const cariHint = 'Cari mata kuliah, topik, atau mentor';
+  // 9-J1: pencarian mencocokkan mata kuliah, judul, nama mentor, dan kode mata
+  // kuliah. 9-J5 (V3): dipendekkan agar utuh di lebar 360.
+  static const cariHint = 'Cari sirkel atau mentor';
   static const tooltipFilter = 'Filter';
   // 9-J3: chip cepat KRS saya (sama dengan Ruang materi) + keadaan kosongnya.
   static const chipKrs = 'KRS saya';
@@ -16,16 +17,23 @@ class JelajahStrings {
   static const kosongKrsPesan =
       'Belum ada sirkel mendatang untuk mata kuliah semester ini. '
       'Lihat sirkel lain dulu, yuk.';
-  static const chipHariIni = 'Hari ini';
-  static const chipMingguIni = 'Minggu ini';
+
+  // 9-J5: chip bermenu Mode & Waktu (pilihan tunggal bertombol radio).
+  static const chipMode = 'Mode';
+  static const chipWaktu = 'Waktu';
+  static const waktuHariIni = 'Hari ini';
+  static const waktuMingguIni = 'Minggu ini';
+
+  /// Tooltip & label pembaca layar chip bermenu, contoh "Mode: Online".
+  static String namaNilai(String nama, String nilai) => '$nama: $nilai';
   static const kosongJudul = 'Belum ketemu sirkelnya';
   static const kosongPesan = 'Coba kata kunci lain, atau longgarkan filternya.';
   static const kosongMingguIniJudul = 'Sesi minggu ini sudah beres';
   static const kosongMingguIniPesan =
-      'Matikan chip Minggu ini untuk melihat semua sirkel.';
+      'Pilih Waktu: Kapan saja untuk melihat semua sirkel.';
   static const kosongHariIniJudul = 'Sesi hari ini sudah beres';
   static const kosongHariIniPesan =
-      'Matikan chip Hari ini untuk melihat semua sirkel.';
+      'Pilih Waktu: Kapan saja untuk melihat semua sirkel.';
   static const buatSirkel = 'Buat sirkel';
 
   // 7-J2: filter mata kuliah sebagai InputChip & EmptyState kontekstual.
@@ -41,9 +49,11 @@ class JelajahStrings {
   static const aturUlangFilter = 'Atur ulang filter';
   static const riwayatJudul = 'Pencarian terakhir';
   static const hapusRiwayat = 'Hapus dari riwayat';
-  static String jumlahHasil(int n) => '$n sirkel mendatang';
+  // 9-J5: tanpa "mendatang" (Jelajah memang hanya berisi sirkel mendatang).
+  static String jumlahHasil(int n) => '$n sirkel';
 
-  /// 8-J2: urutan yang sedang dipakai di samping jumlah hasil.
+  /// Label pembaca layar & tooltip tombol urutan di samping jumlah hasil
+  /// (9-J5: yang tampil cukup nama urutannya, ikonnya sudah menjelaskan).
   static String urutanAktif(String urutan) => 'Urutan: $urutan';
 
   // Filter

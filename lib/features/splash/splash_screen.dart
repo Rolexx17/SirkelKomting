@@ -13,12 +13,20 @@ import '../../shared/widgets/masuk_bertahap.dart';
 /// Setelah 2 detik otomatis pindah ke Onboarding.
 ///
 /// 8-R3: latar primary, LogoSirkel beranimasi sekali, wordmark ExtraBold, dan
-/// pil SDG 4. Timer tidak berubah.
+/// pil SDG 4. Timer tidak berubah. 9-R6: pil SDG 4 tembus pandang dengan kotak
+/// merah kecil "4" (aksen resmi SDG, bukan blok merah).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   /// Key pil label SDG 4 (dipakai test).
   static const kunciPilSdg = ValueKey('pil-sdg4');
+
+  /// Key kotak merah kecil "4" di dalam pil (dipakai test).
+  static const kunciKotakSdg = ValueKey('kotak-sdg4');
+
+  /// 9-R6: opasitas latar pil (onPrimary di atas primary). Rendah agar tembus
+  /// pandang dan teks onPrimary tetap berkontras ≥ 4,5.
+  static const opasitasPilSdg = 0.12;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -30,6 +38,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   /// 8-R3: diameter LogoSirkel di Splash.
   static const _ukuranLogo = 112.0;
+
+  /// 9-R6: sisi kotak merah "4" (ikut skala teks).
+  static const _ukuranKotakSdg = 20.0;
 
   Timer? _timer;
 
@@ -103,33 +114,75 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSizes.pagePadding),
-              // 8-R3: label SDG 4 berbentuk pil berwarna resmi SDG 4 — satu-
-              // satunya warna di luar colorScheme/WarnaSirkel.
-              child: Container(
-                key: SplashScreen.kunciPilSdg,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSizes.m,
-                  vertical: AppSizes.s,
-                ),
-                decoration: const ShapeDecoration(
-                  color: AppTheme.sdg4Red,
-                  shape: StadiumBorder(),
-                ),
-                child: Text(
-                  AppStrings.sdgLabel,
-                  textAlign: TextAlign.center,
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    // primaryFixed tetap terang di tema terang & gelap, jadi
-                    // teks selalu terbaca di atas merah SDG 4 (kontras ≥ 4,5).
-                    color: scheme.primaryFixed,
-                  ),
-                ),
+              // Kiri-kanan lebih rapat agar label SDG 4 muat satu baris di 360.
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.s,
+                vertical: AppSizes.pagePadding,
               ),
+              child: _pilSdg(context),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 9-R6: pil label SDG 4. Kotak "4" memakai warna resmi SDG 4 — satu-satunya
+  /// warna di luar colorScheme/WarnaSirkel. Teks satu baris bila muat, dua
+  /// baris rata tengah saat huruf besar.
+  Widget _pilSdg(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final sisi = MediaQuery.textScalerOf(context).scale(_ukuranKotakSdg);
+    return Container(
+      key: SplashScreen.kunciPilSdg,
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.s,
+        AppSizes.s,
+        AppSizes.sm,
+        AppSizes.s,
+      ),
+      decoration: ShapeDecoration(
+        color: scheme.onPrimary.withValues(alpha: SplashScreen.opasitasPilSdg),
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Angkanya sudah disebut di teks, jadi tidak dibaca dua kali.
+          ExcludeSemantics(
+            child: Container(
+              key: SplashScreen.kunciKotakSdg,
+              width: sisi,
+              height: sisi,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: AppTheme.sdg4Red,
+                borderRadius: BorderRadius.all(
+                  Radius.circular(AppSizes.radiusS),
+                ),
+              ),
+              child: Text(
+                AppStrings.sdgAngka,
+                style: text.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.onSdg4Red,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSizes.s),
+          Flexible(
+            child: Text(
+              AppStrings.sdgLabel,
+              textAlign: TextAlign.center,
+              style: text.labelLarge?.copyWith(
+                color: scheme.onPrimary,
+                letterSpacing: 0,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

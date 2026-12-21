@@ -83,11 +83,13 @@ class BerandaStrings {
   static const aturPesan =
       'Mata kuliah diambil dari KRS-mu. Pilih yang ingin tampil di Beranda.';
   static const simpan = 'Simpan';
+  static const aturWajib = 'Pilih minimal 1 mata kuliah';
   static const aturTersimpan = 'Mata kuliahmu sudah diperbarui';
 
   // 7-C1: ringkasan kartu & sheet mata kuliah (tanpa jalan buntu)
-  static String ringkasanMataKuliah(int sirkel, int materi) =>
-      '$sirkel sirkel · $materi materi';
+  // 9-C5: ringkasan dipecah dua (masing-masing berikon) agar tidak terpotong.
+  static String jumlahSirkel(int n) => '$n sirkel';
+  static String jumlahMateri(int n) => '$n materi';
   static const belumAdaSirkel = 'Belum ada sirkel';
   static const belumAdaMateri = 'Belum ada materi';
   static String lihatSirkel(int n) => 'Lihat sirkel ($n)';

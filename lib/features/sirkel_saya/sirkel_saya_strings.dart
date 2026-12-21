@@ -81,6 +81,8 @@ class SirkelSayaStrings {
   static String maknaBintang(int n) =>
       _maknaBintang[(n < 1 ? 1 : (n > 5 ? 5 : n)) - 1];
   static const komentarOpsional = 'Komentar (opsional)';
+  // 9-C5 (V1): galat saat Kirim ditekan tanpa bintang.
+  static const bintangWajib = 'Pilih bintang dulu';
   static const kirim = 'Kirim';
   static const terimaKasihPenilaian = 'Terima kasih atas penilaianmu';
 

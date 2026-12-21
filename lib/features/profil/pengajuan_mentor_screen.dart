@@ -14,8 +14,10 @@ import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/teks_galat.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
 
@@ -69,6 +71,10 @@ enum _Tahap { data, tidakMemenuhi, pilih }
 /// Tahap 2 "Pilih mata kuliah": mata kuliah bernilai minimal A-, syarat &
 /// ketentuan (wajib disetujui), dan benefit mentor → "Ajukan N mata kuliah".
 ///
+/// 9-R6 (V1): "Kirim data" dan "Ajukan" selalu aktif; saat ditekan dengan
+/// isian kurang, semua galat tampil di tempatnya dan layar digulir ke galat
+/// pertama.
+///
 /// Mode kelola (7-R3, argumen [PengajuanMentorArgumen.kelola]): khusus mentor,
 /// tanpa tahap 1 dan tanpa verifikasi ulang. Berisi mata kuliah yang dibimbing
 /// (Terverifikasi + tombol Lepas, atau Sedang ditinjau) dan mata kuliah yang
@@ -113,6 +119,9 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   bool _setujuData = false;
   bool _terunggah = false;
 
+  /// 9-R6 (V1): true setelah "Kirim data" pernah ditekan (galat bagian tampil).
+  bool _sudahKirimData = false;
+
   /// P12: progres unggah transkrip (LinearProgressIndicator determinate).
   late final AnimationController _unggah = AnimationController(
     vsync: this,
@@ -123,6 +132,15 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   _Tahap _tahap = _Tahap.data;
   final Set<String> _dipilih = {};
   bool _setujuSk = false;
+
+  /// 9-R6 (V1): true setelah "Ajukan" pernah ditekan (tahap 2 & mode kelola).
+  bool _sudahAjukan = false;
+
+  /// 9-R6: kartu S&K terbuka sejak awal. Bila pengguna menutupnya lalu menekan
+  /// Ajukan tanpa mencentang, kartu dibuat ulang (key berversi) dalam keadaan
+  /// terbuka agar galat centangnya terlihat.
+  bool _skTerbuka = true;
+  int _versiSk = 0;
 
   // ---- Mode kelola (7-R3) ----
   bool _kelola = false;
@@ -176,7 +194,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     return null;
   }
 
-  /// Tombol "Kirim data" aktif hanya bila semua isian tahap 1 valid.
+  /// true bila semua isian tahap 1 valid.
   bool get _dataLengkap =>
       _hari.isNotEmpty &&
       _jamValid &&
@@ -213,7 +231,30 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     setState(() => _terunggah = true);
   }
 
+  /// 9-R6: pilihan segmen mode ↔ [ModeMengajar]; keduanya terpilih = keduanya.
+  static Set<ModeMengajar> _segmenDari(ModeMengajar mode) => switch (mode) {
+    ModeMengajar.keduanya => {ModeMengajar.online, ModeMengajar.offline},
+    _ => {mode},
+  };
+  static ModeMengajar _modeDari(Set<ModeMengajar> segmen) =>
+      segmen.length > 1 ? ModeMengajar.keduanya : segmen.first;
+
+  /// 9-R6 (V1): galat unggahan transkrip; null bila sudah terunggah atau
+  /// "Kirim data" belum pernah ditekan.
+  String? get _galatTranskrip => !_sudahKirimData || _terunggah
+      ? null
+      : _unggah.isAnimating
+      ? ProfilStrings.transkripDiproses
+      : ProfilStrings.transkripWajib;
+
   Future<void> _kirimData() async {
+    // V1: kolom alasan divalidasi Form, bagian lain lewat _sudahKirimData.
+    _formKey.currentState?.validate();
+    setState(() => _sudahKirimData = true);
+    if (!_dataLengkap) {
+      gulirKeGalatPertama(context);
+      return;
+    }
     final auth = context.read<AuthProvider>();
     final nim = auth.akademik.nim;
     // Data tahap 1 dikirim (disimpan di AuthProvider), lalu diverifikasi.
@@ -237,6 +278,24 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     );
     if (lolos == null || !mounted) return;
     setState(() => _tahap = lolos ? _Tahap.pilih : _Tahap.tidakMemenuhi);
+  }
+
+  /// 9-R6 (V1): tombol "Ajukan" tahap 2 & mode kelola. Belum memilih mata
+  /// kuliah atau (tahap 2) belum menyetujui S&K → galat di tempatnya.
+  void _cobaAjukan(List<String> urutan) {
+    final perluSk = !_kelola && !_setujuSk;
+    if (_dipilih.isEmpty || perluSk) {
+      setState(() {
+        _sudahAjukan = true;
+        if (perluSk && !_skTerbuka) {
+          _skTerbuka = true;
+          _versiSk++;
+        }
+      });
+      gulirKeGalatPertama(context);
+      return;
+    }
+    _kelola ? _ajukanTambahan(urutan) : _ajukan(urutan);
   }
 
   /// 7-R3: mengajukan mata kuliah tambahan (mode kelola), lalu kembali.
@@ -357,7 +416,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         ProfilStrings.kelolaMataKuliah,
         _tahapKelola(context, terverifikasi, menunggu, syarat),
         FilledButton(
-          onPressed: _dipilih.isNotEmpty ? () => _ajukanTambahan(lolos) : null,
+          // Nonaktif hanya bila tidak ada mata kuliah yang bisa ditambahkan.
+          onPressed: lolos.isEmpty ? null : () => _cobaAjukan(lolos),
           child: _labelAjukan(context),
         ),
       ),
@@ -365,7 +425,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         ProfilStrings.pengajuanJudul,
         _tahapData(context, akademik),
         FilledButton(
-          onPressed: _dataLengkap ? _kirimData : null,
+          onPressed: _kirimData,
           child: const Text(ProfilStrings.kirimData),
         ),
       ),
@@ -381,10 +441,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         ProfilStrings.pilihJudul,
         _tahapPilih(context, terverifikasi, syarat),
         FilledButton(
-          // Aktif bila minimal satu mata kuliah dipilih dan S&K disetujui.
-          onPressed: _dipilih.isNotEmpty && _setujuSk
-              ? () => _ajukan(lolos)
-              : null,
+          // Nonaktif hanya bila tidak ada mata kuliah yang bisa dipilih.
+          onPressed: lolos.isEmpty ? null : () => _cobaAjukan(lolos),
           child: _labelAjukan(context),
         ),
       ),
@@ -519,7 +577,9 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                       ),
                   ],
                 ),
-                if (_hari.isEmpty)
+                if (_hari.isEmpty && _sudahKirimData)
+                  const TeksGalat(ProfilStrings.pilihHari)
+                else if (_hari.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSizes.xs),
                     child: Text(
@@ -558,7 +618,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           ),
           const SizedBox(height: AppSizes.m),
 
-          // P11: SegmentedButton satu pilihan.
+          // P11: SegmentedButton pilih banyak (9-R6): Online, Offline, atau
+          // keduanya; minimal satu selalu terpilih. Segmen terpilih bercentang.
           _KartuBagian(
             judul: ProfilStrings.bagianMode,
             ikon: Icons.devices_outlined,
@@ -568,22 +629,18 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                 ButtonSegment(
                   value: ModeMengajar.online,
                   icon: Icon(Icons.videocam),
-                  label: Text(ProfilStrings.modeOnline),
+                  label: Text(ProfilStrings.modeOnline, maxLines: 1),
                 ),
                 ButtonSegment(
                   value: ModeMengajar.offline,
                   icon: Icon(Icons.place),
-                  label: Text(ProfilStrings.modeOffline),
-                ),
-                ButtonSegment(
-                  value: ModeMengajar.keduanya,
-                  label: Text(ProfilStrings.modeKeduanya),
+                  label: Text(ProfilStrings.modeOffline, maxLines: 1),
                 ),
               ],
-              selected: {_mode},
-              showSelectedIcon: false,
+              multiSelectionEnabled: true,
+              selected: _segmenDari(_mode),
               onSelectionChanged: (pilihan) =>
-                  setState(() => _mode = pilihan.first),
+                  setState(() => _mode = _modeDari(pilihan)),
             ),
           ),
           const SizedBox(height: AppSizes.m),
@@ -597,9 +654,11 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
               minLines: 3,
               maxLines: 6,
               maxLength: PengajuanMentorScreen.panjangMaksAlasan,
+              // 9-R6 (V2): aturan panjang terlihat sejak awal.
+              helperText: ProfilStrings.alasanBantuan(
+                PengajuanMentorScreen.panjangMinAlasan,
+              ),
               validator: _validasiAlasan,
-              // Tombol Kirim data ikut aktif/nonaktif setiap kali alasan diketik.
-              onChanged: (_) => setState(() {}),
             ),
           ),
           const SizedBox(height: AppSizes.m),
@@ -611,14 +670,16 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _unggahan(context, akademik.nim),
+                if (_galatTranskrip case final galat?) TeksGalat(galat),
                 const SizedBox(height: AppSizes.s),
                 // P11: Checkbox persetujuan.
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _setujuData,
-                  title: const Text(ProfilStrings.setujuData),
-                  onChanged: (v) => setState(() => _setujuData = v ?? false),
+                CentangWajib(
+                  nilai: _setujuData,
+                  judul: const Text(ProfilStrings.setujuData),
+                  galat: _sudahKirimData && !_setujuData
+                      ? ProfilStrings.setujuDataWajib
+                      : null,
+                  onChanged: (v) => setState(() => _setujuData = v),
                 ),
               ],
             ),
@@ -777,6 +838,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                   color: scheme.onSurfaceVariant,
                 ),
               ),
+              if (_galatPilihan case final galat?) TeksGalat(galat),
               const SizedBox(height: AppSizes.s),
               // Sudah terverifikasi: tercentang dan tidak bisa dipilih lagi.
               for (final mk in terverifikasi)
@@ -807,14 +869,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         ],
         const SizedBox(height: AppSizes.m),
 
-        _kartuSk(context),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _setujuSk,
-          title: const Text(ProfilStrings.setujuSk),
-          onChanged: (v) => setState(() => _setujuSk = v ?? false),
-        ),
+        // 9-R6: centang persetujuan berada di dalam kartu S&K.
+        _kartuSk(context, denganCentang: true),
         const SizedBox(height: AppSizes.m),
 
         // 8-R3: manfaat mentor sebagai baris berikon dalam lingkaran
@@ -845,6 +901,11 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       ],
     );
   }
+
+  /// 9-R6 (V1): galat di atas daftar mata kuliah bila belum ada yang dipilih.
+  String? get _galatPilihan => _sudahAjukan && _dipilih.isEmpty
+      ? ProfilStrings.pilihMataKuliahWajib
+      : null;
 
   /// Satu mata kuliah yang bisa dipilih (CheckboxListTile + latar lembut saat
   /// dicentang). Dipakai tahap 2 dan mode kelola.
@@ -882,12 +943,31 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     );
   }
 
+  /// 9-R6: opasitas garis tepi kartu "belum memenuhi syarat".
+  static const _opasitasTepiGagal = 0.4;
+
   /// Mata kuliah yang belum memenuhi syarat, dalam ExpansionTile tertutup.
+  /// 9-R6: beraksen merah lembut (ikon, judul, garis tepi tipis) agar terbedakan
+  /// dari mata kuliah yang bisa dipilih.
   Widget _bagianBelumMemenuhi(Map<String, SyaratMentor> gagal) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+        side: BorderSide(
+          color: scheme.error.withValues(alpha: _opasitasTepiGagal),
+        ),
+      ),
       child: ExpansionTile(
-        leading: const Icon(Icons.block),
-        title: Text(ProfilStrings.belumMemenuhiJumlah(gagal.length)),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: scheme.error,
+        collapsedIconColor: scheme.error,
+        leading: Icon(Icons.block, color: scheme.error),
+        title: Text(
+          ProfilStrings.belumMemenuhiJumlah(gagal.length),
+          style: TextStyle(color: scheme.error),
+        ),
         children: [
           for (final MapEntry(key: mk, value: s) in gagal.entries)
             ListTile(dense: true, title: Text(mk), subtitle: Text(s.alasan)),
@@ -896,13 +976,49 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     );
   }
 
-  /// Syarat & ketentuan mentor dalam ExpansionTile (dibaca, tanpa centang).
-  Widget _kartuSk(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+  /// Syarat & ketentuan mentor dalam ExpansionTile yang terbuka sejak awal.
+  /// 9-R6: beraksen kuning lembut + label "Wajib dibaca". [denganCentang] =
+  /// centang persetujuan di bawah poin-poin (tahap 2); mode kelola hanya dibaca.
+  /// Dasar: Von Restorff — bagian yang mengikat dibedakan dari kartu lain.
+  Widget _kartuSk(BuildContext context, {bool denganCentang = false}) {
+    final warna = context.warna;
+    final text = Theme.of(context).textTheme
+        .apply(bodyColor: warna.onAksenContainer);
     return Card(
+      color: warna.aksenContainer,
       child: ExpansionTile(
+        key: ValueKey('sk-$_versiSk'),
+        initiallyExpanded: true,
+        onExpansionChanged: (terbuka) => _skTerbuka = terbuka,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        textColor: warna.onAksenContainer,
+        collapsedTextColor: warna.onAksenContainer,
+        iconColor: warna.onAksenContainer,
+        collapsedIconColor: warna.onAksenContainer,
         leading: const Icon(Icons.rule),
-        title: const Text(ProfilStrings.skJudul),
+        title: Wrap(
+          spacing: AppSizes.s,
+          runSpacing: AppSizes.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(ProfilStrings.skJudul),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.s,
+                vertical: AppSizes.xs / 2,
+              ),
+              decoration: ShapeDecoration(
+                color: warna.onAksenContainer,
+                shape: const StadiumBorder(),
+              ),
+              child: Text(
+                ProfilStrings.skWajibDibaca,
+                style: text.labelMedium?.copyWith(color: warna.aksenContainer),
+              ),
+            ),
+          ],
+        ),
         childrenPadding: const EdgeInsets.fromLTRB(
           AppSizes.m,
           0,
@@ -923,6 +1039,15 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                   Expanded(child: Text(poin, style: text.bodyMedium)),
                 ],
               ),
+            ),
+          if (denganCentang)
+            CentangWajib(
+              nilai: _setujuSk,
+              judul: Text(ProfilStrings.setujuSk, style: text.bodyLarge),
+              galat: _sudahAjukan && !_setujuSk
+                  ? ProfilStrings.setujuSkWajib
+                  : null,
+              onChanged: (v) => setState(() => _setujuSk = v),
             ),
         ],
       ),
@@ -1019,6 +1144,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (_galatPilihan case final galat?) TeksGalat(galat),
                 const SizedBox(height: AppSizes.s),
                 for (final MapEntry(key: mk, value: s) in lolos.entries)
                   _barisPilihan(context, mk, s),

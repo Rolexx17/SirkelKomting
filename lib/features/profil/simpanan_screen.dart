@@ -9,6 +9,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../materi/detail_materi_screen.dart';
@@ -262,33 +263,28 @@ class _SimpananScreenState extends State<SimpananScreen> {
         (compact ? AppSizes.coverCardCompact : AppSizes.coverCard) +
         AppSizes.sirkelCardBody * _skalaTeks(context);
 
-    // P6: GridView versi sliver dengan tinggi sel tetap.
-    return SliverGrid(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: kolom,
-        mainAxisSpacing: AppSizes.m,
-        crossAxisSpacing: AppSizes.m,
-        mainAxisExtent: tinggiSel,
-      ),
-      delegate: SliverChildBuilderDelegate(
-        (context, i) => _bisaDigeser(
-          SirkelCard(
-            sirkel: daftar[i],
-            compact: compact,
-            // Sampul terbang ke header Detail (tag konteks Simpanan).
-            heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
-            onTap: () => _buka(
-              AppRoutes.detailSirkel,
-              DetailSirkelArgumen(
-                daftar[i].id,
-                heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
-              ),
+    // 9-J5: 1 kolom = tinggi kartu mengikuti isi; ≥ 2 kolom = sel setinggi
+    // [tinggiSel] (sama dengan Jelajah).
+    return SliverDaftarKartu(
+      kolom: kolom,
+      tinggiSel: tinggiSel,
+      jumlah: daftar.length,
+      bangun: (context, i) => _bisaDigeser(
+        SirkelCard(
+          sirkel: daftar[i],
+          compact: compact,
+          // Sampul terbang ke header Detail (tag konteks Simpanan).
+          heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
+          onTap: () => _buka(
+            AppRoutes.detailSirkel,
+            DetailSirkelArgumen(
+              daftar[i].id,
+              heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
             ),
           ),
-          daftar[i].id,
-          sirkel: true,
         ),
-        childCount: daftar.length,
+        daftar[i].id,
+        sirkel: true,
       ),
     );
   }

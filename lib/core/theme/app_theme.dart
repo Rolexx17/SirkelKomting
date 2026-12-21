@@ -15,6 +15,9 @@ class AppTheme {
 
   /// Warna resmi SDG 4. Hanya untuk kotak angka "4" di Splash.
   static const sdg4Red = Color(0xFFC5192D);
+
+  /// Angka "4" di atas [sdg4Red] (putih, sesuai label resmi SDG).
+  static const onSdg4Red = Color(0xFFFFFFFF);
   static const fontFamily = 'PlusJakartaSans';
 
   static ThemeData light() {

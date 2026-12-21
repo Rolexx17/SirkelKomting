@@ -149,10 +149,11 @@ class HariIniCard extends StatelessWidget {
                   children: [
                     barisAtas,
                     const SizedBox(height: AppSizes.sm),
-                    // Eyebrow mata kuliah (labelSmall kapital).
+                    // Eyebrow mata kuliah (labelSmall kapital); boleh dua
+                    // baris agar tidak terpotong (9-C5, V3).
                     Text(
                       sirkel.mataKuliah.toUpperCase(),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelSmall?.copyWith(color: teksLembut),
                     ),

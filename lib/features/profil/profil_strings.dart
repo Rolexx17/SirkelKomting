@@ -141,10 +141,11 @@ class ProfilStrings {
   static const bagianMode = 'Mode yang bisa dilayani';
   static const modeOnline = 'Online';
   static const modeOffline = 'Offline';
-  static const modeKeduanya = 'Keduanya';
   static const labelAlasan = 'Alasan menjadi mentor';
   static const alasanWajib = 'Alasan wajib diisi';
-  static String alasanMinimal(int n) => 'Minimal $n karakter';
+  // 9-R6 (V2): aturan panjang tampil sejak awal di bawah kolom.
+  static String alasanBantuan(int n) => 'Minimal $n karakter';
+  static String alasanMinimal(int n) => 'Alasan minimal $n karakter';
   static const bagianTranskrip = 'Transkrip nilai';
   static const unggahTranskrip = 'Unggah transkrip';
   static const mengunggah = 'Mengunggah transkrip…';
@@ -152,6 +153,10 @@ class ProfilStrings {
   static String transkripTerunggah(String nama) => '$nama terunggah';
   static const ganti = 'Ganti';
   static const setujuData = 'Data akademik saya boleh dipakai untuk verifikasi';
+  // 9-R6 (V1): galat bagian yang bukan kolom teks.
+  static const transkripWajib = 'Unggah transkrip dulu';
+  static const transkripDiproses = 'Tunggu sampai transkrip selesai diunggah';
+  static const setujuDataWajib = 'Centang persetujuan data untuk melanjutkan';
   static const kirimData = 'Kirim data';
   static const memeriksaData = 'Memeriksa data…';
 
@@ -179,11 +184,13 @@ class ProfilStrings {
   // Pengajuan mentor — tahap 2 "Pilih mata kuliah"
   static const pilihJudul = 'Pilih mata kuliah';
   static const syaratNilai = 'Pilih mata kuliah bernilai minimal A-.';
+  static const pilihMataKuliahWajib = 'Pilih minimal 1 mata kuliah';
   static const tanpaNilaiCukup = 'Belum ada mata kuliah bernilai minimal A-.';
   static const terverifikasi = 'Terverifikasi';
   static String belumMemenuhiJumlah(int n) =>
       '$n mata kuliah belum memenuhi syarat';
   static const skJudul = 'Syarat & ketentuan mentor';
+  static const skWajibDibaca = 'Wajib dibaca';
   static const syaratKetentuan = [
     'Hadir tepat waktu dan memandu sesi sampai selesai.',
     'Materi sesuai mata kuliah yang diajukan.',
@@ -195,6 +202,7 @@ class ProfilStrings {
     'Status mentor dapat dicabut bila dilaporkan dan terbukti melanggar.',
   ];
   static const setujuSk = 'Saya menyetujui syarat & ketentuan';
+  static const setujuSkWajib = 'Centang syarat & ketentuan untuk melanjutkan';
   static const manfaatSertifikat = 'Sertifikat kegiatan untuk poin keaktifan';
   static const manfaatJam = 'Jam membimbing tercatat otomatis';
   static const manfaatRating = 'Rating dan lencana Mentor Sebaya';
