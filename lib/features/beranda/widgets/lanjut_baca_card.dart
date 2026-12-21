@@ -68,7 +68,8 @@ class LanjutBacaCard extends StatelessWidget {
                       children: [
                         Text(
                           materi.mataKuliah.toUpperCase(),
-                          maxLines: 1,
+                          // 9-C5 (V3): nama & judul boleh dua baris.
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelSmall?.copyWith(
                             color: scheme.primary,
@@ -76,7 +77,7 @@ class LanjutBacaCard extends StatelessWidget {
                         ),
                         Text(
                           materi.judul,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,

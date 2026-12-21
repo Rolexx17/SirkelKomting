@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import 'ketuk_mengecil.dart';
 
-/// Ubin bento angka (8-C1): label kecil, nilai besar ExtraBold, keterangan
+/// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
+/// ukuran huruf HP sungguhan, 9-C5 V3), nilai besar ExtraBold, keterangan
 /// opsional, dan [child] opsional di bawahnya (mis. bar progres). Dipakai
 /// Beranda, Profil, dan sheet Materi tuntas (8.2).
 ///
@@ -66,7 +67,7 @@ class UbinStat extends StatelessWidget {
         children: [
           Text(
             label,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: text.labelMedium?.copyWith(
               color: teks,

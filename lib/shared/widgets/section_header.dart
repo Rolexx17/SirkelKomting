@@ -37,7 +37,8 @@ class SectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
+                // 9-C5 (V3): judul bagian boleh dua baris di huruf besar.
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: text.titleLarge,
               ),
