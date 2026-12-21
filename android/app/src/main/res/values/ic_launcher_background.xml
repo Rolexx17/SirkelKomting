@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 9-R5: latar ikon adaptif launcher. -->
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
