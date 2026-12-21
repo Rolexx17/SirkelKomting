@@ -126,6 +126,8 @@ class SirkelStrings {
   static const laporkanPesan =
       'Laporanmu dirahasiakan dan ditinjau tim Sirkel.';
   static const komentarOpsional = 'Keterangan (opsional)';
+  // 9-J5 (V1): galat saat Kirim laporan ditekan tanpa alasan.
+  static const alasanLaporanWajib = 'Pilih alasan laporan';
   static const kirimLaporan = 'Kirim laporan';
   // 8-J3: SnackBar sukses yang santai.
   static const laporanTerkirim = 'Laporanmu sudah kami terima';

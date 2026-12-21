@@ -273,9 +273,11 @@ class SirkelCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Eyebrow mata kuliah (labelSmall kapital, primary).
+                    // 9-J5 (V3): dua baris bila tinggi kartu mengikuti isi;
+                    // satu baris di grid ([compact]) yang tingginya tetap.
                     Text(
                       sirkel.mataKuliah.toUpperCase(),
-                      maxLines: 1,
+                      maxLines: compact ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelSmall?.copyWith(color: scheme.primary),
                     ),
