@@ -365,13 +365,14 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     final chip = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FilterChip(
+        // 9-E5: ChoiceChip (M3) karena hanya satu yang bisa dipilih.
+        ChoiceChip(
           label: const Text(MateriStrings.semua),
           selected: materiProvider.tanpaFilter,
           onSelected: (_) => _pilih(null),
         ),
         const SizedBox(width: AppSizes.s),
-        FilterChip(
+        ChoiceChip(
           // 9-R1: disorot tur pengenalan (langkah "KRS saya").
           key: TurKunci.materiKrs,
           label: const Text(MateriStrings.krsSaya),

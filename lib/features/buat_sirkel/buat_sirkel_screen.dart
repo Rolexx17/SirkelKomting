@@ -18,6 +18,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../shared/widgets/teks_galat.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
@@ -64,7 +65,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   Duration _durasi = Sesi.durasiBawaan;
   int _kuota = 6;
 
-  /// true setelah "Terbitkan sirkel" pernah ditekan (untuk menyegarkan pesan validasi).
+  /// true setelah tombol utama pernah ditekan: pesan validasi disegarkan setiap
+  /// isian berubah, jadi galat hilang begitu diperbaiki (9-E5, V1).
   bool _sudahKirim = false;
 
   /// 9-E1: sesi bentrok yang dilaporkan penjaga data saat terbit ditolak.
@@ -251,12 +253,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   Sirkel? _sesiBentrok() {
     final waktu = _waktuMulai();
     if (waktu == null) return null;
+    // Validator juga dijalankan Form saat build (setelah percobaan pertama),
+    // jadi provider dibaca tanpa mendengarkan.
+    final provider = Provider.of<SirkelProvider>(context, listen: false);
     // 9-E3: mode ubah melewati sirkel itu sendiri.
-    return context.read<SirkelProvider>().cariBentrokJadwal(
-          waktu,
-          _durasi,
-          kecualiId: _idUbah,
-        ) ??
+    return provider.cariBentrokJadwal(waktu, _durasi, kecualiId: _idUbah) ??
         _bentrokTerbit;
   }
 
@@ -311,8 +312,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// 9-E3: menyimpan perubahan sirkel. Berhasil → kembali ke Detail (pop) +
   /// SnackBar + getar; ditolak → tetap di form dengan pesan yang sesuai.
   void _simpanPerubahan() {
-    _sudahKirim = true;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_periksaForm()) return;
     final id = _idUbah;
     final waktu = _waktuMulai();
     if (id == null || waktu == null) return;
@@ -341,12 +341,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
         pesan(BuatSirkelStrings.perubahanDisimpan);
       case StatusUbah.bentrok:
         setState(() => _bentrokTerbit = hasil.bentrok);
-        _formKey.currentState?.validate();
+        _periksaForm();
       case StatusUbah.kuotaKurang:
         pesan(BuatSirkelStrings.kuotaMinimalAnggota(_jumlahAnggota));
       case StatusUbah.waktuLewat:
-        _formKey.currentState?.validate();
-        pesan(BuatSirkelStrings.jamLewat);
+        // 9-E5 (V1): galat kolom jam sudah menjelaskan; SnackBar hanya bila
+        // validator tidak menemukan galat (jam baru saja lewat).
+        if (_periksaForm()) pesan(BuatSirkelStrings.jamLewat);
       case StatusUbah.tidakDitemukan:
       case StatusUbah.bukanMentor:
       case StatusUbah.dibatalkan:
@@ -355,11 +356,18 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     }
   }
 
+  /// 9-E5 (V1): menjalankan semua validator (mata kuliah, judul, deskripsi,
+  /// lokasi, tanggal, jam, jadwal bentrok). Bila ada yang gagal, semua galat
+  /// tampil di tempatnya dan layar digulir ke galat pertama, tanpa SnackBar.
+  bool _periksaForm() {
+    setState(() => _sudahKirim = true);
+    if (_formKey.currentState!.validate()) return true;
+    gulirKeGalatPertama(context);
+    return false;
+  }
+
   void _terbitkan() {
-    _sudahKirim = true;
-    // validate() menjalankan semua validator: mata kuliah, judul, deskripsi,
-    // lokasi, tanggal, jam, dan jadwal bentrok.
-    if (!_formKey.currentState!.validate()) return;
+    if (!_periksaForm()) return;
 
     final mataKuliah = _mataKuliah!;
     // Bila sampul belum dipilih, pakai sampul bawaan mata kuliah tersebut.
@@ -410,7 +418,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     switch (hasil.status) {
       case StatusTerbit.bentrok:
         setState(() => _bentrokTerbit = hasil.bentrok);
-        _formKey.currentState?.validate();
+        _periksaForm();
       case StatusTerbit.tidakBerhak:
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -442,6 +450,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
     final form = Form(
       key: _formKey,
+      autovalidateMode: _sudahKirim
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
       child: lebar
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -675,20 +686,17 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           ikon: Icons.notes,
           children: [
             // Deskripsi multiline 3–5 baris; maxLength memunculkan penghitung "0/200".
-            TextFormField(
+            // 9-E5: AppTextField (ikon sejajar baris pertama) + aturan panjang
+            // sejak awal (V2).
+            AppTextField(
+              label: BuatSirkelStrings.deskripsi,
+              icon: Icons.notes,
               controller: _deskripsi,
+              hintText: BuatSirkelStrings.deskripsiPetunjuk,
+              helperText: BuatSirkelStrings.deskripsiBantuan(_deskripsiMin),
               minLines: _barisDeskripsiMin,
               maxLines: _barisDeskripsiMaks,
               maxLength: _deskripsiMaks,
-              keyboardType: TextInputType.multiline,
-              // 6-E5: ikon awalan seperti kolom lain (hint tetap, jadi bukan
-              // AppTextField yang tidak punya hint).
-              decoration: const InputDecoration(
-                labelText: BuatSirkelStrings.deskripsi,
-                hintText: BuatSirkelStrings.deskripsiPetunjuk,
-                alignLabelWithHint: true,
-                prefixIcon: Icon(Icons.notes),
-              ),
               // Validasi panjang: wajib, minimal 20 karakter (maksimal dijaga maxLength).
               validator: (v) {
                 final isi = v?.trim() ?? '';
@@ -798,18 +806,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                       '${formatRentangJam(bentrok.waktuMulai, bentrok.waktuSelesai)}',
                 );
               },
-              builder: (field) => field.hasError
-                  ? Padding(
-                      padding: const EdgeInsets.only(
-                        top: AppSizes.xs,
-                        left: AppSizes.m,
-                      ),
-                      child: Text(
-                        field.errorText!,
-                        style: text.bodySmall?.copyWith(color: scheme.error),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+              builder: (field) => switch (field.errorText) {
+                final galat? => Padding(
+                  padding: const EdgeInsets.only(left: AppSizes.m),
+                  child: TeksGalat(galat),
+                ),
+                null => const SizedBox.shrink(),
+              },
             ),
             const SizedBox(height: AppSizes.m),
             Text(BuatSirkelStrings.durasi, style: text.titleSmall),

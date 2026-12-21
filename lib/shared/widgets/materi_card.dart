@@ -33,9 +33,10 @@ class MateriCard extends StatelessWidget {
 
   static const tinggiSampul = 92.0;
 
-  /// Perkiraan tinggi bagian teks (padding + overline + judul 2 baris + baris info).
-  /// Dipakai grid untuk menghitung tinggi sel agar kartu tidak terpotong.
-  static const tinggiIsi = 124.0;
+  /// Perkiraan tinggi bagian teks (padding + overline 2 baris + judul 2 baris +
+  /// baris info). Dipakai grid untuk menghitung tinggi sel agar kartu tidak
+  /// terpotong. 9-E5 (V3): 124 → 140, nama mata kuliah boleh dua baris.
+  static const tinggiIsi = 140.0;
 
   /// 9-E4b (A1): tinggi kartu = sampul + bagian teks dikali skala teks
   /// pengguna. Satu sumber untuk semua wadah bertinggi tetap (sel grid Ruang
@@ -182,11 +183,11 @@ class MateriCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Mata kuliah lebih penting daripada format, jadi tampil sebagai
-                    // overline (gaya sama dengan SirkelCard). Satu baris agar tinggi
-                    // kartu tetap sesuai tinggiIsi.
+                    // overline (gaya sama dengan SirkelCard). Maks dua baris
+                    // agar tinggi kartu tetap sesuai tinggiIsi (9-E5, V3).
                     Text(
                       materi.mataKuliah.toUpperCase(),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelSmall?.copyWith(color: scheme.primary),
                     ),
