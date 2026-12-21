@@ -44,7 +44,9 @@ import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
+import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/app_text_field.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
@@ -2583,7 +2585,7 @@ void main() {
           tester.getRect(find.byType(MateriCard).first).bottom,
           lessThanOrEqualTo(800),
         );
-        Finder chip(String label) => find.widgetWithText(FilterChip, label);
+        Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
 
         await tester.tap(chip(MateriStrings.krsSaya));
         await tester.pumpAndSettle();
@@ -2594,7 +2596,7 @@ void main() {
           expect(krs, contains(k.materi.mataKuliah));
         }
         expect(
-          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          tester.widget<ChoiceChip>(chip(MateriStrings.krsSaya)).selected,
           isTrue,
         );
 
@@ -2623,7 +2625,7 @@ void main() {
         expect(provider.filterMataKuliah, 'Statistika');
         expect(provider.hanyaKrs, isFalse);
         expect(
-          tester.widget<FilterChip>(chip(MateriStrings.krsSaya)).selected,
+          tester.widget<ChoiceChip>(chip(MateriStrings.krsSaya)).selected,
           isFalse,
         );
         final hasil = tester.widgetList<MateriCard>(find.byType(MateriCard));
@@ -2654,7 +2656,7 @@ void main() {
         );
         await pasangHp(tester, const Scaffold(body: RuangMateriScreen()));
         await tester.tap(
-          find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+          find.widgetWithText(ChoiceChip, MateriStrings.krsSaya),
         );
         await tester.pumpAndSettle();
 
@@ -2686,7 +2688,7 @@ void main() {
       );
       expect(provider, isA<_MateriTanpaKrs>());
 
-      await tester.tap(find.widgetWithText(FilterChip, MateriStrings.krsSaya));
+      await tester.tap(find.widgetWithText(ChoiceChip, MateriStrings.krsSaya));
       await tester.pumpAndSettle();
       expect(find.byType(MateriCard), findsNothing);
       expect(find.text(MateriStrings.kosongKrsPesan), findsOneWidget);
@@ -3051,13 +3053,19 @@ void main() {
         findsOneWidget,
       );
       // Kolom deskripsi kini berikon awalan seperti kolom lain.
-      final deskripsi = tester.widget<TextField>(
-        find.descendant(
-          of: find.widgetWithText(TextFormField, BuatSirkelStrings.deskripsi),
-          matching: find.byType(TextField),
-        ),
+      // 9-R6: kolom beberapa baris menggambar ikonnya sejajar baris pertama
+      // (di atas tengah kolom), bukan lewat prefixIcon yang selalu di tengah.
+      final deskripsi = find.widgetWithText(
+        AppTextField,
+        BuatSirkelStrings.deskripsi,
       );
-      expect((deskripsi.decoration!.prefixIcon! as Icon).icon, Icons.notes);
+      final ikon = find.descendant(
+        of: deskripsi,
+        matching: find.byIcon(Icons.notes),
+      );
+      expect(ikon, findsOneWidget);
+      final kolom = tester.getRect(deskripsi);
+      expect(tester.getCenter(ikon).dy, lessThan(kolom.top + kolom.height / 3));
     });
 
     testWidgets('Pembaca lewat named route /pembaca-materi (+ id tidak ada)', (
@@ -3481,7 +3489,7 @@ void main() {
         () => const Scaffold(body: RuangMateriScreen()),
         siapkan: (tester) async {
           await tester.tap(
-            find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+            find.widgetWithText(ChoiceChip, MateriStrings.krsSaya),
           );
           await tester.pumpAndSettle();
         },
@@ -5746,6 +5754,96 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-E5): galat & gulir Buat sirkel, pilihan tunggal Ruang '
+      'materi', () {
+    Future<void> pasangE95(WidgetTester tester, Widget layar) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: _routesRender,
+            home: layar,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Terbitkan dari form kosong: semua galat tampil, digulir ke '
+        'galat pertama, tanpa SnackBar; galat hilang saat diisi', (
+      tester,
+    ) async {
+      _jadikanMentor();
+      await pasangE95(tester, const BuatSirkelScreen());
+      // V2: aturan panjang deskripsi terlihat sejak awal.
+      expect(find.text(BuatSirkelStrings.deskripsiBantuan(20)), findsOneWidget);
+
+      // Mulai dari dasar form agar guliran ke galat pertama terlihat.
+      final gulir = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(SingleChildScrollView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      gulir.position.jumpTo(gulir.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final posisiAwal = gulir.position.pixels;
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan),
+      );
+      await tester.pumpAndSettle();
+      for (final galat in [
+        BuatSirkelStrings.mataKuliahWajib,
+        BuatSirkelStrings.judulWajib,
+        BuatSirkelStrings.deskripsiWajib,
+        BuatSirkelStrings.lokasiWajib,
+        BuatSirkelStrings.tanggalWajib,
+        BuatSirkelStrings.jamWajib,
+      ]) {
+        expect(find.text(galat), findsWidgets, reason: galat);
+      }
+      expect(find.byType(SnackBar), findsNothing);
+      expect(gulir.position.pixels, lessThan(posisiAwal));
+      final pertama = tester.getRect(
+        find.text(BuatSirkelStrings.mataKuliahWajib).first,
+      );
+      expect(pertama.top, greaterThanOrEqualTo(0));
+      expect(pertama.bottom, lessThanOrEqualTo(800));
+
+      // Diisi → galat kolom itu hilang tanpa menekan Terbitkan lagi.
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+        'Kupas Limit',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(BuatSirkelStrings.judulWajib), findsNothing);
+      expect(find.text(BuatSirkelStrings.deskripsiWajib), findsOneWidget);
+    });
+
+    testWidgets('Ruang materi: Semua / KRS saya = ChoiceChip, tepat satu '
+        'terpilih; kunci tur tetap di chip KRS saya', (tester) async {
+      await pasangE95(tester, const Scaffold(body: RuangMateriScreen()));
+      expect(find.byType(FilterChip), findsNothing);
+      bool terpilih(String label) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+          .selected;
+      expect(terpilih(MateriStrings.semua), isTrue);
+      expect(terpilih(MateriStrings.krsSaya), isFalse);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, MateriStrings.krsSaya));
+      await tester.pumpAndSettle();
+      expect(terpilih(MateriStrings.semua), isFalse);
+      expect(terpilih(MateriStrings.krsSaya), isTrue);
+      expect(TurKunci.materiKrs.currentWidget, isA<ChoiceChip>());
+    });
+  });
+
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
   // aplikasi; font berlaku untuk test sesudahnya dalam isolate yang sama).
   group('Iterasi 9 (9-E4): font besar', () {
@@ -5764,7 +5862,7 @@ void main() {
         () => const Scaffold(body: RuangMateriScreen()),
         siapkan: (tester) async {
           await tester.tap(
-            find.widgetWithText(FilterChip, MateriStrings.krsSaya),
+            find.widgetWithText(ChoiceChip, MateriStrings.krsSaya),
           );
           await tester.pumpAndSettle();
           await _gulirSampaiUjungE(tester);
