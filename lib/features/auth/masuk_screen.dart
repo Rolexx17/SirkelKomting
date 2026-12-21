@@ -8,6 +8,7 @@ import '../../data/models/akun.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/spinner_tombol.dart';
+import '../../shared/widgets/teks_galat.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
@@ -61,6 +62,7 @@ class _MasukScreenState extends State<MasukScreen> {
     // validate() menjalankan validator setiap kolom dan menampilkan pesannya.
     if (!_formKey.currentState!.validate()) {
       setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
+      gulirKeGalatPertama(context);
       return;
     }
     final hasil = await context.read<AuthProvider>().masuk(
@@ -75,8 +77,10 @@ class _MasukScreenState extends State<MasukScreen> {
             .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
       case HasilMasuk.emailTidakTerdaftar:
         setState(() => _errorEmail = AuthStrings.emailBelumTerdaftar);
+        gulirKeGalatPertama(context);
       case HasilMasuk.sandiSalah:
         setState(() => _errorSandi = AuthStrings.sandiSalah);
+        gulirKeGalatPertama(context);
     }
   }
 

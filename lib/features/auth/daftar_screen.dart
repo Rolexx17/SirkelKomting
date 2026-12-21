@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +11,9 @@ import '../../data/models/akun.dart';
 import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/spinner_tombol.dart';
+import '../../shared/widgets/teks_galat.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
@@ -35,6 +38,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
   final _sandiController = TextEditingController();
 
   bool _setuju = false;
+
+  /// 9-R6 (V1): true setelah "Buat akun" pernah ditekan; galat centang tampil
+  /// selama persetujuan belum dicentang.
+  bool _sudahKirim = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
   // 7-R1: pengenal ketukan untuk tautan "ketentuan penggunaan" di kalimat persetujuan.
@@ -69,8 +76,17 @@ class _DaftarScreenState extends State<DaftarScreen> {
   }
 
   Future<void> _buatAkun() async {
-    setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
-    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _modeValidasi = AutovalidateMode.onUserInteraction;
+      _sudahKirim = true;
+    });
+    // 9-R6 (V1): semua galat (kolom + centang) tampil sekaligus, lalu layar
+    // digulir ke galat pertama.
+    final kolomValid = _formKey.currentState!.validate();
+    if (!kolomValid || !_setuju) {
+      gulirKeGalatPertama(context);
+      return;
+    }
 
     // Akun baru menjadi pengguna aktif dan selalu mulai sebagai peserta;
     // pengajuan mentor dilakukan dari Profil (butuh pemeriksaan nilai).
@@ -87,15 +103,19 @@ class _DaftarScreenState extends State<DaftarScreen> {
         break;
       case HasilDaftar.nimTidakValid:
         setState(() => _errorNim = DummyData.alasanNimDitolak(nim));
+        gulirKeGalatPertama(context);
         return;
       case HasilDaftar.nimTerdaftar:
         setState(() => _errorNim = AuthStrings.nimTerdaftar);
+        gulirKeGalatPertama(context);
         return;
       case HasilDaftar.emailTidakValid:
         setState(() => _errorEmail = AuthStrings.emailTidakValid);
+        gulirKeGalatPertama(context);
         return;
       case HasilDaftar.emailTerdaftar:
         setState(() => _errorEmail = AuthStrings.emailTerdaftar);
+        gulirKeGalatPertama(context);
         return;
     }
 
@@ -202,54 +222,54 @@ class _DaftarScreenState extends State<DaftarScreen> {
                       IndikatorSandi(sandi: nilai.text),
                 ),
                 const SizedBox(height: AppSizes.s),
-                // 8-R4: baris centang (bukan kartu) → tanpa KetukMengecil.
-                InkWell(
-                  onTap: () => setState(() => _setuju = !_setuju),
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppSizes.radiusS),
-                  ),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: _setuju,
-                        onChanged: (nilai) =>
-                            setState(() => _setuju = nilai ?? false),
-                      ),
-                      // Ketukan di tautan ditangkap recognizer span (lebih dalam
-                      // di pohon), sisanya diteruskan ke InkWell untuk mencentang.
-                      Expanded(
-                        child: Text.rich(
+                // 9-R6: baris centang bersama (CentangWajib) dengan galat.
+                CentangWajib(
+                  nilai: _setuju,
+                  onChanged: (nilai) => setState(() => _setuju = nilai),
+                  galat: _sudahKirim && !_setuju
+                      ? AuthStrings.ketentuanWajib
+                      : null,
+                  // CheckboxListTile menggabungkan semantics judulnya, jadi
+                  // tautan juga disediakan sebagai aksi khusus pembaca layar.
+                  judul: Semantics(
+                    customSemanticsActions: {
+                      const CustomSemanticsAction(
+                        label: AuthStrings.bukaKetentuan,
+                      ): _bukaKetentuan,
+                    },
+                    // Ketukan di tautan ditangkap recognizer span (lebih dalam
+                    // di pohon), sisanya mencentang.
+                    child: Text.rich(
+                      TextSpan(
+                        text: AuthStrings.setujuAwal,
+                        children: [
                           TextSpan(
-                            text: AuthStrings.setujuAwal,
-                            children: [
-                              TextSpan(
-                                text: AuthStrings.tautanKetentuan,
-                                style: TextStyle(
-                                  color: scheme.primary,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: scheme.primary,
-                                ),
-                                recognizer: _ketukKetentuan,
-                              ),
-                            ],
+                            text: AuthStrings.tautanKetentuan,
+                            style: TextStyle(
+                              color: scheme.primary,
+                              decoration: TextDecoration.underline,
+                              decorationColor: scheme.primary,
+                            ),
+                            recognizer: _ketukKetentuan,
                           ),
-                          style: text.bodyMedium,
-                        ),
+                        ],
                       ),
-                    ],
+                      style: text.bodyMedium,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-        // onPressed null = tombol nonaktif sampai checkbox persetujuan dicentang.
+        // 9-R6 (V1): tombol hanya nonaktif saat memproses, bukan karena isian
+        // atau persetujuan belum lengkap.
         bawah: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FilledButton(
-              onPressed: _setuju && !memproses ? _buatAkun : null,
+              onPressed: memproses ? null : _buatAkun,
               child: memproses
                   ? const SpinnerTombol()
                   : const Text(AuthStrings.buatAkun),

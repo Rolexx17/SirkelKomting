@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/sheet_form.dart';
+import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
@@ -26,6 +27,9 @@ class _UbahSandiSheet extends StatefulWidget {
 
 class _UbahSandiSheetState extends State<_UbahSandiSheet> {
   final _formKey = GlobalKey<FormState>();
+
+  /// 9-R6 (V1): setelah percobaan pertama, galat hilang begitu diperbaiki.
+  AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
   final _lama = TextEditingController();
   final _baru = TextEditingController();
   final _konfirmasi = TextEditingController();
@@ -39,7 +43,11 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
   }
 
   void _simpan() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _modeValidasi = AutovalidateMode.onUserInteraction);
+      gulirKeGalatPertama(context);
+      return;
+    }
     context.read<AuthProvider>().ubahKataSandi(
       lama: _lama.text,
       baru: _baru.text,
@@ -61,6 +69,7 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
     return SheetFormBody(
       builder: (context, padat) => Form(
         key: _formKey,
+        autovalidateMode: _modeValidasi,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +83,10 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
               obscure: true,
               validator: (v) {
                 if ((v ?? '').isEmpty) return AuthStrings.sandiWajib;
-                return context.read<AuthProvider>().cocokKataSandi(v!)
+                return Provider.of<AuthProvider>(
+                      context,
+                      listen: false,
+                    ).cocokKataSandi(v!)
                     ? null
                     : ProfilStrings.sandiLamaSalah;
               },

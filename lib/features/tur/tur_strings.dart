@@ -1,5 +1,6 @@
 /// Teks statis tur pengenalan akun baru (7-R2: judul + manfaat; 9-R1: petunjuk
-/// "Ketuk tab …" hanya untuk langkah tab, langkah lain memakai tombol Lanjut).
+/// "Ketuk tab …" hanya untuk langkah tab, langkah lain memakai tombol Lanjut;
+/// 9-R6: tur bisa dilewati dan petunjuk tab menyebut letak tabnya).
 class TurStrings {
   TurStrings._();
 
@@ -7,6 +8,11 @@ class TurStrings {
   static String langkah(int ke, int total) => 'Langkah $ke dari $total';
   static const lanjut = 'Lanjut';
   static const kembali = 'Kembali';
+
+  // 9-R6: tur boleh dilewati kapan saja; SnackBar memberi tahu jalan kembalinya.
+  static const lewati = 'Lewati';
+  static const turDilewati =
+      'Tur bisa dibuka lagi dari Menu → Panduan aplikasi';
 
   // Kartu sambutan (sebelum langkah 1)
   static const sambutanJudul = 'Selamat datang di Sirkel';
@@ -32,7 +38,8 @@ class TurStrings {
   // Langkah 2 — tab Jelajah (tab)
   static const jelajahJudul = 'Jelajah';
   static const jelajahIsi = 'Semua sirkel yang bisa kamu ikuti ada di sini.';
-  static const jelajahPetunjuk = 'Ketuk tab Jelajah';
+  static const jelajahPetunjuk = 'Ketuk tab Jelajah di bawah';
+  static const jelajahPetunjukSamping = 'Ketuk tab Jelajah di samping';
 
   // Langkah 3–4 — Jelajah (lihat)
   static const cariJudul = 'Cari & saring';
@@ -45,7 +52,8 @@ class TurStrings {
   // Langkah 5 — tab Materi (tab)
   static const materiJudul = 'Ruang materi';
   static const materiIsi = 'Baca ringkasan materi tiap mata kuliah kapan saja.';
-  static const materiPetunjuk = 'Ketuk tab Materi';
+  static const materiPetunjuk = 'Ketuk tab Materi di bawah';
+  static const materiPetunjukSamping = 'Ketuk tab Materi di samping';
 
   // Langkah 6 — Ruang materi (lihat)
   static const krsJudul = 'KRS saya';
@@ -54,7 +62,8 @@ class TurStrings {
   // Langkah 7 — tab Profil (tab)
   static const profilJudul = 'Profil';
   static const profilIsi = 'Lihat status mentor, lencana, dan simpananmu.';
-  static const profilPetunjuk = 'Ketuk tab Profil';
+  static const profilPetunjuk = 'Ketuk tab Profil di bawah';
+  static const profilPetunjukSamping = 'Ketuk tab Profil di samping';
 
   // Langkah 8 — Profil (lihat; peserta: Jadi mentor, mentor: status mentor)
   static const mentorJudul = 'Jadi mentor';
