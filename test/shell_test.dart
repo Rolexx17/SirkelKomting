@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -20,6 +21,7 @@ import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/materi.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
+import 'package:sirkel_mobile/data/models/pesan_singkat.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
@@ -31,6 +33,8 @@ import 'package:sirkel_mobile/features/beranda/widgets/ajakan_sesi_card.dart';
 import 'package:sirkel_mobile/features/beranda/widgets/hari_ini_card.dart';
 import 'package:sirkel_mobile/features/beranda/widgets/lanjut_baca_card.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
+import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
+import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
 import 'package:sirkel_mobile/features/jelajah/menu_pilihan.dart';
@@ -74,6 +78,8 @@ import 'package:sirkel_mobile/shared/widgets/avatar_stack.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
+import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
+import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
@@ -106,6 +112,20 @@ import 'package:sirkel_mobile/state/provider_aplikasi.dart';
 import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
 import 'bantuan_gerak.dart';
+
+/// 9-E13: pesan singkat untuk kabar uji yang isinya tidak diperiksa.
+const _pesanUji = PesanSingkat(inti: 'Kabar uji', tentang: 'Isi kabar uji');
+
+/// 9-E13: kabar mentor dengan pesan yang benar-benar dipakai aplikasi; teks
+/// panjangnya tidak lagi tampil di kapsulnya.
+void _kabarMentorPanjang(WidgetTester tester) =>
+    providerDari<NotifikasiProvider>(tester).tambah(
+      teks:
+          'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel untuk '
+          'Kalkulus I, Struktur Data, Basis Data, dan Statistika.',
+      pesan: PesanSingkat.mentorDisetujui(4),
+      jenis: JenisNotifikasi.mentor,
+    );
 
 /// Judul tab Jelajah (Bagian 10 brief); tampil hanya bila tab Jelajah aktif.
 /// 8-J2: judul menjadi "Jelajah" (sama dengan label tab), jadi dicari di
@@ -869,7 +889,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(badgeTampil(tester), isFalse);
 
-        notifikasi.tambah(teks: 'Kabar baru', jenis: JenisNotifikasi.diterima);
+        notifikasi.tambah(
+          teks: 'Kabar baru',
+          pesan: _pesanUji,
+          jenis: JenisNotifikasi.diterima,
+        );
         await tester.pumpAndSettle();
         expect(badgeTampil(tester), isTrue);
         expect(notifikasi.jumlahBelumDibaca, 1);
@@ -3036,6 +3060,7 @@ void main() {
       daftarAkunTi2024();
       DummyData.tambahNotifikasi(
         teks: 'Lencana baru: **Sirkel Pertama**.',
+        pesan: const PesanSingkat.lencana('Sirkel Pertama'),
         jenis: JenisNotifikasi.lencana,
       );
       aturUkuran(tester, const Size(360, 800));
@@ -4460,13 +4485,14 @@ void main() {
       JenisNotifikasi jenis = JenisNotifikasi.jadwal,
       String? sirkelId,
     }) async {
-      notifikasiDari(tester)
-          .tambah(teks: teks, jenis: jenis, sirkelId: sirkelId);
+      notifikasiDari(
+        tester,
+      ).tambah(teks: teks, pesan: _pesanUji, jenis: jenis, sirkelId: sirkelId);
       await tester.pumpAndSettle();
     }
 
     testWidgets('kabar asinkron: mentor disetujui setelah Timer peninjauan → '
-        'banner tampil berisi teks kabar, hilang setelah 4 detik', (
+        'banner tampil berisi inti kabarnya, hilang setelah 4 detik', (
       tester,
     ) async {
       masukSebagaiKakakTingkat();
@@ -4483,7 +4509,11 @@ void main() {
       await tester.pump(DummyData.lamaPeninjauanMentor);
       await tester.pumpAndSettle();
       expect(banner(), findsOneWidget);
-      expect(teksBanner('disetujui'), findsOneWidget);
+      // 9-E13: inti & tentang, bukan teks panjangnya.
+      final pesan = PesanSingkat.mentorDisetujui(1);
+      expect(teksBanner(pesan.inti), findsOneWidget);
+      expect(teksBanner(pesan.tentang), findsOneWidget);
+      expect(teksBanner('disetujui'), findsNothing);
       expect(teksBanner(ProfilStrings.lencanaMentorSebaya), findsNothing);
       expect(
         find.descendant(of: banner(), matching: find.byType(IkonNotifikasi)),
@@ -4541,8 +4571,11 @@ void main() {
         beranda: const Scaffold(body: SizedBox.shrink()),
       );
       // Kabar yang muncul saat belum masuk tidak tampil dan tidak tersimpan.
-      notifikasiDari(tester)
-          .tambah(teks: 'Kabar lama', jenis: JenisNotifikasi.jadwal);
+      notifikasiDari(tester).tambah(
+        teks: 'Kabar lama',
+        pesan: _pesanUji,
+        jenis: JenisNotifikasi.jadwal,
+      );
       await tester.pumpAndSettle();
       expect(banner(), findsNothing);
 
@@ -4645,8 +4678,16 @@ void main() {
     testWidgets('antrean dua kabar tampil bergantian', (tester) async {
       await pasangAplikasiKabar(tester);
       notifikasiDari(tester)
-        ..tambah(teks: 'Kabar pertama', jenis: JenisNotifikasi.jadwal)
-        ..tambah(teks: 'Kabar kedua', jenis: JenisNotifikasi.materi);
+        ..tambah(
+          teks: 'Teks panjang satu',
+          pesan: const PesanSingkat(inti: 'Kabar pertama'),
+          jenis: JenisNotifikasi.jadwal,
+        )
+        ..tambah(
+          teks: 'Teks panjang dua',
+          pesan: const PesanSingkat(inti: 'Kabar kedua'),
+          jenis: JenisNotifikasi.materi,
+        );
       await tester.pumpAndSettle();
       expect(notifikasiDari(tester).jumlahKabar, 2);
       expect(teksBanner('Kabar pertama'), findsOneWidget);
@@ -4671,8 +4712,11 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await pasangAplikasiKabar(tester);
-      notifikasiDari(tester)
-          .tambah(teks: 'Kabar tanpa animasi', jenis: JenisNotifikasi.jadwal);
+      notifikasiDari(tester).tambah(
+        teks: 'Teks panjang',
+        pesan: const PesanSingkat(inti: 'Kabar tanpa animasi'),
+        jenis: JenisNotifikasi.jadwal,
+      );
       // Satu frame cukup: langsung tampil penuh.
       await tester.pump();
       expect(teksBanner('Kabar tanpa animasi'), findsOneWidget);
@@ -4765,13 +4809,8 @@ void main() {
           await bongkar(tester);
           DummyData.resetUntukTes();
           await pasangAplikasiKabar(tester, ukuran: ukuran, mode: mode);
-          await kabarUji(
-            tester,
-            teks:
-                'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel untuk '
-                'Kalkulus I, Struktur Data, Basis Data, dan Statistika.',
-            jenis: JenisNotifikasi.mentor,
-          );
+          _kabarMentorPanjang(tester);
+          await tester.pumpAndSettle();
           expect(banner(), findsOneWidget, reason: alasan);
           final kotak = tester.getRect(banner());
           expect(
@@ -6180,8 +6219,11 @@ void main() {
       final maskot = find.byKey(BannerKabar.kunciMaskot);
       final diDinding = tester.getRect(maskot);
       expect(diDinding.left, closeTo(360 - LetakMaskot.terlihatDiam, 0.01));
-      providerDari<NotifikasiProvider>(tester)
-          .tambah(teks: 'Kabar **uji** baru.', jenis: JenisNotifikasi.jadwal);
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar **uji** baru.',
+        pesan: _pesanUji,
+        jenis: JenisNotifikasi.jadwal,
+      );
       await tester.pump();
       final awal = tester.getRect(banner);
       expect(awal.width, closeTo(LetakMaskot.terlihatDiam, 0.01));
@@ -6448,8 +6490,16 @@ void main() {
       Finder isi(String teks) =>
           find.descendant(of: kabar, matching: find.textContaining(teks));
       providerDari<NotifikasiProvider>(tester)
-        ..tambah(teks: 'Kabar pertama.', jenis: JenisNotifikasi.jadwal)
-        ..tambah(teks: 'Kabar kedua.', jenis: JenisNotifikasi.jadwal);
+        ..tambah(
+          teks: 'Satu.',
+          pesan: const PesanSingkat(inti: 'Kabar pertama'),
+          jenis: JenisNotifikasi.jadwal,
+        )
+        ..tambah(
+          teks: 'Dua.',
+          pesan: const PesanSingkat(inti: 'Kabar kedua'),
+          jenis: JenisNotifikasi.jadwal,
+        );
       await tester.pumpAndSettle();
       expect(isi('pertama'), findsOneWidget);
       final penuh = tester.getSize(kabar).width;
@@ -6504,8 +6554,11 @@ void main() {
       tester,
     ) async {
       await pasangC99(tester, const MainShell());
-      providerDari<NotifikasiProvider>(tester)
-          .tambah(teks: 'Kabar uji.', jenis: JenisNotifikasi.jadwal);
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar uji.',
+        pesan: _pesanUji,
+        jenis: JenisNotifikasi.jadwal,
+      );
       PulauAksi.dari(tester.element(find.byType(MainShell)))
           .tampilkan(SirkelStrings.disimpan);
       await tester.pumpAndSettle();
@@ -6866,8 +6919,11 @@ void main() {
         for (final mati in const [false, true]) {
           final alasan = '$layar, gerak mati: $mati';
           await _pasangC10(tester, halaman, layar: layar, animasiMati: mati);
-          providerDari<NotifikasiProvider>(tester)
-              .tambah(teks: 'Kabar uji.', jenis: JenisNotifikasi.jadwal);
+          providerDari<NotifikasiProvider>(tester).tambah(
+            teks: 'Kabar uji.',
+            pesan: _pesanUji,
+            jenis: JenisNotifikasi.jadwal,
+          );
           final kartu = find.byKey(BannerKabar.kunciKartu);
           await tester.pump();
           final awal = tester.getRect(kartu);
@@ -7261,8 +7317,11 @@ void main() {
       WidgetTester tester, {
       String teks = 'Kabar uji.',
     }) async {
-      providerDari<NotifikasiProvider>(tester)
-          .tambah(teks: teks, jenis: JenisNotifikasi.jadwal);
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: teks,
+        pesan: PesanSingkat(inti: teks),
+        jenis: JenisNotifikasi.jadwal,
+      );
       await tester.pumpAndSettle();
     }
 
@@ -7729,7 +7788,11 @@ void main() {
         'dibuka, lalu antreannya maju', (tester) async {
       await pasangC11(tester);
       final notifikasi = providerDari<NotifikasiProvider>(tester);
-      notifikasi.tambah(teks: 'Pertama.', jenis: JenisNotifikasi.jadwal);
+      notifikasi.tambah(
+        teks: 'Pertama.',
+        pesan: const PesanSingkat(inti: 'Pertama'),
+        jenis: JenisNotifikasi.jadwal,
+      );
       await kabarC11(tester, teks: 'Kedua.');
       Finder diKabar(String teks) =>
           find.descendant(of: kabar, matching: find.textContaining(teks));
@@ -8167,8 +8230,11 @@ void main() {
       await tester.tapAt(Offset(348, tester.getCenter(maskot).dy));
       await tester.pumpAndSettle();
       expect(sapaan, findsOneWidget);
-      providerDari<NotifikasiProvider>(tester)
-          .tambah(teks: 'Kabar uji.', jenis: JenisNotifikasi.jadwal);
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar uji.',
+        pesan: _pesanUji,
+        jenis: JenisNotifikasi.jadwal,
+      );
       await tester.pumpAndSettle();
       expect(sapaan, findsNothing);
       expect(kabar, findsOneWidget);
@@ -8211,12 +8277,7 @@ void main() {
             expect(tester.takeException(), isNull, reason: alasan);
           }
 
-          providerDari<NotifikasiProvider>(tester).tambah(
-            teks:
-                'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel '
-                'untuk Kalkulus I, Struktur Data, Basis Data, dan Statistika.',
-            jenis: JenisNotifikasi.mentor,
-          );
+          _kabarMentorPanjang(tester);
           await tester.pumpAndSettle();
           periksa(kabar, RautMaskot.kabar);
           await tester.pump(BannerKabar.lamaTampil);
@@ -8245,8 +8306,11 @@ void main() {
       expect(tester.widget<SwitchListTile>(baris).value, isFalse);
       expect(maskot, findsNothing);
 
-      providerDari<NotifikasiProvider>(tester)
-          .tambah(teks: 'Kabar uji.', jenis: JenisNotifikasi.jadwal);
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar uji.',
+        pesan: _pesanUji,
+        jenis: JenisNotifikasi.jadwal,
+      );
       await tester.pumpAndSettle();
       expect(kabar, findsOneWidget);
       expect(maskot, findsOneWidget);
@@ -8305,6 +8369,201 @@ void main() {
       expect(terlihatC14(tester), closeTo(24, 0.01));
       expect(tester.getCenter(maskot).dy, closeTo(224, 0.01));
       await bongkarC14(tester);
+    });
+  });
+
+  group('Iterasi 9 (9-C15): jam pasir "Sedang ditinjau"', () {
+    final jamPasir = find.byType(IkonJamPasir);
+
+    PelukisJamPasir pelukisC15(WidgetTester tester) =>
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: jamPasir,
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as PelukisJamPasir;
+
+    test('satu putaran: habis mengalir, berbalik 180° dengan satu pantulan, '
+        'lalu mengalir lagi; awal & akhirnya setengah terisi', () {
+      for (final ujung in const [0.0, 1.0]) {
+        final (:atas, :sudut) = PelukisJamPasir.keadaan(ujung);
+        expect(atas, closeTo(0.5, 1e-9));
+        expect(sudut, 0);
+      }
+      var puncak = 0.0;
+      var habis = false;
+      var atasLama = 0.5;
+      for (var i = 0; i <= 1000; i++) {
+        final (:atas, :sudut) = PelukisJamPasir.keadaan(i / 1000);
+        expect(atas, inInclusiveRange(-1e-9, 1 + 1e-9), reason: '$i');
+        if (sudut != 0) {
+          expect(atas, 0, reason: 'berbalik setelah habis ($i)');
+          habis = true;
+        } else if (atas > atasLama) {
+          // Hanya sekali bertambah: setelah berbalik.
+          expect(habis, isTrue, reason: '$i');
+          habis = false;
+        }
+        puncak = math.max(puncak, sudut);
+        atasLama = atas;
+      }
+      expect(puncak, inExclusiveRange(math.pi, math.pi * 1.2));
+      // Mengalir ±2 detik setiap putaran.
+      final alir = AppMotion.jamPasir * (1 - AppMotion.jamPasirBalik);
+      expect(alir.inMilliseconds, inInclusiveRange(1800, 2200));
+    });
+
+    testWidgets('berjalan selama tampil, juga setelah 20 detik tanpa sentuhan; '
+        'diam setengah terisi di test, mode Kurangi, dan label yang diam', (
+      tester,
+    ) async {
+      Future<void> pasangLabel({bool kurangi = false, bool diam = false}) =>
+          tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: AppTheme.light(),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: kurangi),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: LabelStatus(JenisStatus.menunggu, diam: diam),
+              ),
+            ),
+          );
+      void periksaDiam(String alasan) {
+        expect(tester.hasRunningAnimations, isFalse, reason: alasan);
+        expect(pelukisC15(tester).putaran, 0, reason: alasan);
+      }
+
+      await pasangLabel();
+      await tester.pumpAndSettle();
+      periksaDiam('test');
+
+      nyalakanGerakDiam();
+      await pasangLabel(kurangi: true);
+      await tester.pump(const Duration(seconds: 1));
+      periksaDiam('Kurangi');
+      await pasangLabel(diam: true);
+      await tester.pump(const Duration(seconds: 1));
+      periksaDiam('label diam');
+      expect(find.byType(GerakDiam), findsNothing);
+
+      await pasangLabel();
+      await tester.pump();
+      final gerak = tester.state<GerakDiamState>(find.byType(GerakDiam));
+      expect(gerak.berjalan, isTrue);
+      await tester.pump(AppMotion.batasDiam * 2);
+      expect(gerak.berjalan, isTrue);
+      final sebelum = pelukisC15(tester).putaran;
+      await tester.pump(AppMotion.jamPasir * 0.2);
+      expect(pelukisC15(tester).putaran, isNot(sebelum));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('dipakai di info singkat (di tengah cincin), label peran '
+        'Profil, dan dialog "Pengajuan sedang ditinjau"', (tester) async {
+      masukSebagaiKakakTingkat();
+      await _pasangC10(
+        tester,
+        const MainShell(initialIndex: MainShell.tabJelajah),
+        layar: _hpC10,
+      );
+      expect(
+        providerDari<AuthProvider>(tester).ajukanMentor(['Kalkulus I']),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      final skema = Theme.of(tester.element(find.byType(MainShell)))
+          .colorScheme;
+
+      final diInfo = find.descendant(
+        of: find.byKey(KapsulInfo.kunciKaca),
+        matching: jamPasir,
+      );
+      expect(diInfo, findsOneWidget);
+      expect(tester.widget<IkonJamPasir>(diInfo).warna, skema.onSurface);
+      final cincin = tester.getRect(
+        find.ancestor(of: diInfo, matching: find.byType(CincinProgres)),
+      );
+      final ikon = tester.getRect(diInfo);
+      expect(ikon.center.dx, closeTo(cincin.center.dx, 0.5));
+      expect(ikon.center.dy, closeTo(cincin.center.dy, 0.5));
+      expect(ikon.width, lessThan(cincin.width * 0.6));
+
+      bukaBuatSirkel(tester.element(find.byType(JelajahScreen)));
+      await tester.pumpAndSettle();
+      expect(find.text(BuatSirkelStrings.ditinjauJudul), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AlertDialog), matching: jamPasir),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(BuatSirkelStrings.mengerti));
+      await tester.pumpAndSettle();
+
+      shell.pindahTab(MainShell.tabProfil);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ProfilScreen.kunciLabelPeran),
+          matching: jamPasir,
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.hourglass_top), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('disetujui: jam pasir di Profil berganti menjadi centang '
+        'terverifikasi dengan pantulan', (tester) async {
+      masukSebagaiKakakTingkat();
+      await _pasangC10(
+        tester,
+        const MainShell(initialIndex: MainShell.tabProfil),
+        layar: _hpC10,
+      );
+      providerDari<AuthProvider>(tester).ajukanMentor(['Kalkulus I']);
+      await tester.pumpAndSettle();
+      final label = find.byKey(ProfilScreen.kunciLabelPeran);
+      final jam = find.descendant(of: label, matching: jamPasir);
+      final centang = find.descendant(
+        of: label,
+        matching: find.byIcon(Icons.verified),
+      );
+      expect(jam, findsOneWidget);
+      expect(centang, findsNothing);
+
+      await tester.pump(DummyData.lamaPeninjauanMentor);
+      await tester.pump();
+      expect(centang, findsOneWidget);
+      expect(jam, findsOneWidget, reason: 'masih mengecil');
+      double skala() => tester
+          .widget<ScaleTransition>(
+            find
+                .ancestor(of: centang, matching: find.byType(ScaleTransition))
+                .first,
+          )
+          .scale
+          .value;
+      expect(skala(), lessThan(0.5));
+      var puncak = 0.0;
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(AppMotion.lamaMembal ~/ 25);
+        puncak = math.max(puncak, skala());
+      }
+      expect(puncak, greaterThan(1.05));
+      expect(skala(), closeTo(1, 0.001));
+      expect(jam, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 
@@ -8541,12 +8800,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          providerDari<NotifikasiProvider>(tester).tambah(
-            teks:
-                'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel '
-                'untuk Kalkulus I, Struktur Data, Basis Data, dan Statistika.',
-            jenis: JenisNotifikasi.mentor,
-          );
+          _kabarMentorPanjang(tester);
           await tester.pumpAndSettle();
           expect(
             find.byKey(BannerKabar.kunciKartu),
@@ -8677,12 +8931,7 @@ void main() {
             reason: alasan,
           );
 
-          providerDari<NotifikasiProvider>(tester).tambah(
-            teks:
-                'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel '
-                'untuk Kalkulus I, Struktur Data, Basis Data, dan Statistika.',
-            jenis: JenisNotifikasi.mentor,
-          );
+          _kabarMentorPanjang(tester);
           await tester.pumpAndSettle();
           final pesan = tester.getRect(find.byKey(BannerKabar.kunciKartu));
           expect(pesan.left, greaterThanOrEqualTo(0), reason: alasan);

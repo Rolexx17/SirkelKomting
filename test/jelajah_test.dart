@@ -60,6 +60,7 @@ import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/dialog_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
+import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/info_row.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
@@ -2222,7 +2223,12 @@ void main() {
       expect(warnaTeks(SirkelStrings.selesai), skema.onSurfaceVariant);
       expect(warnaTeks(SirkelStrings.sedangBerlangsung), skema.tertiary);
       expect(warnaIkon(Icons.verified), skema.primary);
-      expect(warnaIkon(Icons.hourglass_top), skema.tertiary);
+      // 9-C15: jam pasir digambar sendiri, warnanya tetap mengikuti teksnya.
+      expect(warnaTeks(ProfilStrings.peranMenunggu), skema.tertiary);
+      expect(
+        tester.widget<IkonJamPasir>(find.byType(IkonJamPasir)).warna,
+        skema.tertiary,
+      );
       for (final jenis in JenisStatus.values) {
         expect(gayaStatus(skema, jenis).ikon, isNotNull);
       }
@@ -3467,7 +3473,7 @@ void main() {
     });
 
     testWidgets('LingkaranKursi: kursi terisi = anggota, kosong = sisa, '
-        'semantics; kuota > 12 tanpa kursi', (tester) async {
+        'semantics; kuota di atas maksKursi: wajah + titik', (tester) async {
       final semantik = tester.ensureSemantics();
       final s1 = DummyData.cariSirkel('s1')!;
       await pasang(
@@ -3518,7 +3524,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(UserAvatar), findsNothing);
+      // 9-E13: wajah tetap tampil; kursi lainnya berupa titik.
+      expect(s1.anggota.length, lessThanOrEqualTo(LingkaranKursi.maksWajah));
+      expect(find.byType(UserAvatar), findsNWidgets(s1.anggota.length));
+      final titik = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.painter)
+          .whereType<PelukisTitikKursi>()
+          .single;
+      expect(titik.jumlah, LingkaranKursi.maksKursi + 8 - s1.anggota.length);
+      expect(titik.terisi, 0);
       expect(
         find.text(
           SirkelStrings.kursiTerisiAngka(
@@ -4117,6 +4132,36 @@ void main() {
     test('tidak ada BoxShadow (tanpa bayangan)', () {
       final langgar = cari(RegExp(r'BoxShadow\('));
       expect(langgar, isEmpty, reason: langgar.join('\n'));
+    });
+
+    // 9-J13: satu-satunya bayangan di aplikasi, dan hanya untuk kaca cair.
+    // Teks di atas kaca cair hanya onSurface, jadi tempatnya didaftar di sini.
+    test('kaca cair & bayangannya hanya di tempat yang terdaftar', () {
+      const bahan = 'lib/shared/widgets/kaca_buram.dart';
+      final bayangan = cari(
+        RegExp(r'PelukisBayanganKaca\('),
+        dilewati: (path) => path == bahan,
+      );
+      expect(bayangan, isEmpty, reason: bayangan.join('\n'));
+
+      const tempat = {
+        'lib/features/shell/main_shell.dart',
+        'lib/features/shell/kapsul_info.dart',
+        'lib/features/jelajah/jelajah_screen.dart',
+        'lib/shared/widgets/tombol_kaca.dart',
+        'lib/shared/widgets/menu_kaca.dart',
+        'lib/shared/widgets/susunan_maskot.dart',
+      };
+      final pola = RegExp(r'\bcair: (true|!)');
+      final langgar = cari(
+        pola,
+        dilewati: (path) => path == bahan || tempat.contains(path),
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      final berkas = bacaLib();
+      for (final path in tempat) {
+        expect(berkas[path]!.any(pola.hasMatch), isTrue, reason: path);
+      }
     });
 
     // 9-J9: GerakDiam (syarat berhentinya diuji) adalah satu-satunya tambahan.
@@ -4837,16 +4882,15 @@ void main() {
       expect(find.text(SirkelStrings.ubahSirkel), findsOneWidget);
       expect(find.text(SirkelStrings.batalkanSirkel), findsOneWidget);
       expect(find.text(SirkelStrings.laporkan), findsNothing);
-      // "Batalkan sirkel" berwarna error.
-      final skema = Theme.of(tester.element(find.byType(DetailSirkelScreen)))
-          .colorScheme;
+      // 9-J13: di atas kaca cair "Batalkan sirkel" ditandai huruf tebal, bukan
+      // warna error (kontrasnya < 4,5:1); Ubah sirkel tetap berhuruf biasa.
       expect(
-        tester
-            .widget<ListTile>(
-              find.widgetWithText(ListTile, SirkelStrings.batalkanSirkel),
-            )
-            .textColor,
-        skema.error,
+        tester.widget<Text>(find.text(SirkelStrings.batalkanSirkel)).style,
+        PanelMenuKaca.tebal,
+      );
+      expect(
+        tester.widget<Text>(find.text(SirkelStrings.ubahSirkel)).style,
+        isNull,
       );
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
@@ -6571,8 +6615,15 @@ void main() {
     });
 
     testWidgets('Detail sirkel: tombol kembali, simpan, dan menu = TombolKaca '
-        '44 ber-tooltip di atas latar sampul buram', (tester) async {
-      await pasangJ98(tester, const Scaffold(body: Text('asal')));
+        '44 ber-tooltip; di layar lebar di atas latar sampul buram', (
+      tester,
+    ) async {
+      // 9-J13: di HP sampulnya penuh, tanpa latar buram (diuji di 9-J13).
+      await pasangJ98(
+        tester,
+        const Scaffold(body: Text('asal')),
+        ukuran: desktop,
+      );
       tester
           .state<NavigatorState>(find.byType(Navigator))
           .pushNamed(AppRoutes.detailSirkel, arguments: 's1');
@@ -6882,7 +6933,7 @@ void main() {
           ],
           [...teksBiasa, ...teksWarna],
         );
-        // Kaca bertint primary (FAB, tombol Lanjut).
+        // Kaca bertint primary (tombol Lanjut).
         periksa(
           'tint primary',
           s.primary,
@@ -7510,6 +7561,10 @@ void main() {
               expect(geser.dy, inInclusiveRange(-GerakDiam.tinggiApung, 0));
             case RagamDiam.napas:
               expect(skala, inInclusiveRange(1, GerakDiam.skalaNapas + 1e-9));
+            case RagamDiam.jamPasir:
+              // Digambar IkonJamPasir sendiri; tidak digeser & diperbesar.
+              expect(geser, Offset.zero);
+              expect(skala, 1);
             case RagamDiam.hanyut:
               expect(geser.dx.abs(), lessThanOrEqualTo(GerakDiam.jarakHanyut));
               expect(skala, greaterThanOrEqualTo(GerakDiam.skalaHanyut));
@@ -7826,12 +7881,18 @@ void main() {
         r'^uniform (\w+) (\w+);',
         multiLine: true,
       ).allMatches(kode).map((m) => m[1]).toList();
+      // 9-J13: ukuran tekstur, kotak, layar, radius, lima kelompok nilai
+      // (optik, nada, warna & arah cahaya, kilau), kekuatan, periksa, gambar.
       expect(uniform, [
         'vec2',
         'vec4',
         'vec2',
-        'float',
-        'float',
+        'vec2',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
         'float',
         'float',
         'sampler2D',
@@ -7845,8 +7906,8 @@ void main() {
       );
     });
 
-    testWidgets('tidak didukung atau belum siap → kaca biasa tanpa galat, dan '
-        'hanya dipakai kapsul tab, info singkat, dan FAB', (tester) async {
+    testWidgets('tidak didukung atau belum siap → cadangan tanpa galat; di '
+        'Jelajah dipakai kapsul tab, info singkat, dan FAB', (tester) async {
       // Mesin gambar test (Skia) tidak mendukung filter shader.
       if (!ui.ImageFilter.isShaderFilterSupported) {
         await tester.runAsync(KacaCair.muat);
@@ -7886,6 +7947,276 @@ void main() {
       expect(KacaCair.terhalang.value, isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+  });
+
+  group('Iterasi 9 (9-J13): kaca cair pekat & sampul penuh', () {
+    const hitam = Color(0xFF000000);
+    const putih = Color(0xFFFFFFFF);
+
+    /// Warna rata-rata keenam sampul (assets/covers), urut AppAssets.covers.
+    const sampulJ13 = [
+      Color(0xFFD1D5F8),
+      Color(0xFFC5E7D8),
+      Color(0xFFF6D89C),
+      Color(0xFFF7C6BB),
+      Color(0xFFF3D1E9),
+      Color(0xFFD7D7EA),
+    ];
+
+    double kontrasJ13(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05;
+      final y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    /// Warna [latar] yang terlihat di balik kaca bernada [nada].
+    Color dibalikJ13(Color latar, NadaKaca nada, Color dasar, double alfa) =>
+        Color.alphaBlend(dasar.withValues(alpha: alfa), nada.terapkan(latar));
+
+    test('onSurface ≥ 4,5:1 di atas kaca cair: putih, hitam, dan keenam '
+        'sampul, terang & gelap', () {
+      expect(sampulJ13, hasLength(AppAssets.covers.length));
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final s = tema.colorScheme;
+        for (final dasar in [s.surface, s.surfaceContainer]) {
+          for (final latar in [hitam, putih, ...sampulJ13]) {
+            final hasil = dibalikJ13(
+              latar,
+              NadaKaca.untukCair(s.brightness),
+              dasar,
+              KacaBuram.alfaCair,
+            );
+            expect(
+              kontrasJ13(s.onSurface, hasil),
+              greaterThanOrEqualTo(4.5),
+              reason: '${s.brightness.name} · latar $latar',
+            );
+          }
+        }
+      }
+    });
+
+    test('kaca cair menyisakan jauh lebih banyak kontras daripada kaca biasa '
+        'paling bening', () {
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final s = tema.colorScheme;
+        double sisa(NadaKaca nada, double alfa) =>
+            dibalikJ13(putih, nada, s.surface, alfa).r -
+            dibalikJ13(hitam, nada, s.surface, alfa).r;
+        expect(
+          sisa(NadaKaca.untukCair(s.brightness), KacaBuram.alfaCair),
+          greaterThan(
+            1.25 *
+                sisa(
+                  NadaKaca.untuk(VarianKaca.tipis, s.brightness),
+                  KacaBuram.alfaTipis,
+                ),
+          ),
+          reason: s.brightness.name,
+        );
+      }
+    });
+
+    test('optik: tepi 26 & geseran 34 di kapsul; di kaca kecil keduanya '
+        'mengecil bersama dan tepinya tidak sampai ke tengah', () {
+      final kapsul = KacaCair.optik(const Size(328, 64));
+      expect(kapsul.tepi, KacaCair.lebarTepi);
+      expect(kapsul.geser, KacaCair.geseranTerjauh);
+      final tombol = KacaCair.optik(const Size.square(TombolKaca.ukuran));
+      expect(tombol.tepi, lessThan(TombolKaca.ukuran / 2));
+      expect(
+        tombol.geser / tombol.tepi,
+        closeTo(kapsul.geser / kapsul.tepi, 1e-9),
+      );
+    });
+
+    test('cahaya tepi: paling terang di kiri atas, pantulan lebih redup di '
+        'kanan bawah, hampir hilang di antaranya; kilau habis di 5 px', () {
+      const kiriAtas = Offset(-0.7071, -0.7071);
+      const kananBawah = Offset(0.7071, 0.7071);
+      const kananAtas = Offset(0.7071, -0.7071);
+      final pelukis = PelukisTepiCahaya(
+        bentuk: const StadiumBorder(),
+        terang: putih,
+        redup: putih.withValues(alpha: CahayaKaca.sisa),
+        gelap: hitam,
+      );
+      final terang = pelukis.garisPada(kiriAtas).a;
+      final pantulan = pelukis.garisPada(kananBawah).a;
+      final samping = pelukis.garisPada(kananAtas).a;
+      expect(terang, greaterThan(0.9));
+      expect(pantulan, inExclusiveRange(samping, terang));
+      expect(samping, lessThan(0.25));
+
+      expect(
+        CahayaKaca.diDalam(kiriAtas, 1).kilau,
+        greaterThan(CahayaKaca.diDalam(kananBawah, 1).kilau),
+      );
+      for (final arah in const [kiriAtas, kananBawah]) {
+        expect(CahayaKaca.diDalam(arah, CahayaKaca.lebarKilau).kilau, 0);
+      }
+      expect(CahayaKaca.diDalam(kiriAtas, CahayaKaca.letakGelap).gelap, 0);
+      expect(
+        CahayaKaca.diDalam(kananBawah, CahayaKaca.letakGelap).gelap,
+        greaterThan(0.1),
+      );
+    });
+
+    testWidgets('paling banyak enam kaca ber-shader sekaligus; yang ketujuh '
+        'mendapat jatah setelah ada yang pergi', (tester) async {
+      final pemakai = [
+        for (var i = 0; i <= KacaCair.maksBersamaan; i++) Object(),
+      ];
+      expect(KacaCair.maksBersamaan, 6);
+      pemakai.forEach(KacaCair.minta);
+      for (final (i, p) in pemakai.indexed) {
+        expect(KacaCair.punyaJatah(p), i < KacaCair.maksBersamaan);
+      }
+      final sebelum = KacaCair.perubahanJatah.value;
+      KacaCair.lepas(pemakai.first);
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      expect(KacaCair.perubahanJatah.value, sebelum + 1);
+      expect(KacaCair.punyaJatah(pemakai.first), isFalse);
+      expect(KacaCair.punyaJatah(pemakai.last), isTrue);
+      pemakai.forEach(KacaCair.lepas);
+    });
+
+    testWidgets('cadangan tanpa shader: nada & buram kaca cair, bertepi '
+        'cahaya, berbayangan satu lapis; Kurangi transparansi → solid tanpa '
+        'bayangan', (tester) async {
+      const kunci = ValueKey('kaca-cair');
+      await pasang(
+        tester,
+        const Scaffold(
+          body: Center(
+            child: KacaBuram.tebal(
+              key: kunci,
+              cair: true,
+              child: SizedBox(width: 200, height: 64),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      List<PelukisBayanganKaca> bayangan() => tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byKey(kunci),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .map((c) => c.painter)
+          .whereType<PelukisBayanganKaca>()
+          .toList();
+      expect(
+        tester.widget<BackdropFilter>(find.byType(BackdropFilter)).filter,
+        NadaKaca.cairTerang.saringan(KacaCair.sigmaCadangan),
+      );
+      expect(tester.widget<TepiCahaya>(find.byType(TepiCahaya)).cair, isTrue);
+      expect(
+        bayangan().single.warna.a,
+        closeTo(PelukisBayanganKaca.alfaTerang, 0.01),
+      );
+      expect(tester.getSize(find.byKey(kunci)), const Size(200, 64));
+      expect(tester.takeException(), isNull);
+
+      tester
+          .element(find.byType(Navigator).first)
+          .read<PengaturanProvider>()
+          .aturKurangiTransparansi(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(bayangan(), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Detail sirkel: di HP sampul penuh dari tepi ke tepi sampai ke '
+        'balik status bar; ≥ 600 px tetap kartu di atas latar buram', (
+      tester,
+    ) async {
+      final header = find.byType(SliverAppBar);
+      final sampul = find.descendant(
+        of: header,
+        matching: find.byType(CoverImage),
+      );
+      final buram = find.descendant(
+        of: header,
+        matching: find.byType(LatarBuram),
+      );
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's1'));
+      await tester.pumpAndSettle();
+      final penuh = tester.getRect(sampul);
+      expect(penuh.topLeft, Offset.zero);
+      expect(penuh.width, hpPortrait.width);
+      expect(tester.widget<CoverImage>(sampul).radius, 0);
+      expect(buram, findsNothing);
+      expect(
+        tester
+            .widget<SliverAppBar>(header)
+            .systemOverlayStyle
+            ?.statusBarIconBrightness,
+        Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasang(
+        tester,
+        const DetailSirkelScreen(sirkelId: 's1'),
+        ukuran: const Size(600, 960),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<CoverImage>(sampul).radius, AppSizes.radiusM);
+      expect(tester.getRect(sampul).left, greaterThan(0));
+      expect(buram, findsOneWidget);
+      expect(tester.widget<SliverAppBar>(header).systemOverlayStyle, isNull);
+    });
+
+    testWidgets('teks & ikon di atas kaca cair onSurface: FAB, kapsul tab, '
+        'menu titik tiga', (tester) async {
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        expect(
+          tema.navigationBarTheme.iconTheme!.resolve({})!.color,
+          tema.colorScheme.onSurface,
+        );
+      }
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const JelajahScreen());
+      await tester.pumpAndSettle();
+      final fab = find.byType(FloatingActionButton);
+      final skema = Theme.of(tester.element(fab)).colorScheme;
+      expect(
+        tester.widget<FloatingActionButton>(fab).foregroundColor,
+        skema.onSurface,
+      );
+      final kacaFab = tester.widget<KacaBuram>(
+        find.ancestor(of: fab, matching: find.byType(KacaBuram)).first,
+      );
+      expect(kacaFab.cair, isTrue);
+      expect(kacaFab.alfa, isNull, reason: 'tanpa tint primary');
+
+      DummyData.resetUntukTes();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasang(tester, const DetailSirkelScreen(sirkelId: 's4'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(SirkelStrings.lainnya));
+      await tester.pumpAndSettle();
+      final kacaMenu = tester.widget<KacaBuram>(
+        find.descendant(
+          of: find.byType(PanelMenuKaca),
+          matching: find.byType(KacaBuram),
+        ),
+      );
+      expect(kacaMenu.cair, isTrue);
+      expect(kacaMenu.bayangan, isFalse);
+      final gayaBaris = ListTileTheme.of(
+        tester.element(find.text(SirkelStrings.laporkan)),
+      );
+      expect(gayaBaris.textColor, skema.onSurface);
+      expect(gayaBaris.iconColor, skema.onSurface);
+      expect(tester.takeException(), isNull);
     });
   });
 

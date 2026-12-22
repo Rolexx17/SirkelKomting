@@ -70,6 +70,7 @@ import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/dialog_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
+import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
@@ -313,6 +314,24 @@ final langkahTurUji = <List<GlobalKey>>[
   [TurKunci.navProfil, TurKunci.navProfilRail],
   [TurKunci.kartuJadiMentor, TurKunci.kartuStatusMentor],
 ];
+
+/// 9-R15: langkah yang maju dengan mengetuk tabnya; langkah lainnya (lihat)
+/// maju lewat tombol Lanjut.
+const langkahTabTurUji = {2, 5, 7};
+
+/// Maju dari langkah [ke] (1–8) dengan cara yang diajarkan kartunya.
+Future<void> majuLangkahTur(WidgetTester tester, int ke) async {
+  final target = langkahTurUji[ke - 1].where((k) => k.currentContext != null);
+  if (langkahTabTurUji.contains(ke) && target.isNotEmpty) {
+    await tester.tapAt(tester.getCenter(find.byKey(target.first)));
+  } else {
+    final lanjut = find.widgetWithText(FilledButton, TurStrings.lanjut);
+    await tester.ensureVisible(lanjut);
+    await tester.pumpAndSettle();
+    await tester.tap(lanjut);
+  }
+  await tester.pumpAndSettle();
+}
 
 /// 9-R1: tab tempat setiap langkah tur tampil (Beranda, Beranda, Jelajah,
 /// Jelajah, Jelajah, Materi, Materi, Profil).
@@ -2055,12 +2074,10 @@ void main() {
         MainShellState shell() =>
             tester.state<MainShellState>(find.byType(MainShell));
         // 9-R1: 8 langkah; tab hanya berubah lewat langkah tab.
-        for (final (i, kunci) in langkahTurUji.indexed) {
-          expect(indikatorTur(i + 1), findsOneWidget);
-          expect(shell().indexAktif, tabLangkahTurUji[i]);
-          final target = kunci.firstWhere((k) => k.currentContext != null);
-          await tester.tapAt(tester.getCenter(find.byKey(target)));
-          await tester.pumpAndSettle();
+        for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+          expect(indikatorTur(ke), findsOneWidget);
+          expect(shell().indexAktif, tabLangkahTurUji[ke - 1]);
+          await majuLangkahTur(tester, ke);
         }
 
         // 7-R2: langkah terakhir membuka kartu ringkasan (pengganti SnackBar);
@@ -2106,15 +2123,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // 9-R1: langkah 1–4 (Beranda, tab Jelajah di rail, cari, kartu).
-        for (final (i, kunci) in [
-          TurKunci.berandaSesi,
-          TurKunci.navJelajahRailLabel,
-          TurKunci.cariJelajah,
-          TurKunci.kartuSirkel,
-        ].indexed) {
-          expect(indikatorTur(i + 1), findsOneWidget);
-          await tester.tapAt(tester.getCenter(find.byKey(kunci)));
-          await tester.pumpAndSettle();
+        for (var ke = 1; ke <= 4; ke++) {
+          expect(indikatorTur(ke), findsOneWidget);
+          await majuLangkahTur(tester, ke);
         }
 
         // Langkah 5: tab Materi di rail. Label dan ikon sama-sama di dalam
@@ -2156,7 +2167,8 @@ void main() {
           .widget<LabelStatus>(find.byKey(ProfilScreen.kunciLabelPeran))
           .jenis;
       expect(jenis(), JenisStatus.menunggu);
-      expect(find.byIcon(Icons.hourglass_top), findsOneWidget);
+      // 9-C15: jam pasir yang berjalan menggantikan ikon diamnya.
+      expect(find.byType(IkonJamPasir), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       DummyData.resetUntukTes();
@@ -2694,15 +2706,6 @@ void main() {
       return shell;
     }
 
-    Future<void> ketukSorotanLangkah1(WidgetTester tester) async {
-      final kunci = [
-        TurKunci.berandaSesi,
-        TurKunci.berandaMataKuliah,
-      ].firstWhere((k) => k.currentContext != null);
-      await tester.tapAt(tester.getCenter(find.byKey(kunci)));
-      await tester.pumpAndSettle();
-    }
-
     testWidgets(
       'kartu sambutan: ilustrasi, judul, Lewati; "Mulai tur" → langkah 1',
       (tester) async {
@@ -2749,7 +2752,7 @@ void main() {
         final shell = await mulaiTurUji(tester);
         await tester.tap(find.text(TurStrings.mulaiTur));
         await tester.pumpAndSettle();
-        await ketukSorotanLangkah1(tester);
+        await majuLangkahTur(tester, 1);
         // 9-R1: langkah 2 = tab Jelajah, mengetuknya memindah tab.
         await tester.tapAt(tester.getCenter(find.byKey(TurKunci.navJelajah)));
         await tester.pumpAndSettle();
@@ -3176,7 +3179,6 @@ void main() {
       tester,
     ) async {
       // 9-R1: 8 langkah (bar di ponsel, rail di layar lebar).
-      final langkah = langkahTurUji;
       await _ujiRender(
         tester,
         () => const MainShell(),
@@ -3190,20 +3192,11 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.tap(find.text(TurStrings.mulaiTur));
           await tester.pumpAndSettle();
-          var semua = true;
-          for (final kunci in langkah) {
+          for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
             expect(tester.takeException(), isNull);
-            final target = kunci.where((k) => k.currentContext != null);
-            if (target.isEmpty) {
-              semua = false;
-              break;
-            }
-            await tester.tapAt(tester.getCenter(find.byKey(target.first)));
-            await tester.pumpAndSettle();
+            await majuLangkahTur(tester, ke);
           }
-          if (semua) {
-            expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
-          }
+          expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
         },
       );
     });
@@ -3721,8 +3714,8 @@ void main() {
       expect(sudut1, lessThanOrEqualTo(lubang1.shortestSide / 2));
 
       // 9-R1: 8 langkah; kolom cari + filter kini langkah 3.
-      for (final (i, kunci) in langkahTurUji.indexed) {
-        if (i == 2) {
+      for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+        if (ke == 3) {
           // Langkah 3 (kolom cari + filter berbentuk pil): lubang ikut pil.
           final lubang = pelukisTur(tester).lubang as Rect;
           expect(
@@ -3730,9 +3723,7 @@ void main() {
             closeTo(lubang.shortestSide / 2, 0.01),
           );
         }
-        final target = kunci.firstWhere((k) => k.currentContext != null);
-        await tester.tapAt(tester.getCenter(find.byKey(target)));
-        await tester.pumpAndSettle();
+        await majuLangkahTur(tester, ke);
       }
 
       expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
@@ -3998,50 +3989,59 @@ void main() {
       7: TurStrings.profilPetunjuk,
     };
 
-    testWidgets('urutan 8 langkah: langkah lihat (ketuk sorotan/Lanjut) tidak '
-        'mengubah tab; langkah tab memindah tab dan langkah berikutnya '
-        'menyorot elemen di tab itu', (tester) async {
-      final shell = await mulaiTurR91(tester);
+    testWidgets(
+      'urutan 8 langkah: langkah lihat maju lewat Lanjut (ketukan '
+      'sorotannya hanya menjelaskan) tanpa mengubah tab; langkah tab memindah '
+      'tab dan langkah berikutnya menyorot elemen di tab itu',
+      (tester) async {
+        final shell = await mulaiTurR91(tester);
 
-      for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
-        final alasan = 'langkah $ke';
-        expect(indikatorTur(ke), findsOneWidget, reason: alasan);
-        expect(shell.indexAktif, tabLangkahTurUji[ke - 1], reason: alasan);
-        expect(disorot(tester, targetLangkah(ke)), isTrue, reason: alasan);
-        final petunjuk = petunjukTab[ke];
-        if (petunjuk == null) {
-          // Langkah lihat: tombol Lanjut, tanpa petunjuk "Ketuk tab …".
-          expect(tombolLanjutTur(), findsOneWidget, reason: alasan);
-          for (final p in petunjukTab.values) {
-            expect(find.text(p), findsNothing, reason: alasan);
-          }
-          final tabSebelum = shell.indexAktif;
-          // Bergantian: ketuk di dalam sorotan, lalu tombol Lanjut.
-          if (ke.isOdd) {
+        for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+          final alasan = 'langkah $ke';
+          expect(indikatorTur(ke), findsOneWidget, reason: alasan);
+          expect(shell.indexAktif, tabLangkahTurUji[ke - 1], reason: alasan);
+          expect(disorot(tester, targetLangkah(ke)), isTrue, reason: alasan);
+          final petunjuk = petunjukTab[ke];
+          if (petunjuk == null) {
+            // Langkah lihat: tombol Lanjut, tanpa petunjuk "Ketuk tab …".
+            expect(tombolLanjutTur(), findsOneWidget, reason: alasan);
+            for (final p in petunjukTab.values) {
+              expect(find.text(p), findsNothing, reason: alasan);
+            }
+            final tabSebelum = shell.indexAktif;
+            // 9-R15: ketukan sorotan tetap di langkah ini & menjelaskan.
+            expect(find.text(TurStrings.setelahTur), findsNothing);
             await ketukSorotanR91(tester, ke);
-          } else {
+            expect(indikatorTur(ke), findsOneWidget, reason: alasan);
+            expect(
+              find.text(
+                ke == 6 ? TurStrings.krsNyalaJudul : TurStrings.setelahTur,
+              ),
+              findsOneWidget,
+              reason: alasan,
+            );
             await tester.tap(tombolLanjutTur());
             await tester.pumpAndSettle();
+            expect(shell.indexAktif, tabSebelum, reason: alasan);
+          } else {
+            // Langkah tab: petunjuk "Ketuk tab …", tanpa tombol Lanjut.
+            expect(find.text(petunjuk), findsOneWidget, reason: alasan);
+            expect(tombolLanjutTur(), findsNothing, reason: alasan);
+            await ketukSorotanR91(tester, ke);
+            expect(shell.indexAktif, tabLangkahTurUji[ke], reason: alasan);
           }
-          expect(shell.indexAktif, tabSebelum, reason: alasan);
-        } else {
-          // Langkah tab: petunjuk "Ketuk tab …", tanpa tombol Lanjut.
-          expect(find.text(petunjuk), findsOneWidget, reason: alasan);
-          expect(tombolLanjutTur(), findsNothing, reason: alasan);
-          await ketukSorotanR91(tester, ke);
-          expect(shell.indexAktif, tabLangkahTurUji[ke], reason: alasan);
         }
-      }
 
-      expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
-      expect(shell.indexAktif, MainShell.tabProfil);
-    });
+        expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
+        expect(shell.indexAktif, MainShell.tabProfil);
+      },
+    );
 
     testWidgets('tidak ada perpindahan tab tanpa ketukan: setelah tab Materi '
         'diketuk, tab tetap Materi sampai tab Profil diketuk', (tester) async {
       final shell = await mulaiTurR91(tester);
       for (var ke = 1; ke <= 5; ke++) {
-        await ketukSorotanR91(tester, ke);
+        await majuLangkahTur(tester, ke);
       }
       expect(indikatorTur(6), findsOneWidget);
       expect(shell.indexAktif, MainShell.tabMateri);
@@ -4068,7 +4068,7 @@ void main() {
         'tampil', (tester) async {
       final shell = await mulaiTurR91(tester);
       for (var ke = 1; ke <= 7; ke++) {
-        await ketukSorotanR91(tester, ke);
+        await majuLangkahTur(tester, ke);
       }
       expect(indikatorTur(8), findsOneWidget);
       Future<void> kembali() async {
@@ -4113,7 +4113,7 @@ void main() {
           expect(disorot(tester, targetLangkah(ke)), isTrue, reason: alasan);
           expect(disorot(tester, label), isTrue, reason: alasan);
         }
-        await ketukSorotanR91(tester, ke);
+        await majuLangkahTur(tester, ke);
       }
       expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
     });
@@ -4124,7 +4124,7 @@ void main() {
       DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
       await mulaiTurR91(tester);
       for (var ke = 1; ke <= 7; ke++) {
-        await ketukSorotanR91(tester, ke);
+        await majuLangkahTur(tester, ke);
       }
       expect(indikatorTur(8), findsOneWidget);
       expect(targetLangkah(8), TurKunci.kartuStatusMentor);
@@ -4839,16 +4839,12 @@ void main() {
         return shell;
       }
 
-      /// "Mulai tur" lalu mengetuk sorotan sampai langkah [ke].
+      /// "Mulai tur" lalu maju sampai langkah [ke].
       Future<void> majuSampaiR96(WidgetTester tester, int ke) async {
         await tester.tap(find.text(TurStrings.mulaiTur));
         await tester.pumpAndSettle();
         for (var i = 1; i < ke; i++) {
-          final target = langkahTurUji[i - 1].firstWhere(
-            (k) => k.currentContext != null,
-          );
-          await tester.tapAt(tester.getCenter(find.byKey(target)));
-          await tester.pumpAndSettle();
+          await majuLangkahTur(tester, i);
         }
         expect(indikatorTur(ke), findsOneWidget);
       }
@@ -4912,34 +4908,36 @@ void main() {
         cekTurSelesaiR96(shell);
       });
 
-      testWidgets('petunjuk langkah tab = kalimat biasa (bukan primary, bukan '
-          'tombol); "di bawah" di ponsel, "di samping" di rail', (
+      // 9-R15: dulu kalimat redup di sudut kartu; kini ajakan utamanya.
+      testWidgets('petunjuk langkah tab = blok utama selebar kartu, teksnya '
+          'sama di bar & rail; Lewati dan Kembali tetap ada, tanpa Lanjut', (
         tester,
       ) async {
-        await bukaTurR96(tester);
-        await majuSampaiR96(tester, 2);
-        final petunjuk = find.text(TurStrings.jelajahPetunjuk);
-        expect(petunjuk, findsOneWidget);
-        final skema = Theme.of(tester.element(petunjuk)).colorScheme;
-        expect(
-          tester.widget<Text>(petunjuk).style?.color,
-          skema.onSurfaceVariant,
-        );
-        expect(
-          find.ancestor(of: petunjuk, matching: find.byType(TextButton)),
-          findsNothing,
-        );
-        // Langkah tab: Lewati & Kembali, tanpa Lanjut.
-        expect(find.text(TurStrings.lewati), findsOneWidget);
-        expect(find.text(TurStrings.kembali), findsOneWidget);
-        expect(find.text(TurStrings.lanjut), findsNothing);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-        DummyData.resetUntukTes();
-        await bukaTurR96(tester, ukuran: const Size(1280, 800));
-        await majuSampaiR96(tester, 2);
-        expect(find.text(TurStrings.jelajahPetunjukSamping), findsOneWidget);
-        expect(find.text(TurStrings.jelajahPetunjuk), findsNothing);
+        for (final ukuran in const [Size(360, 800), Size(1280, 800)]) {
+          final alasan = '$ukuran';
+          await tester.pumpWidget(const SizedBox.shrink());
+          DummyData.resetUntukTes();
+          await bukaTurR96(tester, ukuran: ukuran);
+          await majuSampaiR96(tester, 2);
+          final petunjuk = find.text(TurStrings.jelajahPetunjuk);
+          expect(petunjuk, findsOneWidget, reason: alasan);
+          final blok = find.ancestor(
+            of: petunjuk,
+            matching: find.byWidgetPredicate((w) => w is FilledButton),
+          );
+          expect(blok, findsOneWidget, reason: alasan);
+          final kartu = find
+              .ancestor(of: petunjuk, matching: find.byType(KacaBuram))
+              .first;
+          expect(
+            tester.getSize(blok).width,
+            closeTo(tester.getSize(kartu).width - AppSizes.l * 2, 0.5),
+            reason: alasan,
+          );
+          expect(find.text(TurStrings.lewati), findsOneWidget);
+          expect(find.text(TurStrings.kembali), findsOneWidget);
+          expect(find.text(TurStrings.lanjut), findsNothing);
+        }
       });
 
       testWidgets('Daftar kosong + Buat akun: semua galat tampil sekaligus dan '
@@ -6691,12 +6689,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(TurStrings.mulaiTur));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 4; i++) {
-        final kunci = langkahTurUji[i].firstWhere(
-          (k) => k.currentContext != null,
-        );
-        await tester.tapAt(tester.getCenter(find.byKey(kunci)));
-        await tester.pumpAndSettle();
+      for (var ke = 1; ke <= 4; ke++) {
+        await majuLangkahTur(tester, ke);
       }
       expect(indikatorTur(5), findsOneWidget);
       expect(
@@ -6989,6 +6983,223 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-R15): tur yang jujur saat diketuk', () {
+    Future<MainShellState> mulaiTurR15(
+      WidgetTester tester, {
+      Size ukuran = const Size(360, 800),
+      bool animasiMati = false,
+    }) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      DummyData.resetUntukTes();
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animasiMati),
+              child: child!,
+            ),
+            home: const MainShell(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      // Tidak di-await: Future selesai saat tur ditutup.
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+      return shell;
+    }
+
+    Future<void> majuSampaiR15(WidgetTester tester, int ke) async {
+      for (var i = 1; i < ke; i++) {
+        await majuLangkahTur(tester, i);
+      }
+      expect(indikatorTur(ke), findsOneWidget);
+    }
+
+    Offset pusatSorotanR15(WidgetTester tester) =>
+        lubangSorotanTur(tester)!.center;
+
+    Finder lanjutR15() => find.widgetWithText(FilledButton, TurStrings.lanjut);
+
+    /// Panah besar tur (bukan ikon panah lain di layar).
+    Finder panahR15(IconData ikon) => find.byWidgetPredicate(
+      (w) => w is Icon && w.icon == ikon && w.size == 40,
+    );
+
+    testWidgets('mengetuk blok "Ketuk tab …" di kartu memindah tab, sama '
+        'dengan mengetuk tabnya (bar & rail)', (tester) async {
+      for (final ukuran in const [Size(360, 800), Size(1280, 800)]) {
+        final shell = await mulaiTurR15(tester, ukuran: ukuran);
+        const petunjuk = {
+          2: TurStrings.jelajahPetunjuk,
+          5: TurStrings.materiPetunjuk,
+          7: TurStrings.profilPetunjuk,
+        };
+        for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+          final blok = petunjuk[ke];
+          if (blok == null) {
+            await majuLangkahTur(tester, ke);
+            continue;
+          }
+          await tester.tap(find.text(blok));
+          await tester.pumpAndSettle();
+          final alasan = '$ukuran, langkah $ke';
+          expect(indikatorTur(ke + 1), findsOneWidget, reason: alasan);
+          expect(shell.indexAktif, tabLangkahTurUji[ke], reason: alasan);
+        }
+        expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
+      }
+    });
+
+    testWidgets('langkah tab: lubang utuh di dalam layar, dan panah di antara '
+        'kartu & tab tanpa menimpa keduanya; langkah lihat tanpa panah', (
+      tester,
+    ) async {
+      for (final (ukuran, ikon) in const [
+        (Size(360, 800), Icons.arrow_downward_rounded),
+        (_hpLandscape, Icons.arrow_back_rounded),
+        (Size(768, 1024), Icons.arrow_back_rounded),
+        (Size(1280, 800), Icons.arrow_back_rounded),
+      ]) {
+        await mulaiTurR15(tester, ukuran: ukuran);
+        for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+          final alasan = '$ukuran, langkah $ke';
+          final lubang = lubangSorotanTur(tester);
+          if (langkahTabTurUji.contains(ke)) {
+            final layar = Offset.zero & ukuran;
+            expect(lubang!.top, greaterThan(layar.top), reason: alasan);
+            expect(lubang.left, greaterThan(layar.left), reason: alasan);
+            expect(lubang.right, lessThan(layar.right), reason: alasan);
+            expect(lubang.bottom, lessThan(layar.bottom), reason: alasan);
+            expect(panahR15(ikon), findsOneWidget, reason: alasan);
+            final panah = tester.getRect(panahR15(ikon));
+            final kartu = tester.getRect(
+              find
+                  .ancestor(
+                    of: find.text(TurStrings.lewati),
+                    matching: find.byType(KacaBuram),
+                  )
+                  .first,
+            );
+            expect(panah.overlaps(lubang), isFalse, reason: alasan);
+            expect(panah.overlaps(kartu), isFalse, reason: alasan);
+            expect(kartu.overlaps(lubang), isFalse, reason: alasan);
+          } else {
+            expect(panahR15(ikon), findsNothing, reason: alasan);
+          }
+          expect(tester.takeException(), isNull, reason: alasan);
+          await majuLangkahTur(tester, ke);
+        }
+      }
+    });
+
+    testWidgets('sorotan langkah lihat diketuk: sorotan membal, Lanjut '
+        'bergoyang, dan kartunya menjelaskan; gerak mati → hanya teksnya', (
+      tester,
+    ) async {
+      for (final mati in const [false, true]) {
+        final shell = await mulaiTurR15(tester, animasiMati: mati);
+        expect(find.text(TurStrings.setelahTur), findsNothing);
+        final lubang = lubangSorotanTur(tester)!;
+        final diam = tester.getCenter(lanjutR15()).dx;
+        await tester.tapAt(pusatSorotanR15(tester));
+        await tester.pump();
+        var mekar = 0.0;
+        var goyang = 0.0;
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+          final tambah = lubangSorotanTur(tester)!.width - lubang.width;
+          final geser = (tester.getCenter(lanjutR15()).dx - diam).abs();
+          if (tambah > mekar) mekar = tambah;
+          if (geser > goyang) goyang = geser;
+        }
+        expect(mekar, mati ? 0 : greaterThan(4));
+        expect(goyang, mati ? 0 : greaterThan(1));
+        await tester.pumpAndSettle();
+        expect(find.text(TurStrings.setelahTur), findsOneWidget);
+        expect(lubangSorotanTur(tester)!.width, closeTo(lubang.width, 0.1));
+        expect(tester.getCenter(lanjutR15()).dx, closeTo(diam, 0.01));
+        expect(indikatorTur(1), findsOneWidget);
+        expect(shell.indexAktif, MainShell.tabBeranda);
+
+        // Penjelasannya hanya untuk langkah itu.
+        await majuLangkahTur(tester, 1);
+        expect(find.text(TurStrings.setelahTur), findsNothing);
+      }
+    });
+
+    testWidgets('chip KRS saya sungguh menyala saat diketuk, lalu saringan '
+        'kembali seperti sebelum tur (Lanjut, Kembali, dan Lewati)', (
+      tester,
+    ) async {
+      MateriProvider materi() => Provider.of<MateriProvider>(
+        tester.element(find.byType(Navigator).first),
+        listen: false,
+      );
+      for (final (cara, tutup) in <(String, Future<void> Function())>[
+        ('Lanjut', () => tester.tap(lanjutR15())),
+        ('Kembali', () => tester.tap(find.text(TurStrings.kembali))),
+        ('Lewati', () => tester.tap(find.text(TurStrings.lewati))),
+      ]) {
+        await mulaiTurR15(tester);
+        materi().aturFilter('Statistika');
+        await tester.pumpAndSettle();
+        await majuSampaiR15(tester, 6);
+        expect(find.text(TurStrings.krsIsi), findsOneWidget, reason: cara);
+        expect(materi().hanyaKrs, isFalse, reason: cara);
+
+        await tester.tapAt(pusatSorotanR15(tester));
+        await tester.pumpAndSettle();
+        expect(materi().hanyaKrs, isTrue, reason: cara);
+        expect(find.text(TurStrings.krsNyalaJudul), findsOneWidget);
+        expect(find.text(TurStrings.krsNyalaIsi), findsOneWidget);
+        expect(find.text(TurStrings.setelahTur), findsNothing);
+        expect(indikatorTur(6), findsOneWidget, reason: cara);
+
+        await tutup();
+        await tester.pumpAndSettle();
+        expect(materi().hanyaKrs, isFalse, reason: cara);
+        expect(materi().filterMataKuliah, 'Statistika', reason: cara);
+        expect(tester.takeException(), isNull, reason: cara);
+      }
+    });
+
+    testWidgets('di aplikasi sungguhan tab yang disorot berdenyut terus sampai '
+        'diketuk; langkah lihat tetap dua denyut', (tester) async {
+      await mulaiTurR15(tester);
+      nyalakanGerakDiam();
+      Future<double> puncakR15() async {
+        // Jauh melewati dua denyut, lalu diamati selama satu putaran penuh.
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pump(const Duration(seconds: 5));
+        var puncak = 0.0;
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          puncak = math.max(puncak, denyutTur(tester));
+        }
+        return puncak;
+      }
+
+      await tester.tap(lanjutR15());
+      expect(await puncakR15(), greaterThan(0.5));
+      expect(indikatorTur(2), findsOneWidget);
+
+      await tester.tapAt(pusatSorotanR15(tester));
+      expect(await puncakR15(), closeTo(0, 1e-6));
+      expect(indikatorTur(3), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   // 9-R4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-R4): font besar', () {
@@ -7206,13 +7417,11 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.tap(find.text(TurStrings.mulaiTur));
           await tester.pumpAndSettle();
-          for (final kunci in langkahTurUji) {
+          for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
             expect(tester.takeException(), isNull);
-            final target = kunci.where((k) => k.currentContext != null);
-            if (target.isEmpty) break;
-            await tester.tapAt(tester.getCenter(find.byKey(target.first)));
-            await tester.pumpAndSettle();
+            await majuLangkahTur(tester, ke);
           }
+          expect(find.text(TurStrings.ringkasanJudul), findsOneWidget);
         },
       );
     });

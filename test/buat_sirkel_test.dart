@@ -26,6 +26,7 @@ import 'package:sirkel_mobile/data/models/data_akademik.dart';
 import 'package:sirkel_mobile/data/models/mata_kuliah.dart';
 import 'package:sirkel_mobile/data/models/materi.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
+import 'package:sirkel_mobile/data/models/pesan_singkat.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
@@ -43,6 +44,7 @@ import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
 import 'package:sirkel_mobile/features/materi/widgets/materi_tuntas_sheet.dart';
+import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
@@ -78,6 +80,7 @@ import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 import 'package:sirkel_mobile/shared/widgets/tombol_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/tombol_proses.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
+import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
 import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
@@ -6950,7 +6953,7 @@ void main() {
       );
     }
 
-    testWidgets('Buat sirkel: angka kuota bergulir sesuai arah; di batas 12 '
+    testWidgets('Buat sirkel: angka kuota bergulir sesuai arah; di batas 50 '
         'berhenti dan bergoyang kecil', (tester) async {
       _jadikanMentor();
       await pasangE99(tester, const BuatSirkelScreen());
@@ -6984,24 +6987,28 @@ void main() {
       expect(geser(6), lessThan(0), reason: 'turun: masuk dari atas');
       await tester.pumpAndSettle();
 
-      for (var i = 0; i < 6; i++) {
-        await tester.tap(tambah);
-        await tester.pumpAndSettle();
-      }
-      expect(angka(12), findsOneWidget);
-      final diam = tester.getCenter(angka(12)).dx;
+      // 9-E13: slider ke ujung kanan, lalu stepper di batasnya.
+      await tester.drag(find.byType(Slider), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(kurang);
+      await tester.pumpAndSettle();
+      expect(angka(49), findsOneWidget);
+      await tester.tap(tambah);
+      await tester.pumpAndSettle();
+      expect(angka(50), findsOneWidget);
+      final diam = tester.getCenter(angka(50)).dx;
       await tester.tap(tambah, warnIfMissed: false);
       await tester.pump();
       var jauh = 0.0;
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 10));
-        final jarak = (tester.getCenter(angka(12)).dx - diam).abs();
+        final jarak = (tester.getCenter(angka(50)).dx - diam).abs();
         if (jarak > jauh) jauh = jarak;
       }
       expect(jauh, greaterThan(1));
       await tester.pumpAndSettle();
-      expect(angka(12), findsOneWidget);
-      expect(tester.getCenter(angka(12)).dx, closeTo(diam, 0.001));
+      expect(angka(50), findsOneWidget);
+      expect(tester.getCenter(angka(50)).dx, closeTo(diam, 0.001));
     });
 
     test('IlustrasiKursi: kursi masuk satu per satu, masing-masing melewati '
@@ -7389,9 +7396,279 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-E13): kuota 50, kursi banyak, pesan singkat', () {
+    Future<void> pasangE13(WidgetTester tester, Widget layar) async {
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(theme: AppTheme.light(), home: layar),
+          ),
+        ),
+      );
+    }
+
+    /// Peserta uji sebanyak [n] (tanpa foto).
+    List<AppUser> pesertaE13(int n) => [
+      for (var i = 0; i < n; i++)
+        AppUser(
+          id: 'uji-$i',
+          nama: 'Peserta $i',
+          prodi: KurikulumData.ti,
+          angkatan: '2025',
+          avatar: '',
+          nim: '2511009$i',
+          email: 'peserta$i@kampus.ac.id',
+        ),
+    ];
+
+    PelukisTitikKursi titikE13(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<PelukisTitikKursi>()
+        .single;
+
+    testWidgets('slider kuota 2–50 & stepper mengubah nilai yang sama; mode '
+        'ubah: tidak bisa di bawah jumlah anggota', (tester) async {
+      Slider slider() => tester.widget<Slider>(find.byType(Slider));
+      Finder angka(int n) => find.byKey(ValueKey(n));
+      Future<void> geser(double dx) async {
+        await Scrollable.ensureVisible(
+          tester.element(find.byType(Slider)),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(Slider), Offset(dx, 0));
+        await tester.pumpAndSettle();
+      }
+
+      _jadikanMentor();
+      await pasangE13(tester, const BuatSirkelScreen());
+      await tester.pumpAndSettle();
+      expect((slider().min, slider().max), (2, 50));
+      expect(slider().divisions, 48);
+      expect(slider().value, 6);
+      expect(
+        slider().semanticFormatterCallback!(40),
+        BuatSirkelStrings.bacaKuota(40),
+      );
+
+      await geser(400);
+      expect(angka(50), findsOneWidget);
+      expect(slider().value, 50);
+      await tester.tap(find.byTooltip(BuatSirkelStrings.kurangiKuota));
+      await tester.pumpAndSettle();
+      expect(slider().value, 49);
+      await geser(-400);
+      expect(angka(2), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      DummyData.resetUntukTes();
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      final s1 = DummyData.cariSirkel('s1')!;
+      final minimal = math.max(2, s1.anggota.length);
+      await pasangE13(tester, const BuatSirkelScreen(sirkelId: 's1'));
+      await tester.pumpAndSettle();
+      expect(slider().value, s1.kuota);
+      expect(slider().min, minimal);
+      await geser(-400);
+      expect(angka(minimal), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('LingkaranKursi besar: titik ≥ 6 px, tidak bersentuhan, dan utuh di '
+        'dalam lingkaran untuk kuota 11–50', () {
+      const u = 200.0;
+      for (var kuota = LingkaranKursi.maksKursi + 1; kuota <= 50; kuota++) {
+        for (var wajah = 0; wajah <= LingkaranKursi.maksWajah; wajah++) {
+          final alasan = 'kuota $kuota, wajah $wajah';
+          final n = kuota - wajah;
+          final d = LingkaranKursi.ukuranTitik(n, u);
+          expect(d, greaterThanOrEqualTo(6), reason: alasan);
+          final a = LingkaranKursi.pusatTitik(0, n, u);
+          final b = LingkaranKursi.pusatTitik(1, n, u);
+          expect((a - b).distance, greaterThan(d + 1), reason: alasan);
+          expect(a.dx, closeTo(u / 2, 1e-9), reason: alasan);
+          expect(a.dy - d / 2, greaterThanOrEqualTo(-1e-9), reason: alasan);
+        }
+      }
+    });
+
+    testWidgets('LingkaranKursi besar: 8 wajah terbaru + titik, semuanya '
+        'selesai ≤ 700 ms; yang baru gabung masuk ke cincin wajah', (
+      tester,
+    ) async {
+      expect(
+        AppMotion.kursiMuncul,
+        lessThanOrEqualTo(const Duration(milliseconds: 700)),
+      );
+      final semua = pesertaE13(50);
+      Widget lingkaran(int terisi) => Scaffold(
+        body: Center(
+          child: LingkaranKursi(kuota: 50, anggota: semua.sublist(0, terisi)),
+        ),
+      );
+      Future<void> pasangLingkaran(int terisi) => tester.pumpWidget(
+        MaterialApp(theme: AppTheme.light(), home: lingkaran(terisi)),
+      );
+      Set<String> wajah() => {
+        for (final w in tester.widgetList<UserAvatar>(find.byType(UserAvatar)))
+          w.nama!,
+      };
+
+      await pasangLingkaran(49);
+      await tester.pump();
+      await tester.pump(AppMotion.kursiMuncul);
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(titikE13(tester).jumlah, 42);
+      expect(titikE13(tester).terisi, 41);
+      expect(titikE13(tester).muncul.every((a) => a.value == 1), isTrue);
+      expect(wajah(), {for (var i = 41; i < 49; i++) 'Peserta $i'});
+      expect(find.text(SirkelStrings.kursiTerisiAngka(49, 50)), findsOneWidget);
+
+      await pasangLingkaran(50);
+      await tester.pumpAndSettle();
+      expect(titikE13(tester).terisi, 42);
+      expect(wajah(), {for (var i = 42; i < 50; i++) 'Peserta $i'});
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sirkel contoh berkuota 40: di Detail tampil wajah + titik '
+        'dan teks yang menjelaskan titiknya', (tester) async {
+      final sirkel = DummyData.cariSirkel(SirkelData.idKursiBanyak)!;
+      expect(sirkel.kuota, 40);
+      expect(sirkel.penuh, isFalse);
+      expect(sirkel.sudahSelesai(DateTime.now()), isFalse);
+      final akun = {for (final p in AkunData.semuaPengguna) p.id};
+      expect(sirkel.anggota.any((a) => akun.contains(a.id)), isFalse);
+
+      await pasangE13(tester, DetailSirkelScreen(sirkelId: sirkel.id));
+      await tester.pumpAndSettle();
+      final ajakan = find.text(SirkelStrings.ajakanKursiBanyak);
+      await tester.scrollUntilVisible(
+        ajakan,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(ajakan, findsOneWidget);
+      expect(find.text(SirkelStrings.ajakanKursi), findsNothing);
+      expect(titikE13(tester).jumlah, 40 - LingkaranKursi.maksWajah);
+      expect(
+        titikE13(tester).terisi,
+        sirkel.anggota.length - LingkaranKursi.maksWajah,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    test('labelKapanSingkat: hari ini, besok, nama hari, lalu tanggal', () {
+      // Senin, 14 Desember 2026.
+      final acuan = DateTime(2026, 12, 14, 9);
+      expect(
+        labelKapanSingkat(DateTime(2026, 12, 14, 19), acuan),
+        'hari ini 19.00',
+      );
+      expect(
+        labelKapanSingkat(DateTime(2026, 12, 15, 19), acuan),
+        'besok 19.00',
+      );
+      expect(
+        labelKapanSingkat(DateTime(2026, 12, 17, 19), acuan),
+        'Kamis 19.00',
+      );
+      final jauh = DateTime(2026, 12, 24, 19);
+      expect(
+        labelKapanSingkat(jauh, acuan),
+        '${formatTanggalSingkat(jauh)} 19.00',
+      );
+    });
+
+    test('setiap kabar punya inti ≤ 26 huruf & tentang; kabar dari aksi '
+        'pengguna memakai kalimat jenisnya', () {
+      for (final (_, pesan) in _semuaPesanE13()) {
+        expect(pesan.inti, isNotEmpty);
+        expect(
+          pesan.inti.length,
+          lessThanOrEqualTo(PesanSingkat.maksInti),
+          reason: pesan.inti,
+        );
+        expect(pesan.tentang, isNotEmpty, reason: pesan.inti);
+      }
+      sirkelDenganNotifikasi().gabung('s4');
+      final s4 = DummyData.cariSirkel('s4')!;
+      final gabung = DummyData.notifikasi.firstWhere((n) => n.sirkelId == 's4');
+      expect(gabung.inti, PesanSingkat.gabung(s4.judul).inti);
+      expect(gabung.tentang, s4.judul);
+      // Kabar contoh & pengingat sesi juga punya, tanpa penanda tebal.
+      for (final n in DummyData.notifikasi) {
+        expect(n.inti, isNotEmpty, reason: n.id);
+        expect('${n.inti}${n.tentang}', isNot(contains('*')), reason: n.id);
+      }
+    });
+  });
+
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
   // aplikasi; font berlaku untuk test sesudahnya dalam isolate yang sama).
   group('Iterasi 9 (9-E4): font besar', () {
+    // 9-E13: diukur dengan font aplikasi, di HP tersempit.
+    testWidgets('pesan maskot: inti setiap jenis kabar utuh di 360 px, skala '
+        '1,0 & 1,3, dengan data terpanjang', (tester) async {
+      await _muatFontAplikasiE(tester);
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final skala in const [1.0, _skalaFontBesarE]) {
+        tester.platformDispatcher.textScaleFactorTestValue = skala;
+        final kunci = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: pasangDenganProvider(
+              MaterialApp(
+                navigatorKey: kunci,
+                theme: AppTheme.light(),
+                builder: BannerKabar.builder(kunci),
+                home: const Scaffold(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final notifikasi = kunci.currentContext!.read<NotifikasiProvider>();
+        for (final (jenis, pesan) in _semuaPesanE13()) {
+          final alasan = '${pesan.inti}, skala $skala';
+          notifikasi.tambah(teks: 'Teks panjang.', pesan: pesan, jenis: jenis);
+          await tester.pumpAndSettle();
+          final kartu = tester.getRect(find.byKey(BannerKabar.kunciKartu));
+          final inti = find.text(pesan.inti);
+          expect(inti, findsOneWidget, reason: alasan);
+          expect(
+            tester.renderObject<RenderParagraph>(inti).didExceedMaxLines,
+            isFalse,
+            reason: alasan,
+          );
+          final kotak = tester.getRect(inti);
+          expect(kotak.left, greaterThan(kartu.left), reason: alasan);
+          expect(kotak.right, lessThan(kartu.right), reason: alasan);
+          // Tidak dikecilkan di skala 1,0; paling banyak 10% di skala 1,3.
+          expect(
+            kotak.width / tester.getSize(inti).width,
+            greaterThanOrEqualTo(skala == 1 ? 0.999 : 0.9),
+            reason: alasan,
+          );
+          expect(find.text(pesan.tentang), findsOneWidget, reason: alasan);
+          expect(tester.takeException(), isNull, reason: alasan);
+          await tester.pump(BannerKabar.lamaTampil);
+          await tester.pumpAndSettle();
+          expect(find.byKey(BannerKabar.kunciKartu), findsNothing);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     // 9-E12: "PPT · 4 me…" di HP berhuruf besar.
     testWidgets('MateriCard: info (waktu baca / jumlah halaman) selalu utuh '
         'satu baris', (tester) async {
@@ -7550,6 +7827,39 @@ void main() {
       );
     });
   });
+}
+
+/// 9-E13: pesan setiap jenis kabar dengan judul, mata kuliah, dan lencana
+/// terpanjang yang ada di data.
+List<(JenisNotifikasi, PesanSingkat)> _semuaPesanE13() {
+  String terpanjang(Iterable<String> teks) =>
+      teks.reduce((a, b) => b.length > a.length ? b : a);
+  final judul = terpanjang(DummyData.semuaSirkel.map((s) => s.judul));
+  final mk = terpanjang(DummyData.semuaSirkel.map((s) => s.mataKuliah));
+  final materi = terpanjang(DummyData.semuaMateri.map((m) => m.judul));
+  final sekarang = DateTime(2026, 12, 14, 9);
+  // Lebih dari enam hari lagi: bentuk tanggal, yang paling panjang.
+  final jauh = DateTime(2026, 12, 30, 20, 30);
+  return [
+    (JenisNotifikasi.mentor, PesanSingkat.mentorDisetujui(12)),
+    (JenisNotifikasi.mentor, PesanSingkat.pengajuanDikirim(12)),
+    (JenisNotifikasi.mentor, PesanSingkat.tambahanDikirim(12)),
+    (JenisNotifikasi.mentor, PesanSingkat.tambahanDisetujui(mk)),
+    (JenisNotifikasi.mentor, PesanSingkat.berhentiMemandu(mk)),
+    (JenisNotifikasi.sesi, PesanSingkat.sesiSebentarLagi(60, judul)),
+    (JenisNotifikasi.sesi, PesanSingkat.sesiMendatang(jauh, sekarang, judul)),
+    (JenisNotifikasi.jadwal, PesanSingkat.jadwalBerubah(mk, jauh, sekarang)),
+    (JenisNotifikasi.diterima, PesanSingkat.gabung(judul)),
+    (JenisNotifikasi.diterima, PesanSingkat.diterima(judul)),
+    (JenisNotifikasi.diterima, PesanSingkat.terbit(judul)),
+    (JenisNotifikasi.jadwal, PesanSingkat.dibatalkan(judul)),
+    (JenisNotifikasi.diterima, PesanSingkat.laporanDiterima(judul)),
+    (
+      JenisNotifikasi.lencana,
+      const PesanSingkat.lencana(ProfilStrings.lencanaKolektorMateri),
+    ),
+    (JenisNotifikasi.materi, PesanSingkat.materiBaru(materi)),
+  ];
 }
 
 /// 8-E2: SirkelProvider uji tanpa sirkel mendatang, untuk sheet Materi tuntas
