@@ -44,13 +44,24 @@ class OnboardingPage extends StatelessWidget {
     // P7: LayoutBuilder membaca lebar yang benar-benar tersedia untuk slide ini.
     return LayoutBuilder(
       builder: (context, constraints) {
+        // P7: orientasi dibaca langsung dari layar. Row (ilustrasi kiri, teks kanan)
+        // dipakai saat landscape, karena tinggi layar terlalu pendek untuk Column,
+        // atau saat lebar ≥ 840 (desktop). Tablet portrait (mis. 768×1024) tetap
+        // Column: lebarnya ≥ 600, tetapi layarnya tinggi sehingga Column lebih lega.
+        final landscape =
+            MediaQuery.orientationOf(context) == Orientation.landscape;
+        final pakaiRow =
+            landscape || constraints.maxWidth >= Responsive.expandedBreakpoint;
+
         // Umpan balik: saat slide digeser, ilustrasi bergeser sedikit lebih
         // lambat dari teks (parallax ringan). Diam (geser 0) saat tidak digeser.
         // AspectRatio membuat kotak ilustrasi pas dengan gambarnya, sehingga
         // bingkai tema gelap (BingkaiIlustrasi, 6-R6) memeluk gambar.
         final gambar = FractionalTranslation(
           translation: Offset(geser * _porsiParallax, 0),
-          child: Center(
+          child: Align(
+            // 9-R13: di potret tepi kirinya sejajar dengan teks.
+            alignment: pakaiRow ? Alignment.center : Alignment.centerLeft,
             child: AspectRatio(
               aspectRatio: _rasioIlustrasi,
               // 9-R10: ilustrasi mengapung pelan saat halaman diam.
@@ -64,15 +75,6 @@ class OnboardingPage extends StatelessWidget {
           ),
         );
 
-        // P7: orientasi dibaca langsung dari layar. Row (ilustrasi kiri, teks kanan)
-        // dipakai saat landscape, karena tinggi layar terlalu pendek untuk Column,
-        // atau saat lebar ≥ 840 (desktop). Tablet portrait (mis. 768×1024) tetap
-        // Column: lebarnya ≥ 600, tetapi layarnya tinggi sehingga Column lebih lega.
-        final landscape =
-            MediaQuery.orientationOf(context) == Orientation.landscape;
-        final pakaiRow =
-            landscape || constraints.maxWidth >= Responsive.expandedBreakpoint;
-
         if (pakaiRow) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSizes.xxl),
@@ -82,9 +84,7 @@ class OnboardingPage extends StatelessWidget {
                 const SizedBox(width: AppSizes.xxl),
                 Expanded(
                   child: Center(
-                    child: SingleChildScrollView(
-                      child: _teks(context, TextAlign.start),
-                    ),
+                    child: SingleChildScrollView(child: _teks(context)),
                   ),
                 ),
               ],
@@ -96,10 +96,11 @@ class OnboardingPage extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Center(child: gambar)),
+              Expanded(child: gambar),
               const SizedBox(height: AppSizes.xl),
-              _teks(context, TextAlign.center),
+              _teks(context),
               const SizedBox(height: AppSizes.xl),
             ],
           ),
@@ -108,7 +109,9 @@ class OnboardingPage extends StatelessWidget {
     );
   }
 
-  Widget _teks(BuildContext context, TextAlign rata) {
+  /// 9-R13: selalu rata kiri, sehingga awal setiap baris berada di tempat yang
+  /// sama dan mata tidak perlu mencarinya.
+  Widget _teks(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -119,15 +122,12 @@ class OnboardingPage extends StatelessWidget {
     return Opacity(
       opacity: (1 - geser.abs() * _laluPudar).clamp(0.0, 1.0),
       child: MasukBertahap(
-        crossAxisAlignment: rata == TextAlign.center
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.judul, textAlign: rata, style: text.headlineMedium),
+          Text(item.judul, style: text.headlineMedium),
           const SizedBox(height: AppSizes.sm),
           Text(
             item.deskripsi,
-            textAlign: rata,
             style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],

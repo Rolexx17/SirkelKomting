@@ -127,8 +127,8 @@ class AppMotion {
   /// (tab bawah, rail, tanggal, titik Onboarding).
   static const meleleh = Duration(milliseconds: 450);
 
-  /// Spanduk kabar turun & naik, dan kapsul pulau aksi memekar & menyusut.
-  /// 9-C9: 500 → 640 ms, karena lebar, tinggi, isi, dan ikonnya berurutan.
+  /// Pesan maskot memekar dari dinding & menyusut kembali. 9-C9: 500 → 640 ms,
+  /// karena lebar, tinggi, dan isinya berurutan.
   static const pulau = Duration(milliseconds: 640);
 
   /// Kapsul navigasi mengecil/membesar saat isi digulir.
@@ -180,10 +180,10 @@ class AppMotion {
   static const kurvaMembalTipis = KurvaMembal(0.07);
   static const lamaMembal = Duration(milliseconds: 520);
 
-  /// Pulau aksi: lebar mendahului, tinggi menyusul sejauh ini.
+  /// Pesan maskot: lebar mendahului, tinggi menyusul sejauh ini.
   static const jedaTinggiPulau = Duration(milliseconds: 60);
 
-  /// Pulau aksi (konfirmasi singkat) bertahan sebelum menyusut.
+  /// Konfirmasi singkat (PulauAksi) bertahan sebelum menyusut.
   static const pulauAksi = Duration(milliseconds: 2000);
 
   /// TombolProses: tombol menyusut menjadi lingkaran, lalu centangnya
@@ -208,6 +208,30 @@ class AppMotion {
 
   /// Lingkaran tema baru membesar dari titik sentuh (Pengaturan).
   static const gantiTema = Duration(milliseconds: 460);
+
+  // ---- 9.12: Splash & maskot ----
+
+  /// Splash tampil selama ini; ceritanya (logo → maskot → tiga teman duduk)
+  /// selesai pada [splashCerita], sisanya diam. [splashSingkat] saat gerak
+  /// dikurangi: keadaan akhirnya langsung tampil.
+  static const splash = Duration(milliseconds: 3600);
+  static const splashCerita = Duration(milliseconds: 2800);
+  static const splashSingkat = Duration(milliseconds: 1500);
+
+  /// Logo Splash terbang ke tempat maskot di dinding kanan.
+  static const terbang = Duration(milliseconds: 640);
+
+  /// Maskot berkedip sekali selama [kedip], lalu menunggu salah satu
+  /// [jedaKedip] bergiliran agar tidak terasa seperti jam.
+  static const kedip = Duration(milliseconds: 160);
+  static const jedaKedip = [
+    Duration(seconds: 4),
+    Duration(seconds: 6),
+    Duration(seconds: 5),
+  ];
+
+  /// Guliran berhenti selama ini → maskot yang menyingkir kembali.
+  static const maskotKembali = Duration(milliseconds: 600);
 
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
   /// [puncak] satu kali, lalu berhenti persis di [akhir] (≤ 600 ms).

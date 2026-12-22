@@ -1,4 +1,5 @@
-/// Teks statis layar Onboarding.
+/// Teks statis layar Onboarding. 9-R13: deskripsi paling banyak tiga baris di
+/// 360 px, agar terbaca sekali pandang.
 class OnboardingStrings {
   OnboardingStrings._();
 
@@ -8,13 +9,13 @@ class OnboardingStrings {
 
   static const judul1 = 'Temukan sirkel belajarmu';
   static const deskripsi1 =
-      'Gabung kelompok belajar sesuai mata kuliah yang sedang kamu perjuangkan, gratis dan dipandu kakak tingkat.';
+      'Kelompok kecil per mata kuliah. Gratis, dipandu kakak tingkat.';
 
   static const judul2 = 'Belajar bareng mentor sebaya';
   static const deskripsi2 =
-      'Tanya tanpa sungkan. Mentor sebaya membantu kamu memahami materi dengan bahasa yang lebih santai.';
+      'Tanya tanpa sungkan. Materi dijelaskan dengan bahasa santai.';
 
   static const judul3 = 'Pantau progres belajarmu';
   static const deskripsi3 =
-      'Lihat jadwal sesi, jam belajar, dan lencana yang kamu kumpulkan.';
+      'Jadwal, jam belajar, dan lencanamu di satu tempat.';
 }

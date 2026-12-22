@@ -84,6 +84,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // 9-R13: di potret titik indikator rata kiri, sejajar judul & deskripsi.
+    final potret = MediaQuery.orientationOf(context) == Orientation.portrait;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -123,53 +125,60 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 AppSizes.pagePadding,
                 AppSizes.pagePadding,
               ),
-              child: Center(
-                // P7: di layar lebar tombol tidak melebar penuh, maksimal 560.
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSizes.maxContentWidth,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PageIndicator(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: potret ? Alignment.centerLeft : Alignment.center,
+                    // Setiap titik punya jarak [AppSizes.xs] di kiri-kanannya;
+                    // digeser agar titik pertama tepat sejajar dengan teks.
+                    child: Transform.translate(
+                      offset: Offset(potret ? -AppSizes.xs : 0, 0),
+                      child: PageIndicator(
                         count: _slides.length,
                         currentIndex: _indeks,
                       ),
-                      const SizedBox(height: AppSizes.xl),
-                      SizedBox(
-                        width: double.infinity,
-                        // 9-R9: kapsul kaca bertint primary. Tanpa blur: tidak
-                        // ada gambar di baliknya.
-                        // 9-R10: kapsulnya membal saat ditekan, dan sekali lagi
-                        // saat berganti menjadi "Mulai sekarang".
-                        child: PegasTerpilih(
-                          terpilih: _slideTerakhir,
-                          child: KacaBuram.tipis(
-                            warna: scheme.primary,
-                            alfa: KacaBuram.alfaTint(scheme.brightness),
-                            buram: false,
-                            sorotSentuh: true,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                              ),
-                              onPressed: _lanjut,
-                              // 9-R8: "Lanjut" → "Mulai sekarang" berganti
-                              // halus.
-                              child: IsiTombolProses(
-                                memproses: false,
-                                label: _slideTerakhir
-                                    ? OnboardingStrings.mulaiSekarang
-                                    : OnboardingStrings.lanjut,
-                              ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.xl),
+                  // P7: di layar lebar tombol tidak melebar penuh, maksimal
+                  // 560.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSizes.maxContentWidth,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      // 9-R9: kapsul kaca bertint primary. Tanpa blur: tidak
+                      // ada gambar di baliknya.
+                      // 9-R10: kapsulnya membal saat ditekan, dan sekali lagi
+                      // saat berganti menjadi "Mulai sekarang".
+                      child: PegasTerpilih(
+                        terpilih: _slideTerakhir,
+                        child: KacaBuram.tipis(
+                          warna: scheme.primary,
+                          alfa: KacaBuram.alfaTint(scheme.brightness),
+                          buram: false,
+                          sorotSentuh: true,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                            ),
+                            onPressed: _lanjut,
+                            // 9-R8: "Lanjut" → "Mulai sekarang" berganti
+                            // halus.
+                            child: IsiTombolProses(
+                              memproses: false,
+                              label: _slideTerakhir
+                                  ? OnboardingStrings.mulaiSekarang
+                                  : OnboardingStrings.lanjut,
                             ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
