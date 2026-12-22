@@ -336,8 +336,7 @@ enum _Fase { sambutan, langkah, ringkasan }
 
 /// Lapisan tur: tirai gelap dengan lubang sorotan + kartu penjelasan singkat.
 /// 9-R1: langkah lihat maju lewat tombol Lanjut; langkah tab maju saat tab yang
-/// disorot atau blok "Ketuk tab …" di kartunya diketuk (tombol Lanjut hanya
-/// muncul bila elemennya tidak sedang tampil).
+/// disorot diketuk (tombol Lanjut hanya muncul bila elemennya tidak tampil).
 /// 9-R15: yang disorot melakukan hal yang sebenarnya, atau menjelaskan kenapa
 /// belum. Mundur lewat tombol Kembali mulai
 /// langkah 2 (7-R2). 9-R6: tombol Lewati di kartu sambutan dan setiap langkah.
@@ -630,6 +629,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
       child: GestureDetector(
         // opaque: semua ketukan ditangkap lapisan ini, layar di bawah tidak tersentuh.
         behavior: HitTestBehavior.opaque,
+        // 9-R17: untuk pembaca layar yang bisa diketuk hanya area sorotannya.
+        excludeFromSemantics: true,
         onTapUp: _ketuk,
         // Sorotan belum terukur (frame pertama) atau elemen tidak tampil: lapisan
         // dibangun langsung tanpa lubang. RectTween mewajibkan end non-null,
@@ -663,6 +664,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
         ? pil
         : math.min(sudutElemen + target.jarak, pil);
     final panah = lubang == null ? null : target.panah;
+    final petunjuk = _langkah[_ke].langkahTab ? target.petunjuk : null;
 
     final rute = _animasiRute(context);
     final aksen = context.warna.aksen;
@@ -688,6 +690,19 @@ class _TurPengenalanState extends State<_TurPengenalan>
         ),
         if (lubang != null && panah != null)
           _PanahTur(arah: panah, lubang: lubang, denyut: _denyut, hadir: rute),
+        // 9-R17: pembaca layar mendapat tab yang disorot sebagai tombol. Ketukan
+        // jari tetap ditangani lapisan ini ([_ketuk]).
+        if (lubang != null && petunjuk != null)
+          Positioned.fromRect(
+            rect: lubang,
+            child: Semantics(
+              container: true,
+              button: true,
+              label: petunjuk,
+              onTap: _maju,
+              child: const SizedBox.expand(),
+            ),
+          ),
         Positioned.fill(
           child: CustomSingleChildLayout(
             delegate: _PosisiKartu(
@@ -727,6 +742,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
           belumBisa: _belumBisa,
           kunciLanjut: _goyangLanjut[_ke],
           petunjuk: target.petunjuk,
+          denyut: _denyut,
           langkahTab: _langkah[_ke].langkahTab,
           adaSorotan: _sorotan != null,
           onLewati: _lewati,
@@ -1008,9 +1024,8 @@ class _PanahTur extends StatelessWidget {
 
 /// Kartu langkah: indikator titik, judul, satu kalimat manfaat, lalu tombolnya.
 /// Lewati di kiri dan Kembali di kanan dibuat kecil & redup (9-R15), sehingga
-/// hanya satu yang menonjol: Lanjut di langkah lihat, atau blok "Ketuk tab …"
-/// selebar kartu di langkah tab. Lanjut juga tampil di langkah tab bila elemennya
-/// tidak tampil.
+/// hanya satu yang menonjol: Lanjut di langkah lihat, atau [_PerintahTab] di
+/// langkah tab. Lanjut juga tampil di langkah tab bila elemennya tidak tampil.
 class _KartuTur extends StatelessWidget {
   const _KartuTur({
     required this.ke,
@@ -1020,6 +1035,7 @@ class _KartuTur extends StatelessWidget {
     required this.belumBisa,
     required this.kunciLanjut,
     required this.petunjuk,
+    required this.denyut,
     required this.langkahTab,
     required this.adaSorotan,
     required this.onLewati,
@@ -1036,6 +1052,7 @@ class _KartuTur extends StatelessWidget {
   final bool belumBisa;
   final Key kunciLanjut;
   final String? petunjuk;
+  final Animation<double> denyut;
   final bool langkahTab;
   final bool adaSorotan;
   final VoidCallback onLewati;
@@ -1112,23 +1129,10 @@ class _KartuTur extends StatelessWidget {
                   )
                 : const SizedBox(width: double.infinity),
           ),
-          // 9-R15: ajakan utama langkah tab; mengetuknya sama dengan mengetuk
-          // tab yang disorot.
+          // 9-R15: ajakan utama langkah tab. 9-R17: perintah, bukan tombol.
           if (teksPetunjuk != null) ...[
             const SizedBox(height: AppSizes.m),
-            SizedBox(
-              width: double.infinity,
-              child: KetukMengecil(
-                child: FilledButton.icon(
-                  onPressed: onLanjut,
-                  icon: const Icon(Icons.touch_app),
-                  label: Text(
-                    teksPetunjuk,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            ),
+            _PerintahTab(teks: teksPetunjuk, denyut: denyut),
           ],
           const SizedBox(height: AppSizes.sm),
           SizedBox(
@@ -1176,6 +1180,50 @@ class _KartuTur extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 9-R17: perintah "Ketuk tab …": jari kecil yang menekan seirama denyut sorotan
+/// dan teks tebal berwarna primary, tanpa latar, bingkai, atau aksi. Pembaca
+/// layar membacanya di tab yang disorot, jadi tidak diulang di sini.
+///
+/// Dasar: signifier (Norman) — yang tampak seperti tombol akan diketuk, padahal
+/// yang diajarkan adalah letak tabnya.
+class _PerintahTab extends StatelessWidget {
+  const _PerintahTab({required this.teks, required this.denyut});
+
+  final String teks;
+  final Animation<double> denyut;
+
+  /// Seberapa jauh jarinya mengecil saat menekan.
+  static const _tekan = 0.18;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = Theme.of(context).colorScheme.primary;
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          AnimatedBuilder(
+            animation: denyut,
+            builder: (context, jari) => Transform.scale(
+              scale:
+                  1 - _tekan * _TurPengenalanState._nilaiDenyut(denyut.value),
+              child: jari,
+            ),
+            child: Icon(Icons.touch_app, size: AppSizes.l, color: warna),
+          ),
+          const SizedBox(width: AppSizes.s),
+          Expanded(
+            child: Text(
+              teks,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: warna, fontWeight: FontWeight.w800),
             ),
           ),
         ],
