@@ -2,16 +2,19 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient, ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show BackdropFilterLayer, RenderProxyBox;
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../state/pengaturan_provider.dart';
+import 'kaca_cair.dart';
 
 /// 9-J8: ketebalan bahan kaca.
 /// - [tipis]: kapsul navigasi, tombol bulat, dan FAB; paling bening. Isinya
 ///   hanya ikon & label onSurface/onSurfaceVariant (lihat [NadaKaca]).
-/// - [tebal]: bar judul, bar aksi, spanduk kabar, dan konfirmasi singkat.
+/// - [tebal]: bar judul, bar aksi, dan pesan maskot.
 /// - [lembar]: sheet, menu, dan Drawer; paling pekat karena berisi teks
 ///   panjang dan tombol berwarna primary/error.
 enum VarianKaca { tipis, tebal, lembar }
@@ -177,6 +180,7 @@ class KacaBuram extends StatelessWidget {
        alfa = null,
        nada = null,
        buram = true,
+       cair = false,
        sorotSentuh = false;
 
   /// Kaca tipis: tombol, chip, dan panel kecil di atas gambar.
@@ -187,6 +191,7 @@ class KacaBuram extends StatelessWidget {
     this.alfa,
     ShapeBorder this.bentuk = const StadiumBorder(),
     this.buram = true,
+    this.cair = false,
     this.sorotSentuh = false,
     this.kekuatan = 1,
   }) : varian = VarianKaca.tipis,
@@ -208,6 +213,7 @@ class KacaBuram extends StatelessWidget {
     this.sorotSentuh = false,
     this.kekuatan = 1,
   }) : aktif = true,
+       cair = false,
        nada = null,
        warnaDiam = null,
        garisAtas = false,
@@ -228,6 +234,7 @@ class KacaBuram extends StatelessWidget {
        warnaDiam = null,
        bentuk = null,
        buram = true,
+       cair = false,
        sorotSentuh = false,
        garisAtas = false,
        garisBawah = false;
@@ -251,6 +258,10 @@ class KacaBuram extends StatelessWidget {
   /// false = tanpa blur, untuk kaca di atas latar polos atau di atas gambar
   /// yang sudah diburamkan (LatarBuram): hasilnya sama, tanpa biaya blur.
   final bool buram;
+
+  /// 9-J11: true = tepinya membelokkan gambar di belakangnya bila didukung
+  /// ([KacaCair]). Hanya untuk kapsul tab, info singkat, dan FAB.
+  final bool cair;
 
   /// true = cahaya lembut muncul di titik jari saat ditekan.
   final bool sorotSentuh;
@@ -338,14 +349,21 @@ class KacaBuram extends StatelessWidget {
       ),
     );
     if (buram && !solid && hadir > 0) {
-      latar = BackdropFilter.grouped(
+      final nadanya = nada ?? NadaKaca.untuk(varian, scheme.brightness);
+      final biasa = BackdropFilter.grouped(
         enabled: aktif,
-        filter: (nada ?? NadaKaca.untuk(varian, scheme.brightness)).saringan(
-          kekuatanBlur,
-          kekuatan: hadir,
-        ),
+        filter: nadanya.saringan(kekuatanBlur, kekuatan: hadir),
         child: latar,
       );
+      latar = !cair || tepi == null
+          ? biasa
+          : _LatarCair(
+              bentuk: tepi,
+              nada: nadanya,
+              hadir: hadir,
+              biasa: biasa,
+              child: latar,
+            );
     }
 
     // P6: Stack. passthrough: ukuran kaca = ukuran child, seperti tanpa kaca.
@@ -370,6 +388,186 @@ class KacaBuram extends StatelessWidget {
             ),
             child: isi,
           );
+  }
+}
+
+/// 9-J11: latar kaca cair bila [KacaCair.aktif]; selain itu [biasa].
+/// Pembelokannya mati selama halaman masuk/keluar atau Drawer terbuka, karena
+/// letak kacanya saat itu berubah di setiap frame.
+class _LatarCair extends StatelessWidget {
+  const _LatarCair({
+    required this.bentuk,
+    required this.nada,
+    required this.hadir,
+    required this.biasa,
+    required this.child,
+  });
+
+  final ShapeBorder bentuk;
+  final NadaKaca nada;
+  final double hadir;
+  final Widget biasa;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final rute = ModalRoute.of(context);
+    final masuk = rute?.animation;
+    final keluar = rute?.secondaryAnimation;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        KacaCair.siap,
+        KacaCair.terhalang,
+        masuk,
+        keluar,
+      ]),
+      builder: (context, _) {
+        if (!KacaCair.aktif) return biasa;
+        final tenang =
+            !KacaCair.terhalang.value &&
+            (masuk?.isCompleted ?? true) &&
+            (keluar?.isDismissed ?? true);
+        return _FilterCair(
+          bentuk: bentuk,
+          nada: nada,
+          hadir: hadir,
+          belok: tenang ? 1 : 0,
+          layar: MediaQuery.sizeOf(context),
+          rasio: MediaQuery.devicePixelRatioOf(context),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+class _FilterCair extends SingleChildRenderObjectWidget {
+  const _FilterCair({
+    required this.bentuk,
+    required this.nada,
+    required this.hadir,
+    required this.belok,
+    required this.layar,
+    required this.rasio,
+    required super.child,
+  });
+
+  final ShapeBorder bentuk;
+  final NadaKaca nada;
+  final double hadir;
+  final double belok;
+  final Size layar;
+  final double rasio;
+
+  @override
+  _RenderFilterCair createRenderObject(BuildContext context) =>
+      _RenderFilterCair(this);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderFilterCair renderObject,
+  ) => renderObject.atur(this);
+}
+
+/// Seperti RenderBackdropFilter, tetapi filternya bergantung pada letak kaca di
+/// layar. Letaknya dibaca saat menggambar, dan diperiksa lagi setelah setiap
+/// frame yang memang digambar (tanpa meminta frame baru), karena kaca bisa
+/// bergeser bersama induknya tanpa digambar ulang.
+class _RenderFilterCair extends RenderProxyBox {
+  _RenderFilterCair(this._atur);
+
+  _FilterCair _atur;
+  Rect _kotak = Rect.zero;
+  Object? _kunciFilter;
+  ui.ImageFilter? _filter;
+  bool _memantau = false;
+
+  void atur(_FilterCair baru) {
+    final lama = _atur;
+    _atur = baru;
+    if (lama.bentuk != baru.bentuk ||
+        lama.nada != baru.nada ||
+        lama.hadir != baru.hadir ||
+        lama.belok != baru.belok ||
+        lama.layar != baru.layar ||
+        lama.rasio != baru.rasio) {
+      markNeedsPaint();
+    }
+  }
+
+  /// Kotak kaca di layar (piksel fisik, dibulatkan).
+  Rect _baca() {
+    final logis = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    double fisik(double n) => (n * _atur.rasio).roundToDouble();
+    return Rect.fromLTRB(
+      fisik(logis.left),
+      fisik(logis.top),
+      fisik(logis.right),
+      fisik(logis.bottom),
+    );
+  }
+
+  double get _radius => switch (_atur.bentuk) {
+    RoundedRectangleBorder(:final borderRadius) =>
+      borderRadius.resolve(TextDirection.ltr).topLeft.x,
+    _ => size.shortestSide / 2,
+  };
+
+  void _pantau() {
+    if (_memantau) return;
+    _memantau = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _memantau = false;
+      if (!attached || !hasSize) return;
+      if (_atur.belok > 0 && _baca() != _kotak) markNeedsPaint();
+      _pantau();
+    });
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null || size.isEmpty) {
+      layer = null;
+      return;
+    }
+    // Tanpa pembelokan letaknya tidak dipakai, jadi filternya tidak perlu
+    // dibuat ulang selama halaman bergeser.
+    if (_atur.belok > 0) _kotak = _baca();
+    final layar = _atur.layar * _atur.rasio;
+    final kunci = (
+      _kotak,
+      layar,
+      _radius,
+      _atur.nada,
+      _atur.hadir,
+      _atur.belok,
+      KacaCair.periksa,
+    );
+    if (kunci != _kunciFilter) {
+      _kunciFilter = kunci;
+      _filter = KacaCair.saringan(
+        kotak: _kotak,
+        layar: Size(layar.width.roundToDouble(), layar.height.roundToDouble()),
+        rasio: _atur.rasio,
+        radius: _radius,
+        nada: _atur.nada,
+        hadir: _atur.hadir,
+        belok: _atur.belok,
+      );
+    }
+    final lama = layer;
+    final lapisan = lama is BackdropFilterLayer ? lama : BackdropFilterLayer();
+    lapisan.filter = _filter;
+    context.pushLayer(lapisan, super.paint, offset);
+    layer = lapisan;
+    _pantau();
   }
 }
 

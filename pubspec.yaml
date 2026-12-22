@@ -33,6 +33,10 @@ flutter:
     - assets/avatars/
     - assets/covers/
 
+  # 9-J11: tepi kaca yang membelokkan gambar di belakangnya (KacaCair).
+  shaders:
+    - shaders/kaca_cair.frag
+
   # Nama family harus sama dengan AppTheme.fontFamily.
   fonts:
     - family: PlusJakartaSans
