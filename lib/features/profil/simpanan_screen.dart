@@ -15,6 +15,7 @@ import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
+import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../materi/detail_materi_screen.dart';
@@ -79,20 +80,18 @@ class _SimpananScreenState extends State<SimpananScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            sirkel ? ProfilStrings.sirkelDihapus : ProfilStrings.materiDihapus,
-          ),
-          action: SnackBarAction(
-            label: ProfilStrings.urungkan,
-            onPressed: () {
-              if (!mounted) return;
-              _aturTersimpan(
-                sisipkanKembali(_idTersimpan(sirkel: sirkel), id, hasil.posisi),
-                sirkel: sirkel,
-              );
-            },
-          ),
+        snackBarUrungkan(
+          context,
+          teks: sirkel
+              ? ProfilStrings.sirkelDihapus
+              : ProfilStrings.materiDihapus,
+          onUrungkan: () {
+            if (!mounted) return;
+            _aturTersimpan(
+              sisipkanKembali(_idTersimpan(sirkel: sirkel), id, hasil.posisi),
+              sirkel: sirkel,
+            );
+          },
         ),
       );
   }

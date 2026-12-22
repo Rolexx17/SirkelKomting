@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
-import '../../core/constants/app_strings.dart';
 import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 
@@ -24,13 +24,11 @@ void toggleSimpanMateri(BuildContext context, String id) {
     return;
   }
   messenger.showSnackBar(
-    SnackBar(
-      content: const Text(MateriStrings.dihapusDariSimpanan),
-      action: SnackBarAction(
-        label: AppStrings.urungkan,
-        // Provider global, jadi tetap aman walau layar sudah ditutup.
-        onPressed: () => _urungkanHapus(provider, id, posisi),
-      ),
+    snackBarUrungkan(
+      context,
+      teks: MateriStrings.dihapusDariSimpanan,
+      // Provider global, jadi tetap aman walau layar sudah ditutup.
+      onUrungkan: () => _urungkanHapus(provider, id, posisi),
     ),
   );
 }
