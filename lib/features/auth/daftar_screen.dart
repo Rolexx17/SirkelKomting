@@ -271,9 +271,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
           children: [
             FilledButton(
               onPressed: memproses ? null : _buatAkun,
-              child: memproses
-                  ? const SpinnerTombol()
-                  : const Text(AuthStrings.buatAkun),
+              child: IsiTombolProses(
+                memproses: memproses,
+                label: AuthStrings.buatAkun,
+              ),
             ),
             const SizedBox(height: AppSizes.s),
             Text(

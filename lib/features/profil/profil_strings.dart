@@ -134,13 +134,20 @@ class ProfilStrings {
 
   /// Label FilterChip hari, urut Senin–Sabtu (DateTime.monday = indeks 0).
   static const namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  static const jamMulai = 'Jam mulai';
-  static const jamSelesai = 'Jam selesai';
+  // 9-R8 (V3): cukup "Mulai"/"Selesai" (ikon jam sudah menjelaskan), agar
+  // utuh di kolom setengah lebar 360.
+  static const jamMulai = 'Mulai';
+  static const jamSelesai = 'Selesai';
   static const pilihHari = 'Pilih minimal 1 hari';
   static const jamTidakValid = 'Jam selesai harus setelah jam mulai';
   static const bagianMode = 'Mode yang bisa dilayani';
   static const modeOnline = 'Online';
   static const modeOffline = 'Offline';
+  static const modeKeduanya = 'Keduanya';
+  // 9-R8: keterangan kartu pilihan mode.
+  static const modeOnlineSub = 'Lewat Google Meet atau Zoom';
+  static const modeOfflineSub = 'Di ruang kampus';
+  static const modeKeduanyaSub = 'Online dan offline';
   static const labelAlasan = 'Alasan menjadi mentor';
   static const alasanWajib = 'Alasan wajib diisi';
   // 9-R6 (V2): aturan panjang tampil sejak awal di bawah kolom.

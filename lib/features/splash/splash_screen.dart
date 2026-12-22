@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -54,7 +55,20 @@ class _SplashScreenState extends State<SplashScreen> {
   void _keOnboarding() {
     // Cek mounted: saat Timer selesai, layar bisa saja sudah ditutup (misalnya hot restart).
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+    // 9-R8: halaman pertama muncul dengan pudar mulus dari latar Splash (bukan
+    // bergeser seperti halaman lain, karena Splash tidak bisa dikembalikan).
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        settings: const RouteSettings(name: AppRoutes.onboarding),
+        transitionDuration: AppMotion.durasi(context, AppMotion.sukses),
+        pageBuilder: (context, _, _) =>
+            AppRoutes.routes[AppRoutes.onboarding]!(context),
+        transitionsBuilder: (context, animasi, _, child) => FadeTransition(
+          opacity: animasi.drive(CurveTween(curve: AppMotion.kurvaMelambat)),
+          child: child,
+        ),
+      ),
+    );
   }
 
   @override

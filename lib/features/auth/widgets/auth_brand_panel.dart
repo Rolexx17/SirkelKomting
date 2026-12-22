@@ -4,6 +4,7 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../shared/widgets/logo_sirkel.dart';
+import '../../../shared/widgets/masuk_bertahap.dart';
 
 /// Panel kiri berlatar primary di layar lebar (≥ 840): logo, nama aplikasi,
 /// tagline, dan ilustrasi. Dipakai AuthFormLayout untuk Masuk dan Daftar.
@@ -37,12 +38,17 @@ class AuthBrandPanel extends StatelessWidget {
         right: false,
         // P7: LayoutBuilder membaca tinggi panel, yang ikut mengecil saat
         // keyboard muncul (Scaffold mengecilkan body setinggi keyboard).
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final tinggi = constraints.maxHeight;
-            if (tinggi >= _tinggiLengkap) return _lengkap(context);
-            return _ringkas(context, tampilTagline: tinggi >= _tinggiTagline);
-          },
+        // 9-R8: isi panel masuk halus sekali. Di luar LayoutBuilder, sehingga
+        // tidak diulang saat keyboard membuka atau menutup.
+        child: ItemMasukBertahap(
+          indeks: 1,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tinggi = constraints.maxHeight;
+              if (tinggi >= _tinggiLengkap) return _lengkap(context);
+              return _ringkas(context, tampilTagline: tinggi >= _tinggiTagline);
+            },
+          ),
         ),
       ),
     );

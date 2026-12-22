@@ -192,9 +192,10 @@ class _MasukScreenState extends State<MasukScreen> {
                 const SizedBox(height: AppSizes.m),
                 FilledButton(
                   onPressed: memproses ? null : _masuk,
-                  child: memproses
-                      ? const SpinnerTombol()
-                      : const Text(AuthStrings.masuk),
+                  child: IsiTombolProses(
+                    memproses: memproses,
+                    label: AuthStrings.masuk,
+                  ),
                 ),
               ],
             ),

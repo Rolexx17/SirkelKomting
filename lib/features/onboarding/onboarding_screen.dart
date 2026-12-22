@@ -5,6 +5,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/page_indicator.dart';
+import '../../shared/widgets/spinner_tombol.dart';
 import 'onboarding_page.dart';
 import 'onboarding_strings.dart';
 
@@ -134,8 +135,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         width: double.infinity,
                         child: FilledButton(
                           onPressed: _lanjut,
-                          child: Text(
-                            _slideTerakhir
+                          // 9-R8: "Lanjut" → "Mulai sekarang" berganti halus.
+                          child: IsiTombolProses(
+                            memproses: false,
+                            label: _slideTerakhir
                                 ? OnboardingStrings.mulaiSekarang
                                 : OnboardingStrings.lanjut,
                           ),

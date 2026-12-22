@@ -491,8 +491,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
                 // tetap dianimasikan.
                 key: const ValueKey('sorotan'),
                 tween: RectTween(end: sorotan),
-                duration: AppMotion.durasi(context, AppMotion.sedang),
-                curve: AppMotion.kurva,
+                // 9-R8: melambat halus menuju elemen berikutnya.
+                duration: AppMotion.durasi(context, AppMotion.panjang),
+                curve: AppMotion.kurvaMelambat,
                 builder: (context, lubang, _) => _lapisan(context, lubang),
               ),
       ),
@@ -535,7 +536,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
               sorotan: lubang,
               aman: MediaQuery.paddingOf(context),
             ),
-            child: _kartu(),
+            child: _MasukPegas(key: ValueKey((_fase, _ke)), child: _kartu()),
           ),
         ),
       ],
@@ -567,6 +568,33 @@ class _TurPengenalanState extends State<_TurPengenalan>
           onKembali: _ke > 0 ? _mundur : null,
         );
     }
+  }
+}
+
+/// 9-R8: kartu tur muncul dengan pegas (membesar tipis melewati ukurannya lalu
+/// kembali) sambil memudar masuk, sekali setiap fase atau langkah berganti.
+class _MasukPegas extends StatelessWidget {
+  const _MasukPegas({super.key, required this.child});
+
+  final Widget child;
+
+  static const _skalaAwal = 0.94;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      builder: (context, t, child) => Opacity(
+        opacity: AppMotion.kurva.transform(t),
+        child: Transform.scale(
+          scale:
+              _skalaAwal + (1 - _skalaAwal) * AppMotion.kurvaPegas.transform(t),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
   }
 }
 

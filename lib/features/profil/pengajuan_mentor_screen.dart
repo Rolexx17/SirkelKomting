@@ -17,7 +17,10 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/momen_sukses.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
@@ -111,6 +114,10 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _alasan = TextEditingController();
+  final _gulir = ScrollController();
+
+  /// 9-R8: true setelah pengajuan terkirim, selama momen sukses tampil.
+  bool _terkirim = false;
 
   // ---- Tahap 1 (state lokal: setState) ----
   final Set<int> _hari = {};
@@ -174,6 +181,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   void dispose() {
     _unggah.dispose();
     _alasan.dispose();
+    _gulir.dispose();
     super.dispose();
   }
 
@@ -194,6 +202,28 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     }
     return null;
   }
+
+  /// 9-R8: isi tiga kartu mode, urut tampil.
+  static const _pilihanMode = [
+    (
+      ModeMengajar.online,
+      Icons.videocam_outlined,
+      ProfilStrings.modeOnline,
+      ProfilStrings.modeOnlineSub,
+    ),
+    (
+      ModeMengajar.offline,
+      Icons.place_outlined,
+      ProfilStrings.modeOffline,
+      ProfilStrings.modeOfflineSub,
+    ),
+    (
+      ModeMengajar.keduanya,
+      Icons.sync_alt,
+      ProfilStrings.modeKeduanya,
+      ProfilStrings.modeKeduanyaSub,
+    ),
+  ];
 
   /// true bila semua isian tahap 1 valid.
   bool get _dataLengkap =>
@@ -231,14 +261,6 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     if (!mounted) return;
     setState(() => _terunggah = true);
   }
-
-  /// 9-R6: pilihan segmen mode ↔ [ModeMengajar]; keduanya terpilih = keduanya.
-  static Set<ModeMengajar> _segmenDari(ModeMengajar mode) => switch (mode) {
-    ModeMengajar.keduanya => {ModeMengajar.online, ModeMengajar.offline},
-    _ => {mode},
-  };
-  static ModeMengajar _modeDari(Set<ModeMengajar> segmen) =>
-      segmen.length > 1 ? ModeMengajar.keduanya : segmen.first;
 
   /// 9-R6 (V1): galat unggahan transkrip; null bila sudah terunggah atau
   /// "Kirim data" belum pernah ditekan.
@@ -279,11 +301,14 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     );
     if (lolos == null || !mounted) return;
     setState(() => _tahap = lolos ? _Tahap.pilih : _Tahap.tidakMemenuhi);
+    // 9-R8: tahap baru dibaca dari atas (judul besar terbuka lagi).
+    if (_gulir.hasClients) _gulir.jumpTo(0);
   }
 
   /// 9-R6 (V1): tombol "Ajukan" tahap 2 & mode kelola. Belum memilih mata
   /// kuliah atau (tahap 2) belum menyetujui S&K → galat di tempatnya.
   void _cobaAjukan(List<String> urutan) {
+    if (_terkirim) return;
     final perluSk = !_kelola && !_setujuSk;
     if (_dipilih.isEmpty || perluSk) {
       setState(() {
@@ -300,21 +325,32 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   }
 
   /// 7-R3: mengajukan mata kuliah tambahan (mode kelola), lalu kembali.
-  void _ajukanTambahan(List<String> urutan) {
+  Future<void> _ajukanTambahan(List<String> urutan) {
     final mataKuliah = [
       for (final mk in urutan)
         if (_dipilih.contains(mk)) mk,
     ];
-    final berhasil = context.read<AuthProvider>().ajukanTambahanMentor(
-      mataKuliah,
+    return _tutupSetelahAjukan(
+      context.read<AuthProvider>().ajukanTambahanMentor(mataKuliah),
+      ProfilStrings.tambahanDikirim,
     );
+  }
+
+  /// 9-R8: pengajuan terkirim → centang tergambar sekali + getar berhasil
+  /// (dilewati bila gerak dikurangi), lalu halaman ditutup dan SnackBar tampil
+  /// di layar asal. Messenger diambil sebelum halaman ditutup.
+  Future<void> _tutupSetelahAjukan(bool berhasil, String pesan) async {
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop(berhasil);
+    final navigator = Navigator.of(context);
+    if (berhasil) {
+      _terkirim = true;
+      await tampilkanMomenSukses(context, pesan);
+      if (!mounted) return;
+    }
+    navigator.pop(berhasil);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(ProfilStrings.tambahanDikirim)),
-      );
+      ..showSnackBar(SnackBar(content: Text(pesan)));
   }
 
   /// 7-R3: melepas mata kuliah terverifikasi. Bila masih memandu sirkel
@@ -374,21 +410,16 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     ),
   );
 
-  void _ajukan(List<String> urutan) {
+  Future<void> _ajukan(List<String> urutan) {
     // Urutan pengajuan mengikuti urutan transkrip, bukan urutan centang.
     final mataKuliah = [
       for (final mk in urutan)
         if (_dipilih.contains(mk)) mk,
     ];
-    final berhasil = context.read<AuthProvider>().ajukanMentor(mataKuliah);
-    // Messenger diambil sebelum halaman ditutup agar SnackBar tampil di layar asal.
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop(berhasil);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(ProfilStrings.pengajuanDikirim)),
-      );
+    return _tutupSetelahAjukan(
+      context.read<AuthProvider>().ajukanMentor(mataKuliah),
+      ProfilStrings.pengajuanDikirim,
+    );
   }
 
   @override
@@ -450,37 +481,82 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(judul)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSizes.pagePadding),
-        child: Center(
-          child: ConstrainedBox(
-            // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
-            constraints: const BoxConstraints(
-              maxWidth: AppSizes.maxContentWidth,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 8-R3: indikator tahap pil "1 / 2" (mode kelola tanpa tahap).
-                if (!_kelola) ...[
-                  _IndikatorTahap(ke: _tahap == _Tahap.pilih ? 2 : 1),
-                  const SizedBox(height: AppSizes.m),
-                ],
-                // Perpindahan tahap memudar halus.
-                AnimatedSwitcher(
-                  duration: AppMotion.durasi(context, AppMotion.sedang),
-                  child: KeyedSubtree(key: ValueKey(_tahap), child: isi),
+      // 9-R8: judul besar ala iOS; isi tergulir di belakang bar aksi kaca.
+      extendBody: true,
+      body: CustomScrollView(
+        controller: _gulir,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverJudulBesar(judul: judul),
+          SliverSafeArea(
+            top: false,
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSizes.maxContentWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSizes.pagePadding,
+                      AppSizes.s,
+                      AppSizes.pagePadding,
+                      AppSizes.pagePadding,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 8-R3: indikator tahap pil "1 / 2" (mode kelola tanpa
+                        // tahap).
+                        if (!_kelola) ...[
+                          _IndikatorTahap(ke: _tahap == _Tahap.pilih ? 2 : 1),
+                          const SizedBox(height: AppSizes.m),
+                        ],
+                        _transisiTahap(context, isi),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
       // 6-R6: bar aksi bawah bersama (susunan & padding sama dengan Detail).
       bottomNavigationBar: BarAksiBawah(child: tombol),
     );
   }
+
+  /// 9-R8: pindah tahap dengan sumbu mendatar bersama: tahap berikutnya masuk
+  /// dari kanan sambil memudar, tahap lama keluar ke kiri.
+  /// Dasar: Apple HIG — kontinuitas ruang: maju selalu datang dari kanan.
+  Widget _transisiTahap(BuildContext context, Widget isi) => AnimatedSwitcher(
+    duration: AppMotion.durasi(context, AppMotion.panjang),
+    switchInCurve: AppMotion.kurvaMelambat,
+    switchOutCurve: AppMotion.kurva,
+    layoutBuilder: (sekarang, sebelumnya) => Stack(
+      alignment: Alignment.topCenter,
+      children: [...sebelumnya, ?sekarang],
+    ),
+    transitionBuilder: (child, animasi) {
+      final masuk = child.key == ValueKey(_tahap);
+      return FadeTransition(
+        opacity: animasi,
+        child: SlideTransition(
+          position: Tween(
+            begin: Offset(masuk ? _porsiGeserTahap : -_porsiGeserTahap, 0),
+            end: Offset.zero,
+          ).animate(animasi),
+          child: child,
+        ),
+      );
+    },
+    child: KeyedSubtree(key: ValueKey(_tahap), child: isi),
+  );
+
+  /// Jarak geser tahap terhadap lebar isinya.
+  static const _porsiGeserTahap = 0.3;
 
   /// Umpan balik: label "Ajukan N mata kuliah" berganti (geser + fade).
   Widget _labelAjukan(BuildContext context) {
@@ -619,29 +695,31 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           ),
           const SizedBox(height: AppSizes.m),
 
-          // P11: SegmentedButton pilih banyak (9-R6): Online, Offline, atau
-          // keduanya; minimal satu selalu terpilih. Segmen terpilih bercentang.
+          // P11: Radio mode (9-R8): satu dari tiga kartu, masing-masing dengan
+          // keterangan singkat. Dasar: kesesuaian kontrol — pilihan tunggal
+          // memakai tombol radio, bukan segmen bercentang ganda.
           _KartuBagian(
             judul: ProfilStrings.bagianMode,
             ikon: Icons.devices_outlined,
-            child: SegmentedButton<ModeMengajar>(
-              expandedInsets: EdgeInsets.zero,
-              segments: const [
-                ButtonSegment(
-                  value: ModeMengajar.online,
-                  icon: Icon(Icons.videocam),
-                  label: Text(ProfilStrings.modeOnline, maxLines: 1),
-                ),
-                ButtonSegment(
-                  value: ModeMengajar.offline,
-                  icon: Icon(Icons.place),
-                  label: Text(ProfilStrings.modeOffline, maxLines: 1),
-                ),
-              ],
-              multiSelectionEnabled: true,
-              selected: _segmenDari(_mode),
-              onSelectionChanged: (pilihan) =>
-                  setState(() => _mode = _modeDari(pilihan)),
+            child: RadioGroup<ModeMengajar>(
+              groupValue: _mode,
+              onChanged: (mode) {
+                if (mode != null) setState(() => _mode = mode);
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSizes.s,
+                children: [
+                  for (final (mode, ikon, judul, ket) in _pilihanMode)
+                    _KartuMode(
+                      mode: mode,
+                      ikon: ikon,
+                      judul: judul,
+                      keterangan: ket,
+                      terpilih: _mode == mode,
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.m),
@@ -1354,12 +1432,74 @@ class CentangBulat extends StatelessWidget {
   }
 }
 
-/// Satu baris data hanya-baca: label di kiri, nilai di kanan.
+/// 9-R8: satu pilihan mode sebagai kartu bertombol radio: ikon, nama, dan
+/// keterangan singkat. Terpilih = latar secondaryContainer + garis primary.
+/// Kelompok & semantics radio dari RadioGroup di atasnya.
+class _KartuMode extends StatelessWidget {
+  const _KartuMode({
+    required this.mode,
+    required this.ikon,
+    required this.judul,
+    required this.keterangan,
+    required this.terpilih,
+  });
+
+  final ModeMengajar mode;
+  final IconData ikon;
+  final String judul;
+  final String keterangan;
+  final bool terpilih;
+
+  static const _tebalGaris = 1.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final sudut = BorderRadius.circular(AppSizes.radiusInput);
+    return KetukMengecil(
+      child: AnimatedContainer(
+        duration: AppMotion.durasi(context, AppMotion.pendek),
+        curve: AppMotion.kurva,
+        decoration: BoxDecoration(
+          color: terpilih
+              ? scheme.secondaryContainer
+              : scheme.secondaryContainer.withValues(alpha: 0),
+          borderRadius: sudut,
+          border: Border.all(
+            color: terpilih ? scheme.primary : scheme.outlineVariant,
+            width: _tebalGaris,
+          ),
+        ),
+        // Material transparan agar lapisan tekan terlihat di atas latar.
+        child: Material(
+          type: MaterialType.transparency,
+          child: RadioListTile<ModeMengajar>(
+            value: mode,
+            shape: RoundedRectangleBorder(borderRadius: sudut),
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
+            controlAffinity: ListTileControlAffinity.trailing,
+            secondary: Icon(ikon),
+            title: Text(judul),
+            subtitle: Text(keterangan),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu baris data hanya-baca: label di kolom kiri selebar [_lebarLabel],
+/// nilai di kolom kanan. 9-R8: semua nilai rata kiri di kolom yang sama, jadi
+/// nilai panjang ("Teknik Informatika") terlipat sejajar dengan yang pendek.
 class _BarisData extends StatelessWidget {
   const _BarisData(this.label, this.nilai);
 
   final String label;
   final String nilai;
+
+  /// Lebar kolom label pada skala teks 1,0 (label terpanjang: "Program
+  /// studi"); ikut skala teks pengguna.
+  static const _lebarLabel = 112.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1368,21 +1508,17 @@ class _BarisData extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(_lebarLabel),
             child: Text(
               label,
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(width: AppSizes.m),
-          Flexible(
-            child: Text(
-              nilai,
-              textAlign: TextAlign.end,
-              style: text.titleSmall,
-            ),
-          ),
+          Expanded(child: Text(nilai, style: text.titleSmall)),
         ],
       ),
     );
@@ -1405,18 +1541,20 @@ class _KolomJam extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 8-R4: kolom input (bukan kartu) → tanpa KetukMengecil.
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: const Icon(Icons.schedule),
-          errorText: errorText,
-          errorMaxLines: 2,
+    // 9-R8: kolom yang membuka dialog → mengecil sekilas saat ditekan.
+    return KetukMengecil(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: const Icon(Icons.schedule),
+            errorText: errorText,
+            errorMaxLines: 2,
+          ),
+          child: Text(nilai, style: Theme.of(context).textTheme.bodyLarge),
         ),
-        child: Text(nilai, style: Theme.of(context).textTheme.bodyLarge),
       ),
     );
   }

@@ -31,6 +31,10 @@ class OnboardingPage extends StatelessWidget {
   /// Ilustrasi tertinggal 30% dari teks, jadi terlihat bergerak lebih lambat.
   static const _porsiParallax = 0.3;
 
+  /// 9-R8: teks sudah hilang penuh setelah halaman bergeser 1/[_laluPudar]
+  /// layar, sehingga dua teks tidak saling menumpuk.
+  static const _laluPudar = 1.6;
+
   /// Rasio lebar : tinggi aset ilustrasi onboarding (960 × 780 px).
   static const _rasioIlustrasi = 960 / 780;
 
@@ -105,19 +109,24 @@ class OnboardingPage extends StatelessWidget {
 
     // 8-R3: judul headlineMedium ExtraBold (dari tema) dan deskripsi bodyLarge;
     // teks setiap halaman muncul bertahap saat halaman pertama kali tampil.
-    return MasukBertahap(
-      crossAxisAlignment: rata == TextAlign.center
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        Text(item.judul, textAlign: rata, style: text.headlineMedium),
-        const SizedBox(height: AppSizes.sm),
-        Text(
-          item.deskripsi,
-          textAlign: rata,
-          style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
+    // 9-R8: selama digeser, teks halaman lama memudar bersamaan dengan
+    // munculnya teks halaman baru (pudar silang mengikuti jari).
+    return Opacity(
+      opacity: (1 - geser.abs() * _laluPudar).clamp(0.0, 1.0),
+      child: MasukBertahap(
+        crossAxisAlignment: rata == TextAlign.center
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          Text(item.judul, textAlign: rata, style: text.headlineMedium),
+          const SizedBox(height: AppSizes.sm),
+          Text(
+            item.deskripsi,
+            textAlign: rata,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../shared/widgets/masuk_bertahap.dart';
 import 'auth_brand_panel.dart';
 
 /// Kerangka layar Masuk dan Daftar: [isi] di atas, [bawah] menempel di dasar layar,
@@ -72,10 +73,14 @@ class _AreaForm extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  isi,
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSizes.xl),
-                    child: bawah,
+                  // 9-R8: form lalu tautan bawah masuk halus sekali.
+                  ItemMasukBertahap(indeks: 0, child: isi),
+                  ItemMasukBertahap(
+                    indeks: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSizes.xl),
+                      child: bawah,
+                    ),
                   ),
                 ],
               ),
