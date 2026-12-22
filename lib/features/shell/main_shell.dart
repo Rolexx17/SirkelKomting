@@ -10,12 +10,12 @@ import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/isi_dari_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kaca_cair.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/logo_sirkel.dart';
-import '../../shared/widgets/penghalang_bawah.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/snack_bar_urungkan.dart';
-import '../../shared/widgets/tempat_kabar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../../state/pengaturan_provider.dart';
@@ -43,8 +43,8 @@ import 'shell_strings.dart';
 /// kapsulnya mengecil (ikon saja) saat isi digulir ke bawah.
 ///
 /// 9-C11: di ponsel, satu info singkat ([PemantauInfo], [KapsulInfo]) tampil
-/// tepat di atas kapsul itu, dan kabar notifikasi baru memekar dari tempat yang
-/// sama ([TempatKabar]).
+/// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot di dinding
+/// kanan (BannerKabar, 9-C14).
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = tabBeranda});
 
@@ -126,8 +126,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   double _jarakSearah = 0;
 
   /// Tinggi kapsul ramping (ikon saja), jaraknya dari tepi layar, dan
-  /// pengecilan lebar di setiap sisi saat ramping. Tinggi penuhnya =
-  /// [_tinggiRamping] + satu baris label ([_barisLabel]).
+  /// pengecilan lebar di setiap sisi saat ramping. Tinggi penuhnya: lihat
+  /// [_tinggiPenuh].
   static const _tinggiRamping = 52.0;
   static const _jarakKapsul = AppSizes.m;
   static const _susutSisi = 28.0;
@@ -135,16 +135,56 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// Jarak ikon ke label di NavigationBar.
   static const _jarakLabel = 4.0;
 
-  /// 9-C10: tinggi satu baris label tab (16 × skala teks, dibulatkan ke atas)
-  /// pada skala teks pengguna. NavigationBar sendiri membatasi pembesaran
-  /// labelnya sampai 1,3.
+  /// 9-C13: kapsul bersudut 28 dan pil bersudut 24: sepusat, karena jarak
+  /// keduanya 4. Sisi bawah pil jadi mendatar tepat di bawah label.
+  static const _bentukKapsul = KacaBuram.bentukLembar;
+  static const _bentukPil = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusM)),
+  );
+  static const _jarakPil = EdgeInsets.symmetric(
+    horizontal: 2,
+    vertical: AppSizes.xs,
+  );
+
+  /// 9-C10: tinggi satu baris label tab pada skala 1.
   static const _tinggiLabel = 16.0;
-  static const _skalaLabelMaks = 1.3;
+
+  /// 9-C13: label tab membesar sampai [_skalaLabelMaks] saja. Di 360 px
+  /// "Beranda" pada skala 1,3 selebar 64 px, sedangkan pilnya 78 px: di atas
+  /// batas ini sudut teksnya pasti kurang dari 4 px dari sudut pil.
+  /// NavigationBar sendiri membatasi pembesarannya di [_skalaBar].
+  static const _skalaLabelMaks = 1.15;
+  static const _skalaBar = 1.3;
+
+  /// Ruang di bawah & di atas label agar setiap sudut teksnya ≥ 4 px dari garis
+  /// tepi pil: di skala 1, dan tambahannya di [_skalaLabelMaks].
+  static const _ruangLabel = 6.0;
+  static const _ruangLabelBesar = 5.0;
+
+  /// Skala teks pengguna untuk label tab: 1 sampai [_skalaLabelMaks].
+  static double _skalaLabel(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(_tinggiLabel) / _tinggiLabel)
+          .clamp(1.0, _skalaLabelMaks);
+
+  /// Pengali ukuran huruf label agar hasilnya tidak melewati [_skalaLabelMaks].
+  static double _kecilkanLabel(BuildContext context) {
+    final skala =
+        MediaQuery.textScalerOf(context).scale(_tinggiLabel) / _tinggiLabel;
+    return math.min(1, _skalaLabelMaks / math.min(skala, _skalaBar));
+  }
+
+  /// Tinggi satu baris label (dibulatkan ke atas).
   static double _barisLabel(BuildContext context) =>
-      MediaQuery.textScalerOf(context)
-          .scale(_tinggiLabel)
-          .clamp(_tinggiLabel, _tinggiLabel * _skalaLabelMaks)
-          .ceilToDouble();
+      (_tinggiLabel * _skalaLabel(context)).ceilToDouble();
+
+  /// Tinggi kapsul penuh: ikon, satu baris label, dan ruangnya.
+  static double _tinggiPenuh(BuildContext context) {
+    final lebih = (_skalaLabel(context) - 1) / (_skalaLabelMaks - 1);
+    return _tinggiRamping +
+        _barisLabel(context) +
+        _ruangLabel +
+        _ruangLabelBesar * lebih;
+  }
 
   /// Jarak gulir sebelum kapsul mengecil / kembali, dan rentang gulir minimum.
   static const _jarakMengecil = 24.0;
@@ -159,9 +199,6 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   /// 9-R12: true selama tur berjalan (diatur mulaiTur).
   bool _turBerjalan = false;
-
-  /// true selama kabar notifikasi tampil di atas kapsul tab.
-  bool _kabarDiBawah = false;
 
   /// Ukuran pil di rail = indikator NavigationRail Material 3.
   static const _pilRail = Size(56, 32);
@@ -288,9 +325,19 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     _ => null,
   };
 
+  /// 9-J11: tepi kaca cair tidak membelok selama Drawer terbuka.
+  void _saatDrawer(bool terbuka) => KacaCair.terhalang.value = terbuka;
+
   @override
   void dispose() {
     if (identical(_terpasang, this)) _terpasang = null;
+    // Setelah frame ini: pendengarnya tidak boleh dibangun ulang di tengah
+    // pelepasan.
+    if (KacaCair.terhalang.value) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => KacaCair.terhalang.value = false,
+      );
+    }
     _seretPil.dispose();
     _kapsul.dispose();
     _pudarTab.dispose();
@@ -299,14 +346,12 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   }
 
   /// 9-C8: mengecilkan/mengembalikan kapsul navigasi. Tidak pernah mengecil
-  /// bila gerak dikurangi, pembaca layar aktif, atau kabar sedang tampil di
-  /// atasnya (9-C11). Langsung ke ukuran akhir bila MainShell tertutup route
-  /// lain (tur mengukur letak tab saat itu).
+  /// bila gerak dikurangi atau pembaca layar aktif. Langsung ke ukuran akhir
+  /// bila MainShell tertutup route lain (tur mengukur letak tab saat itu).
   void _aturKapsul({required bool ramping}) {
     final lama = AppMotion.durasi(context, AppMotion.kapsul);
     final boleh =
         lama != Duration.zero &&
-        !_kabarDiBawah &&
         !(MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
     final tujuan = ramping && boleh;
     if (tujuan == _kapsulRamping) return;
@@ -405,13 +450,6 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     }
   }
 
-  /// 9-C11: kabar notifikasi mulai/selesai menempati tempat info singkat.
-  /// Kapsul tab dikembalikan penuh dulu, karena kabarnya selebar kapsul penuh.
-  void _saatKabarDiBawah(bool dipakai) {
-    if (dipakai) _aturKapsul(ramping: false);
-    setState(() => _kabarDiBawah = dipakai);
-  }
-
   /// 9-C6: isi tab baru muncul sambil membesar 0,98 → 1. IndexedStack
   /// tidak dibangun ulang, jadi posisi gulir & isian tab tetap terjaga.
   /// Dasar: Apple HIG Motion — gerak singkat yang menandai isi berganti.
@@ -505,12 +543,16 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     // P9: Drawer yang sama untuk ponsel (dibuka dari ikon menu Beranda) dan
     // layar lebar (dibuka dari ikon menu di NavigationRail).
     // 9-C8: grup kaca sendiri, karena drawer menumpuk di atas kaca lain.
-    final drawer = GrupKaca(child: AppDrawer(shell: this));
+    // 9-C14: maskot menghilang selama drawer terbuka.
+    final drawer = SembunyikanMaskot(
+      child: GrupKaca(child: AppDrawer(shell: this)),
+    );
     if (ukuran == WindowSize.compact) {
       return _denganTombolKembali(
         Scaffold(
           key: _kunciScaffold,
           drawer: drawer,
+          onDrawerChanged: _saatDrawer,
           // 9-C6: isi tab tergulir di BELAKANG kapsul kaca. Tinggi kapsul
           // masuk ke MediaQuery.paddingOf(context).bottom di dalam body, yang
           // dipakai setiap tab sebagai ruang bawah agar item terakhir bisa
@@ -531,6 +573,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       Scaffold(
         key: _kunciScaffold,
         drawer: drawer,
+        onDrawerChanged: _saatDrawer,
         // 9-C10: rail tidak memendek saat keyboard terbuka; hanya isi tab di
         // sampingnya yang menghindari keyboard.
         resizeToAvoidBottomInset: false,
@@ -577,8 +620,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   /// 9-C11: dasar layar ponsel: info singkat (bila ada) di atas kapsul tab.
   ///
-  /// Keduanya di dalam satu [PenghalangBawah] dan satu tinggi, jadi SnackBar,
-  /// konfirmasi singkat, FAB, dan ruang bawah isi tab ikut dengan sendirinya.
+  /// Keduanya di dalam satu tinggi, jadi SnackBar, FAB, dan ruang bawah isi tab
+  /// ikut dengan sendirinya.
   /// Tinggi itu hanya berubah saat info muncul atau hilang; melebur saat
   /// digulir terjadi di dalamnya. Area kosongnya tidak menangkap sentuhan.
   ///
@@ -587,68 +630,60 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// membangun ulang keempatnya di setiap frame. Yang bertahap hanya kapsul
   /// infonya.
   Widget _dasarLayar() {
-    final tinggiTab = _tinggiRamping + _barisLabel(context);
+    final tinggiTab = _tinggiPenuh(context);
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: AppSizes.s),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: _jarakKapsul),
-        child: PenghalangBawah(
-          child: PemantauInfo(
-            tab: _index,
-            aktif: _infoNyala && !_turBerjalan,
-            tertutup: _kabarDiBawah,
-            disembunyikan: _infoDisembunyikan,
-            builder: (context, info, hadir, adaRuang) => LayoutBuilder(
-              builder: (context, batas) => Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Penentu tinggi.
-                  SizedBox(
-                    width: double.infinity,
-                    height: tinggiTab + (adaRuang ? KapsulInfo.ruang : 0),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: tinggiTab,
-                    child: TempatKabar(
-                      siap: () =>
-                          !(_kunciScaffold.currentState?.isDrawerOpen ?? false),
-                      saatDipakai: _saatKabarDiBawah,
-                      child: _kapsulBawah(hadirInfo: hadir),
-                    ),
-                  ),
-                  if (info != null)
-                    AnimatedBuilder(
-                      animation: _kapsul,
-                      builder: (context, _) {
-                        final letak = KapsulInfo.letak(
-                          _kapsul.value,
-                          lebar: batas.maxWidth,
-                          tinggiTab: tinggiTab,
-                        );
-                        return Positioned(
-                          left: letak.left,
-                          bottom: -letak.bottom,
-                          width: letak.width,
-                          height: letak.height,
-                          child: KapsulInfo(
-                            info: info,
-                            hadir: hadir,
-                            ramping: _kapsul.value,
-                            lebarPenuh: batas.maxWidth,
-                            onKetuk: () => _ketukInfo(info),
-                            onSembunyikan: () => setState(
-                              () => _infoDisembunyikan.add(info.kunci),
-                            ),
+        child: PemantauInfo(
+          tab: _index,
+          aktif: _infoNyala && !_turBerjalan,
+          disembunyikan: _infoDisembunyikan,
+          builder: (context, info, hadir, adaRuang) => LayoutBuilder(
+            builder: (context, batas) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Penentu tinggi.
+                SizedBox(
+                  width: double.infinity,
+                  height: tinggiTab + (adaRuang ? KapsulInfo.ruang : 0),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: tinggiTab,
+                  child: _kapsulBawah(hadirInfo: hadir),
+                ),
+                if (info != null)
+                  AnimatedBuilder(
+                    animation: _kapsul,
+                    builder: (context, _) {
+                      final letak = KapsulInfo.letak(
+                        _kapsul.value,
+                        lebar: batas.maxWidth,
+                        tinggiTab: tinggiTab,
+                      );
+                      return Positioned(
+                        left: letak.left,
+                        bottom: -letak.bottom,
+                        width: letak.width,
+                        height: letak.height,
+                        child: KapsulInfo(
+                          info: info,
+                          hadir: hadir,
+                          ramping: _kapsul.value,
+                          lebarPenuh: batas.maxWidth,
+                          onKetuk: () => _ketukInfo(info),
+                          onSembunyikan: () => setState(
+                            () => _infoDisembunyikan.add(info.kunci),
                           ),
-                        );
-                      },
-                    ),
-                ],
-              ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
             ),
           ),
         ),
@@ -668,13 +703,19 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   Widget _kapsulBawah({required double hadirInfo}) {
     final scheme = Theme.of(context).colorScheme;
     final gayaLabel = NavigationBarTheme.of(context).labelTextStyle;
-    TextStyle? label(Set<WidgetState> status, Color warna, double pudar) =>
-        gayaLabel
-            ?.resolve(status)
-            ?.copyWith(color: warna.withValues(alpha: pudar));
+    final kecilkan = _kecilkanLabel(context);
+    TextStyle? label(Set<WidgetState> status, Color warna, double pudar) {
+      final gaya = gayaLabel?.resolve(status);
+      if (gaya == null) return null;
+      return gaya.copyWith(
+        color: warna.withValues(alpha: pudar),
+        letterSpacing: 0,
+        fontSize: (gaya.fontSize ?? 12) * kecilkan,
+      );
+    }
 
     final baris = _barisLabel(context);
-    final tinggiPenuh = _tinggiRamping + baris;
+    final tinggiPenuh = _tinggiPenuh(context);
     // Ikon turun sejauh ini saat labelnya hilang, agar tetap di tengah kapsul.
     final geserIkon = (_jarakLabel + baris) / 2;
 
@@ -682,7 +723,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       animation: _kapsul,
       builder: (context, _) {
         final t = _kapsul.value;
-        final tinggi = tinggiPenuh - baris * t;
+        final tinggi = tinggiPenuh - (tinggiPenuh - _tinggiRamping) * t;
         // Label hilang di paruh pertama pengecilan. Ia tetap ada di pohon
         // widget, jadi pembaca layar & tur tidak kehilangan tab.
         final pudar = (1 - t * 2).clamp(0.0, 1.0);
@@ -695,6 +736,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
           // 9-J10: bahan paling bening; isinya hanya ikon & label.
           child: KacaBuram.tipis(
             warna: scheme.surfaceContainer,
+            bentuk: _bentukKapsul,
+            cair: true,
             sorotSentuh: true,
             child: Stack(
               children: [
@@ -703,7 +746,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                     jumlah: _ikon.length,
                     indeks: _index,
                     warna: scheme.primary,
-                    jarak: const EdgeInsets.all(AppSizes.xs),
+                    bentuk: _bentukPil,
+                    jarak: _jarakPil,
                     seret: _seretPil,
                   ),
                 ),

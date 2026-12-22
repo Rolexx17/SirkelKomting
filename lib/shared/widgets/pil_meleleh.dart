@@ -116,6 +116,7 @@ class PilKolom extends StatefulWidget {
     required this.jumlah,
     required this.indeks,
     required this.warna,
+    this.bentuk = const StadiumBorder(),
     this.jarak = EdgeInsets.zero,
     this.seret,
   });
@@ -127,6 +128,7 @@ class PilKolom extends StatefulWidget {
   final int jumlah;
   final int indeks;
   final Color warna;
+  final ShapeBorder bentuk;
   final EdgeInsets jarak;
 
   @override
@@ -156,6 +158,7 @@ class _PilKolomState extends State<PilKolom> {
             ),
           ),
           warna: widget.warna,
+          bentuk: widget.bentuk,
           langsung: berubah || diseret != null,
         );
         final seret = widget.seret;
