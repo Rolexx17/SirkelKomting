@@ -5,11 +5,14 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
 import '../../features/materi/materi_strings.dart';
+import '../../features/materi/pembaca_materi_screen.dart';
+import '../../features/materi/simpan_materi.dart';
 import '../../state/materi_provider.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
+import 'menu_konteks.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
 /// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
@@ -19,13 +22,24 @@ import 'label_status.dart';
 /// dan bar progres tipis di tepi bawah sampul untuk materi yang pernah dibuka
 /// tetapi belum selesai (tinggi kartu tetap).
 class MateriCard extends StatelessWidget {
-  const MateriCard({super.key, required this.materi, this.onTap, this.heroTag});
+  const MateriCard({
+    super.key,
+    required this.materi,
+    this.onTap,
+    this.heroTag,
+    this.menuKonteks = false,
+  });
 
   final Materi materi;
   final VoidCallback? onTap;
 
   /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero.
   final Object? heroTag;
+
+  /// 9-E7: true = tekan-lama membuka menu Buka, Lanjut baca (bila ada progres),
+  /// dan Simpan/Hapus dari simpanan (Ruang materi, Simpanan). Hanya bila
+  /// [onTap] terisi.
+  final bool menuKonteks;
 
   /// Tag Hero unik per konteks layar (Ruang Materi, Simpanan).
   static String tagSampul(String konteks, String materiId) =>
@@ -82,9 +96,14 @@ class MateriCard extends StatelessWidget {
           : null,
     );
 
+    // Status dibaca dari MateriProvider, jadi selalu sama dengan Detail Materi.
+    final disimpan = context.select<MateriProvider, bool>(
+      (p) => p.disimpan(materi.id),
+    );
+
     // P4: Card warna surfaceContainerLow, elevation 0, sudut 24 (dari cardTheme).
     // KetukMengecil (Listener) hanya menambah efek tekan.
-    return KetukMengecil(
+    final kartu = KetukMengecil(
       enabled: onTap != null,
       child: Card(
         child: InkWell(
@@ -124,10 +143,7 @@ class MateriCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  // Status dibaca dari MateriProvider, jadi selalu sama dengan Detail Materi.
-                  if (context.select<MateriProvider, bool>(
-                    (p) => p.disimpan(materi.id),
-                  ))
+                  if (disimpan)
                     Positioned(
                       top: AppSizes.s,
                       right: AppSizes.s,
@@ -238,6 +254,36 @@ class MateriCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final buka = onTap;
+    if (!menuKonteks || buka == null) return kartu;
+    // 9-E7: menu konteks yang sama dengan SirkelCard (9-J7).
+    return MenuKonteks(
+      aksi: [
+        AksiKonteks(
+          label: MateriStrings.buka,
+          ikon: Icons.open_in_full,
+          onPilih: buka,
+        ),
+        if (rasioBaca != null)
+          AksiKonteks(
+            label: MateriStrings.lanjutBacaMenu,
+            ikon: Icons.menu_book_outlined,
+            onPilih: () => bukaPembacaMateri(context, materi.id),
+          ),
+        AksiKonteks(
+          label: disimpan
+              ? MateriStrings.tooltipBatalSimpan
+              : MateriStrings.tooltipSimpan,
+          ikon: disimpan
+              ? Icons.bookmark_remove_outlined
+              : Icons.bookmark_border,
+          onPilih: () => toggleSimpanMateri(context, materi.id),
+        ),
+      ],
+      // Tanpa onTap, Hero, dan menu: hanya gambar kartunya.
+      pratinjau: MateriCard(materi: materi),
+      child: kartu,
     );
   }
 }

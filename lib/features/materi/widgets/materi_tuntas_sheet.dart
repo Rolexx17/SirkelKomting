@@ -6,6 +6,7 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/models/materi.dart';
+import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../shared/widgets/cincin_progres.dart';
 import '../../../shared/widgets/konfeti.dart';
 import '../../../shared/widgets/sheet_form.dart';
@@ -119,7 +120,8 @@ class MateriTuntasSheet extends StatelessWidget {
                 Expanded(
                   child: UbinStat(
                     label: MateriStrings.ubinBagian,
-                    nilai: '${materi.jumlahBagian}',
+                    // 9-E7: angka berhitung sekali saat sheet tampil.
+                    nilai: AngkaBerjalan(materi.jumlahBagian),
                     warnaLatar: scheme.primaryContainer,
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
@@ -128,7 +130,7 @@ class MateriTuntasSheet extends StatelessWidget {
                 Expanded(
                   child: UbinStat(
                     label: MateriStrings.ubinMenitBaca,
-                    nilai: '${materi.menitBaca}',
+                    nilai: AngkaBerjalan(materi.menitBaca),
                     warnaLatar: warna.aksenContainer,
                     warnaTeks: warna.onAksenContainer,
                   ),
@@ -137,7 +139,7 @@ class MateriTuntasSheet extends StatelessWidget {
                 Expanded(
                   child: UbinStat(
                     label: MateriStrings.ubinTotalTuntas,
-                    nilai: '$totalTuntas',
+                    nilai: AngkaBerjalan(totalTuntas),
                     warnaLatar: warna.lembutContainer,
                     warnaTeks: warna.onLembutContainer,
                   ),

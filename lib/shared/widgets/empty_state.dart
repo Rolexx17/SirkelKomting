@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import 'ilustrasi_kursi.dart';
+import 'masuk_bertahap.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
 /// Dipakai Jelajah, Ruang Materi, Sirkel Saya, Notifikasi, dan pengajuan mentor.
@@ -9,6 +11,9 @@ import 'ilustrasi_kursi.dart';
 /// 8-E1: ilustrasi PNG diganti [IlustrasiKursi] (digambar dari kode, ikut
 /// warna tema terang & gelap, sehingga tidak perlu BingkaiIlustrasi lagi);
 /// judul ExtraBold. API (title, message, action, ringkas) tetap.
+///
+/// 9-E7: ilustrasi masuk sekali (membesar dari 0,9 sambil memudar), lalu judul,
+/// pesan, dan tombol menyusul bertahap. Langsung utuh bila gerak dikurangi.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -36,6 +41,9 @@ class EmptyState extends StatelessWidget {
   static const _ukuranIlustrasi = 120.0;
   static const _ukuranIlustrasiRingkas = 48.0;
 
+  /// Skala awal ilustrasi saat masuk.
+  static const skalaAwal = 0.9;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -48,25 +56,43 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IlustrasiKursi(
-            ukuran: ringkas ? _ukuranIlustrasiRingkas : _ukuranIlustrasi,
-            ikon: ikon,
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: AppMotion.durasi(context, AppMotion.panjang),
+            curve: AppMotion.kurva,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.scale(
+                scale: skalaAwal + (1 - skalaAwal) * t,
+                child: child,
+              ),
+            ),
+            child: IlustrasiKursi(
+              ukuran: ringkas ? _ukuranIlustrasiRingkas : _ukuranIlustrasi,
+              ikon: ikon,
+            ),
           ),
           SizedBox(height: ringkas ? AppSizes.s : AppSizes.m),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: gayaJudul?.copyWith(fontWeight: FontWeight.w800),
+          ItemMasukBertahap(
+            indeks: 1,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: gayaJudul?.copyWith(fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(height: AppSizes.xs),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ItemMasukBertahap(
+            indeks: 2,
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ),
           if (action != null) ...[
             SizedBox(height: ringkas ? AppSizes.xs : AppSizes.s),
-            action!,
+            ItemMasukBertahap(indeks: 3, child: action!),
           ],
         ],
       ),

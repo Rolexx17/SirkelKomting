@@ -17,6 +17,10 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/momen_sukses.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -69,6 +73,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// true setelah tombol utama pernah ditekan: pesan validasi disegarkan setiap
   /// isian berubah, jadi galat hilang begitu diperbaiki (9-E5, V1).
   bool _sudahKirim = false;
+
+  /// 9-E7: sirkel sudah terbit dan momen suksesnya sedang tampil; sesi baru itu
+  /// tidak dihitung bentrok dengan isian form ini sendiri.
+  bool _sudahTerbit = false;
 
   /// 9-E1: sesi bentrok yang dilaporkan penjaga data saat terbit ditolak.
   /// Ditampilkan di kolom jadwal sampai tanggal, jam, atau durasi diubah.
@@ -253,7 +261,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// tambahSirkel, ditambah bentrok yang dilaporkan saat terbit ditolak.
   Sirkel? _sesiBentrok() {
     final waktu = _waktuMulai();
-    if (waktu == null) return null;
+    if (waktu == null || _sudahTerbit) return null;
     // Validator juga dijalankan Form saat build (setelah percobaan pertama),
     // jadi provider dibaca tanpa mendengarkan.
     final provider = Provider.of<SirkelProvider>(context, listen: false);
@@ -367,7 +375,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     return false;
   }
 
-  void _terbitkan() {
+  Future<void> _terbitkan() async {
     if (!_periksaForm()) return;
 
     final mataKuliah = _mataKuliah!;
@@ -397,8 +405,12 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       return;
     }
 
-    // 9-E2: sirkel terbit = momen puncak mentor → getar sekali.
-    AppHaptik.berhasil();
+    _sudahTerbit = true;
+    // 9-E2: sirkel terbit = momen puncak mentor → getar sekali. 9-E7: diikuti
+    // centang yang tergambar sekali, lalu berpindah ke Detail (tanpa jeda bila
+    // gerak dikurangi).
+    await tampilkanMomenSukses(context, BuatSirkelStrings.berhasil);
+    if (!mounted) return;
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
@@ -460,51 +472,66 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               children: [
                 Expanded(child: _buildIsiForm()),
                 const SizedBox(width: AppSizes.xl),
-                Expanded(child: _buildPratinjau()),
+                Expanded(
+                  child: ItemMasukBertahap(indeks: 0, child: _buildPratinjau()),
+                ),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildPratinjau(),
+                ItemMasukBertahap(indeks: 0, child: _buildPratinjau()),
                 const SizedBox(height: AppSizes.l),
                 _buildIsiForm(),
               ],
             ),
     );
 
+    final lebarMaks = lebar
+        ? AppSizes.maxContentWidth * 2
+        : AppSizes.maxContentWidth;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _modeUbah
-              ? BuatSirkelStrings.judulUbah
-              : BuatSirkelStrings.judulHalaman,
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        // P6/P7: scroll agar form tetap bisa diisi di landscape 800×360.
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSizes.pagePadding),
-          child: Center(
-            // P7: satu kolom dibatasi 560 px; dua kolom diberi ruang 2 × 560.
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: lebar
-                    ? AppSizes.maxContentWidth * 2
-                    : AppSizes.maxContentWidth,
+      // 9-E7: form tergulir di belakang bar aksi kaca.
+      extendBody: true,
+      // P6/P7: scroll agar form tetap bisa diisi di landscape 800×360.
+      body: CustomScrollView(
+        slivers: [
+          SliverJudulBesar(
+            judul: _modeUbah
+                ? BuatSirkelStrings.judulUbah
+                : BuatSirkelStrings.judulHalaman,
+            lebarIsi: lebarMaks,
+          ),
+          // Ruang bawah = tinggi bar aksi (padding MediaQuery body).
+          SliverSafeArea(
+            top: false,
+            // Satu anak (bukan daftar lazy): semua kolom ikut divalidasi walau
+            // di luar layar.
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                // P7: satu kolom dibatasi 560 px; dua kolom 2 × 560.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: lebarMaks),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSizes.pagePadding,
+                      AppSizes.s,
+                      AppSizes.pagePadding,
+                      AppSizes.pagePadding,
+                    ),
+                    child: form,
+                  ),
+                ),
               ),
-              child: form,
             ),
           ),
-        ),
+        ],
       ),
       // 6-E5: tombol utama di bar aksi bawah bersama (sama dengan Detail
       // Sirkel, Detail Materi, Pengajuan mentor), lebarnya mengikuti form.
       bottomNavigationBar: BarAksiBawah(
-        lebarMaks: lebar
-            ? AppSizes.maxContentWidth * 2
-            : AppSizes.maxContentWidth,
+        lebarMaks: lebarMaks,
         child: FilledButton(
           onPressed: _kirim,
           child: Text(
@@ -519,28 +546,15 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// 9-E3: mode ubah untuk sirkel yang tidak ada lagi (tanpa jalan buntu).
   Widget _ubahTidakDitemukan() {
-    return Scaffold(
-      appBar: AppBar(title: const Text(BuatSirkelStrings.judulUbah)),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSizes.pagePadding),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSizes.maxContentWidth,
-              ),
-              child: EmptyState(
-                ikon: Icons.event_busy_outlined,
-                title: BuatSirkelStrings.ubahTidakDitemukanJudul,
-                message: BuatSirkelStrings.ubahTidakDitemukanPesan,
-                action: OutlinedButton(
-                  onPressed: () => Navigator.maybePop(context),
-                  child: const Text(BuatSirkelStrings.kembali),
-                ),
-              ),
-            ),
-          ),
+    return HalamanJudulBesar(
+      judul: BuatSirkelStrings.judulUbah,
+      child: EmptyState(
+        ikon: Icons.event_busy_outlined,
+        title: BuatSirkelStrings.ubahTidakDitemukanJudul,
+        message: BuatSirkelStrings.ubahTidakDitemukanPesan,
+        action: OutlinedButton(
+          onPressed: () => Navigator.maybePop(context),
+          child: const Text(BuatSirkelStrings.kembali),
         ),
       ),
     );
@@ -550,30 +564,17 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// Tanpa jalan buntu: EmptyState + "Kelola mata kuliah"; tanpa tombol
   /// Terbitkan karena tidak ada mata kuliah yang bisa dipilih.
   Widget _tanpaMataKuliah() {
-    return Scaffold(
-      appBar: AppBar(title: const Text(BuatSirkelStrings.judulHalaman)),
-      body: SafeArea(
-        top: false,
-        // Bisa digulir agar aman di HP landscape.
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSizes.pagePadding),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSizes.maxContentWidth,
-              ),
-              // 8-E3: teks santai + ikon mata kuliah; aksi tetap.
-              child: EmptyState(
-                ikon: Icons.menu_book_outlined,
-                title: BuatSirkelStrings.tanpaMataKuliahJudul,
-                message: BuatSirkelStrings.tanpaMataKuliahPesan,
-                action: OutlinedButton(
-                  onPressed: () => bukaKelolaMataKuliah(context),
-                  child: const Text(BuatSirkelStrings.kelolaMataKuliah),
-                ),
-              ),
-            ),
-          ),
+    // Bisa digulir agar aman di HP landscape.
+    return HalamanJudulBesar(
+      judul: BuatSirkelStrings.judulHalaman,
+      // 8-E3: teks santai + ikon mata kuliah; aksi tetap.
+      child: EmptyState(
+        ikon: Icons.menu_book_outlined,
+        title: BuatSirkelStrings.tanpaMataKuliahJudul,
+        message: BuatSirkelStrings.tanpaMataKuliahPesan,
+        action: OutlinedButton(
+          onPressed: () => bukaKelolaMataKuliah(context),
+          child: const Text(BuatSirkelStrings.kelolaMataKuliah),
         ),
       ),
     );
@@ -631,8 +632,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // 8-E3: isian dikelompokkan dalam kartu bersudut 24 (urutan kolom tetap
     // sama dengan sebelumnya): mata kuliah & judul, deskripsi, mode & tempat,
     // jadwal, kuota. Validasi & cek bentrok tidak berubah.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // 9-E7: kartu-kartu bagian masuk bertahap sekali.
+    return MasukBertahap(
       children: [
         _KartuBagianForm(
           judul: BuatSirkelStrings.bagianMataKuliah,
@@ -958,8 +959,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
 /// Kolom baca-saja yang membuka picker saat diketuk (Tanggal, Jam mulai).
 /// AppTextField (milik Richie) tidak diubah: dibungkus dari luar. AbsorbPointer
-/// menahan ketukan agar keyboard tidak muncul, lalu GestureDetector di luarnya
-/// membuka picker.
+/// menahan ketukan agar keyboard tidak muncul, lalu InkWell di luarnya membuka
+/// picker. 9-E7: kolomnya bertanda tekan (mengecil + riak), karena berperilaku
+/// seperti tombol.
 class _KolomPicker extends StatelessWidget {
   const _KolomPicker({
     required this.label,
@@ -977,14 +979,17 @@ class _KolomPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AbsorbPointer(
-        child: AppTextField(
-          label: label,
-          icon: icon,
-          controller: controller,
-          validator: validator,
+    return KetukMengecil(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+        child: AbsorbPointer(
+          child: AppTextField(
+            label: label,
+            icon: icon,
+            controller: controller,
+            validator: validator,
+          ),
         ),
       ),
     );

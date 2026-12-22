@@ -7,6 +7,8 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../shell/main_shell.dart';
@@ -114,6 +116,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   late final PageController _halamanController;
   late final CarouselController _carouselController;
   late int _bagian;
+
+  /// 9-E7: arah pindah bagian terakhir: 1 = maju, −1 = mundur.
+  int _arah = 1;
 
   static const _lebarThumbnail = 140.0;
   static const _tinggiBilah = 3.0;
@@ -265,7 +270,10 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   }
 
   void _saatBagianBerubah(int i) {
-    setState(() => _bagian = i);
+    setState(() {
+      _arah = i >= _bagian ? 1 : -1;
+      _bagian = i;
+    });
     // Bagian baru dibuka dari atas: judul & tombol terlihat lagi.
     _jarakSearah = 0;
     _aturBar(sembunyi: false);
@@ -320,7 +328,11 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
           sembunyi: _sembunyi,
           tinggiBilah: _tinggiBilah,
           bar: AppBar(
-            backgroundColor: scheme.surfaceContainer,
+            // 9-E7: bar berbahan kaca; bacaan tergulir samar di belakangnya.
+            // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
+            // mengikuti terang-gelapnya permukaan.
+            backgroundColor: scheme.surfaceContainer.withValues(alpha: 0),
+            flexibleSpace: KacaBuram(warna: scheme.surfaceContainer),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -330,19 +342,23 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(
-                  MateriStrings.subjudulPembaca(
-                    _bagian + 1,
-                    _jumlah,
-                    rentang.awal,
-                    rentang.akhir,
-                  ),
-                  // 7.4b: satu baris agar judul + subjudul selalu muat di
-                  // toolbar.
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                _GantiSearah(
+                  arah: _arah,
+                  child: Text(
+                    MateriStrings.subjudulPembaca(
+                      _bagian + 1,
+                      _jumlah,
+                      rentang.awal,
+                      rentang.akhir,
+                    ),
+                    key: ValueKey(_bagian),
+                    // 7.4b: satu baris agar judul + subjudul selalu muat di
+                    // toolbar.
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -365,13 +381,17 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
       ),
       body: NotificationListener<ScrollUpdateNotification>(
         onNotification: _pantauGulir,
-        // P6: PageView menggeser satu bagian penuh setiap kali.
-        child: PageView.builder(
-          controller: _halamanController,
-          itemCount: _jumlah,
-          onPageChanged: _saatBagianBerubah,
-          itemBuilder: (context, i) =>
-              _HalamanKertas(materi: _materi, indeks: i),
+        // 9-E7: kertas masuk halus sekali saat Pembaca dibuka.
+        child: ItemMasukBertahap(
+          indeks: 1,
+          // P6: PageView menggeser satu bagian penuh setiap kali.
+          child: PageView.builder(
+            controller: _halamanController,
+            itemCount: _jumlah,
+            onPageChanged: _saatBagianBerubah,
+            itemBuilder: (context, i) =>
+                _HalamanKertas(materi: _materi, indeks: i),
+          ),
         ),
       ),
       bottomNavigationBar: _BarMenyingkir(
@@ -380,8 +400,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (!landscapeHp && _jumlah > 1)
-              ColoredBox(
-                color: scheme.surfaceContainer,
+              KacaBuram(
+                warna: scheme.surfaceContainer,
+                garisAtas: true,
                 child: SizedBox(
                   // 9-E4 (A1): bagian isi thumbnail ikut skala teks pengguna
                   // agar label + judul 2 baris tidak terpotong saat font
@@ -441,11 +462,16 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
-                            child: Text(
-                              _bagianTerakhir
-                                  ? MateriStrings.selesai
-                                  : MateriStrings.berikutnya,
-                              overflow: TextOverflow.ellipsis,
+                            // "Berikutnya" ↔ "Selesai" berganti halus.
+                            child: _GantiSearah(
+                              arah: _arah,
+                              child: Text(
+                                _bagianTerakhir
+                                    ? MateriStrings.selesai
+                                    : MateriStrings.berikutnya,
+                                key: ValueKey(_bagianTerakhir),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                           const SizedBox(width: AppSizes.s),
@@ -462,6 +488,45 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 9-E7: teks yang berganti saat pindah bagian: yang baru masuk searah geseran
+/// ([arah] 1 = dari kanan, −1 = dari kiri) sambil memudar, yang lama memudar.
+class _GantiSearah extends StatelessWidget {
+  const _GantiSearah({required this.arah, required this.child});
+
+  final int arah;
+
+  /// Beri key yang berganti bersama isinya.
+  final Widget child;
+
+  static const _porsiGeser = 0.15;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      switchInCurve: AppMotion.kurva,
+      switchOutCurve: const Interval(0.5, 1, curve: AppMotion.kurva),
+      layoutBuilder: (sekarang, sebelumnya) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...sebelumnya, ?sekarang],
+      ),
+      transitionBuilder: (isi, animasi) => FadeTransition(
+        opacity: animasi,
+        child: SlideTransition(
+          position: Tween(
+            begin: isi.key == child.key
+                ? Offset(_porsiGeser * arah, 0)
+                : Offset.zero,
+            end: Offset.zero,
+          ).animate(animasi),
+          child: isi,
+        ),
+      ),
+      child: child,
     );
   }
 }
