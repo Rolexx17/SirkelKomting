@@ -13,8 +13,9 @@ import 'ketuk_mengecil.dart';
 /// tooltip, semantics, dan perilakunya tetap milik tombol itu. 9-J9: kaca dan
 /// ikonnya membal bersama saat diketuk.
 ///
-/// [melayang] false = kacanya memudar, karena tombol sudah berada di atas bar
-/// kaca (header sudah menciut).
+/// [melayang] false = kacanya menghilang, karena tombol sudah berada di atas
+/// bar kaca (header sudah menciut). 9-R11: lewat [KacaBuram.kekuatan], bukan
+/// opasitas, sehingga blurnya ikut berkurang bertahap.
 class TombolKaca extends StatelessWidget {
   const TombolKaca({
     super.key,
@@ -45,13 +46,14 @@ class TombolKaca extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AnimatedOpacity(
-                  opacity: melayang ? 1 : 0,
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: melayang ? 1 : 0),
                   duration: AppMotion.durasi(context, AppMotion.pendek),
                   curve: AppMotion.kurva,
-                  child: KacaBuram.tipis(
+                  builder: (context, kekuatan, _) => KacaBuram.tipis(
                     bentuk: const CircleBorder(),
                     buram: !diAtasBar,
+                    kekuatan: kekuatan,
                   ),
                 ),
                 IconTheme.merge(

@@ -40,8 +40,10 @@ class _RuteTur extends PageRouteBuilder<void> {
         reverseTransitionDuration: AppMotion.sedang,
         pageBuilder: (context, animasi, animasiKedua) =>
             _TurPengenalan(shell: shell),
-        transitionsBuilder: (context, animasi, animasiKedua, child) =>
-            FadeTransition(opacity: animasi, child: child),
+        // 9-R11: tanpa FadeTransition, karena kartu kaca di dalam lapisan
+        // ber-opasitas kehilangan blurnya. Tirai dan kartunya mengikuti
+        // animasi route ini sendiri-sendiri.
+        transitionsBuilder: (context, animasi, animasiKedua, child) => child,
       );
 }
 
@@ -386,6 +388,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
   Rect? _kotakDari(GlobalKey? kunci, RenderBox lapisan) {
     final ro = kunci?.currentContext?.findRenderObject();
     if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
+    // Label rail yang disembunyikan tetap terpasang dengan ukuran nol.
+    if (ro.size.isEmpty) return null;
     final kiriAtas = lapisan.globalToLocal(ro.localToGlobal(Offset.zero));
     return kiriAtas & ro.size;
   }
@@ -513,19 +517,22 @@ class _TurPengenalanState extends State<_TurPengenalan>
         ? pil
         : math.min(sudutElemen + _jarakSorotan, pil);
 
+    final rute = _animasiRute(context);
+    final aksen = context.warna.aksen;
+
     return Stack(
       children: [
         Positioned.fill(
           // Hanya tirai yang digambar ulang selama denyut berjalan.
           child: AnimatedBuilder(
-            animation: _denyut,
+            animation: Listenable.merge([_denyut, rute]),
             builder: (context, _) => CustomPaint(
               painter: _PelukisSorotan(
                 lubang: lubang,
-                tirai: scheme.scrim.withValues(alpha: 0.72),
+                tirai: scheme.scrim.withValues(alpha: 0.72 * rute.value),
                 // 8-R3: garis sorotan kuning aksen logo, terang di atas tirai
                 // gelap di kedua tema (Dasar: Von Restorff).
-                garis: context.warna.aksen,
+                garis: aksen.withValues(alpha: aksen.a * rute.value),
                 sudut: sudut,
                 denyut: _nilaiDenyut(_denyut.value),
               ),
@@ -538,7 +545,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
               sorotan: lubang,
               aman: MediaQuery.paddingOf(context),
             ),
-            child: _MasukPegas(key: ValueKey((_fase, _ke)), child: _kartu()),
+            // Key baru setiap fase/langkah: kartunya masuk lagi.
+            child: KeyedSubtree(key: ValueKey((_fase, _ke)), child: _kartu()),
           ),
         ),
       ],
@@ -573,10 +581,19 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 }
 
-/// 9-R8: kartu tur muncul dengan pegas (membesar tipis melewati ukurannya lalu
-/// kembali) sambil memudar masuk, sekali setiap fase atau langkah berganti.
-class _MasukPegas extends StatelessWidget {
-  const _MasukPegas({super.key, required this.child});
+/// Animasi buka/tutup route tur (1 bila tidak berada di dalam route).
+Animation<double> _animasiRute(BuildContext context) =>
+    ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+
+/// Bingkai kartu tur: kaca tebal bersudut 28 (9-R9; sudutnya sama dengan
+/// kartu sorotan & dialog, 8-R3). Isinya bisa digulir bila layar sangat pendek
+/// (HP landscape).
+///
+/// 9-R8: muncul dengan pegas (membesar tipis melewati ukurannya lalu kembali),
+/// sekali setiap fase atau langkah berganti. 9-R11: yang memudar hanya isinya;
+/// kacanya hadir lewat [KacaBuram.kekuatan], juga saat tur dibuka & ditutup.
+class _BingkaiKartu extends StatelessWidget {
+  const _BingkaiKartu({required this.child});
 
   final Widget child;
 
@@ -585,41 +602,30 @@ class _MasukPegas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rute = _animasiRute(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: AppMotion.durasi(context, AppMotion.lamaMembal),
-      builder: (context, t, child) => Opacity(
-        opacity: _pudar.transform(t),
-        child: Transform.scale(
-          scale:
-              _skalaAwal +
-              (1 - _skalaAwal) * AppMotion.kurvaMembal.transform(t),
-          child: child,
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Bingkai kartu tur: kaca tebal bersudut 28 (9-R9; sudutnya sama dengan
-/// kartu sorotan & dialog, 8-R3). Isinya bisa digulir bila layar sangat pendek
-/// (HP landscape).
-class _BingkaiKartu extends StatelessWidget {
-  const _BingkaiKartu({required this.child});
-
-  final Widget child;
-
-  /// Lebih pekat dari kaca lain: di belakangnya tirai gelap, dan tombol
-  /// Lewati/Kembali berwarna primary harus tetap ≥ 4,5:1.
-  static const _alfa = 0.90;
-
-  @override
-  Widget build(BuildContext context) {
-    return KacaBuram.tebal(
-      alfa: _alfa,
-      bentuk: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusSorotan)),
+      builder: (context, t, isi) => AnimatedBuilder(
+        animation: rute,
+        builder: (context, isi) {
+          final hadir = _pudar.transform(t) * rute.value;
+          return Transform.scale(
+            scale:
+                _skalaAwal +
+                (1 - _skalaAwal) * AppMotion.kurvaMembal.transform(t),
+            child: KacaBuram.tebal(
+              kekuatan: hadir,
+              bentuk: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(
+                  Radius.circular(AppSizes.radiusSorotan),
+                ),
+              ),
+              child: Opacity(opacity: hadir, child: isi),
+            ),
+          );
+        },
+        child: isi,
       ),
       child: Material(
         type: MaterialType.transparency,
