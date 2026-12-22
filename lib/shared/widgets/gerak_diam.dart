@@ -24,7 +24,8 @@ enum RagamDiam {
 }
 
 /// 9-J9: SATU-SATUNYA gerak yang berulang saat layar diam (selain denyut tur).
-/// Paling banyak dua per layar, dan tidak pernah di dalam isi daftar.
+/// Paling banyak dua per layar (9-R14: maskot dihitung satu), dan tidak pernah
+/// di dalam isi daftar.
 ///
 /// BERHENTI di posisi diamnya, tanpa ticker, bila salah satu benar:
 /// - gerak dikurangi, atau pembaca layar aktif;

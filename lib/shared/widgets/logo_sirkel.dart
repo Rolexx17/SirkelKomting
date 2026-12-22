@@ -151,17 +151,18 @@ class PelukisLogoSirkel extends CustomPainter {
   /// Skala titik tengah (0 = belum tampil; bisa sedikit > 1 saat memantul).
   final double skalaTitik;
 
-  static const _rasioTebal = 0.18, _rasioTitik = 0.107;
+  /// Geometrinya juga dipakai maskot (PelukisMaskot, 9-R14).
+  static const rasioTebal = 0.18, rasioTitik = 0.107;
   static const _derajat = math.pi / 180;
-  static const _awalRuas = -77 * _derajat;
-  static const _sapuanRuas = 94 * _derajat;
-  static const _langkahRuas = 120 * _derajat;
+  static const awalRuas = -77 * _derajat;
+  static const sapuanRuas = 94 * _derajat;
+  static const langkahRuas = 120 * _derajat;
 
   @override
   void paint(Canvas canvas, Size size) {
     final d = math.min(size.width, size.height);
     final pusat = size.center(Offset.zero);
-    final tebal = d * _rasioTebal;
+    final tebal = d * rasioTebal;
     final r = (d - tebal) / 2;
     final kotak = Rect.fromCircle(center: pusat, radius: r);
 
@@ -170,8 +171,8 @@ class PelukisLogoSirkel extends CustomPainter {
       if (p <= 0) continue;
       canvas.drawArc(
         kotak,
-        _awalRuas + _langkahRuas * i,
-        _sapuanRuas * p,
+        awalRuas + langkahRuas * i,
+        sapuanRuas * p,
         false,
         Paint()
           ..color = warnaRuas[i % warnaRuas.length]
@@ -183,7 +184,7 @@ class PelukisLogoSirkel extends CustomPainter {
     if (skalaTitik > 0) {
       canvas.drawCircle(
         pusat,
-        d * _rasioTitik * skalaTitik,
+        d * rasioTitik * skalaTitik,
         Paint()..color = warnaTitik,
       );
     }

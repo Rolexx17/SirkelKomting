@@ -12,6 +12,9 @@ class PengaturanStrings {
   static const infoSingkat = 'Info singkat di atas bar';
   static const infoSingkatSub =
       'Sesi, bacaan, atau lencana terdekat, hanya di ponsel';
+  // 9-R14: maskot di dinding kanan.
+  static const maskot = 'Tampilkan maskot';
+  static const maskotSub = 'Bila dimatikan, kabar tetap muncul saat ada';
   // 9-C7: gerak & animasi.
   static const gerak = 'Gerak & animasi';
   static const gerakSelalu = 'Selalu tampil';

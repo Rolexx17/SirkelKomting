@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 enum ModeGerak { selaluTampil, ikutiSistem, kurangi }
 
 /// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, info singkat,
-/// notifikasi, dan waktu pengingat sesi.
+/// maskot, notifikasi, dan waktu pengingat sesi.
 class PengaturanProvider extends ChangeNotifier {
   /// Dipanggil dengan nama publiknya: `PengaturanProvider(modeGerak: …)`.
   PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil});
@@ -20,6 +20,7 @@ class PengaturanProvider extends ChangeNotifier {
   ModeGerak _modeGerak;
   bool _kurangiTransparansi = false;
   bool _infoSingkat = true;
+  bool _maskot = true;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
@@ -36,6 +37,10 @@ class PengaturanProvider extends ChangeNotifier {
   /// 9-C11: info singkat di atas kapsul tab. Menyalakannya lagi juga
   /// mengembalikan info yang pernah disembunyikan (MainShell).
   bool get infoSingkat => _infoSingkat;
+
+  /// 9-R14: maskot di dinding kanan. false = tidak terlihat saat diam; pesannya
+  /// (kabar & konfirmasi singkat) tetap muncul dari sana.
+  bool get maskot => _maskot;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -62,6 +67,12 @@ class PengaturanProvider extends ChangeNotifier {
   void aturInfoSingkat(bool aktif) {
     if (aktif == _infoSingkat) return;
     _infoSingkat = aktif;
+    notifyListeners();
+  }
+
+  void aturMaskot(bool tampil) {
+    if (tampil == _maskot) return;
+    _maskot = tampil;
     notifyListeners();
   }
 

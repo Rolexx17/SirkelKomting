@@ -8,9 +8,9 @@ import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
 import 'widgets/lingkaran_tema.dart';
 
-/// Layar Pengaturan: tema (Radio) + info singkat (Switch, 9-C11), gerak &
-/// animasi (Radio, 9-C7) + kurangi transparansi (Switch, 9-C8), dan pengingat
-/// sesi (Switch + Slider).
+/// Layar Pengaturan: tema (Radio) + info singkat (Switch, 9-C11) & maskot
+/// (Switch, 9-R14), gerak & animasi (Radio, 9-C7) + kurangi transparansi
+/// (Switch, 9-C8), dan pengingat sesi (Switch + Slider).
 /// Nilai dibaca & disimpan di PengaturanProvider, jadi langsung berlaku di
 /// seluruh aplikasi (tema MaterialApp, pengingat di Notifikasi).
 class PengaturanScreen extends StatelessWidget {
@@ -97,6 +97,18 @@ class PengaturanScreen extends StatelessWidget {
                           onChanged: (v) => context
                               .read<PengaturanProvider>()
                               .aturInfoSingkat(v),
+                        ),
+                      ),
+                      pemisah,
+                      // P11: Switch maskot di dinding kanan (9-R14).
+                      KetukMengecil(
+                        child: SwitchListTile(
+                          secondary: const Icon(Icons.face_outlined),
+                          title: const Text(PengaturanStrings.maskot),
+                          subtitle: const Text(PengaturanStrings.maskotSub),
+                          value: pengaturan.maskot,
+                          onChanged: (v) =>
+                              context.read<PengaturanProvider>().aturMaskot(v),
                         ),
                       ),
                     ],
