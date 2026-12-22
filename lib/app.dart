@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/perilaku_gulir.dart';
 import 'features/notifikasi/widgets/banner_kabar.dart';
 import 'features/pengaturan/widgets/gerak_aplikasi.dart';
+import 'features/pengaturan/widgets/lingkaran_tema.dart';
 import 'routes/app_routes.dart';
 import 'shared/widgets/ketuk_tutup_keyboard.dart';
 import 'state/pengaturan_provider.dart';
@@ -61,13 +62,18 @@ class _AplikasiBertema extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: modeTema,
+      // 9-C9: warnanya langsung berganti; geraknya dari LingkaranTema.
+      themeAnimationStyle: AnimationStyle.noAnimation,
       // 9-C6: gulir memantul di ujung (semua platform), tanpa glow/stretch.
       scrollBehavior: const PerilakuGulirSirkel(),
       navigatorKey: _kunciNavigator,
       // 9-C7: pengaturan Gerak & animasi berlaku untuk semua yang di bawahnya
       // (Navigator, banner). Builder: context di bawah GerakAplikasi.
       builder: (context, child) => GerakAplikasi(
-        child: Builder(builder: (context) => _lapisan(context, child)),
+        // 9-C9: tema baru membesar sebagai lingkaran dari titik sentuh.
+        child: LingkaranTema(
+          child: Builder(builder: (context) => _lapisan(context, child)),
+        ),
       ),
       locale: SirkelApp.locale,
       supportedLocales: const [SirkelApp.locale],

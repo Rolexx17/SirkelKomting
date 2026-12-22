@@ -9,6 +9,7 @@ import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/notifikasi.dart';
+import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../state/auth_provider.dart';
 import '../../../state/notifikasi_provider.dart';
 import '../notifikasi_screen.dart';
@@ -21,6 +22,9 @@ import '../notifikasi_strings.dart';
 /// 9-C8 (gaya "Dynamic Island"): kabar datang sebagai kapsul gelap kecil di
 /// tengah atas yang memekar menjadi kartu, lalu menyusut kembali menjadi
 /// kapsul dan hilang.
+/// 9-C9: konfirmasi singkat ([PulauAksi]) memakai pulau yang sama; bila isinya
+/// berganti, pulau menyusut dan memekar lagi tanpa hilang. Ditarik ke bawah ia
+/// meregang, digeser ke atas ia menutup.
 ///
 /// Dasar: Apple HIG Motion — kontinuitas: kabar tumbuh dari satu titik dan
 /// kembali ke titik yang sama, jadi mata tahu dari mana ia datang.
@@ -43,6 +47,9 @@ class BannerKabar extends StatefulWidget {
 
   /// Key kartu banner (dipakai test untuk menemukan banner).
   static const kunciKartu = ValueKey('banner-kabar');
+
+  /// 9-C9: key pulau saat berisi konfirmasi singkat ([PulauAksi]).
+  static const kunciAksi = ValueKey('pulau-aksi');
 
   /// Lama banner tampil sebelum keluar sendiri.
   static const lamaTampil = Duration(seconds: 4);
@@ -67,31 +74,64 @@ class BannerKabar extends StatefulWidget {
   State<BannerKabar> createState() => _BannerKabarState();
 }
 
-class _BannerKabarState extends State<BannerKabar>
-    with SingleTickerProviderStateMixin {
-  late final NotifikasiProvider _notifikasi;
-  late final AnimationController _gerak = AnimationController(vsync: this);
+/// Isi pulau yang sedang tampil: kabar notifikasi, atau konfirmasi aksi.
+@immutable
+class _Isi {
+  _Isi.kabar(Notifikasi this.kabar) : aksi = null, kunci = kabar.id;
 
-  /// Kabar yang sedang tampil (bisa masih di tengah animasi keluar).
-  Notifikasi? _kabar;
+  _Isi.aksi(({int nomor, String teks}) this.aksi)
+    : kabar = null,
+      kunci = 'aksi-${aksi.nomor}';
+
+  final Notifikasi? kabar;
+  final ({int nomor, String teks})? aksi;
+  final String kunci;
+}
+
+class _BannerKabarState extends State<BannerKabar>
+    with TickerProviderStateMixin {
+  late final NotifikasiProvider _notifikasi;
+  late final AnimationController _gerak;
+
+  /// Pulau kembali ke tempatnya setelah ditarik lalu dilepas.
+  late final AnimationController _pulang;
+
+  /// Yang sedang tampil (bisa masih di tengah animasi keluar).
+  _Isi? _isi;
   Timer? _timer;
+
+  /// true selama pulau menyusut menjadi kapsul untuk berganti isi.
+  bool _berganti = false;
 
   /// Jarak geser ke atas yang dianggap "tutup" (selain kecepatan lemparan).
   static const _ambangGeser = 24.0;
 
-  /// Batas geser ke atas saat ditarik (kartu tidak ikut ditarik ke bawah).
+  /// Batas geser ke atas saat ditarik.
   static const _geserMaks = 200.0;
+
+  /// 9-C9: ditarik ke bawah, pulau meregang dengan tahanan: makin jauh makin
+  /// berat, paling panjang [_regangMaks].
+  static const _regangMaks = 44.0;
+  static const _tahanan = 90.0;
+  static const _pantulPulang = 0.15;
+
+  /// Geseran jari: negatif = ke atas (pulau ikut), positif = meregang.
   double _geser = 0;
 
   @override
   void initState() {
     super.initState();
+    _gerak = AnimationController(vsync: this);
+    _pulang = AnimationController.unbounded(vsync: this)
+      ..addListener(() => setState(() => _geser = _pulang.value));
     _notifikasi = context.read<NotifikasiProvider>();
-    _notifikasi.addListener(_cekKabar);
+    _notifikasi
+      ..pulauTerpasang = true
+      ..addListener(_cek);
     // Antrean yang sudah berisi diperiksa setelah frame pertama (setState
     // tidak boleh dipanggil di initState).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _cekKabar();
+      if (mounted) _cek();
     });
   }
 
@@ -99,55 +139,117 @@ class _BannerKabarState extends State<BannerKabar>
   void dispose() {
     // Timer dibatalkan agar tidak menggantung (juga di test).
     _timer?.cancel();
-    _notifikasi.removeListener(_cekKabar);
+    _notifikasi
+      ..pulauTerpasang = false
+      ..removeListener(_cek);
+    _pulang.dispose();
     _gerak.dispose();
     super.dispose();
   }
 
   Duration get _lamaGerak => AppMotion.durasi(context, AppMotion.pulau);
 
-  /// Dipanggil setiap NotifikasiProvider berubah: kabar aktif baru → tampil.
-  void _cekKabar() {
+  /// Kabar notifikasi mendahului konfirmasi aksi.
+  _Isi? get _kandidat {
+    final kabar = _notifikasi.kabarAktif;
+    if (kabar != null) return _Isi.kabar(kabar);
+    final aksi = _notifikasi.aksiAktif;
+    return aksi == null ? null : _Isi.aksi(aksi);
+  }
+
+  /// Dipanggil setiap NotifikasiProvider berubah: isi baru → tampil.
+  Future<void> _cek() async {
     // Provider bisa memberi tahu di tengah fase build: tunda ke akhir frame.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _cekKabar();
+        if (mounted) _cek();
       });
       return;
     }
-    final kabar = _notifikasi.kabarAktif;
-    if (kabar?.id == _kabar?.id) return;
+    if (_berganti) return;
+    final baru = _kandidat;
+    final lama = _isi;
+    if (baru?.kunci == lama?.kunci) return;
+    // 9-C9: masih ada isi berikutnya → pulau menyusut menjadi kapsul dulu, lalu
+    // memekar lagi dengan isi baru. Ia tidak pernah hilang di antaranya.
+    if (baru != null &&
+        lama != null &&
+        _gerak.value > PulauKabar.titikKapsul &&
+        _lamaGerak > Duration.zero) {
+      _berganti = true;
+      _timer?.cancel();
+      await _gerak.animateBack(PulauKabar.titikKapsul);
+      _berganti = false;
+      if (!mounted) return;
+      _pasang(_kandidat);
+      return;
+    }
+    _pasang(baru);
+  }
+
+  void _pasang(_Isi? isi) {
     _timer?.cancel();
     _timer = null;
+    final lama = _isi;
+    _pulang.stop();
     setState(() {
-      _kabar = kabar;
+      _isi = isi;
       _geser = 0;
     });
-    if (kabar == null) {
+    // Konfirmasi yang disela kabar sudah sempat terbaca: tidak diulang.
+    final aksiLama = lama?.aksi;
+    if (aksiLama != null) _notifikasi.tutupAksi(aksiLama.nomor);
+    if (isi == null) {
       _gerak.value = 0;
       return;
     }
     // 9-R2 (U5): lencana baru dirayakan dengan getar sekali TEPAT saat
     // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
     // dobel dengan getar gabung (peak–end rule).
-    if (kabar.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
-    // Animasi mati → durasi 0: langsung berupa kartu, tetap tampil 4 detik.
-    _gerak.duration = _lamaGerak;
-    _gerak.forward(from: 0);
-    _timer = Timer(BannerKabar.lamaTampil, _tutup);
+    if (isi.kabar?.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
+    // Animasi mati → durasi 0: langsung berupa kartu, lama tampilnya tetap.
+    _gerak
+      ..duration = _lamaGerak
+      ..forward(from: lama == null ? 0 : PulauKabar.titikKapsul);
+    _timer = Timer(
+      isi.kabar == null ? AppMotion.pulauAksi : BannerKabar.lamaTampil,
+      _tutup,
+    );
   }
 
-  /// Menyusut menjadi kapsul lalu hilang, kemudian antrean maju.
+  /// true bila masih ada isi lain setelah [isi] selesai.
+  bool _adaBerikutnya(_Isi isi) {
+    final aksi = _notifikasi.aksiAktif;
+    return isi.kabar == null
+        ? _notifikasi.kabarAktif != null || aksi?.nomor != isi.aksi?.nomor
+        : _notifikasi.jumlahKabar > 1 || aksi != null;
+  }
+
+  /// Menyusut menjadi kapsul lalu hilang (atau berganti isi), kemudian antrean
+  /// maju.
   Future<void> _tutup() async {
     _timer?.cancel();
     _timer = null;
-    final id = _kabar?.id;
-    if (id == null) return;
+    final isi = _isi;
+    if (isi == null || _berganti) return;
     _gerak.duration = _lamaGerak;
-    await _gerak.reverse();
-    if (!mounted || _kabar?.id != id) return;
-    _notifikasi.tutupKabar();
+    if (_adaBerikutnya(isi)) {
+      await _gerak.animateBack(PulauKabar.titikKapsul);
+    } else {
+      await _gerak.reverse();
+    }
+    if (!mounted || _isi?.kunci != isi.kunci) return;
+    _lepasDariAntrean(isi);
+  }
+
+  void _lepasDariAntrean(_Isi isi) {
+    final aksi = isi.aksi;
+    if (aksi == null) {
+      _notifikasi.tutupKabar();
+    } else {
+      _notifikasi.tutupAksi(aksi.nomor);
+    }
   }
 
   /// Ketuk = aksi yang sama dengan mengetuk item di layar Notifikasi.
@@ -160,23 +262,39 @@ class _BannerKabarState extends State<BannerKabar>
     ketukNotifikasi(navigator, _notifikasi, kabar, dariLayarNotifikasi: false);
   }
 
+  void _geserMulai(DragStartDetails _) => _pulang.stop();
+
+  void _geserUbah(DragUpdateDetails d) => setState(() => _geser += d.delta.dy);
+
   void _geserAkhir(DragEndDetails detail) {
-    final lempar = (detail.primaryVelocity ?? 0) < 0;
-    if (lempar || _geser < -_ambangGeser) {
+    final laju = detail.primaryVelocity ?? 0;
+    if (_geser < -_ambangGeser || (laju < 0 && _geser <= 0)) {
       _tutup();
-    } else {
-      setState(() => _geser = 0);
+      return;
     }
+    // Dilepas: kembali dengan satu pantulan.
+    if (_geser == 0 || _lamaGerak == Duration.zero) {
+      setState(() => _geser = 0);
+      return;
+    }
+    _pulang.animateWith(
+      AppMotion.membal(awal: _geser, akhir: 0, puncak: -_geser * _pantulPulang),
+    );
   }
+
+  double get _regang =>
+      _geser <= 0 ? 0 : _regangMaks * (1 - math.exp(-_geser / _tahanan));
 
   @override
   Widget build(BuildContext context) {
     final masuk = context.select<AuthProvider, bool>((a) => a.sudahMasuk);
-    final kabar = _kabar;
+    final isi = _isi;
+    final kabar = isi?.kabar;
+    final aksi = isi?.aksi;
     return Stack(
       children: [
         widget.child,
-        if (masuk && kabar != null)
+        if (masuk && isi != null)
           Positioned(
             top: 0,
             left: 0,
@@ -196,16 +314,28 @@ class _BannerKabarState extends State<BannerKabar>
                     child: Transform.translate(
                       offset: Offset(0, _geser.clamp(-_geserMaks, 0.0)),
                       child: GestureDetector(
-                        onVerticalDragUpdate: (d) =>
-                            setState(() => _geser += d.delta.dy),
+                        onVerticalDragStart: _geserMulai,
+                        onVerticalDragUpdate: _geserUbah,
                         onVerticalDragEnd: _geserAkhir,
                         child: PulauKabar(
-                          key: BannerKabar.kunciKartu,
+                          key: kabar == null
+                              ? BannerKabar.kunciAksi
+                              : BannerKabar.kunciKartu,
                           gerak: _gerak,
-                          child: _KartuKabar(
-                            kabar: kabar,
-                            onTap: () => _ketuk(kabar),
-                          ),
+                          regang: _regang,
+                          child: kabar != null
+                              ? _KartuKabar(
+                                  kabar: kabar,
+                                  gerak: _gerak,
+                                  onTap: () => _ketuk(kabar),
+                                )
+                              : Material(
+                                  type: MaterialType.transparency,
+                                  child: IsiPulauAksi(
+                                    aksi?.teks ?? '',
+                                    gerak: _gerak,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -219,68 +349,19 @@ class _BannerKabarState extends State<BannerKabar>
   }
 }
 
-/// 9-C8: kapsul gelap yang memekar menjadi kartu sesuai [gerak] (0–1):
-/// kapsul muncul (0 – [_akhirMuncul]), lalu lebar, tinggi, dan sudutnya
-/// bertumbuh ke ukuran [child] dengan pegas, dan isinya memudar masuk.
-/// Dimainkan mundur saat menutup.
-///
-/// Warnanya inverseSurface di kedua tema, sehingga selalu berlawanan dengan
-/// layar di belakangnya; teksnya onInverseSurface.
-class PulauKabar extends StatelessWidget {
-  const PulauKabar({super.key, required this.gerak, required this.child});
-
-  final Animation<double> gerak;
-  final Widget child;
-
-  /// Ukuran kapsul terhadap ukuran kartunya.
-  static const _porsiLebar = 0.30;
-  static const _porsiTinggi = 0.42;
-
-  static const _akhirMuncul = 0.2;
-  static const _muncul = Interval(0, _akhirMuncul, curve: AppMotion.kurva);
-  static const _mekar = Interval(_akhirMuncul, 1, curve: AppMotion.kurvaPegas);
-  static const _pudarIsi = Interval(0.45, 0.85, curve: AppMotion.kurva);
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: gerak,
-      builder: (context, isi) {
-        final t = gerak.value;
-        final muncul = _muncul.transform(t);
-        final mekar = _mekar.transform(t);
-        double porsi(double awal) => math.max(0, awal + (1 - awal) * mekar);
-        return Opacity(
-          opacity: muncul,
-          child: Transform.scale(
-            scale: 0.6 + 0.4 * muncul,
-            child: ClipRRect(
-              // Kapsul (sudut sangat besar) → kartu bersudut 28.
-              borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-              child: ColoredBox(
-                color: scheme.inverseSurface,
-                child: Align(
-                  widthFactor: porsi(_porsiLebar),
-                  heightFactor: porsi(_porsiTinggi),
-                  child: Opacity(opacity: _pudarIsi.transform(t), child: isi),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-}
-
 /// Isi banner: ikon kategori dalam lingkaran tonal, teks kabar (maks 2 baris,
 /// penanda ** ditebalkan seperti di layar Notifikasi), dan "Baru saja".
 class _KartuKabar extends StatelessWidget {
-  const _KartuKabar({required this.kabar, required this.onTap});
+  const _KartuKabar({
+    required this.kabar,
+    required this.gerak,
+    required this.onTap,
+  });
 
   final Notifikasi kabar;
+
+  /// Gerak pulaunya; ikon kategori membal terakhir.
+  final Animation<double> gerak;
   final VoidCallback onTap;
 
   static const _ukuranIkon = 40.0;
@@ -313,7 +394,10 @@ class _KartuKabar extends StatelessWidget {
               padding: const EdgeInsets.all(AppSizes.sm),
               child: Row(
                 children: [
-                  IkonNotifikasi(kabar.jenis, ukuran: _ukuranIkon),
+                  IkonPulau(
+                    gerak: gerak,
+                    child: IkonNotifikasi(kabar.jenis, ukuran: _ukuranIkon),
+                  ),
                   const SizedBox(width: AppSizes.sm),
                   Expanded(
                     child: Column(

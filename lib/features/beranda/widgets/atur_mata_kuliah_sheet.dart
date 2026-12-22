@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
 import '../beranda_strings.dart';
@@ -89,19 +90,23 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
             runSpacing: AppSizes.s,
             children: [
               for (final mk in widget.semua)
-                FilterChip(
-                  label: Text(mk),
-                  selected: _pilihan.contains(mk),
-                  onSelected: (pilih) => _ubah(mk, pilih),
+                KetukMengecil(
+                  child: FilterChip(
+                    label: Text(mk),
+                    selected: _pilihan.contains(mk),
+                    onSelected: (pilih) => _ubah(mk, pilih),
+                  ),
                 ),
             ],
           ),
           if (_sudahKirim && _pilihan.isEmpty)
             const TeksGalat(BerandaStrings.aturWajib),
           const SizedBox(height: AppSizes.xl),
-          FilledButton(
-            onPressed: _simpan,
-            child: const Text(BerandaStrings.simpan),
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: _simpan,
+              child: const Text(BerandaStrings.simpan),
+            ),
           ),
         ],
       ),

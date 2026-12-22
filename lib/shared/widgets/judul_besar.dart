@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import 'kaca_buram.dart';
+import 'ketuk_mengecil.dart';
 import 'masuk_bertahap.dart';
 
 /// 9-C6: judul halaman gaya iOS untuk CustomScrollView (pengganti AppBar).
@@ -139,18 +140,25 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
     // Dibaca di sini agar perubahan tema, skala teks, dan padding layar
     // membangun ulang bar (builder di bawah berjalan saat layout).
     final ukuran = _UkuranJudul.dari(context);
+    // 9-J9: tombol kembali bawaan AppBar, dibungkus agar ikut membal.
+    final kembali =
+        widget.leading ??
+        (!widget.halamanTab &&
+                (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+            ? const KetukMengecil(child: BackButton())
+            : null);
     return SliverLayoutBuilder(
       builder: (context, batas) {
         final lebar = batas.crossAxisExtent;
         final tersimpan = _barTersimpan;
         if (tersimpan != null && _lebarTersimpan == lebar) return tersimpan;
         _lebarTersimpan = lebar;
-        return _barTersimpan = _bar(ukuran, lebar);
+        return _barTersimpan = _bar(ukuran, lebar, kembali);
       },
     );
   }
 
-  Widget _bar(_UkuranJudul ukuran, double lebar) {
+  Widget _bar(_UkuranJudul ukuran, double lebar, Widget? kembali) {
     // P7: judul sejajar dengan isi yang dibatasi 560 px di layar lebar.
     final tepi =
         math.max(0.0, (lebar - widget.lebarIsi) / 2) + AppSizes.pagePadding;
@@ -175,7 +183,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
       forceElevated: widget.paksaKaca,
       automaticallyImplyLeading: !widget.halamanTab,
       centerTitle: true,
-      leading: widget.leading,
+      leading: kembali,
       actions: widget.actions,
       bottom: widget.bawah,
       toolbarHeight: widget.tinggiBar,

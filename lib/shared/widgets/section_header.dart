@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ketuk_mengecil.dart';
+
 /// Judul bagian (8-C1): judul titleLarge ExtraBold, subjudul kecil opsional di
 /// bawahnya, dan tombol teks opsional di kanan, misalnya "Mata kuliahmu" /
 /// "KRS 2026/2027 Ganjil" + "Atur".
@@ -55,7 +57,10 @@ class SectionHeader extends StatelessWidget {
           ),
         ),
         // Tinggi minimum 48 (target sentuh) dari textButtonTheme.
-        if (label != null) TextButton(onPressed: onAction, child: Text(label)),
+        if (label != null)
+          KetukMengecil(
+            child: TextButton(onPressed: onAction, child: Text(label)),
+          ),
       ],
     );
   }

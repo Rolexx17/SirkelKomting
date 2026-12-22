@@ -7,6 +7,7 @@ import '../../../data/util/waktu_data.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/cover_image.dart';
 import '../../../shared/widgets/info_row.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/user_avatar.dart';
@@ -215,26 +216,30 @@ class _SesiSheetState extends State<_SesiSheet> {
               padding: const EdgeInsets.only(left: _indentInfo),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => _salin(tautan),
-                  icon: Icon(_disalin ? Icons.check : Icons.copy),
-                  label: Text(
-                    _disalin
-                        ? SirkelSayaStrings.tautanDisalin
-                        : SirkelSayaStrings.salinTautan,
+                child: KetukMengecil(
+                  child: TextButton.icon(
+                    onPressed: () => _salin(tautan),
+                    icon: Icon(_disalin ? Icons.check : Icons.copy),
+                    label: Text(
+                      _disalin
+                          ? SirkelSayaStrings.tautanDisalin
+                          : SirkelSayaStrings.salinTautan,
+                    ),
                   ),
                 ),
               ),
             ),
           const SizedBox(height: AppSizes.xl),
           // Online → "Masuk sesi" (rapat); offline → "Lihat denah" (6-J4).
-          FilledButton.icon(
-            onPressed: tombolAktif ? () => _masuk(online: online) : null,
-            icon: Icon(online ? Icons.videocam : Icons.map_outlined),
-            label: Text(
-              online
-                  ? SirkelSayaStrings.masukSesi
-                  : SirkelSayaStrings.lihatDenah,
+          KetukMengecil(
+            child: FilledButton.icon(
+              onPressed: tombolAktif ? () => _masuk(online: online) : null,
+              icon: Icon(online ? Icons.videocam : Icons.map_outlined),
+              label: Text(
+                online
+                    ? SirkelSayaStrings.masukSesi
+                    : SirkelSayaStrings.lihatDenah,
+              ),
             ),
           ),
           if (!tombolAktif)
@@ -248,9 +253,11 @@ class _SesiSheetState extends State<_SesiSheet> {
             ),
           if (widget.tampilkanLihatDetail) ...[
             const SizedBox(height: AppSizes.s),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
-              child: const Text(SirkelSayaStrings.lihatDetailSirkel),
+            KetukMengecil(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(_Lanjut.detail),
+                child: const Text(SirkelSayaStrings.lihatDetailSirkel),
+              ),
             ),
           ],
         ],

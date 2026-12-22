@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/auth_provider.dart';
 import '../../jelajah/aksi_mata_kuliah.dart';
@@ -86,81 +88,91 @@ class _MataKuliahSheet extends StatelessWidget {
           AppSizes.l,
           AppSizes.l,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(mataKuliah, style: text.titleLarge),
-            const SizedBox(height: AppSizes.s),
-            if (kosong) ...[
-              Text(
-                BerandaStrings.mataKuliahKosongPesan,
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+        child: bertahapkan(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(mataKuliah, style: text.titleLarge),
+              const SizedBox(height: AppSizes.s),
+              if (kosong) ...[
+                Text(
+                  BerandaStrings.mataKuliahKosongPesan,
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSizes.m),
-              // Tanpa jalan buntu: aksi utama OutlinedButton, tambahan TextButton.
-              OutlinedButton(
-                onPressed: () => pilih(const JelajahiSirkelLain()),
-                child: const Text(BerandaStrings.jelajahiSirkelLain),
-              ),
-              if (aksi != null) ...[
-                const SizedBox(height: AppSizes.xs),
-                TextButton(
-                  onPressed: () => pilih(AksiPeran(aksi)),
-                  child: Text(labelAksiMataKuliah(aksi)),
+                const SizedBox(height: AppSizes.m),
+                // Tanpa jalan buntu: aksi utama OutlinedButton, tambahan TextButton.
+                KetukMengecil(
+                  child: OutlinedButton(
+                    onPressed: () => pilih(const JelajahiSirkelLain()),
+                    child: const Text(BerandaStrings.jelajahiSirkelLain),
+                  ),
+                ),
+                if (aksi != null) ...[
+                  const SizedBox(height: AppSizes.xs),
+                  KetukMengecil(
+                    child: TextButton(
+                      onPressed: () => pilih(AksiPeran(aksi)),
+                      child: Text(labelAksiMataKuliah(aksi)),
+                    ),
+                  ),
+                ],
+              ] else ...[
+                // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
+                // dalam lingkaran tonal.
+                Material(
+                  color: scheme.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KetukMengecil(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSizes.m,
+                          ),
+                          leading: const _IkonTonal(Icons.groups_outlined),
+                          title: Text(BerandaStrings.lihatSirkel(jumlahSirkel)),
+                          subtitle: jumlahSirkel == 0
+                              ? const Text(BerandaStrings.belumAdaSirkel)
+                              : null,
+                          trailing: const Icon(Icons.chevron_right),
+                          enabled: jumlahSirkel > 0,
+                          onTap: () => pilih(const LihatSirkel()),
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: AppSizes.m,
+                        endIndent: AppSizes.m,
+                        color: scheme.surfaceContainerHigh,
+                      ),
+                      KetukMengecil(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSizes.m,
+                          ),
+                          leading: const _IkonTonal(Icons.menu_book_outlined),
+                          title: const Text(BerandaStrings.lihatMateri),
+                          subtitle: jumlahMateri == 0
+                              ? const Text(BerandaStrings.belumAdaMateri)
+                              : null,
+                          trailing: const Icon(Icons.chevron_right),
+                          enabled: jumlahMateri > 0,
+                          onTap: () => pilih(const LihatMateri()),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ] else ...[
-              // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
-              // dalam lingkaran tonal.
-              Material(
-                color: scheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.m,
-                      ),
-                      leading: const _IkonTonal(Icons.groups_outlined),
-                      title: Text(BerandaStrings.lihatSirkel(jumlahSirkel)),
-                      subtitle: jumlahSirkel == 0
-                          ? const Text(BerandaStrings.belumAdaSirkel)
-                          : null,
-                      trailing: const Icon(Icons.chevron_right),
-                      enabled: jumlahSirkel > 0,
-                      onTap: () => pilih(const LihatSirkel()),
-                    ),
-                    Divider(
-                      height: 1,
-                      indent: AppSizes.m,
-                      endIndent: AppSizes.m,
-                      color: scheme.surfaceContainerHigh,
-                    ),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.m,
-                      ),
-                      leading: const _IkonTonal(Icons.menu_book_outlined),
-                      title: const Text(BerandaStrings.lihatMateri),
-                      subtitle: jumlahMateri == 0
-                          ? const Text(BerandaStrings.belumAdaMateri)
-                          : null,
-                      trailing: const Icon(Icons.chevron_right),
-                      enabled: jumlahMateri > 0,
-                      onTap: () => pilih(const LihatMateri()),
-                    ),
-                  ],
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

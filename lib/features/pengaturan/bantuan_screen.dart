@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import 'pengaturan_strings.dart';
 
 /// Layar Bantuan & FAQ: baris "Panduan pengguna baru" (7-C2) lalu pertanyaan
@@ -24,16 +25,18 @@ class BantuanScreen extends StatelessWidget {
               // 8-C3: baris panduan dan FAQ masing-masing dalam kartu
               // bergrup (sudut 24) dengan pemisah warna permukaan.
               Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.auto_stories_outlined,
-                    color: scheme.primary,
+                child: KetukMengecil(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.auto_stories_outlined,
+                      color: scheme.primary,
+                    ),
+                    title: const Text(PengaturanStrings.panduanBaru),
+                    subtitle: const Text(PengaturanStrings.panduanBaruSub),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.panduan),
                   ),
-                  title: const Text(PengaturanStrings.panduanBaru),
-                  subtitle: const Text(PengaturanStrings.panduanBaruSub),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AppRoutes.panduan),
                 ),
               ),
               const SizedBox(height: AppSizes.m),

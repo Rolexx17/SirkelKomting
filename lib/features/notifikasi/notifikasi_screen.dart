@@ -197,10 +197,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                   actions: [
                     // Ikon + tooltip agar bar tidak sesak di 360 px;
                     // nonaktif bila semua sudah dibaca.
-                    IconButton(
-                      icon: const Icon(Icons.done_all),
-                      tooltip: NotifikasiStrings.tandaiSemuaDibaca,
-                      onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
+                    KetukMengecil(
+                      child: IconButton(
+                        icon: const Icon(Icons.done_all),
+                        tooltip: NotifikasiStrings.tandaiSemuaDibaca,
+                        onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
+                      ),
                     ),
                     const SizedBox(width: AppSizes.xs),
                   ],
@@ -226,10 +228,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             ikon: Icons.notifications_none,
                             title: NotifikasiStrings.kosongJudul,
                             message: NotifikasiStrings.kosongPesan,
-                            action: OutlinedButton(
-                              onPressed: _jelajahiSirkel,
-                              child: const Text(
-                                NotifikasiStrings.jelajahiSirkel,
+                            action: KetukMengecil(
+                              child: OutlinedButton(
+                                onPressed: _jelajahiSirkel,
+                                child: const Text(
+                                  NotifikasiStrings.jelajahiSirkel,
+                                ),
                               ),
                             ),
                           ),
@@ -290,9 +294,11 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           ikon: Icons.filter_list,
           title: NotifikasiStrings.kategoriKosongJudul,
           message: NotifikasiStrings.kategoriKosongPesan,
-          action: OutlinedButton(
-            onPressed: _lihatSemua,
-            child: const Text(NotifikasiStrings.lihatSemuaNotifikasi),
+          action: KetukMengecil(
+            child: OutlinedButton(
+              onPressed: _lihatSemua,
+              child: const Text(NotifikasiStrings.lihatSemuaNotifikasi),
+            ),
           ),
         ),
       ),
@@ -412,57 +418,61 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    final isi = InkWell(
-      onTap: () => _ketuk(n),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.pagePadding,
-          vertical: AppSizes.sm,
-        ),
-        child: Row(
-          children: [
-            IkonNotifikasi(n.jenis),
-            const SizedBox(width: AppSizes.m),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // P3: Text.rich menggabungkan potongan teks biasa dan tebal dalam satu paragraf.
-                  Text.rich(
-                    TextSpan(
-                      style: text.bodyLarge?.copyWith(color: scheme.onSurface),
-                      children: NotifikasiScreen.uraiTebal(
-                        n.teks,
-                        const TextStyle(fontWeight: FontWeight.w700),
+    final isi = KetukMengecil(
+      child: InkWell(
+        onTap: () => _ketuk(n),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSizes.pagePadding,
+            vertical: AppSizes.sm,
+          ),
+          child: Row(
+            children: [
+              IkonNotifikasi(n.jenis),
+              const SizedBox(width: AppSizes.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // P3: Text.rich menggabungkan potongan teks biasa dan tebal dalam satu paragraf.
+                    Text.rich(
+                      TextSpan(
+                        style: text.bodyLarge?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                        children: NotifikasiScreen.uraiTebal(
+                          n.teks,
+                          const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: AppSizes.xs),
-                  Text(
-                    n.waktu,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(height: AppSizes.xs),
+                    Text(
+                      n.waktu,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSizes.sm),
-            // Umpan balik: titik belum-dibaca memudar saat ditandai dibaca.
-            AnimatedOpacity(
-              opacity: n.belumDibaca ? 1 : 0,
-              duration: AppMotion.durasi(context, AppMotion.sedang),
-              curve: AppMotion.kurva,
-              child: Container(
-                width: _ukuranTitik,
-                height: _ukuranTitik,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  shape: BoxShape.circle,
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSizes.sm),
+              // Umpan balik: titik belum-dibaca memudar saat ditandai dibaca.
+              AnimatedOpacity(
+                opacity: n.belumDibaca ? 1 : 0,
+                duration: AppMotion.durasi(context, AppMotion.sedang),
+                curve: AppMotion.kurva,
+                child: Container(
+                  width: _ukuranTitik,
+                  height: _ukuranTitik,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

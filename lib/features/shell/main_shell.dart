@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
@@ -9,7 +8,9 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/isi_dari_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/pil_meleleh.dart';
 import '../../state/auth_provider.dart';
@@ -128,6 +129,9 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// Ukuran pil di rail = indikator NavigationRail Material 3.
   static const _pilRail = Size(56, 32);
 
+  /// 9-C9: letak pil saat jari menyeretnya di atas kapsul (null = tidak).
+  final _seretPil = ValueNotifier<double?>(null);
+
   // GlobalKey membuat IndexedStack (beserta state setiap tab) dipindahkan, bukan
   // dibuat ulang, saat layout berganti antara NavigationBar dan NavigationRail.
   final _kunciIsi = GlobalKey();
@@ -228,6 +232,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     if (identical(_terpasang, this)) _terpasang = null;
+    _seretPil.dispose();
     _kapsul.dispose();
     _pudarTab.dispose();
     _masukTab.dispose();
@@ -298,6 +303,24 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     if (index == _index) return;
     AppHaptik.ringan();
     pindahTab(index);
+  }
+
+  /// 9-C9: jari menahan & menyeret di atas kapsul (selebar [lebar]) → pil
+  /// mengikuti jari, lalu mendarat di tab terdekat (ala iOS 26). Ketukan biasa
+  /// tetap ditangani NavigationBar.
+  void _seretKe(double x, double lebar) {
+    if (lebar <= 0) return;
+    _seretPil.value = (x / lebar * _ikon.length - 0.5).clamp(
+      0.0,
+      _ikon.length - 1.0,
+    );
+  }
+
+  void _seretLepas({bool batal = false}) {
+    final letak = _seretPil.value;
+    if (letak == null) return;
+    _seretPil.value = null;
+    if (!batal) _ketukTab(letak.round());
   }
 
   /// 9-C6: isi tab baru memudar masuk sambil membesar 0,98 → 1. IndexedStack
@@ -471,40 +494,54 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                           indeks: _index,
                           warna: scheme.primary,
                           jarak: const EdgeInsets.all(AppSizes.xs),
+                          seret: _seretPil,
                         ),
                       ),
                       Transform.translate(
                         offset: Offset(0, _geserIkon * t),
                         // P9: NavigationBar Material 3; latar & indikatornya
                         // digambar kapsul kaca dan pil meleleh di belakangnya.
-                        child: NavigationBar(
-                          height: tinggi,
-                          backgroundColor: Colors.transparent,
-                          indicatorColor: Colors.transparent,
-                          labelTextStyle:
-                              WidgetStateProperty<TextStyle?>.fromMap({
-                                WidgetState.selected: label(
-                                  const {WidgetState.selected},
-                                  scheme.onPrimary,
-                                  pudar,
-                                ),
-                                WidgetState.any: label(
-                                  const {},
-                                  scheme.onSurfaceVariant,
-                                  pudar,
-                                ),
-                              }),
-                          selectedIndex: _index,
-                          onDestinationSelected: _ketukTab,
-                          destinations: [
-                            for (var i = 0; i < _ikon.length; i++)
-                              NavigationDestination(
-                                key: _kunciTur(i),
-                                icon: Icon(_ikon[i]),
-                                selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
-                                label: _label[i],
-                              ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (context, batas) => GestureDetector(
+                            excludeFromSemantics: true,
+                            onHorizontalDragUpdate: (d) =>
+                                _seretKe(d.localPosition.dx, batas.maxWidth),
+                            onHorizontalDragEnd: (_) => _seretLepas(),
+                            onHorizontalDragCancel: () =>
+                                _seretLepas(batal: true),
+                            child: NavigationBar(
+                              height: tinggi,
+                              backgroundColor: Colors.transparent,
+                              indicatorColor: Colors.transparent,
+                              labelTextStyle:
+                                  WidgetStateProperty<TextStyle?>.fromMap({
+                                    WidgetState.selected: label(
+                                      const {WidgetState.selected},
+                                      scheme.onPrimary,
+                                      pudar,
+                                    ),
+                                    WidgetState.any: label(
+                                      const {},
+                                      scheme.onSurfaceVariant,
+                                      pudar,
+                                    ),
+                                  }),
+                              selectedIndex: _index,
+                              onDestinationSelected: _ketukTab,
+                              destinations: [
+                                for (var i = 0; i < _ikon.length; i++)
+                                  NavigationDestination(
+                                    key: _kunciTur(i),
+                                    icon: Icon(_ikon[i]),
+                                    selectedIcon: IkonNavTerpilih(
+                                      _ikonTerpilih[i],
+                                      garis: _ikon[i],
+                                    ),
+                                    label: _label[i],
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -563,10 +600,12 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                 children: [
                   // Builder: context di bawah Scaffold agar openDrawer ditemukan.
                   Builder(
-                    builder: (context) => IconButton(
-                      tooltip: ShellStrings.menu,
-                      icon: const Icon(Icons.menu),
-                      onPressed: () => Scaffold.of(context).openDrawer(),
+                    builder: (context) => KetukMengecil(
+                      child: IconButton(
+                        tooltip: ShellStrings.menu,
+                        icon: const Icon(Icons.menu),
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSizes.s),
@@ -596,7 +635,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                     ),
                     selectedIcon: KeyedSubtree(
                       key: _kunciIkonRail[i],
-                      child: IkonNavTerpilih(_ikonTerpilih[i]),
+                      child: IkonNavTerpilih(_ikonTerpilih[i], garis: _ikon[i]),
                     ),
                     // 6.3b: label juga diberi key agar sorotan tur mencakup
                     // seluruh destinasi (ikon + label).
@@ -615,12 +654,14 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 /// NavigationBar/Rail menukar widget `icon` ↔ `selectedIcon` saat tab
 /// berganti, jadi ikon ini dibuat baru setiap kali tab dipilih dan animasinya
 /// berjalan sekali lalu berhenti.
-/// 9-C6: digerakkan pegas ([AppMotion.pegasTekan]) sehingga memantul tipis
-/// sekali; langsung diam di ukuran penuh bila animasi dimatikan.
+/// 9-C9: isinya mengisi ikon garis dari bawah sambil membal sekali
+/// ([AppMotion.membal]); langsung diam di ukuran penuh bila animasi dimatikan.
 class IkonNavTerpilih extends StatefulWidget {
-  const IkonNavTerpilih(this.ikon, {super.key});
+  const IkonNavTerpilih(this.ikon, {super.key, required this.garis});
 
+  /// Ikon terisi (terpilih) dan versi garisnya (tidak terpilih).
   final IconData ikon;
+  final IconData garis;
 
   static const _skalaAwal = 0.8;
 
@@ -630,7 +671,7 @@ class IkonNavTerpilih extends StatefulWidget {
 
 class _IkonNavTerpilihState extends State<IkonNavTerpilih>
     with SingleTickerProviderStateMixin {
-  // unbounded: pegas boleh melewati 1 sebentar.
+  // unbounded: pegas melewati 1 sebentar.
   late final AnimationController _skala = AnimationController.unbounded(
     vsync: this,
     value: 1,
@@ -642,16 +683,15 @@ class _IkonNavTerpilihState extends State<IkonNavTerpilih>
     super.didChangeDependencies();
     if (_dimulai) return;
     _dimulai = true;
-    if (AppMotion.durasi(context, AppMotion.panjang) == Duration.zero) return;
+    if (AppMotion.durasi(context, AppMotion.lamaMembal) == Duration.zero) {
+      return;
+    }
     _skala
       ..value = IkonNavTerpilih._skalaAwal
       ..animateWith(
-        SpringSimulation(
-          AppMotion.pegasTekan,
-          IkonNavTerpilih._skalaAwal,
-          1,
-          0,
-          snapToEnd: true,
+        AppMotion.membal(
+          awal: IkonNavTerpilih._skalaAwal,
+          puncak: AppMotion.puncakPil,
         ),
       );
   }
@@ -663,6 +703,13 @@ class _IkonNavTerpilihState extends State<IkonNavTerpilih>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ScaleTransition(scale: _skala, child: Icon(widget.ikon));
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: _skala,
+    child: IsiDariBawah(
+      terisi: true,
+      dariKosong: true,
+      kosong: Icon(widget.garis),
+      isi: Icon(widget.ikon),
+    ),
+  );
 }

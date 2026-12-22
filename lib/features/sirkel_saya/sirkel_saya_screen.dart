@@ -6,9 +6,9 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sesi_card.dart';
@@ -63,12 +63,6 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   // jadi layar tidak perlu dibangun ulang manual setelah sheet/Detail ditutup.
   Future<void> _beriNilai(Sesi sesi) => showPenilaianSheet(context, sesi: sesi);
 
-  /// [argumen]: id sirkel (String) atau [DetailSirkelArgumen] berisi tag Hero.
-  Future<void> _bukaDetail(Object argumen) async {
-    await Navigator.of(context)
-        .pushNamed(AppRoutes.detailSirkel, arguments: argumen);
-  }
-
   /// 7-C4: "Cari sirkel" dari keadaan kosong. Sirkel Saya adalah route di atas
   /// MainShell, jadi halaman ditutup lalu tab Jelajah dibuka tanpa filter.
   void _cariSirkel() => MainShell.kembaliKeShell(
@@ -78,9 +72,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   );
 
   /// Tombol aksi utama EmptyState "Cari sirkel" (OutlinedButton).
-  Widget _tombolCariSirkel() => OutlinedButton(
-    onPressed: _cariSirkel,
-    child: const Text(SirkelSayaStrings.cariSirkel),
+  Widget _tombolCariSirkel() => KetukMengecil(
+    child: OutlinedButton(
+      onPressed: _cariSirkel,
+      child: const Text(SirkelSayaStrings.cariSirkel),
+    ),
   );
 
   /// EmptyState tab Diikuti/Riwayat: ditengahkan di sisa layar dan ikut
@@ -282,12 +278,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               ),
             ),
             const SizedBox(width: AppSizes.s),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: scheme.onTertiaryContainer,
+            KetukMengecil(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onTertiaryContainer,
+                ),
+                onPressed: () => _beriNilai(sesi),
+                child: const Text(SirkelSayaStrings.beriNilai),
               ),
-              onPressed: () => _beriNilai(sesi),
-              child: const Text(SirkelSayaStrings.beriNilai),
             ),
           ],
         ),
@@ -344,19 +342,23 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               style: text.titleSmall,
             ),
           ),
-          IconButton(
-            tooltip: SirkelSayaStrings.mingguSebelumnya,
-            onPressed: mingguKe > 0
-                ? () => _pindahMinggu(mingguKe - 1, terpilih)
-                : null,
-            icon: const Icon(Icons.chevron_left),
+          KetukMengecil(
+            child: IconButton(
+              tooltip: SirkelSayaStrings.mingguSebelumnya,
+              onPressed: mingguKe > 0
+                  ? () => _pindahMinggu(mingguKe - 1, terpilih)
+                  : null,
+              icon: const Icon(Icons.chevron_left),
+            ),
           ),
-          IconButton(
-            tooltip: SirkelSayaStrings.mingguBerikutnya,
-            onPressed: mingguKe < jumlah - 1
-                ? () => _pindahMinggu(mingguKe + 1, terpilih)
-                : null,
-            icon: const Icon(Icons.chevron_right),
+          KetukMengecil(
+            child: IconButton(
+              tooltip: SirkelSayaStrings.mingguBerikutnya,
+              onPressed: mingguKe < jumlah - 1
+                  ? () => _pindahMinggu(mingguKe + 1, terpilih)
+                  : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
           ),
         ],
       ),
@@ -432,11 +434,13 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
                   action: berikutnya == null
                       ? _tombolCariSirkel()
                       // 7.4b: aksi utama EmptyState = OutlinedButton.
-                      : OutlinedButton(
-                          onPressed: () => _lompatKe(berikutnya, terpilih),
-                          child: Text(
-                            SirkelSayaStrings.sesiBerikutnya(
-                              formatTanggal(berikutnya.waktu),
+                      : KetukMengecil(
+                          child: OutlinedButton(
+                            onPressed: () => _lompatKe(berikutnya, terpilih),
+                            child: Text(
+                              SirkelSayaStrings.sesiBerikutnya(
+                                formatTanggal(berikutnya.waktu),
+                              ),
                             ),
                           ),
                         ),
@@ -568,48 +572,51 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.xs / 2),
-      // 8-C4: sel pemilih hari (bukan kartu) → tanpa KetukMengecil; umpan
-      // baliknya pil bergerak + warna teks.
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () => _pilihHari(tgl, terpilih),
-        // P5: sel berbentuk pil; latar primary hari terpilih digambar oleh pil
-        // bergerak di _stripMinggu, warna teks ikut berganti halus.
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSizes.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedDefaultTextStyle(
-                duration: durasiWarna,
-                style: text.bodySmall!.copyWith(
-                  color: aktif ? scheme.onPrimary : scheme.onSurfaceVariant,
+      // 9-C9: angka hari membal saat diketuk, bersamaan dengan pil yang
+      // meluncur ke sana.
+      child: KetukMengecil(
+        ukuran: UkuranKetuk.tombol,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => _pilihHari(tgl, terpilih),
+          // P5: sel berbentuk pil; latar primary hari terpilih digambar oleh pil
+          // bergerak di _stripMinggu, warna teks ikut berganti halus.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSizes.sm),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedDefaultTextStyle(
+                  duration: durasiWarna,
+                  style: text.bodySmall!.copyWith(
+                    color: aktif ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                  child: Text(namaHariSingkat(tgl)),
                 ),
-                child: Text(namaHariSingkat(tgl)),
-              ),
-              const SizedBox(height: AppSizes.xs),
-              AnimatedDefaultTextStyle(
-                duration: durasiWarna,
-                style: text.titleLarge!.copyWith(color: warnaAngka),
-                child: Text('${tgl.day}'),
-              ),
-              const SizedBox(height: AppSizes.xs),
-              // Titik tetap memakan tempat walau tersembunyi, agar tinggi semua sel sama.
-              Visibility(
-                visible: bertitik,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Container(
-                  width: _ukuranTitik,
-                  height: _ukuranTitik,
-                  decoration: BoxDecoration(
-                    color: aktif ? scheme.onPrimary : scheme.primary,
-                    shape: BoxShape.circle,
+                const SizedBox(height: AppSizes.xs),
+                AnimatedDefaultTextStyle(
+                  duration: durasiWarna,
+                  style: text.titleLarge!.copyWith(color: warnaAngka),
+                  child: Text('${tgl.day}'),
+                ),
+                const SizedBox(height: AppSizes.xs),
+                // Titik tetap memakan tempat walau tersembunyi, agar tinggi semua sel sama.
+                Visibility(
+                  visible: bertitik,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Container(
+                    width: _ukuranTitik,
+                    height: _ukuranTitik,
+                    decoration: BoxDecoration(
+                      color: aktif ? scheme.onPrimary : scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -633,16 +640,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       jarak: AppSizes.m,
       bangun: (context, i) {
         final s = diikuti[i];
-        final tag = SirkelCard.tagSampul('sirkel-saya', s.id);
-        // Sampul terbang ke header Detail (tag konteks Sirkel Saya).
         return SirkelCard(
           sirkel: s,
-          heroTag: tag,
           // Sirkel buatan sendiri diberi label peran.
           labelPeran: sirkelProvider.adalahMentor(s.id)
               ? SirkelSayaStrings.kamuMentor
               : null,
-          onTap: () => _bukaDetail(DetailSirkelArgumen(s.id, heroTag: tag)),
+          // 9-C9: kartu membesar menjadi Detail sirkel (dulu Hero sampul).
+          onBuka: bukaDetailSirkel,
         );
       },
     );
@@ -674,13 +679,15 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         pesan: SirkelSayaStrings.riwayatKosongPesan,
         aksi: adaJadwal
             ? Builder(
-                builder: (context) => OutlinedButton(
-                  onPressed: () => DefaultTabController.of(context).animateTo(
-                    0,
-                    duration: AppMotion.durasi(context, AppMotion.sedang),
-                    curve: AppMotion.kurva,
+                builder: (context) => KetukMengecil(
+                  child: OutlinedButton(
+                    onPressed: () => DefaultTabController.of(context).animateTo(
+                      0,
+                      duration: AppMotion.durasi(context, AppMotion.sedang),
+                      curve: AppMotion.kurva,
+                    ),
+                    child: const Text(SirkelSayaStrings.lihatJadwal),
                   ),
-                  child: const Text(SirkelSayaStrings.lihatJadwal),
                 ),
               )
             : _tombolCariSirkel(),
@@ -696,16 +703,13 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         if (sirkel == null) return const SizedBox.shrink();
         final mentor = sirkelProvider.adalahMentor(sirkel.id);
         final bintang = sirkelProvider.bintangSesi(sesi);
-        final tag = SirkelCard.tagSampul('riwayat', sirkel.id);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SirkelCard(
               sirkel: sirkel,
-              heroTag: tag,
               labelPeran: mentor ? SirkelSayaStrings.kamuMentor : null,
-              onTap: () =>
-                  _bukaDetail(DetailSirkelArgumen(sirkel.id, heroTag: tag)),
+              onBuka: bukaDetailSirkel,
             ),
             if (!mentor && !dibatalkan) ...[
               const SizedBox(height: AppSizes.s),
