@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/dummy/dummy_data.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import '../data/models/sesi.dart';
 import '../data/models/sirkel.dart';
 import 'notifikasi_provider.dart';
@@ -71,6 +72,7 @@ class SirkelProvider extends ChangeNotifier {
     notifikasi?.tambah(
       teks:
           'Kamu bergabung ke sirkel **${sirkel.mataKuliah} · ${sirkel.judul}**.',
+      pesan: PesanSingkat.gabung(sirkel.judul),
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: id,
@@ -128,6 +130,7 @@ class SirkelProvider extends ChangeNotifier {
       teks:
           'Laporanmu tentang sirkel **${sirkel.mataKuliah} · ${sirkel.judul}** '
           'sudah diterima dan akan ditinjau.',
+      pesan: PesanSingkat.laporanDiterima(sirkel.judul),
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: sirkelId,
@@ -197,6 +200,7 @@ class SirkelProvider extends ChangeNotifier {
     if (id == null) return hasil;
     notifikasi?.tambah(
       teks: 'Sirkel **$judul** berhasil diterbitkan.',
+      pesan: PesanSingkat.terbit(judul),
       jenis: JenisNotifikasi.diterima,
       gambar: cover,
       sirkelId: id,
@@ -250,6 +254,7 @@ class SirkelProvider extends ChangeNotifier {
     final sirkel = cari(id)!;
     notifikasi?.tambah(
       teks: 'Sirkel **${sirkel.judul}** dibatalkan. Anggota sudah dikabari.',
+      pesan: PesanSingkat.dibatalkan(sirkel.judul),
       jenis: JenisNotifikasi.jadwal,
       gambar: sirkel.cover,
       sirkelId: id,

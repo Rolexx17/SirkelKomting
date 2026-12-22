@@ -106,6 +106,20 @@ String labelHariSesi(DateTime sesi, DateTime sekarang) {
   return formatTanggal(sesi);
 }
 
+/// 9-E13: hari & jam sependek mungkin untuk pesan maskot: "hari ini 19.00",
+/// "besok 19.00", "Kamis 19.00" (dalam enam hari), selebihnya
+/// "Kam, 24 Des 19.00".
+String labelKapanSingkat(DateTime waktu, DateTime sekarang) {
+  final selisih = jumlahHariMenuju(waktu, sekarang);
+  final hari = switch (selisih) {
+    0 => 'hari ini',
+    1 => 'besok',
+    > 1 && < 7 => namaHari(waktu),
+    _ => formatTanggalSingkat(waktu),
+  };
+  return '$hari ${formatJamMenit(waktu)}';
+}
+
 // ---------------- Tahun akademik ----------------
 // Semester ganjil berjalan September–Februari, genap Maret–Agustus.
 

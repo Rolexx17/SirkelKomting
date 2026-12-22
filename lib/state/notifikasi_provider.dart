@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/dummy/dummy_data.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import 'pengaturan_provider.dart';
 
 /// State global notifikasi pengguna aktif: daftar, jumlah belum dibaca (badge),
@@ -195,7 +196,8 @@ class NotifikasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menambah notifikasi baru di urutan teratas (belum dibaca).
+  /// Menambah notifikasi baru di urutan teratas (belum dibaca). [teks] untuk
+  /// layar Notifikasi, [pesan] untuk maskot (9-E13).
   ///
   /// 9-C1: [tampilkanBanner] false untuk gema aksi pengguna yang SUDAH diberi
   /// umpan balik saat itu (dialog gabung, SnackBar terbit/laporan/lepas,
@@ -203,6 +205,7 @@ class NotifikasiProvider extends ChangeNotifier {
   /// yang sama (misalnya pengingat sesi baru) juga tidak dimunculkan.
   void tambah({
     required String teks,
+    required PesanSingkat pesan,
     required JenisNotifikasi jenis,
     String? gambar,
     String? sirkelId,
@@ -210,6 +213,7 @@ class NotifikasiProvider extends ChangeNotifier {
   }) {
     DummyData.tambahNotifikasi(
       teks: teks,
+      pesan: pesan,
       jenis: jenis,
       gambar: gambar,
       sirkelId: sirkelId,

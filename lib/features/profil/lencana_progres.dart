@@ -4,6 +4,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/lencana.dart';
 import '../../data/models/notifikasi.dart';
+import '../../data/models/pesan_singkat.dart';
 import '../../state/notifikasi_provider.dart';
 import 'profil_strings.dart';
 
@@ -212,6 +213,7 @@ List<ProgresLencana> periksaLencanaBaru({NotifikasiProvider? notifikasi}) {
       DummyData.tandaiLencanaBaru(p.id);
       notifikasi.tambah(
         teks: ProfilStrings.kabarLencanaBaru(p.lencana.nama, p.syarat),
+        pesan: PesanSingkat.lencana(p.lencana.nama),
         jenis: JenisNotifikasi.lencana,
       );
     }

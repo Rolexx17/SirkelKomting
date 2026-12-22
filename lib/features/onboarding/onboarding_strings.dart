@@ -9,7 +9,7 @@ class OnboardingStrings {
 
   static const judul1 = 'Temukan sirkel belajarmu';
   static const deskripsi1 =
-      'Kelompok kecil per mata kuliah. Gratis, dipandu kakak tingkat.';
+      'Kelompok belajar per mata kuliah. Gratis, dipandu kakak tingkat.';
 
   static const judul2 = 'Belajar bareng mentor sebaya';
   static const deskripsi2 =

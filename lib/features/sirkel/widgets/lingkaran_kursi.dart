@@ -18,6 +18,10 @@ import '../sirkel_strings.dart';
 /// tempat dan teman yang sudah ada langsung terlihat sebagai kursi, bukan
 /// angka saja. Bentuk lingkaran mengikuti cincin logo Sirkel.
 ///
+/// 9-E13: kuota di atas [maksKursi] memakai tampilan besar: satu cincin wajah
+/// anggota terbaru (paling banyak [maksWajah]) dan satu cincin luar berupa
+/// titik untuk semua kursi lainnya: terisi = primary, kosong = garis tepi.
+///
 /// Gerak: saat pertama tampil kursi muncul "pop" berurutan
 /// ([AppMotion.kurvaPegas]); kursi [sorotIndeks] (pengguna yang baru gabung)
 /// "mendarat" dari atas (skala 1,6 → 1) berbingkai aksen. Saat isi kursi
@@ -52,9 +56,46 @@ class LingkaranKursi extends StatefulWidget {
   /// Ketuk lingkaran (mis. membuka daftar anggota); null = tidak bisa diketuk.
   final VoidCallback? onTap;
 
-  /// Kursi paling banyak yang digambar; kuota lebih besar hanya menampilkan
-  /// lingkaran tengah + angka.
-  static const maksKursi = 12;
+  /// Kursi paling banyak yang digambar satu per satu; kuota lebih besar memakai
+  /// tampilan besar (9-E13).
+  static const maksKursi = 10;
+
+  /// Wajah paling banyak di tampilan besar.
+  static const maksWajah = 8;
+
+  /// Tampilan besar: lebar pita titik di tepi luar & diameter wajah, terhadap
+  /// diameter lingkaran.
+  static const _porsiPita = 0.05;
+  static const _porsiWajah = 0.17;
+
+  /// Porsi jarak antar-titik yang dipakai diameternya (sisanya celah).
+  static const _rapatTitik = 0.65;
+
+  /// Diameter satu titik bila ada [jumlah] titik pada lingkaran [ukuran].
+  static double ukuranTitik(int jumlah, double ukuran) {
+    final pita = ukuran * _porsiPita;
+    if (jumlah < 2) return pita;
+    final jarak = (ukuran - pita) * math.sin(math.pi / jumlah);
+    return math.min(pita, jarak * _rapatTitik);
+  }
+
+  /// Pusat titik ke-[indeks] dari [jumlah] titik (mulai jam 12, searah jarum
+  /// jam), relatif terhadap pojok kiri atas lingkaran [ukuran].
+  static Offset pusatTitik(int indeks, int jumlah, double ukuran) =>
+      _diKeliling(indeks, jumlah, ukuran, (ukuran - ukuran * _porsiPita) / 2);
+
+  static Offset _diKeliling(
+    int indeks,
+    int jumlah,
+    double ukuran,
+    double jari,
+  ) {
+    final sudut = -math.pi / 2 + 2 * math.pi * indeks / jumlah;
+    return Offset(
+      ukuran / 2 + jari * math.cos(sudut),
+      ukuran / 2 + jari * math.sin(sudut),
+    );
+  }
 
   /// 9-E12: jarak terkecil teks tengah dari tepi lingkarannya.
   static const jarakTeks = 6.0;
@@ -74,12 +115,7 @@ class LingkaranKursi extends StatefulWidget {
   /// jam), relatif terhadap pojok kiri atas lingkaran [ukuran].
   static Offset pusatKursi(int indeks, int jumlah, double ukuran) {
     final d = ukuranKursi(jumlah, ukuran);
-    final r = (ukuran - d) / 2;
-    final sudut = -math.pi / 2 + 2 * math.pi * indeks / jumlah;
-    return Offset(
-      ukuran / 2 + r * math.cos(sudut),
-      ukuran / 2 + r * math.sin(sudut),
-    );
+    return _diKeliling(indeks, jumlah, ukuran, (ukuran - d) / 2);
   }
 
   static const _porsiKursiMaks = 0.24;
@@ -96,8 +132,17 @@ class _LingkaranKursiState extends State<LingkaranKursi>
   late final AnimationController _pop = AnimationController(vsync: this);
   bool _dimulai = false;
 
-  int get _jumlahKursi =>
-      widget.kuota > LingkaranKursi.maksKursi ? 0 : widget.kuota;
+  bool get _besar => widget.kuota > LingkaranKursi.maksKursi;
+
+  int get _terisi => math.min(widget.anggota.length, widget.kuota);
+
+  /// Kursi yang muncul berurutan: semuanya, atau hanya yang terisi di tampilan
+  /// besar.
+  int get _jumlahMuncul => _besar ? _terisi : widget.kuota;
+
+  /// Jeda antarkursi: [AppMotion.jedaBertahap], lebih rapat bila kursinya
+  /// banyak agar semuanya selesai dalam [AppMotion.kursiMuncul].
+  late Duration _jeda;
 
   @override
   void didChangeDependencies() {
@@ -107,12 +152,16 @@ class _LingkaranKursiState extends State<LingkaranKursi>
     if (_dimulai) return;
     _dimulai = true;
     final durasi = AppMotion.durasi(context, AppMotion.panjang);
-    if (durasi == Duration.zero || _jumlahKursi == 0) {
+    final antara = math.max(_jumlahMuncul - 1, 0);
+    _jeda = AppMotion.jedaBertahap;
+    if (durasi == Duration.zero || _jumlahMuncul == 0) {
       _pop.value = 1;
       return;
     }
-    final jeda = AppMotion.jedaBertahap * math.max(_jumlahKursi - 1, 0);
-    _pop.duration = durasi + jeda;
+    if (_besar && _jeda * antara > AppMotion.kursiMuncul - durasi) {
+      _jeda = (AppMotion.kursiMuncul - durasi) ~/ antara;
+    }
+    _pop.duration = durasi + _jeda * antara;
     _pop.forward();
   }
 
@@ -122,13 +171,13 @@ class _LingkaranKursiState extends State<LingkaranKursi>
     super.dispose();
   }
 
-  /// Animasi pop kursi ke-[i]: berjeda [AppMotion.jedaBertahap] per kursi.
+  /// Animasi pop kursi ke-[i]: berjeda [_jeda] per kursi.
   Animation<double> _animasiPop(int i) {
     final total = _pop.duration;
     if (total == null || total == Duration.zero) {
       return const AlwaysStoppedAnimation(1);
     }
-    final mulai = AppMotion.jedaBertahap * i;
+    final mulai = _jeda * i;
     final awal = mulai.inMicroseconds / total.inMicroseconds;
     final akhir =
         (mulai + AppMotion.panjang).inMicroseconds / total.inMicroseconds;
@@ -148,11 +197,15 @@ class _LingkaranKursiState extends State<LingkaranKursi>
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final u = widget.ukuran;
-    final n = _jumlahKursi;
-    final terisi = math.min(widget.anggota.length, widget.kuota);
-    final d = n == 0 ? 0.0 : LingkaranKursi.ukuranKursi(n, u);
-    final tengah = n == 0 ? u * 0.6 : math.max(u - d * 2 - AppSizes.s * 2, 0.0);
-    final durasiGanti = AppMotion.durasi(context, AppMotion.panjang);
+    final n = _besar ? 0 : widget.kuota;
+    final terisi = _terisi;
+    final d = n == 0
+        ? u * LingkaranKursi._porsiWajah
+        : LingkaranKursi.ukuranKursi(n, u);
+    // Lebar cincin di sekeliling lingkaran tengah (tampilan besar: pita titik +
+    // celah + wajah).
+    final cincin = _besar ? u * LingkaranKursi._porsiPita + AppSizes.xs + d : d;
+    final tengah = math.max(u - cincin * 2 - AppSizes.s * 2, 0.0);
 
     // 9-E12: teksnya diperbesar sampai mengisi bidang 4 : 3 yang keempat
     // sudutnya tepat [LingkaranKursi.jarakTeks] dari tepi lingkaran.
@@ -204,29 +257,9 @@ class _LingkaranKursiState extends State<LingkaranKursi>
               top: LingkaranKursi.pusatKursi(i, n, u).dy - d / 2,
               width: d,
               height: d,
-              // Tipe widget di setiap posisi selalu sama (ScaleTransition →
-              // AnimatedSwitcher), sehingga state kursi tetap saat gabung/keluar.
-              child: ScaleTransition(
-                scale: i == widget.sorotIndeks
-                    ? const AlwaysStoppedAnimation(1)
-                    : _animasiPop(i),
-                child: AnimatedSwitcher(
-                  duration: durasiGanti,
-                  transitionBuilder: (child, animasi) =>
-                      child.key is _KunciSorot
-                      // Kursi sorot punya gerak mendarat sendiri; di sini cukup
-                      // memudar agar tidak dobel skala.
-                      ? FadeTransition(opacity: animasi, child: child)
-                      : ScaleTransition(
-                          scale: animasi.drive(
-                            CurveTween(curve: AppMotion.kurvaPegas),
-                          ),
-                          child: child,
-                        ),
-                  child: _kursi(i, d),
-                ),
-              ),
+              child: _tempat(i, d, muncul: i),
             ),
+          if (_besar) ..._kursiBesar(u, d),
         ],
       ),
     );
@@ -255,6 +288,66 @@ class _LingkaranKursiState extends State<LingkaranKursi>
       ),
     );
   }
+
+  /// Isi satu tempat duduk: kursi [i], muncul pada urutan ke-[muncul]. Tipe
+  /// widget di setiap posisi selalu sama (ScaleTransition → AnimatedSwitcher),
+  /// sehingga state kursi tetap saat gabung/keluar.
+  Widget _tempat(int i, double d, {required int muncul}) => ScaleTransition(
+    scale: i == widget.sorotIndeks
+        ? const AlwaysStoppedAnimation(1)
+        : _animasiPop(muncul),
+    child: AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      transitionBuilder: (child, animasi) => child.key is _KunciSorot
+          // Kursi sorot punya gerak mendarat sendiri; di sini cukup memudar
+          // agar tidak dobel skala.
+          ? FadeTransition(opacity: animasi, child: child)
+          : ScaleTransition(
+              scale: animasi.drive(CurveTween(curve: AppMotion.kurvaPegas)),
+              child: child,
+            ),
+      child: _kursi(i, d),
+    ),
+  );
+
+  /// 9-E13: tampilan besar: titik di tepi luar, lalu wajah anggota terbaru.
+  List<Widget> _kursiBesar(double u, double d) {
+    final scheme = Theme.of(context).colorScheme;
+    final wajah = math.min(_terisi, LingkaranKursi.maksWajah);
+    final awal = _terisi - wajah;
+    final jari = (u - d) / 2 - u * LingkaranKursi._porsiPita - AppSizes.xs;
+    return [
+      Positioned.fill(
+        child: CustomPaint(
+          painter: PelukisTitikKursi(
+            jumlah: widget.kuota - wajah,
+            terisi: awal,
+            warnaTerisi: scheme.primary,
+            warnaKosong: scheme.outline,
+            // Titik terisi muncul setelah wajahnya, dengan jeda yang sama.
+            muncul: [for (var i = 0; i < awal; i++) _animasiPop(wajah + i)],
+            pemicu: _pop,
+          ),
+        ),
+      ),
+      for (var i = awal; i < _terisi; i++)
+        // Tempatnya tetap per orang: satu yang baru menggantikan yang paling
+        // lama, yang lain tidak bergeser.
+        AnimatedPositioned(
+          key: ValueKey('wajah-${i % LingkaranKursi.maksWajah}'),
+          duration: AppMotion.durasi(context, AppMotion.panjang),
+          curve: AppMotion.kurva,
+          left: _pusatWajah(i, wajah, u, jari).dx - d / 2,
+          top: _pusatWajah(i, wajah, u, jari).dy - d / 2,
+          width: d,
+          height: d,
+          child: _tempat(i, d, muncul: i - awal),
+        ),
+    ];
+  }
+
+  Offset _pusatWajah(int i, int jumlah, double u, double jari) =>
+      LingkaranKursi._diKeliling(i % LingkaranKursi.maksWajah, jumlah, u, jari);
 
   Widget _kursi(int i, double d) {
     final scheme = Theme.of(context).colorScheme;
@@ -404,4 +497,57 @@ class PelukisKursiKosong extends CustomPainter {
   @override
   bool shouldRepaint(PelukisKursiKosong oldDelegate) =>
       oldDelegate.warna != warna;
+}
+
+/// 9-E13: titik-titik kursi di tepi luar tampilan besar [LingkaranKursi]: [terisi]
+/// titik pertama penuh, sisanya hanya garis tepi. Publik untuk test.
+class PelukisTitikKursi extends CustomPainter {
+  PelukisTitikKursi({
+    required this.jumlah,
+    required this.terisi,
+    required this.warnaTerisi,
+    required this.warnaKosong,
+    this.muncul = const [],
+    Listenable? pemicu,
+  }) : super(repaint: pemicu);
+
+  final int jumlah;
+  final int terisi;
+  final Color warnaTerisi;
+  final Color warnaKosong;
+
+  /// Skala kemunculan setiap titik terisi.
+  final List<Animation<double>> muncul;
+
+  static const _tebal = 1.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (jumlah <= 0) return;
+    final u = size.shortestSide;
+    final jari = LingkaranKursi.ukuranTitik(jumlah, u) / 2;
+    final penuh = Paint()..color = warnaTerisi;
+    final garis = Paint()
+      ..color = warnaKosong
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _tebal;
+    for (var i = 0; i < jumlah; i++) {
+      final pusat = LingkaranKursi.pusatTitik(i, jumlah, u);
+      final skala = i >= terisi
+          ? 0.0
+          : i < muncul.length
+          ? muncul[i].value
+          : 1.0;
+      // Titik yang belum muncul tampak kosong dulu.
+      if (skala < 1) canvas.drawCircle(pusat, jari - _tebal / 2, garis);
+      if (skala > 0) canvas.drawCircle(pusat, jari * skala, penuh);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PelukisTitikKursi lama) =>
+      lama.jumlah != jumlah ||
+      lama.terisi != terisi ||
+      lama.warnaTerisi != warnaTerisi ||
+      lama.warnaKosong != warnaKosong;
 }

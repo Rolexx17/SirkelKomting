@@ -79,6 +79,8 @@ class BuatSirkelStrings {
   static const kuota = 'Kuota';
   static const kurangiKuota = 'Kurangi kuota';
   static const tambahKuota = 'Tambah kuota';
+  // 9-E13: nilai slider kuota (label & pembaca layar).
+  static String bacaKuota(int n) => '$n kursi';
 
   static const terbitkan = 'Terbitkan sirkel';
   // 8-E3: SnackBar sukses yang santai.

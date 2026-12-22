@@ -24,6 +24,10 @@ class SirkelStrings {
   static const ajakanKursi =
       'Kursi putus-putus akan terisi wajahmu begitu gabung.';
 
+  /// 9-E13: untuk lingkaran berkursi banyak (sisa kursinya berupa titik).
+  static const ajakanKursiBanyak =
+      'Titik kosong akan terisi begitu ada yang gabung';
+
   /// Eyebrow Detail, contoh "Kalkulus I · Semester 1" (ditulis kapital).
   static String mataKuliahSemester(String mataKuliah, String semester) =>
       '$mataKuliah · $semester';

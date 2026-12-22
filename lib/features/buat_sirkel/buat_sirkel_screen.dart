@@ -112,7 +112,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   static const _barisDeskripsiMaks = 5;
 
   static const _kuotaMin = 2;
-  static const _kuotaMaks = 12;
+  static const _kuotaMaks = 50;
   static const _lebarKuota = 136.0;
 
   /// 9-J12: jarak menu dropdown dari kolomnya.
@@ -120,6 +120,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// Arah perubahan kuota terakhir: 1 = tambah (angka masuk dari bawah), −1 = kurang.
   int _arahKuota = 1;
+
+  /// 9-E13: true selama slider kuota digeser; angkanya langsung berganti, tidak
+  /// bergulir satu per satu.
+  bool _menggeserKuota = false;
 
   /// 9-E3: id sirkel yang diubah (mode ubah); null = buat baru.
   String? _idUbah;
@@ -919,6 +923,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               alignment: Alignment.centerLeft,
               child: SizedBox(width: _lebarKuota, child: _buildKuota()),
             ),
+            _geserKuota(),
             // 9-E3: alasan batas bawah kuota di mode ubah.
             if (_modeUbah && _jumlahAnggota >= _kuotaMin) ...[
               const SizedBox(height: AppSizes.xs),
@@ -990,7 +995,35 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     ),
   );
 
-  /// Stepper kuota (− angka +). Tombol dinonaktifkan (onPressed null) di batas 2 dan 12.
+  /// 9-E13: slider 2–50 selebar kolom untuk nilai kira-kira; stepper di atasnya
+  /// untuk angka pasnya. Keduanya mengubah nilai yang sama.
+  Widget _geserKuota() {
+    // P11: Slider. Mode ubah: batas bawahnya jumlah anggota saat ini.
+    final rentang = _kuotaMaksimal - _kuotaMinimal;
+    return Slider(
+      min: _kuotaMinimal.toDouble(),
+      max: _kuotaMaksimal.toDouble(),
+      divisions: rentang > 0 ? rentang : null,
+      value: _kuota.clamp(_kuotaMinimal, _kuotaMaksimal).toDouble(),
+      label: BuatSirkelStrings.bacaKuota(_kuota),
+      semanticFormatterCallback: (n) => BuatSirkelStrings.bacaKuota(n.round()),
+      onChangeStart: (_) => setState(() => _menggeserKuota = true),
+      onChangeEnd: (_) => setState(() => _menggeserKuota = false),
+      onChanged: rentang > 0
+          ? (n) {
+              final kuota = n.round();
+              if (kuota == _kuota) return;
+              setState(() {
+                _arahKuota = kuota > _kuota ? 1 : -1;
+                _kuota = kuota;
+              });
+            }
+          : null,
+    );
+  }
+
+  /// Stepper kuota (− angka +). Tombol dinonaktifkan (onPressed null) di batas
+  /// 2 dan 50.
   Widget _buildKuota() => KolomBergoyang(
     key: _goyangKuota,
     simpangan: KolomBergoyang.simpanganKecil,
@@ -1019,7 +1052,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // (tambah → masuk dari bawah, kurang → masuk dari atas).
             child: ClipRect(
               child: AnimatedSwitcher(
-                duration: AppMotion.durasi(context, AppMotion.panjang),
+                duration: _menggeserKuota
+                    ? Duration.zero
+                    : AppMotion.durasi(context, AppMotion.panjang),
                 transitionBuilder: (child, animasi) {
                   final masuk = child.key == ValueKey(_kuota);
                   final dari = Offset(

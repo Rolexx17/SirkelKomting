@@ -40,6 +40,9 @@ class SirkelData {
   /// ikuti, agar Rekomendasi Beranda akun demo tidak kosong (6-E4 a).
   static const idRekomendasiNadia = ['r1', 'r2'];
 
+  /// 9-E13: sirkel contoh mendatang berkuota 40 dengan 12 peserta.
+  static const idKursiBanyak = 'k1';
+
   /// Peserta yang mengisi sirkel buatan generator. 9.2b: hanya mahasiswa
   /// contoh TANPA AKUN ([PesertaContoh]); akun yang bisa masuk (termasuk Nadia)
   /// tidak pernah menjadi peserta generator, sehingga jadwalnya tidak
@@ -895,6 +898,23 @@ class SirkelData {
         anggota: const [AkunData.lia, AkunData.maya],
         mode: ModeBelajar.offline,
         kuota: 6,
+      ),
+      // 9-E13: contoh sirkel berkursi banyak. Pesertanya semua mahasiswa tanpa
+      // akun, jadi jadwal akun terdaftar tidak bertambah; jamnya tidak bentrok
+      // dengan sesi lain Sinta.
+      Sirkel(
+        id: idKursiBanyak,
+        mataKuliah: 'Pemrograman Web',
+        judul: 'Bedah Soal UAS',
+        deskripsi: 'Mengerjakan soal UAS tahun lalu dari HTML, CSS, sampai JavaScript dasar, lalu membahas bagian yang paling sering salah.',
+        cover: KurikulumData.sampul('Pemrograman Web'),
+        waktuMulai: pada(10, 10),
+        lokasi: 'Zoom',
+        level: levelBawaan,
+        mentor: AkunData.sinta,
+        anggota: PesertaContoh.semua,
+        mode: ModeBelajar.online,
+        kuota: 40,
       ),
       ..._buatDariRancangan(pada),
       ..._buatDariRancanganLanjut(pada),

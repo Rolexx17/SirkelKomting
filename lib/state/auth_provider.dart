@@ -7,6 +7,7 @@ import '../data/models/akun.dart';
 import '../data/models/app_user.dart';
 import '../data/models/data_akademik.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import '../data/models/pengajuan_mentor.dart';
 import 'notifikasi_provider.dart';
 
@@ -197,6 +198,7 @@ class AuthProvider extends ChangeNotifier {
     if (diajukan.isEmpty) return false;
     notifikasi?.tambah(
       teks: teksPengajuanTambahan(diajukan.length),
+      pesan: PesanSingkat.tambahanDikirim(diajukan.length),
       jenis: JenisNotifikasi.mentor,
       // 9-C1: gema aksi pengguna (sudah ada umpan balik), tanpa banner.
       tampilkanBanner: false,
@@ -219,6 +221,7 @@ class AuthProvider extends ChangeNotifier {
     if (hasil == HasilLepasMataKuliah.berhasil) {
       notifikasi?.tambah(
         teks: teksBerhentiMemandu(mataKuliah),
+        pesan: PesanSingkat.berhentiMemandu(mataKuliah),
         jenis: JenisNotifikasi.mentor,
         tampilkanBanner: false,
       );
@@ -242,6 +245,7 @@ class AuthProvider extends ChangeNotifier {
     notifikasi?.tambah(
       teks:
           'Pengajuan mentor untuk ${diajukan.length} mata kuliah sedang diverifikasi.',
+      pesan: PesanSingkat.pengajuanDikirim(diajukan.length),
       jenis: JenisNotifikasi.mentor,
       tampilkanBanner: false,
     );
@@ -303,6 +307,7 @@ class AuthProvider extends ChangeNotifier {
         if (baru) {
           notifikasi?.tambah(
             teks: teksTambahanTerverifikasi(t.mataKuliah),
+            pesan: PesanSingkat.tambahanDisetujui(t.mataKuliah),
             jenis: JenisNotifikasi.mentor,
           );
         }

@@ -20,6 +20,7 @@ import '../models/data_akademik.dart';
 import '../models/mata_kuliah.dart';
 import '../models/materi.dart';
 import '../models/notifikasi.dart';
+import '../models/pesan_singkat.dart';
 import '../models/sesi.dart';
 import '../models/sirkel.dart';
 import '../models/syarat_mentor.dart';
@@ -145,6 +146,7 @@ class DummyData {
       id: 'n2',
       // Materi disediakan aplikasi, jadi notifikasi tidak menyebut pengunggah.
       teks: 'Materi baru untuk **Struktur Data**: Traversal Tree dan Graph.',
+      pesan: PesanSingkat.materiBaru('Traversal Tree dan Graph'),
       waktu: '15.20',
       grup: 'Hari ini',
       jenis: JenisNotifikasi.materi,
@@ -155,6 +157,7 @@ class DummyData {
     Notifikasi(
       id: 'n3',
       teks: 'Kamu diterima di sirkel **Basis Data · Normalisasi**.',
+      pesan: PesanSingkat.diterima('Basis Data · Normalisasi'),
       waktu: 'Kemarin',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.diterima,
@@ -167,6 +170,7 @@ class DummyData {
       // belajar ≥ 20), berformat sama dengan ProfilStrings.kabarLencanaBaru
       // (data tidak mengimpor features; kecocokannya diuji).
       teks: 'Lencana baru: **Rajin Hadir**! Mengumpulkan 20 jam belajar.',
+      pesan: PesanSingkat.lencana('Rajin Hadir'),
       waktu: '2 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.lencana,
@@ -174,6 +178,10 @@ class DummyData {
     Notifikasi(
       id: 'n5',
       teks: '**Kevin** memindahkan sesi Basis Data ke besok pukul 16.00.',
+      pesan: PesanSingkat(
+        inti: 'Jadwal sesimu berubah',
+        tentang: 'Basis Data · besok 16.00',
+      ),
       waktu: '3 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.jadwal,
@@ -1108,6 +1116,7 @@ class DummyData {
         baru,
         'Jadwal sirkel **${baru.judul}** diubah mentor: '
         '${formatTanggalJamSingkat(baru.waktuMulai)} · ${baru.lokasi}.',
+        PesanSingkat.jadwalBerubah(baru.mataKuliah, baru.waktuMulai, waktu),
       );
     }
     return const HasilUbah(StatusUbah.berhasil);
@@ -1132,15 +1141,16 @@ class DummyData {
       batal,
       'Sirkel **${batal.judul}** (${formatTanggalJamSingkat(batal.waktuMulai)}) '
       'dibatalkan mentor.',
+      PesanSingkat.dibatalkan(batal.judul),
     );
     return HasilBatal.berhasil;
   }
 
-  /// Menambah notifikasi [teks] ke data akun SETIAP anggota [sirkel] yang
+  /// Menambah notifikasi [teks] & [pesan] ke data akun SETIAP anggota [sirkel] yang
   /// punya akun terdaftar (bukan ke akun aktif). Peserta tanpa akun
   /// (PesertaContoh) tidak dicatat. Jenis jadwal + sirkelId, jadi ketukannya
   /// membuka Detail Sirkel.
-  static void _kabariAnggota(Sirkel sirkel, String teks) {
+  static void _kabariAnggota(Sirkel sirkel, String teks, PesanSingkat pesan) {
     for (final a in sirkel.anggota) {
       if (a.id == _aktif.id || !_akun.any((k) => k.userId == a.id)) continue;
       final data = _dataPengguna.putIfAbsent(a.id, () => _dataAwal(a.id));
@@ -1149,6 +1159,7 @@ class DummyData {
         Notifikasi(
           id: 'n-baru-${_nomorNotifikasi++}',
           teks: teks,
+          pesan: pesan,
           waktu: _waktuBaru,
           grup: _grupHariIni,
           jenis: JenisNotifikasi.jadwal,
@@ -1288,14 +1299,18 @@ class DummyData {
         '**Sesi ${sirkel.mataKuliah}** ${labelHariSesi(sesi.waktu, sekarang)} '
         'pukul ${formatJamMenit(sesi.waktu)}';
     final sisa = sesi.waktu.difference(sekarang).inMinutes;
-    final teks = sisa <= _pengingatMenit
-        ? '$kapan, mulai ${sisa < 1 ? 1 : sisa} menit lagi. '
-              'Siapkan soal yang mau dibahas.'
+    final sebentarLagi = sisa <= _pengingatMenit;
+    final menit = sisa < 1 ? 1 : sisa;
+    final teks = sebentarLagi
+        ? '$kapan, mulai $menit menit lagi. Siapkan soal yang mau dibahas.'
         : '$kapan. Kamu diingatkan lagi $_pengingatMenit menit sebelum mulai.';
 
     return Notifikasi(
       id: idPengingatSesi,
       teks: teks,
+      pesan: sebentarLagi
+          ? PesanSingkat.sesiSebentarLagi(menit, sirkel.judul)
+          : PesanSingkat.sesiMendatang(sesi.waktu, sekarang, sirkel.judul),
       waktu: _waktuPengingat,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.sesi,
@@ -1321,6 +1336,7 @@ class DummyData {
       teks:
           'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel untuk: '
           '${_d.mataKuliahDiajukan.join(', ')}.',
+      pesan: PesanSingkat.mentorDisetujui(_d.mataKuliahDiajukan.length),
       waktu: _waktuBaru,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.mentor,
@@ -1339,6 +1355,7 @@ class DummyData {
   /// Dipanggil lewat NotifikasiProvider oleh provider lain.
   static void tambahNotifikasi({
     required String teks,
+    required PesanSingkat pesan,
     required JenisNotifikasi jenis,
     String? gambar,
     String? sirkelId,
@@ -1348,6 +1365,7 @@ class DummyData {
       Notifikasi(
         id: 'n-baru-${_nomorNotifikasi++}',
         teks: teks,
+        pesan: pesan,
         waktu: _waktuBaru,
         grup: _grupHariIni,
         jenis: jenis,

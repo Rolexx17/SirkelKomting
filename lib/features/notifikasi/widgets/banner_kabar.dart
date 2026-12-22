@@ -645,8 +645,9 @@ class BannerKabarState extends State<BannerKabar>
       KapsulPesan(gerak: _gerak, terlihat: _terlihat, aman: aman, child: isi);
 }
 
-/// Isi kabar: ikon jenis dalam lingkaran tonal dan teksnya (maks 2 baris,
-/// penanda ** ditebalkan seperti di layar Notifikasi).
+/// Isi kabar: ikon jenis dalam lingkaran tonal dan dua baris pendeknya (9-E13):
+/// intinya tebal dan selalu utuh, lalu tentang apa. Teks panjangnya di layar
+/// Notifikasi.
 class _IsiKabar extends StatelessWidget {
   const _IsiKabar({required this.kabar, required this.onTap});
 
@@ -658,6 +659,10 @@ class _IsiKabar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final teksPolos = kabar.teks.replaceAll(NotifikasiStrings.penandaTebal, '');
+    final text = Theme.of(context).textTheme;
+    // 9-J13: di atas kaca cair hanya onSurface yang cukup kontras; kedua baris
+    // dibedakan lewat ketebalan hurufnya.
+    final warna = Theme.of(context).colorScheme.onSurface;
 
     // Pembaca layar langsung membacakan kabar (liveRegion) beserta teks lengkap.
     return Semantics(
@@ -673,17 +678,31 @@ class _IsiKabar extends StatelessWidget {
           IkonNotifikasi(kabar.jenis, ukuran: _ukuranIkon),
           const SizedBox(width: AppSizes.s),
           Flexible(
-            child: Text.rich(
-              TextSpan(
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
-                children: NotifikasiScreen.uraiTebal(
-                  kabar.teks,
-                  const TextStyle(fontWeight: FontWeight.w700),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Intinya mengecil sedikit bila huruf sistem sangat besar,
+                // tidak pernah terpotong.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    kabar.inti,
+                    maxLines: 1,
+                    style: text.labelLarge?.copyWith(
+                      color: warna,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+                if (kabar.tentang.isNotEmpty)
+                  Text(
+                    kabar.tentang,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: warna),
+                  ),
+              ],
             ),
           ),
         ],
