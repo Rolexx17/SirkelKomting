@@ -246,6 +246,11 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     // (9-E4b: satu sumber di MateriCard.tinggiKartu).
     final tinggiSel = MateriCard.tinggiKartu(context);
 
+    // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah MediaQuery),
+    // agar kartu terakhir bisa digulir ke atas bar.
+    final ruangBawah =
+        AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom;
+
     return SafeArea(
       bottom: false,
       // P6: CustomScrollView agar judul, chip, dan grid tergulir bersama
@@ -274,7 +279,12 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
           if (hasil.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.all(AppSizes.pagePadding),
+                padding: EdgeInsets.fromLTRB(
+                  AppSizes.pagePadding,
+                  AppSizes.pagePadding,
+                  AppSizes.pagePadding,
+                  ruangBawah,
+                ),
                 child: EmptyState(
                   ikon: Icons.menu_book_outlined,
                   title: MateriStrings.kosongJudul,
@@ -291,11 +301,11 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppSizes.pagePadding,
                 0,
                 AppSizes.pagePadding,
-                AppSizes.pagePadding,
+                ruangBawah,
               ),
               // P6: GridView (versi sliver) dengan jumlah kolom dari Responsive.
               sliver: SliverGrid(

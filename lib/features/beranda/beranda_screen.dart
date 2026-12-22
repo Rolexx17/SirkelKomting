@@ -276,7 +276,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ];
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSizes.pagePadding),
+            // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah
+            // MediaQuery), agar isi terakhir bisa digulir ke atas bar.
+            padding: EdgeInsets.fromLTRB(
+              AppSizes.pagePadding,
+              AppSizes.pagePadding,
+              AppSizes.pagePadding,
+              AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
+            ),
             // 8-C2: isi Beranda masuk bertahap saat pertama tampil.
             child: MasukBertahap(
               children: [

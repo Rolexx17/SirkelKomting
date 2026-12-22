@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
@@ -70,8 +73,23 @@ class MainShell extends StatefulWidget {
 }
 
 /// State MainShell. Dibuat publik supaya [pindahTab] bisa dipanggil layar anak.
-class MainShellState extends State<MainShell> {
+class MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
   late int _index = widget.initialIndex;
+
+  /// 9-C6: kemunculan isi tab (fade-through): 0 = baru berganti, 1 = diam.
+  late final AnimationController _masukTab = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  late final CurvedAnimation _pudarTab = CurvedAnimation(
+    parent: _masukTab,
+    curve: AppMotion.kurvaMelambat,
+  );
+  late final Animation<double> _skalaTab = Tween<double>(
+    begin: AppMotion.skalaTab,
+    end: 1,
+  ).animate(_pudarTab);
 
   // GlobalKey membuat IndexedStack (beserta state setiap tab) dipindahkan, bukan
   // dibuat ulang, saat layout berganti antara NavigationBar dan NavigationRail.
@@ -168,24 +186,56 @@ class MainShellState extends State<MainShell> {
   @override
   void dispose() {
     if (identical(_terpasang, this)) _terpasang = null;
+    _pudarTab.dispose();
+    _masukTab.dispose();
     super.dispose();
   }
 
   void pindahTab(int index) {
     if (index == _index) return;
     setState(() => _index = index);
+    _putarMasukTab();
+  }
+
+  /// 9-C6: ketukan pengguna di bar/rail: getar ringan sekali per pergantian
+  /// tab; mengetuk tab yang sedang aktif tidak melakukan apa pun.
+  void _ketukTab(int index) {
+    if (index == _index) return;
+    AppHaptik.ringan();
+    pindahTab(index);
+  }
+
+  /// 9-C6: isi tab baru memudar masuk sambil membesar 0,98 → 1. IndexedStack
+  /// tidak dibangun ulang, jadi posisi gulir & isian tab tetap terjaga.
+  /// Dasar: Apple HIG Motion — gerak singkat yang menandai isi berganti.
+  ///
+  /// Langsung tampil bila animasi dimatikan, atau bila MainShell sedang
+  /// tertutup route lain (tur): tur mengukur posisi elemen pada frame yang
+  /// sama, jadi isi tab harus sudah berada di posisi akhirnya.
+  void _putarMasukTab() {
+    final lama = AppMotion.durasi(context, AppMotion.sedang);
+    final terlihat = ModalRoute.of(context)?.isCurrent ?? true;
+    if (lama == Duration.zero || !terlihat) {
+      _masukTab.value = 1;
+      return;
+    }
+    _masukTab
+      ..duration = lama
+      ..forward(from: 0);
   }
 
   /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci] dan/atau filter
   /// [mataKuliah] (InputChip), misalnya saat kartu "Mata kuliahmu" di Beranda
   /// diketuk (7-J2). Jelajah dibuat ulang agar isian awalnya terpakai.
   void bukaJelajah({String kataKunci = '', String? mataKuliah}) {
+    final berganti = _index != MainShell.tabJelajah;
     setState(() {
       _kataKunciJelajah = kataKunci;
       _mataKuliahJelajah = mataKuliah;
       _versiJelajah++;
       _index = MainShell.tabJelajah;
     });
+    if (berganti) _putarMasukTab();
   }
 
   /// 7-C1: pindah ke tab Materi dengan filter [mataKuliah] di MateriProvider
@@ -200,7 +250,7 @@ class MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     // P6: IndexedStack membangun keempat tab sekali dan hanya menampilkan satu,
     // sehingga posisi scroll dan isian setiap tab tetap terjaga saat berpindah.
-    final isi = IndexedStack(
+    final tumpukan = IndexedStack(
       key: _kunciIsi,
       index: _index,
       children: [
@@ -218,6 +268,10 @@ class MainShellState extends State<MainShell> {
         const ProfilScreen(),
       ],
     );
+    final isi = FadeTransition(
+      opacity: _pudarTab,
+      child: ScaleTransition(scale: _skalaTab, child: tumpukan),
+    );
 
     // P7: lebar layar dibaca lewat Responsive (MediaQuery.sizeOf).
     // < 600 → NavigationBar di bawah; ≥ 600 → NavigationRail di kiri.
@@ -230,19 +284,30 @@ class MainShellState extends State<MainShell> {
         Scaffold(
           key: _kunciScaffold,
           drawer: drawer,
+          // 9-C6: isi tab tergulir di BELAKANG bar kaca. Tinggi bar masuk ke
+          // MediaQuery.paddingOf(context).bottom di dalam body, yang dipakai
+          // setiap tab sebagai ruang bawah agar item terakhir bisa digulir
+          // sampai di atas bar.
+          extendBody: true,
           body: isi,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: pindahTab,
-            destinations: [
-              for (var i = 0; i < _ikon.length; i++)
-                NavigationDestination(
-                  key: _kunciTur(i),
-                  icon: Icon(_ikon[i]),
-                  selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
-                  label: _label[i],
-                ),
-            ],
+          bottomNavigationBar: KacaBuram(
+            warna: Theme.of(context).colorScheme.surfaceContainer,
+            garisAtas: true,
+            child: NavigationBar(
+              // Latarnya dari KacaBuram.
+              backgroundColor: Colors.transparent,
+              selectedIndex: _index,
+              onDestinationSelected: _ketukTab,
+              destinations: [
+                for (var i = 0; i < _ikon.length; i++)
+                  NavigationDestination(
+                    key: _kunciTur(i),
+                    icon: Icon(_ikon[i]),
+                    selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
+                    label: _label[i],
+                  ),
+              ],
+            ),
           ),
         ),
       );
@@ -289,7 +354,7 @@ class MainShellState extends State<MainShell> {
             height: math.max(constraints.maxHeight, _tinggiMinimumRail),
             child: NavigationRail(
               selectedIndex: _index,
-              onDestinationSelected: pindahTab,
+              onDestinationSelected: _ketukTab,
               // P7: ≥ 840 label selalu tampil; 600–839 cukup ikon agar hemat ruang.
               labelType: tampilLabel
                   ? NavigationRailLabelType.all
@@ -338,11 +403,13 @@ class MainShellState extends State<MainShell> {
   }
 }
 
-/// 8-C1: ikon tab terpilih yang muncul dengan skala singkat (0,8 → 1, kurva
-/// pegas). NavigationBar/Rail menukar widget `icon` ↔ `selectedIcon` saat tab
+/// 8-C1: ikon tab terpilih yang muncul dengan skala singkat (0,8 → 1).
+/// NavigationBar/Rail menukar widget `icon` ↔ `selectedIcon` saat tab
 /// berganti, jadi ikon ini dibuat baru setiap kali tab dipilih dan animasinya
-/// berjalan sekali lalu berhenti (0 ms bila animasi dimatikan).
-class IkonNavTerpilih extends StatelessWidget {
+/// berjalan sekali lalu berhenti.
+/// 9-C6: digerakkan pegas ([AppMotion.pegasTekan]) sehingga memantul tipis
+/// sekali; langsung diam di ukuran penuh bila animasi dimatikan.
+class IkonNavTerpilih extends StatefulWidget {
   const IkonNavTerpilih(this.ikon, {super.key});
 
   final IconData ikon;
@@ -350,14 +417,44 @@ class IkonNavTerpilih extends StatelessWidget {
   static const _skalaAwal = 0.8;
 
   @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: _skalaAwal, end: 1),
-      duration: AppMotion.durasi(context, AppMotion.panjang),
-      curve: AppMotion.kurvaPegas,
-      builder: (context, skala, child) =>
-          Transform.scale(scale: skala, child: child),
-      child: Icon(ikon),
-    );
+  State<IkonNavTerpilih> createState() => _IkonNavTerpilihState();
+}
+
+class _IkonNavTerpilihState extends State<IkonNavTerpilih>
+    with SingleTickerProviderStateMixin {
+  // unbounded: pegas boleh melewati 1 sebentar.
+  late final AnimationController _skala = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
+  bool _dimulai = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_dimulai) return;
+    _dimulai = true;
+    if (AppMotion.durasi(context, AppMotion.panjang) == Duration.zero) return;
+    _skala
+      ..value = IkonNavTerpilih._skalaAwal
+      ..animateWith(
+        SpringSimulation(
+          AppMotion.pegasTekan,
+          IkonNavTerpilih._skalaAwal,
+          1,
+          0,
+          snapToEnd: true,
+        ),
+      );
   }
+
+  @override
+  void dispose() {
+    _skala.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ScaleTransition(scale: _skala, child: Icon(widget.ikon));
 }

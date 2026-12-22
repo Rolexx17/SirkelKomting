@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/perilaku_gulir.dart';
 import 'features/notifikasi/widgets/banner_kabar.dart';
 import 'routes/app_routes.dart';
 import 'shared/widgets/ketuk_tutup_keyboard.dart';
@@ -52,6 +53,8 @@ class _AplikasiBertema extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: modeTema,
+      // 9-C6: gulir memantul di ujung (semua platform), tanpa glow/stretch.
+      scrollBehavior: const PerilakuGulirSirkel(),
       navigatorKey: _kunciNavigator,
       // Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner
       // kabar baru dipasang di atasnya (hanya tampil saat sudah masuk).

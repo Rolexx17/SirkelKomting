@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../shared/widgets/judul_besar.dart';
 import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
 
@@ -32,121 +33,113 @@ class PengaturanScreen extends StatelessWidget {
     final menit = pengaturan.pengingatMenit;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(PengaturanStrings.judul)),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppSizes.maxContentWidth,
-            ),
-            child: ListView(
-              padding: const EdgeInsets.all(AppSizes.pagePadding),
-              children: [
-                _Judul(PengaturanStrings.tampilan, gaya: judulBagian),
-                // 8-C3: setiap bagian dalam kartu bergrup (sudut 24) dengan
-                // pemisah warna permukaan.
-                Card(
-                  // P11: Radio tema; RadioGroup (Flutter ≥ 3.35) memegang pilihan.
-                  child: RadioGroup<ThemeMode>(
-                    groupValue: pengaturan.modeTema,
-                    onChanged: (mode) {
-                      if (mode != null) {
-                        context.read<PengaturanProvider>().aturModeTema(mode);
-                      }
-                    },
-                    child: Column(
-                      children: [
-                        const RadioListTile<ThemeMode>(
-                          value: ThemeMode.light,
-                          secondary: Icon(Icons.light_mode_outlined),
-                          title: Text(PengaturanStrings.terang),
-                        ),
-                        pemisah,
-                        const RadioListTile<ThemeMode>(
-                          value: ThemeMode.dark,
-                          secondary: Icon(Icons.dark_mode_outlined),
-                          title: Text(PengaturanStrings.gelap),
-                        ),
-                        pemisah,
-                        const RadioListTile<ThemeMode>(
-                          value: ThemeMode.system,
-                          secondary: Icon(Icons.brightness_auto_outlined),
-                          title: Text(PengaturanStrings.ikutiSistem),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSizes.m),
-                _Judul(PengaturanStrings.notifikasi, gaya: judulBagian),
-                Card(
+      // 9-C6: judul besar gaya iOS; isi masuk bertahap di bawahnya.
+      body: CustomScrollView(
+        slivers: [
+          const SliverJudulBesar(judul: PengaturanStrings.judul),
+          SliverIsiHalaman(
+            children: [
+              _Judul(PengaturanStrings.tampilan, gaya: judulBagian),
+              // 8-C3: setiap bagian dalam kartu bergrup (sudut 24) dengan
+              // pemisah warna permukaan.
+              Card(
+                // P11: Radio tema; RadioGroup (Flutter ≥ 3.35) memegang pilihan.
+                child: RadioGroup<ThemeMode>(
+                  groupValue: pengaturan.modeTema,
+                  onChanged: (mode) {
+                    if (mode != null) {
+                      context.read<PengaturanProvider>().aturModeTema(mode);
+                    }
+                  },
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // P11: Switch pengingat sesi.
-                      SwitchListTile(
-                        secondary: const Icon(
-                          Icons.notifications_active_outlined,
-                        ),
-                        title: const Text(PengaturanStrings.pengingatSesi),
-                        subtitle: const Text(
-                          PengaturanStrings.pengingatSesiSub,
-                        ),
-                        value: aktif,
-                        onChanged: (v) => context
-                            .read<PengaturanProvider>()
-                            .aturNotifikasiAktif(v),
+                      const RadioListTile<ThemeMode>(
+                        value: ThemeMode.light,
+                        secondary: Icon(Icons.light_mode_outlined),
+                        title: Text(PengaturanStrings.terang),
                       ),
                       pemisah,
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSizes.m,
-                          AppSizes.sm,
-                          AppSizes.m,
-                          0,
-                        ),
-                        child: Text(
-                          PengaturanStrings.ingatkan(menit),
-                          style: text.bodyLarge?.copyWith(
-                            color: aktif
-                                ? null
-                                : scheme.onSurface.withValues(alpha: 0.38),
-                          ),
-                        ),
+                      const RadioListTile<ThemeMode>(
+                        value: ThemeMode.dark,
+                        secondary: Icon(Icons.dark_mode_outlined),
+                        title: Text(PengaturanStrings.gelap),
                       ),
-                      // P11: Slider 5–60 menit, langkah 5, label nilai.
-                      // Nonaktif (onChanged null) bila pengingat dimatikan.
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSizes.s,
-                          0,
-                          AppSizes.s,
-                          AppSizes.s,
-                        ),
-                        child: Slider(
-                          value: menit.toDouble(),
-                          min: PengaturanProvider.pengingatMinimal.toDouble(),
-                          max: PengaturanProvider.pengingatMaksimal.toDouble(),
-                          divisions:
-                              (PengaturanProvider.pengingatMaksimal -
-                                  PengaturanProvider.pengingatMinimal) ~/
-                              _langkahMenit,
-                          label: PengaturanStrings.menit(menit),
-                          onChanged: aktif
-                              ? (v) => context
-                                    .read<PengaturanProvider>()
-                                    .aturPengingatMenit(v.round())
-                              : null,
-                        ),
+                      pemisah,
+                      const RadioListTile<ThemeMode>(
+                        value: ThemeMode.system,
+                        secondary: Icon(Icons.brightness_auto_outlined),
+                        title: Text(PengaturanStrings.ikutiSistem),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: AppSizes.m),
+              _Judul(PengaturanStrings.notifikasi, gaya: judulBagian),
+              Card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // P11: Switch pengingat sesi.
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.notifications_active_outlined,
+                      ),
+                      title: const Text(PengaturanStrings.pengingatSesi),
+                      subtitle: const Text(PengaturanStrings.pengingatSesiSub),
+                      value: aktif,
+                      onChanged: (v) => context
+                          .read<PengaturanProvider>()
+                          .aturNotifikasiAktif(v),
+                    ),
+                    pemisah,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.m,
+                        AppSizes.sm,
+                        AppSizes.m,
+                        0,
+                      ),
+                      child: Text(
+                        PengaturanStrings.ingatkan(menit),
+                        style: text.bodyLarge?.copyWith(
+                          color: aktif
+                              ? null
+                              : scheme.onSurface.withValues(alpha: 0.38),
+                        ),
+                      ),
+                    ),
+                    // P11: Slider 5–60 menit, langkah 5, label nilai.
+                    // Nonaktif (onChanged null) bila pengingat dimatikan.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.s,
+                        0,
+                        AppSizes.s,
+                        AppSizes.s,
+                      ),
+                      child: Slider(
+                        value: menit.toDouble(),
+                        min: PengaturanProvider.pengingatMinimal.toDouble(),
+                        max: PengaturanProvider.pengingatMaksimal.toDouble(),
+                        divisions:
+                            (PengaturanProvider.pengingatMaksimal -
+                                PengaturanProvider.pengingatMinimal) ~/
+                            _langkahMenit,
+                        label: PengaturanStrings.menit(menit),
+                        onChanged: aktif
+                            ? (v) => context
+                                  .read<PengaturanProvider>()
+                                  .aturPengingatMenit(v.round())
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }

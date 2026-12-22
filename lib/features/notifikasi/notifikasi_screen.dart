@@ -7,7 +7,9 @@ import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/notifikasi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../state/notifikasi_provider.dart';
 import '../shell/main_shell.dart';
 import 'notifikasi_strings.dart';
@@ -183,90 +185,127 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
           child: Scaffold(
-            appBar: AppBar(
-              title: const Text(NotifikasiStrings.judul),
-              actions: [
-                // Ikon + tooltip agar AppBar tidak sesak di 360 px;
-                // nonaktif bila semua sudah dibaca.
-                IconButton(
-                  icon: const Icon(Icons.done_all),
-                  tooltip: NotifikasiStrings.tandaiSemuaDibaca,
-                  onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
+            // 9-C6: judul besar gaya iOS yang menciut menjadi bar kaca.
+            body: CustomScrollView(
+              slivers: [
+                SliverJudulBesar(
+                  judul: NotifikasiStrings.judul,
+                  actions: [
+                    // Ikon + tooltip agar bar tidak sesak di 360 px;
+                    // nonaktif bila semua sudah dibaca.
+                    IconButton(
+                      icon: const Icon(Icons.done_all),
+                      tooltip: NotifikasiStrings.tandaiSemuaDibaca,
+                      onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
+                    ),
+                    const SizedBox(width: AppSizes.xs),
+                  ],
                 ),
-                const SizedBox(width: AppSizes.xs),
-              ],
-            ),
-            // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
-            // utama OutlinedButton). Bisa digulir agar aman di HP landscape.
-            body: semua.isEmpty
-                ? Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppSizes.pagePadding),
-                      child: EmptyState(
-                        ikon: Icons.notifications_none,
-                        title: NotifikasiStrings.kosongJudul,
-                        message: NotifikasiStrings.kosongPesan,
-                        action: OutlinedButton(
-                          onPressed: _jelajahiSirkel,
-                          child: const Text(NotifikasiStrings.jelajahiSirkel),
-                        ),
-                      ),
-                    ),
-                  )
-                // P6: ListView vertikal berisi judul grup dan item notifikasi.
-                : ListView(
-                    padding: const EdgeInsets.only(
-                      bottom: AppSizes.pagePadding,
-                    ),
-                    children: [
-                      // P10: Consumer — baris chip kategori (Badge.count per
-                      // kategori) membaca NotifikasiProvider sendiri; builder-nya
-                      // dipanggil ulang setiap jumlah belum dibaca berubah.
-                      Consumer<NotifikasiProvider>(
-                        builder: (context, notifikasi, _) =>
-                            _filterKategori(notifikasi.daftar),
-                      ),
-                      if (daftar.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(AppSizes.pagePadding),
+                // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
+                // utama OutlinedButton). Sisa layar diisi EmptyState di tengah;
+                // bila tidak muat (HP landscape) halaman bisa digulir.
+                if (semua.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSizes.pagePadding),
+                        child: ItemMasukBertahap(
+                          indeks: 0,
                           child: EmptyState(
-                            ikon: Icons.filter_list,
-                            title: NotifikasiStrings.kategoriKosongJudul,
-                            message: NotifikasiStrings.kategoriKosongPesan,
+                            ikon: Icons.notifications_none,
+                            title: NotifikasiStrings.kosongJudul,
+                            message: NotifikasiStrings.kosongPesan,
                             action: OutlinedButton(
-                              onPressed: _lihatSemua,
+                              onPressed: _jelajahiSirkel,
                               child: const Text(
-                                NotifikasiStrings.lihatSemuaNotifikasi,
+                                NotifikasiStrings.jelajahiSirkel,
                               ),
                             ),
                           ),
                         ),
-                      for (final g in grup) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSizes.pagePadding,
-                            AppSizes.m,
-                            AppSizes.pagePadding,
-                            AppSizes.s,
-                          ),
-                          child: Text(
-                            g,
-                            style: text.titleSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        for (final n in daftar.where((x) => x.grup == g))
-                          _itemBisaDigeser(context, n),
+                      ),
+                    ),
+                  )
+                else
+                  SliverSafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.only(
+                      bottom: AppSizes.pagePadding,
+                    ),
+                    // P6: SliverList vertikal berisi chip, judul grup, dan item.
+                    sliver: SliverList.list(
+                      children: [
+                        for (final (i, isi) in _isiDaftar(
+                          daftar,
+                          grup,
+                          scheme,
+                          text,
+                        ).indexed)
+                          // Isi pertama masuk bertahap; sisanya langsung agar
+                          // tidak terlambat muncul saat digulir.
+                          if (i < AppMotion.maksBertahap)
+                            ItemMasukBertahap(indeks: i, child: isi)
+                          else
+                            isi,
                       ],
-                    ],
+                    ),
                   ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// Isi daftar dari atas: chip kategori, lalu judul grup + item-itemnya, atau
+  /// EmptyState bila kategori terpilih kosong.
+  List<Widget> _isiDaftar(
+    List<Notifikasi> daftar,
+    List<String> grup,
+    ColorScheme scheme,
+    TextTheme text,
+  ) => [
+    // P10: Consumer — baris chip kategori (Badge.count per kategori) membaca
+    // NotifikasiProvider sendiri; builder-nya dipanggil ulang setiap jumlah
+    // belum dibaca berubah.
+    Consumer<NotifikasiProvider>(
+      builder: (context, notifikasi, _) => _filterKategori(notifikasi.daftar),
+    ),
+    if (daftar.isEmpty)
+      Padding(
+        padding: const EdgeInsets.all(AppSizes.pagePadding),
+        child: EmptyState(
+          ikon: Icons.filter_list,
+          title: NotifikasiStrings.kategoriKosongJudul,
+          message: NotifikasiStrings.kategoriKosongPesan,
+          action: OutlinedButton(
+            onPressed: _lihatSemua,
+            child: const Text(NotifikasiStrings.lihatSemuaNotifikasi),
+          ),
+        ),
+      ),
+    for (final g in grup) ...[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.pagePadding,
+          AppSizes.m,
+          AppSizes.pagePadding,
+          AppSizes.s,
+        ),
+        child: Text(
+          g,
+          style: text.titleSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      for (final n in daftar.where((x) => x.grup == g))
+        _itemBisaDigeser(context, n),
+    ],
+  ];
 
   /// Deretan ChoiceChip kategori; jumlah belum dibaca tampil sebagai Badge angka.
   Widget _filterKategori(List<Notifikasi> semua) {
