@@ -77,6 +77,8 @@ import 'package:sirkel_mobile/routes/pengamat_rute.dart';
 import 'package:sirkel_mobile/shared/widgets/avatar_stack.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
+import 'package:sirkel_mobile/shared/widgets/dialog_proses.dart';
+import 'package:sirkel_mobile/shared/widgets/dialog_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
@@ -8562,6 +8564,77 @@ void main() {
       expect(skala(), closeTo(1, 0.001));
       expect(jam, findsNothing);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  });
+
+  group('Iterasi 9 (9-C17): dialog proses di tengah', () {
+    testWidgets('"Memeriksa data…": cincin & teks tepat di tengah kartu '
+        'selebar isinya, jarak atas = bawah, di 360 & 915, skala 1,0 & 1,3', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final (ukuran, skala, isi) in const [
+        (Size(360, 800), 1.0, ProfilStrings.memeriksaData),
+        (Size(360, 800), 1.3, ProfilStrings.memeriksaData),
+        (Size(915, 412), 1.0, ProfilStrings.memeriksaData),
+        (Size(915, 412), 1.3, ProfilStrings.memeriksaData),
+        // Isi yang pendek: kartunya berhenti menyempit di lebar minimalnya.
+        (Size(360, 800), 1.0, 'Uji'),
+      ]) {
+        final alasan = '$ukuran, skala $skala, $isi';
+        await tester.pumpWidget(const SizedBox.shrink());
+        _aturLayarUji(tester, ukuran);
+        tester.platformDispatcher.textScaleFactorTestValue = skala;
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(theme: AppTheme.light(), home: const Scaffold()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        tampilkanDialog<void>(
+          tester.element(find.byType(Scaffold)),
+          barrierDismissible: false,
+          builder: (_) => DialogProses(teks: isi),
+        );
+        // Cincinnya berputar terus: pump secukupnya, bukan pumpAndSettle.
+        await tester.pump();
+        await tester.pump(AppMotion.dialog);
+        await tester.pump(const Duration(milliseconds: 16));
+
+        final kartu = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(DialogProses),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        final cincin = tester.getRect(find.byType(CircularProgressIndicator));
+        final teks = tester.getRect(find.text(isi));
+        expect(cincin.width, closeTo(40, 0.01), reason: alasan);
+        expect(cincin.height, closeTo(40, 0.01), reason: alasan);
+        expect(cincin.center.dx, closeTo(kartu.center.dx, 1), reason: alasan);
+        expect(teks.center.dx, closeTo(kartu.center.dx, 1), reason: alasan);
+        expect(teks.top - cincin.bottom, closeTo(16, 0.5), reason: alasan);
+        expect(
+          cincin.top - kartu.top,
+          closeTo(kartu.bottom - teks.bottom, 1),
+          reason: alasan,
+        );
+        expect(
+          kartu.width,
+          closeTo(
+            math.max(DialogProses.lebarMin, teks.width + AppSizes.xl * 2),
+            1,
+          ),
+          reason: alasan,
+        );
+        expect(kartu.center.dx, closeTo(ukuran.width / 2, 1), reason: alasan);
+        expect(tester.takeException(), isNull, reason: alasan);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
