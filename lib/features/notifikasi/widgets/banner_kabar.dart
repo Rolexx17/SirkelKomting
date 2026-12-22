@@ -10,20 +10,28 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/notifikasi.dart';
 import '../../../shared/widgets/kaca_buram.dart';
+import '../../../shared/widgets/penghalang_bawah.dart';
 import '../../../shared/widgets/pulau_aksi.dart';
+import '../../../shared/widgets/tempat_kabar.dart';
 import '../../../state/auth_provider.dart';
 import '../../../state/notifikasi_provider.dart';
 import '../notifikasi_screen.dart';
 import '../notifikasi_strings.dart';
 
-/// 9-C1: banner kabar baru di atas layar (di bawah status bar), dipasang
-/// sekali lewat `MaterialApp.builder` di atas Navigator. Menampilkan
-/// [NotifikasiProvider.kabarAktif] selama [lamaTampil] lalu antrean maju.
+/// 9-C1: banner kabar baru, dipasang sekali lewat `MaterialApp.builder` di atas
+/// Navigator. Menampilkan [NotifikasiProvider.kabarAktif] selama [lamaTampil]
+/// lalu antrean maju. Diketuk ia membuka tujuannya; digeser ke arah datangnya
+/// ia menutup. Ada dua tempat, dipilih SEKALI saat kabarnya dipasang:
 ///
-/// 9-C10: berupa spanduk kaca biasa. Sejak muncul sudah selebar kartunya; ia
-/// turun dari balik tepi area aman (tidak pernah berada di area status bar atau
-/// takik), lalu naik lagi. Digeser ke atas ia menutup; diketuk ia membuka
-/// tujuannya.
+/// - 9-C11, dari bawah: di tab MainShell ber-kapsul, kabar memekar ke atas dari
+///   tempat info singkat, tepat di atas kapsul tab ([TempatKabar]). Dipakai
+///   hanya bila keyboard tertutup, tidak ada SnackBar, dan tidak ada elemen
+///   lain di dasar layar (FAB). Bila tempatnya hilang selagi tampil (halaman
+///   lain dibuka, SnackBar muncul), kabar langsung ditutup; ia tetap ada di
+///   layar Notifikasi.
+/// - 9-C10, dari atas: selain itu, spanduk kaca selebar kartu yang turun dari
+///   balik tepi area aman (tidak pernah berada di area status bar atau takik),
+///   lalu naik lagi.
 ///
 /// 9-C9: antreannya dipakai bersama konfirmasi singkat ([PulauAksi]), yang
 /// tampil sebagai kapsul di BAWAH layar ([KapsulAksi]). Hanya satu yang tampil
@@ -31,7 +39,7 @@ import '../notifikasi_strings.dart';
 ///
 /// Dasar: show don't tell — kabar asinkron (mentor disetujui, pengingat,
 /// tambahan terverifikasi) langsung terlihat tanpa harus membuka lonceng;
-/// tanpa dark pattern — tidak menghalangi layar dan bisa digeser ke atas.
+/// tanpa dark pattern — tidak menghalangi layar dan bisa digeser untuk ditutup.
 class BannerKabar extends StatefulWidget {
   const BannerKabar({
     super.key,
@@ -54,6 +62,9 @@ class BannerKabar extends StatefulWidget {
 
   /// 9-C9: key kapsul konfirmasi singkat ([PulauAksi]).
   static const kunciAksi = ValueKey('pulau-aksi');
+
+  /// 9-C11: tinggi kabar saat mulai memekar dari bawah (= info singkat).
+  static const tinggiAwal = 44.0;
 
   /// Lama banner tampil sebelum keluar sendiri.
   static const lamaTampil = Duration(seconds: 4);
@@ -107,14 +118,23 @@ class _BannerKabarState extends State<BannerKabar>
   /// true selama isi lama keluar untuk digantikan isi baru.
   bool _berganti = false;
 
-  /// Jarak geser ke atas yang dianggap "tutup" (selain kecepatan lemparan).
+  /// 9-C11: tempat bawah yang dipakai kabar ini dan kotaknya di layar; null =
+  /// spanduk dari atas.
+  TempatKabarState? _tempat;
+  Rect? _kotak;
+  bool _memantau = false;
+
+  final _kunciMessenger = GlobalKey<_MessengerState>();
+
+  /// Jarak geser ke arah tutup yang dianggap "tutup" (selain kecepatan
+  /// lemparan).
   static const _ambangGeser = 24.0;
 
-  /// Batas geser ke atas saat ditarik.
+  /// Batas geser ke arah tutup saat ditarik.
   static const _geserMaks = 200.0;
 
-  /// 9-C9: ditarik ke bawah, banner ikut dengan tahanan: makin jauh makin
-  /// berat, paling jauh [_regangMaks].
+  /// 9-C9: ditarik ke arah sebaliknya, banner ikut dengan tahanan: makin jauh
+  /// makin berat, paling jauh [_regangMaks].
   static const _regangMaks = 44.0;
   static const _tahanan = 90.0;
   static const _pantulPulang = 0.15;
@@ -122,8 +142,11 @@ class _BannerKabarState extends State<BannerKabar>
   /// Turun dengan satu pantulan tipis; naik tanpa pantulan.
   static const _turun = KurvaMembal(0.05);
 
-  /// Geseran jari: negatif = ke atas, positif = ke bawah (tertahan).
+  /// Geseran jari: negatif = ke arah tutup, positif = sebaliknya (tertahan).
+  /// Arah tutupnya ke atas untuk spanduk atas, ke bawah untuk kabar bawah
+  /// ([_arah]).
   double _geser = 0;
+  double get _arah => _tempat == null ? 1 : -1;
 
   @override
   void initState() {
@@ -194,15 +217,42 @@ class _BannerKabarState extends State<BannerKabar>
     _pasang(baru);
   }
 
+  /// 9-C11: keyboard di bawah layar. Dibaca tanpa mendaftar ke MediaQuery,
+  /// karena dipanggil di luar build.
+  bool get _keyboardTerbuka {
+    final media = context.getInheritedWidgetOfExactType<MediaQuery>();
+    return (media?.data.viewInsets.bottom ?? 0) > 0;
+  }
+
+  /// 9-C11: tempat bawah untuk kabar baru; null = tampil dari atas.
+  TempatKabarState? _pilihTempat() {
+    if (_keyboardTerbuka ||
+        (_kunciMessenger.currentState?.adaSnackBar ?? false) ||
+        // Kapsul tab sendiri dihitung satu; lebih dari itu berarti ada FAB.
+        PenghalangBawah.jumlahTerlihat > 1) {
+      return null;
+    }
+    return TempatKabar.tersedia;
+  }
+
   void _pasang(_Isi? isi) {
     _timer?.cancel();
     _timer = null;
     final lama = _isi;
+    final tempatLama = _tempat;
+    final tempat = isi?.kabar == null ? null : _pilihTempat();
     _pulang.stop();
     setState(() {
       _isi = isi;
       _geser = 0;
+      _tempat = tempat;
+      _kotak = tempat?.kotak();
     });
+    if (!identical(tempat, tempatLama)) {
+      tempatLama?.aturDipakai(false);
+      tempat?.aturDipakai(true);
+    }
+    if (tempat != null) _pantauTempat();
     // Konfirmasi yang disela kabar sudah sempat terbaca: tidak diulang.
     final aksiLama = lama?.aksi;
     if (aksiLama != null) _notifikasi.tutupAksi(aksiLama.nomor);
@@ -222,6 +272,39 @@ class _BannerKabarState extends State<BannerKabar>
       isi.kabar == null ? AppMotion.pulauAksi : BannerKabar.lamaTampil,
       _tutup,
     );
+  }
+
+  /// 9-C11: memeriksa tempat bawah setelah setiap frame yang memang digambar;
+  /// tidak meminta frame baru, jadi tidak ada kerja saat layar diam.
+  void _pantauTempat() {
+    if (_memantau) return;
+    _memantau = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _memantau = false;
+      final tempat = _tempat;
+      if (!mounted || tempat == null) return;
+      final kotak = _keyboardTerbuka ? null : tempat.kotak();
+      if (kotak == null) {
+        _tutupLangsung();
+        return;
+      }
+      if (kotak != _kotak) setState(() => _kotak = kotak);
+      _pantauTempat();
+    });
+  }
+
+  /// 9-C11: tempat bawahnya hilang → kabar ditutup tanpa gerak, lalu antrean
+  /// maju (kabar berikutnya memilih tempatnya sendiri).
+  void _tutupLangsung() {
+    final kabar = _isi?.kabar;
+    // Bila sedang berganti isi, gerak keluarnya dihentikan _pasang.
+    _berganti = false;
+    _pasang(null);
+    if (kabar != null && _notifikasi.kabarAktif?.id == kabar.id) {
+      _notifikasi.tutupKabar();
+    } else {
+      _cek();
+    }
   }
 
   /// Keluar ke arah datangnya, kemudian antrean maju.
@@ -257,10 +340,11 @@ class _BannerKabarState extends State<BannerKabar>
 
   void _geserMulai(DragStartDetails _) => _pulang.stop();
 
-  void _geserUbah(DragUpdateDetails d) => setState(() => _geser += d.delta.dy);
+  void _geserUbah(DragUpdateDetails d) =>
+      setState(() => _geser += d.delta.dy * _arah);
 
   void _geserAkhir(DragEndDetails detail) {
-    final laju = detail.primaryVelocity ?? 0;
+    final laju = (detail.primaryVelocity ?? 0) * _arah;
     if (_geser < -_ambangGeser || (laju < 0 && _geser <= 0)) {
       _tutup();
       return;
@@ -275,17 +359,22 @@ class _BannerKabarState extends State<BannerKabar>
     );
   }
 
-  /// 9-C10: SnackBar tampil di tempat yang sama dengan konfirmasi singkat,
-  /// jadi yang baru menutup yang lama (kebalikannya di PulauAksi.tampilkan).
-  void _tutupKonfirmasi() {
+  /// 9-C10: SnackBar tampil di tempat yang sama dengan konfirmasi singkat dan
+  /// kabar dari bawah (9-C11), jadi yang baru menutup yang lama (kebalikannya
+  /// di PulauAksi.tampilkan).
+  void _saatSnackBar() {
     final aksi = _notifikasi.aksiAktif;
     if (aksi != null) _notifikasi.tutupAksi(aksi.nomor);
+    if (_tempat != null) _tutupLangsung();
   }
 
-  /// Letak banner mengikuti jari: ke atas bebas, ke bawah tertahan.
-  double get _letak => _geser <= 0
-      ? math.max(_geser, -_geserMaks)
-      : _regangMaks * (1 - math.exp(-_geser / _tahanan));
+  /// Letak banner (piksel, positif = ke bawah) mengikuti jari: ke arah tutup
+  /// bebas, ke arah sebaliknya tertahan.
+  double get _letak =>
+      _arah *
+      (_geser <= 0
+          ? math.max(_geser, -_geserMaks)
+          : _regangMaks * (1 - math.exp(-_geser / _tahanan)));
 
   @override
   Widget build(BuildContext context) {
@@ -293,11 +382,29 @@ class _BannerKabarState extends State<BannerKabar>
     final isi = _isi;
     final kabar = isi?.kabar;
     final aksi = isi?.aksi;
+    final kotak = _kotak;
     return Stack(
       children: [
-        _Messenger(saatSnackBar: _tutupKonfirmasi, child: widget.child),
+        _Messenger(
+          key: _kunciMessenger,
+          saatSnackBar: _saatSnackBar,
+          child: widget.child,
+        ),
         if (masuk && kabar != null)
-          Positioned(top: 0, left: 0, right: 0, child: _spanduk(kabar)),
+          if (kotak == null)
+            Positioned(top: 0, left: 0, right: 0, child: _spanduk(kabar))
+          else
+            // 9-C11: tepi bawahnya tetap di atas kapsul tab; tumbuh ke atas.
+            Positioned(
+              top: 0,
+              left: kotak.left,
+              width: kotak.width,
+              height: math.max(0, kotak.top - TempatKabar.jarak),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: _kabarBawah(kabar),
+              ),
+            ),
         if (masuk && aksi != null)
           Positioned.fill(
             child: DiAtasPenghalang(
@@ -341,18 +448,10 @@ class _BannerKabarState extends State<BannerKabar>
               constraints: const BoxConstraints(
                 maxWidth: BannerKabar.lebarMaks,
               ),
-              child: GestureDetector(
-                key: BannerKabar.kunciKartu,
-                onVerticalDragStart: _geserMulai,
-                onVerticalDragUpdate: _geserUbah,
-                onVerticalDragEnd: _geserAkhir,
-                child: KacaBuram.tebal(
+              child: _bisaDigeser(
+                KacaBuram.tebal(
                   warna: Theme.of(context).colorScheme.surfaceContainer,
-                  child: _KartuKabar(
-                    kabar: kabar,
-                    gerak: _gerak,
-                    onTap: () => _ketuk(kabar),
-                  ),
+                  child: _kartu(kabar),
                 ),
               ),
             ),
@@ -360,6 +459,63 @@ class _BannerKabarState extends State<BannerKabar>
         ),
       ),
     ),
+  );
+
+  Widget _bisaDigeser(Widget kaca) => GestureDetector(
+    key: BannerKabar.kunciKartu,
+    onVerticalDragStart: _geserMulai,
+    onVerticalDragUpdate: _geserUbah,
+    onVerticalDragEnd: _geserAkhir,
+    child: kaca,
+  );
+
+  Widget _kartu(Notifikasi kabar) =>
+      _KartuKabar(kabar: kabar, gerak: _gerak, onTap: () => _ketuk(kabar));
+
+  // ---- 9-C11: kabar dari bawah ----
+  // Kacanya hadir lewat kekuatan (9-R11) sambil tingginya memekar dengan satu
+  // pantulan tipis; isinya menyusul. Menutup: isi hilang dulu, lalu menyusut.
+  static const _hadirBawah = Interval(0, 0.25, curve: AppMotion.kurva);
+  static const _mekarBawah = Interval(0, 0.85, curve: KurvaMembal(0.05));
+  static const _susutBawah = Interval(0, 0.7, curve: AppMotion.kurva);
+  static const _isiBawah = Interval(0.12, 0.45, curve: AppMotion.kurva);
+  static const _isiTutupBawah = Interval(0.45, 0.85);
+
+  /// Porsi tinggi awal; hasilnya tidak pernah di bawah
+  /// [BannerKabar.tinggiAwal].
+  static const _porsiAwal = 0.5;
+
+  Widget _kabarBawah(Notifikasi kabar) => AnimatedBuilder(
+    animation: _gerak,
+    builder: (context, kartu) {
+      final t = _gerak.value;
+      final menutup = _gerak.status == AnimationStatus.reverse;
+      final mekar = (menutup ? _susutBawah : _mekarBawah).transform(t);
+      return Transform.translate(
+        offset: Offset(0, _letak),
+        child: _bisaDigeser(
+          KacaBuram.tebal(
+            warna: Theme.of(context).colorScheme.surfaceContainer,
+            kekuatan: _hadirBawah.transform(t),
+            // Yang berubah hanya tinggi bingkainya; kartunya tidak gepeng.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: BannerKabar.tinggiAwal,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: _porsiAwal + (1 - _porsiAwal) * mekar,
+                child: Opacity(
+                  opacity: (menutup ? _isiTutupBawah : _isiBawah).transform(t),
+                  child: kartu,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    child: _kartu(kabar),
   );
 }
 
@@ -376,9 +532,13 @@ class _PotongAtas extends CustomClipper<Rect> {
 }
 
 /// ScaffoldMessenger untuk seluruh aplikasi yang memberi tahu setiap kali
-/// SnackBar baru akan tampil.
+/// SnackBar baru akan tampil, dan apakah masih ada yang tampil.
 class _Messenger extends ScaffoldMessenger {
-  const _Messenger({required this.saatSnackBar, required super.child});
+  const _Messenger({
+    super.key,
+    required this.saatSnackBar,
+    required super.child,
+  });
 
   final VoidCallback saatSnackBar;
 
@@ -387,17 +547,26 @@ class _Messenger extends ScaffoldMessenger {
 }
 
 class _MessengerState extends ScaffoldMessengerState {
+  /// 9-C11: banyak SnackBar yang tampil atau menunggu.
+  int _jumlah = 0;
+  bool get adaSnackBar => _jumlah > 0;
+
   @override
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showSnackBar(
     SnackBar snackBar, {
     AnimationStyle? snackBarAnimationStyle,
   }) {
+    // Dihitung lebih dulu, agar kabar berikutnya di antrean tidak memilih
+    // tempat yang akan dipakai SnackBar ini.
+    _jumlah++;
     final messenger = widget;
     if (messenger is _Messenger) messenger.saatSnackBar();
-    return super.showSnackBar(
+    final pengendali = super.showSnackBar(
       snackBar,
       snackBarAnimationStyle: snackBarAnimationStyle,
     );
+    pengendali.closed.whenComplete(() => _jumlah--);
+    return pengendali;
   }
 }
 

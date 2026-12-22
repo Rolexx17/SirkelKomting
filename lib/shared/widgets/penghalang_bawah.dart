@@ -22,6 +22,10 @@ class PenghalangBawah extends StatefulWidget {
     return hasil;
   }
 
+  /// 9-C11: banyak penghalang yang sedang terlihat.
+  static int get jumlahTerlihat =>
+      _PenghalangBawahState._terpasang.where((p) => p._puncak() != null).length;
+
   @override
   State<PenghalangBawah> createState() => _PenghalangBawahState();
 }

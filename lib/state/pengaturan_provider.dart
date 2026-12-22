@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 /// - [kurangi]: tanpa geser, pantul, dan perbesaran.
 enum ModeGerak { selaluTampil, ikutiSistem, kurangi }
 
-/// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, notifikasi,
-/// dan waktu pengingat sesi.
+/// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, info singkat,
+/// notifikasi, dan waktu pengingat sesi.
 class PengaturanProvider extends ChangeNotifier {
   /// Dipanggil dengan nama publiknya: `PengaturanProvider(modeGerak: …)`.
   PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil});
@@ -19,6 +19,7 @@ class PengaturanProvider extends ChangeNotifier {
   ThemeMode _modeTema = ThemeMode.light;
   ModeGerak _modeGerak;
   bool _kurangiTransparansi = false;
+  bool _infoSingkat = true;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
@@ -31,6 +32,10 @@ class PengaturanProvider extends ChangeNotifier {
   /// 9-C8: true = semua bahan kaca menjadi solid, tanpa blur (seperti "Reduce
   /// Transparency" di iOS). Dibaca KacaBuram & LatarBuram.
   bool get kurangiTransparansi => _kurangiTransparansi;
+
+  /// 9-C11: info singkat di atas kapsul tab. Menyalakannya lagi juga
+  /// mengembalikan info yang pernah disembunyikan (MainShell).
+  bool get infoSingkat => _infoSingkat;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -51,6 +56,12 @@ class PengaturanProvider extends ChangeNotifier {
   void aturKurangiTransparansi(bool kurangi) {
     if (kurangi == _kurangiTransparansi) return;
     _kurangiTransparansi = kurangi;
+    notifyListeners();
+  }
+
+  void aturInfoSingkat(bool aktif) {
+    if (aktif == _infoSingkat) return;
+    _infoSingkat = aktif;
     notifyListeners();
   }
 

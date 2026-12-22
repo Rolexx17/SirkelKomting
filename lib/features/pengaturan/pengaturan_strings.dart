@@ -8,6 +8,10 @@ class PengaturanStrings {
   static const terang = 'Terang';
   static const gelap = 'Gelap';
   static const ikutiSistem = 'Ikuti sistem';
+  // 9-C11: info singkat di atas kapsul tab (hanya layar ber-kapsul tab).
+  static const infoSingkat = 'Info singkat di atas bar';
+  static const infoSingkatSub =
+      'Sesi, bacaan, atau lencana terdekat, hanya di ponsel';
   // 9-C7: gerak & animasi.
   static const gerak = 'Gerak & animasi';
   static const gerakSelalu = 'Selalu tampil';
