@@ -1,3 +1,4 @@
+import '../../core/constants/app_strings.dart';
 import 'filter_sheet.dart';
 
 /// Teks statis layar Jelajah dan bottom sheet Filter.
@@ -8,8 +9,9 @@ class JelajahStrings {
   static const judul = 'Jelajah';
   static const subjudul = 'Cari teman belajar per mata kuliah';
   // 9-J1: pencarian mencocokkan mata kuliah, judul, nama mentor, dan kode mata
-  // kuliah. 9-J5 (V3): dipendekkan agar utuh di lebar 360.
-  static const cariHint = 'Cari sirkel atau mentor';
+  // kuliah. 9-J10: "Cari sirkel atau mentor" masih terpotong di huruf HP yang
+  // besar, jadi dipendekkan lagi.
+  static const cariHint = AppStrings.cariSirkel;
   static const tooltipFilter = 'Filter';
 
   /// 9-J7: tombol di samping kolom cari selama kolom itu difokuskan:

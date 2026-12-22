@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter, TileMode;
-
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
@@ -22,6 +20,7 @@ class LatarBuram extends StatelessWidget {
     required this.path,
     this.warna,
     this.alfa,
+    this.pekat = false,
     this.tepiHalus = false,
   });
 
@@ -31,8 +30,14 @@ class LatarBuram extends StatelessWidget {
   /// Lapisan permukaan di atas gambar; null = surface.
   final Color? warna;
 
-  /// Kepekatan lapisan; null = [alfaTerang] / [alfaGelap].
+  /// Kepekatan lapisan; null = [alfaTerang] / [alfaGelap] ([alfaPekat] bila
+  /// [pekat]).
   final double? alfa;
+
+  /// true = untuk area yang juga memuat teks atau tautan berwarna primary
+  /// (kartu identitas Profil, Masuk, Daftar): primary & error ≥ 4,5:1 di atas
+  /// gambar apa pun.
+  final bool pekat;
 
   /// true = tepi gambar memudar ke latar halaman (karena blurnya sendiri),
   /// untuk latar yang berakhir di tengah halaman. false = gambar penuh sampai
@@ -41,12 +46,22 @@ class LatarBuram extends StatelessWidget {
 
   /// Lapisan permukaan: onSurface & onSurfaceVariant tetap ≥ 4,5:1 di atas
   /// sampul & avatar paling gelap dan paling terang (diuji di jelajah_test).
-  static const alfaTerang = 0.74;
-  static const alfaGelap = 0.84;
+  /// 9-J10: 0,74/0,84 → 0,55/0,65 agar gambarnya lebih terasa; selisihnya
+  /// ditutup [nada].
+  static const alfaTerang = 0.55;
+  static const alfaGelap = 0.65;
+  static const alfaPekat = 0.65;
 
-  /// Untuk area yang juga memuat teks atau tautan berwarna primary (kartu
-  /// identitas Profil, Masuk, Daftar): primary ≥ 4,5:1 di atas gambar apa pun.
-  static const alfaPekat = 0.88;
+  /// 9-J10: nada gambar di bawah lapisan permukaan (lihat [NadaKaca]).
+  static NadaKaca nada(Brightness kecerahan, {bool pekat = false}) =>
+      kecerahan == Brightness.dark
+      ? _nadaGelap
+      : pekat
+      ? _nadaPekatTerang
+      : _nadaTerang;
+  static const _nadaTerang = NadaKaca(rentang: 1, kejenuhan: 1);
+  static const _nadaPekatTerang = NadaKaca(rentang: 0.36, angkat: 0.64);
+  static const _nadaGelap = NadaKaca(rentang: 0.70);
 
   static const kekuatanBlur = 28.0;
 
@@ -64,14 +79,18 @@ class LatarBuram extends StatelessWidget {
       return ColoredBox(color: dasar);
     }
     final kepekatan =
-        alfa ?? (scheme.brightness == Brightness.dark ? alfaGelap : alfaTerang);
+        alfa ??
+        (pekat
+            ? alfaPekat
+            : scheme.brightness == Brightness.dark
+            ? alfaGelap
+            : alfaTerang);
 
     final gambar = ImageFiltered(
-      imageFilter: ImageFilter.blur(
-        sigmaX: kekuatanBlur,
-        sigmaY: kekuatanBlur,
+      imageFilter: nada(scheme.brightness, pekat: pekat).saringan(
+        kekuatanBlur,
         // decal: di luar gambar = kosong, jadi tepinya memudar halus.
-        tileMode: tepiHalus ? TileMode.decal : TileMode.clamp,
+        tepi: tepiHalus ? TileMode.decal : TileMode.clamp,
       ),
       child: Image.asset(
         path,
@@ -206,7 +225,7 @@ class PanelKacaGambar extends StatelessWidget {
     required this.path,
     required this.child,
     this.warna,
-    this.alfa,
+    this.pekat = false,
     this.bentuk = bentukKartu,
     this.hanyut = false,
   });
@@ -214,7 +233,9 @@ class PanelKacaGambar extends StatelessWidget {
   final String path;
   final Widget child;
   final Color? warna;
-  final double? alfa;
+
+  /// Lihat [LatarBuram.pekat].
+  final bool pekat;
   final ShapeBorder bentuk;
 
   /// 9-R10: true = gambarnya hanyut sangat pelan saat layar diam ([GerakDiam]).
@@ -236,7 +257,7 @@ class PanelKacaGambar extends StatelessWidget {
         key: ValueKey(path),
         path: path,
         warna: warna,
-        alfa: alfa,
+        pekat: pekat,
       ),
     );
     return ClipPath(

@@ -735,7 +735,7 @@ class _SampulDetail extends StatelessWidget {
   /// Lapisan permukaan tipis saja: tidak ada teks langsung di atasnya, jadi
   /// warna sampul boleh terlihat jelas.
   static const _alfaTerang = 0.24;
-  static const _alfaGelap = 0.48;
+  static const _alfaGelap = 0.32;
 
   @override
   Widget build(BuildContext context) {

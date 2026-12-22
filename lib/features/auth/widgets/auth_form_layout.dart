@@ -59,7 +59,7 @@ class AuthFormLayout extends StatelessWidget {
       const LatarBuram(
         path: AppAssets.onboarding1,
         // Tautan "Daftar"/"Masuk" berwarna primary langsung di atas latar.
-        alfa: LatarBuram.alfaPekat,
+        pekat: true,
       ),
       child,
     ],
@@ -100,8 +100,10 @@ class _AreaForm extends StatelessWidget {
                   ItemMasukBertahap(
                     indeks: 0,
                     // Tanpa blur: gambar di baliknya sudah diburamkan.
+                    // 9-J10: gambarnya boleh terlihat di balik kartu ini.
                     child: KacaBuram.tebal(
                       buram: false,
+                      alfa: KacaBuram.alfaTebal,
                       child: Material(
                         type: MaterialType.transparency,
                         child: Padding(

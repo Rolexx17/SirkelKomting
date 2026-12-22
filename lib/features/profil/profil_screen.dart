@@ -314,7 +314,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       warna: pengguna.avatar.isEmpty
           ? scheme.surfaceContainerLow
           : scheme.surface,
-      alfa: LatarBuram.alfaPekat,
+      pekat: true,
       bentuk: _bentukKartu,
       // 9-R10: latar identitas hanyut sangat pelan.
       hanyut: true,
