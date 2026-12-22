@@ -47,6 +47,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
   bool _sudahKirim = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
+  /// 9-R17: true sejak isian lolos validasi dan dikirim. Isiannya tidak
+  /// divalidasi lagi, karena akun yang baru saja dibuat form ini akan terbaca
+  /// "sudah terdaftar". Kembali false hanya bila pendaftarannya ditolak.
+  bool _mengirim = false;
+
   // 7-R1: pengenal ketukan untuk tautan "ketentuan penggunaan" di kalimat persetujuan.
   late final TapGestureRecognizer _ketukKetentuan;
 
@@ -91,6 +96,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
+    setState(() => _mengirim = true);
     // Akun baru menjadi pengguna aktif dan selalu mulai sebagai peserta;
     // pengajuan mentor dilakukan dari Profil (butuh pemeriksaan nilai).
     final nim = _nimController.text.trim();
@@ -101,6 +107,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
       kataSandi: _sandiController.text,
     );
     if (!mounted) return;
+    if (hasil != HasilDaftar.berhasil) setState(() => _mengirim = false);
     switch (hasil) {
       case HasilDaftar.berhasil:
         break;
@@ -146,7 +153,9 @@ class _DaftarScreenState extends State<DaftarScreen> {
           absorbing: memproses,
           child: Form(
             key: _formKey,
-            autovalidateMode: _modeValidasi,
+            autovalidateMode: _mengirim
+                ? AutovalidateMode.disabled
+                : _modeValidasi,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -190,7 +199,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   keyboardType: TextInputType.number,
                   maxLength: AuthValidator.panjangNim,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: AuthValidator.nim,
+                  validator: (nilai) =>
+                      AuthValidator.nim(nilai, periksaTerdaftar: !_mengirim),
                   errorText: _errorNim,
                   onChanged: (_) {
                     if (_errorNim != null) setState(() => _errorNim = null);
@@ -200,7 +210,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _nimController,
                   builder: (context, nilai, _) =>
-                      _RingkasAkademik(nim: nilai.text),
+                      _RingkasAkademik(nim: nilai.text, mengirim: _mengirim),
                 ),
                 const SizedBox(height: AppSizes.m),
                 AppTextField(
@@ -209,7 +219,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   // Email baru: wajib .ac.id dan belum dipakai akun lain.
-                  validator: AuthValidator.emailBaru,
+                  validator: (nilai) => AuthValidator.emailBaru(
+                    nilai,
+                    periksaTerdaftar: !_mengirim,
+                  ),
                   errorText: _errorEmail,
                   onChanged: (_) {
                     if (_errorEmail != null) setState(() => _errorEmail = null);
@@ -298,13 +311,16 @@ class _DaftarScreenState extends State<DaftarScreen> {
 /// Kartu kecil "Prodi · Angkatan X · Semester S · N mata kuliah KRS"; kosong bila NIM
 /// belum dikenali.
 class _RingkasAkademik extends StatelessWidget {
-  const _RingkasAkademik({required this.nim});
+  const _RingkasAkademik({required this.nim, required this.mengirim});
 
   final String nim;
 
+  /// 9-R17: true = kartunya tetap tampil walau NIM ini baru saja terdaftar.
+  final bool mengirim;
+
   @override
   Widget build(BuildContext context) {
-    final akademik = AuthValidator.nim(nim) == null
+    final akademik = AuthValidator.nim(nim, periksaTerdaftar: !mengirim) == null
         ? DummyData.cariDataAkademik(nim)
         : null;
 
