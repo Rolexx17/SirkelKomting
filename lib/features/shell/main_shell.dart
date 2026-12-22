@@ -11,6 +11,7 @@ import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
+import '../../shared/widgets/pil_meleleh.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../beranda/beranda_screen.dart';
@@ -24,6 +25,11 @@ import 'shell_strings.dart';
 
 /// Kerangka utama setelah masuk: empat tab (Beranda, Jelajah, Materi, Profil)
 /// dengan NavigationBar di ponsel atau NavigationRail di layar lebar.
+///
+/// 9-C8 ("Liquid Glass"): NavigationBar & NavigationRail tetap komponen
+/// Material-nya, tetapi berada di dalam kapsul kaca yang mengambang, dengan
+/// satu pil penanda yang meluncur "meleleh" ke tab yang dipilih. Di ponsel
+/// kapsulnya mengecil (ikon saja) saat isi digulir ke bawah.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = tabBeranda});
 
@@ -73,8 +79,7 @@ class MainShell extends StatefulWidget {
 }
 
 /// State MainShell. Dibuat publik supaya [pindahTab] bisa dipanggil layar anak.
-class MainShellState extends State<MainShell>
-    with SingleTickerProviderStateMixin {
+class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   late int _index = widget.initialIndex;
 
   /// 9-C6: kemunculan isi tab (fade-through): 0 = baru berganti, 1 = diam.
@@ -90,6 +95,38 @@ class MainShellState extends State<MainShell>
     begin: AppMotion.skalaTab,
     end: 1,
   ).animate(_pudarTab);
+
+  /// 9-C8: 0 = kapsul navigasi penuh, 1 = ramping (ikon saja).
+  late final AnimationController _kapsul = AnimationController(
+    vsync: this,
+    duration: AppMotion.kapsul,
+  );
+  bool _kapsulRamping = false;
+
+  /// true selama guliran berasal dari jari pengguna (bukan lompatan program,
+  /// misalnya tur yang menggulir elemen ke tengah layar).
+  bool _diseret = false;
+
+  /// Jarak gulir searah sejak arah terakhir berganti (positif = ke bawah).
+  double _jarakSearah = 0;
+
+  /// Tinggi kapsul penuh & ramping, jaraknya dari tepi layar, dan pengecilan
+  /// lebar di setiap sisi saat ramping.
+  static const _tinggiKapsul = 64.0;
+  static const _tinggiRamping = 52.0;
+  static const _jarakKapsul = AppSizes.m;
+  static const _susutSisi = 28.0;
+
+  /// Ikon turun sejauh ini saat labelnya hilang, agar tetap di tengah kapsul.
+  static const _geserIkon = 8.0;
+
+  /// Jarak gulir sebelum kapsul mengecil / kembali, dan rentang gulir minimum.
+  static const _jarakMengecil = 24.0;
+  static const _jarakKembali = 12.0;
+  static const _rentangMinimum = 160.0;
+
+  /// Ukuran pil di rail = indikator NavigationRail Material 3.
+  static const _pilRail = Size(56, 32);
 
   // GlobalKey membuat IndexedStack (beserta state setiap tab) dipindahkan, bukan
   // dibuat ulang, saat layout berganti antara NavigationBar dan NavigationRail.
@@ -132,6 +169,11 @@ class MainShellState extends State<MainShell>
   ];
 
   static const _ukuranLogo = 40.0;
+
+  /// 9-C8: ikon setiap tujuan rail, diukur untuk meletakkan pil penanda.
+  final _kunciIkonRail = [
+    for (final label in _label) GlobalKey(debugLabel: 'ikon-rail-$label'),
+  ];
 
   /// Tinggi minimum rail (menu + logo + 4 tujuan berlabel, dengan ruang
   /// cadangan). Bila layar lebih pendek (misalnya landscape 800×360), rail
@@ -186,12 +228,65 @@ class MainShellState extends State<MainShell>
   @override
   void dispose() {
     if (identical(_terpasang, this)) _terpasang = null;
+    _kapsul.dispose();
     _pudarTab.dispose();
     _masukTab.dispose();
     super.dispose();
   }
 
+  /// 9-C8: mengecilkan/mengembalikan kapsul navigasi. Tidak pernah mengecil
+  /// bila gerak dikurangi atau pembaca layar aktif. Langsung ke ukuran akhir
+  /// bila MainShell tertutup route lain (tur mengukur letak tab saat itu).
+  void _aturKapsul({required bool ramping}) {
+    final lama = AppMotion.durasi(context, AppMotion.kapsul);
+    final boleh =
+        lama != Duration.zero &&
+        !(MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
+    final tujuan = ramping && boleh;
+    if (tujuan == _kapsulRamping) return;
+    _kapsulRamping = tujuan;
+    final terlihat = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!boleh || !terlihat) {
+      _kapsul.value = tujuan ? 1 : 0;
+      return;
+    }
+    _kapsul.animateTo(tujuan ? 1 : 0, curve: AppMotion.kurvaMelambat);
+  }
+
+  /// Digulir ke bawah → kapsul mengecil; ke atas sedikit atau sampai puncak →
+  /// penuh lagi. Dasar: isi menjadi fokus, navigasi kembali begitu dicari.
+  bool _pantauGulir(ScrollNotification n) {
+    final posisi = n.metrics;
+    if (posisi.axis != Axis.vertical) return false;
+    if (n is ScrollStartNotification) {
+      _diseret = n.dragDetails != null;
+      _jarakSearah = 0;
+      return false;
+    }
+    if (n is! ScrollUpdateNotification || !_diseret) return false;
+    if (posisi.pixels <= posisi.minScrollExtent + AppSizes.s ||
+        posisi.maxScrollExtent - posisi.minScrollExtent < _rentangMinimum) {
+      _jarakSearah = 0;
+      _aturKapsul(ramping: false);
+      return false;
+    }
+    // Pantulan di ujung bawah bukan guliran ke atas.
+    if (posisi.pixels >= posisi.maxScrollExtent) return false;
+    final geser = n.scrollDelta ?? 0;
+    if (geser == 0) return false;
+    _jarakSearah = _jarakSearah.sign == geser.sign
+        ? _jarakSearah + geser
+        : geser;
+    if (_jarakSearah >= _jarakMengecil) {
+      _aturKapsul(ramping: true);
+    } else if (_jarakSearah <= -_jarakKembali) {
+      _aturKapsul(ramping: false);
+    }
+    return false;
+  }
+
   void pindahTab(int index) {
+    _aturKapsul(ramping: false);
     if (index == _index) return;
     setState(() => _index = index);
     _putarMasukTab();
@@ -229,6 +324,7 @@ class MainShellState extends State<MainShell>
   /// diketuk (7-J2). Jelajah dibuat ulang agar isian awalnya terpakai.
   void bukaJelajah({String kataKunci = '', String? mataKuliah}) {
     final berganti = _index != MainShell.tabJelajah;
+    _aturKapsul(ramping: false);
     setState(() {
       _kataKunciJelajah = kataKunci;
       _mataKuliahJelajah = mataKuliah;
@@ -278,57 +374,145 @@ class MainShellState extends State<MainShell>
     final ukuran = context.windowSize;
     // P9: Drawer yang sama untuk ponsel (dibuka dari ikon menu Beranda) dan
     // layar lebar (dibuka dari ikon menu di NavigationRail).
-    final drawer = AppDrawer(shell: this);
+    // 9-C8: grup kaca sendiri, karena drawer menumpuk di atas kaca lain.
+    final drawer = GrupKaca(child: AppDrawer(shell: this));
     if (ukuran == WindowSize.compact) {
       return _denganTombolKembali(
         Scaffold(
           key: _kunciScaffold,
           drawer: drawer,
-          // 9-C6: isi tab tergulir di BELAKANG bar kaca. Tinggi bar masuk ke
-          // MediaQuery.paddingOf(context).bottom di dalam body, yang dipakai
-          // setiap tab sebagai ruang bawah agar item terakhir bisa digulir
-          // sampai di atas bar.
+          // 9-C6: isi tab tergulir di BELAKANG kapsul kaca. Tinggi kapsul
+          // masuk ke MediaQuery.paddingOf(context).bottom di dalam body, yang
+          // dipakai setiap tab sebagai ruang bawah agar item terakhir bisa
+          // digulir sampai di atasnya.
           extendBody: true,
-          body: isi,
-          bottomNavigationBar: KacaBuram(
-            warna: Theme.of(context).colorScheme.surfaceContainer,
-            garisAtas: true,
-            child: NavigationBar(
-              // Latarnya dari KacaBuram.
-              backgroundColor: Colors.transparent,
-              selectedIndex: _index,
-              onDestinationSelected: _ketukTab,
-              destinations: [
-                for (var i = 0; i < _ikon.length; i++)
-                  NavigationDestination(
-                    key: _kunciTur(i),
-                    icon: Icon(_ikon[i]),
-                    selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
-                    label: _label[i],
-                  ),
-              ],
-            ),
+          body: NotificationListener<ScrollNotification>(
+            onNotification: _pantauGulir,
+            child: isi,
           ),
+          bottomNavigationBar: _kapsulBawah(),
         ),
       );
     }
 
-    // 9-C7: rail memakai bahan & garis rambut yang sama dengan bar bawah.
-    // Isi tab hanya tergulir vertikal di sampingnya, jadi tidak ada yang lewat
-    // di balik rail; yang terlihat adalah warna kacanya.
+    // 9-C8: rail di dalam kapsul kaca vertikal yang mengambang. Isi tab hanya
+    // tergulir vertikal di sampingnya, jadi tidak ada yang lewat di baliknya.
     return _denganTombolKembali(
       Scaffold(
         key: _kunciScaffold,
         drawer: drawer,
         body: Row(
           children: [
-            KacaBuram(
-              warna: Theme.of(context).colorScheme.surfaceContainer,
-              garisKanan: true,
-              child: _rail(tampilLabel: ukuran == WindowSize.expanded),
+            SafeArea(
+              right: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.s,
+                  AppSizes.s,
+                  0,
+                  AppSizes.s,
+                ),
+                child: KacaBuram.tebal(
+                  warna: Theme.of(context).colorScheme.surfaceContainer,
+                  child: _rail(tampilLabel: ukuran == WindowSize.expanded),
+                ),
+              ),
             ),
             Expanded(child: isi),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 9-C8: kapsul kaca di atas tepi bawah layar berisi NavigationBar. Ruangnya
+  /// tetap setinggi kapsul penuh; hanya kapsul di dalamnya yang mengecil,
+  /// sehingga isi tab tidak disusun ulang setiap frame.
+  Widget _kapsulBawah() {
+    final scheme = Theme.of(context).colorScheme;
+    final gayaLabel = NavigationBarTheme.of(context).labelTextStyle;
+    TextStyle? label(Set<WidgetState> status, Color warna, double pudar) =>
+        gayaLabel
+            ?.resolve(status)
+            ?.copyWith(color: warna.withValues(alpha: pudar));
+
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: AppSizes.s),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _jarakKapsul),
+        child: SizedBox(
+          height: _tinggiKapsul,
+          child: AnimatedBuilder(
+            animation: _kapsul,
+            builder: (context, _) {
+              final t = _kapsul.value;
+              final tinggi =
+                  _tinggiKapsul - (_tinggiKapsul - _tinggiRamping) * t;
+              // Label hilang di paruh pertama pengecilan. Ia tetap ada di
+              // pohon widget, jadi pembaca layar & tur tidak kehilangan tab.
+              final pudar = (1 - t * 2).clamp(0.0, 1.0);
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  _susutSisi * t,
+                  _tinggiKapsul - tinggi,
+                  _susutSisi * t,
+                  0,
+                ),
+                child: KacaBuram.tebal(
+                  warna: scheme.surfaceContainer,
+                  bentuk: const StadiumBorder(),
+                  sorotSentuh: true,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: PilKolom(
+                          jumlah: _ikon.length,
+                          indeks: _index,
+                          warna: scheme.primary,
+                          jarak: const EdgeInsets.all(AppSizes.xs),
+                        ),
+                      ),
+                      Transform.translate(
+                        offset: Offset(0, _geserIkon * t),
+                        // P9: NavigationBar Material 3; latar & indikatornya
+                        // digambar kapsul kaca dan pil meleleh di belakangnya.
+                        child: NavigationBar(
+                          height: tinggi,
+                          backgroundColor: Colors.transparent,
+                          indicatorColor: Colors.transparent,
+                          labelTextStyle:
+                              WidgetStateProperty<TextStyle?>.fromMap({
+                                WidgetState.selected: label(
+                                  const {WidgetState.selected},
+                                  scheme.onPrimary,
+                                  pudar,
+                                ),
+                                WidgetState.any: label(
+                                  const {},
+                                  scheme.onSurfaceVariant,
+                                  pudar,
+                                ),
+                              }),
+                          selectedIndex: _index,
+                          onDestinationSelected: _ketukTab,
+                          destinations: [
+                            for (var i = 0; i < _ikon.length; i++)
+                              NavigationDestination(
+                                key: _kunciTur(i),
+                                icon: Icon(_ikon[i]),
+                                selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
+                                label: _label[i],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -348,19 +532,26 @@ class MainShellState extends State<MainShell>
       }
       pindahTab(MainShell.tabBeranda);
     },
-    child: isi,
+    // 9-C8: bar judul tab, FAB, dan kapsul navigasi berbagi satu pemburaman.
+    child: GrupKaca(child: isi),
   );
 
   Widget _rail({required bool tampilLabel}) {
-    return SafeArea(
-      right: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          child: SizedBox(
-            height: math.max(constraints.maxHeight, _tinggiMinimumRail),
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: SizedBox(
+          height: math.max(constraints.maxHeight, _tinggiMinimumRail),
+          // 9-C8: pil yang sama dengan tab bawah, meluncur vertikal.
+          child: PilTerukur(
+            kunci: _kunciIkonRail,
+            indeks: _index,
+            ukuranPil: _pilRail,
+            warna: scheme.primary,
             child: NavigationRail(
-              // Latarnya dari KacaBuram.
+              // Latar & indikatornya dari KacaBuram dan PilTerukur.
               backgroundColor: Colors.transparent,
+              indicatorColor: Colors.transparent,
               selectedIndex: _index,
               onDestinationSelected: _ketukTab,
               // P7: ≥ 840 label selalu tampil; 600–839 cukup ikon agar hemat ruang.
@@ -387,17 +578,26 @@ class MainShellState extends State<MainShell>
               destinations: [
                 for (var i = 0; i < _ikon.length; i++)
                   NavigationRailDestination(
+                    // Rail hanya memasang salah satu dari icon/selectedIcon,
+                    // di tempat yang sama, jadi keduanya boleh memakai kunci
+                    // pengukur yang sama.
                     // Ikon Jelajah/Materi/Profil diberi key agar bisa disorot
                     // tur pengenalan (9-R1); ikon terpilih dibuat terpisah
-                    // supaya key tidak dobel.
-                    icon: switch (_kunciTurRail(i)) {
-                      (final ikon, _) => KeyedSubtree(
-                        key: ikon,
-                        child: Icon(_ikon[i]),
-                      ),
-                      null => Icon(_ikon[i]),
-                    },
-                    selectedIcon: IkonNavTerpilih(_ikonTerpilih[i]),
+                    // supaya key tur tidak dobel.
+                    icon: KeyedSubtree(
+                      key: _kunciIkonRail[i],
+                      child: switch (_kunciTurRail(i)) {
+                        (final ikon, _) => KeyedSubtree(
+                          key: ikon,
+                          child: Icon(_ikon[i]),
+                        ),
+                        null => Icon(_ikon[i]),
+                      },
+                    ),
+                    selectedIcon: KeyedSubtree(
+                      key: _kunciIkonRail[i],
+                      child: IkonNavTerpilih(_ikonTerpilih[i]),
+                    ),
                     // 6.3b: label juga diberi key agar sorotan tur mencakup
                     // seluruh destinasi (ikon + label).
                     label: Text(_label[i], key: _kunciTurRail(i)?.$2),

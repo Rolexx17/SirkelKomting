@@ -10,6 +10,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/sirkel_provider.dart';
@@ -210,6 +211,10 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               judul: SirkelSayaStrings.judul,
               tabBar: _TabTersegmen(
                 tabBar: TabBar(
+                  // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+                  indicator: IndikatorKaca.untuk(scheme),
+                  indicatorAnimation: TabIndicatorAnimation.elastic,
+                  onTap: getarTab,
                   tabs: [
                     const Tab(
                       height: _tinggiTab,
@@ -479,8 +484,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   static const _porsiGeser = 0.25;
 
-  /// Strip 7 hari. Pil berwarna primary di belakang angka bergeser halus ke
-  /// tanggal yang dipilih (AnimatedAlign), bukan melompat.
+  /// Strip 7 hari. Pil berwarna primary di belakang angka meluncur ke tanggal
+  /// yang dipilih ([PilKolom]), bukan melompat.
   Widget _stripMinggu(
     BuildContext context,
     List<DateTime> hari,
@@ -495,28 +500,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       children: [
         if (indeks >= 0)
           Positioned.fill(
-            // Umpan balik: pil penanda bergeser ke tanggal yang baru dipilih.
-            child: AnimatedAlign(
+            // Umpan balik: pil penanda meluncur ke tanggal yang baru dipilih
+            // sambil melebar ke arahnya (9-C8: sama dengan pil tab bawah).
+            child: PilKolom(
               key: SirkelSayaScreen.kunciPilTanggal,
-              alignment: Alignment(-1 + 2 * indeks / (hari.length - 1), 0),
-              duration: AppMotion.durasi(context, AppMotion.panjang),
-              // 9-C7: sedikit melewati tujuan lalu kembali (pegas halus).
-              curve: AppMotion.kurvaPegasHalus,
-              child: FractionallySizedBox(
-                widthFactor: 1 / hari.length,
-                heightFactor: 1,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.xs / 2,
-                  ),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: scheme.primary,
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                ),
-              ),
+              jumlah: hari.length,
+              indeks: indeks,
+              warna: scheme.primary,
+              jarak: const EdgeInsets.symmetric(horizontal: AppSizes.xs / 2),
             ),
           ),
         // P6: Row berisi 7 sel hari yang lebarnya dibagi rata dengan Expanded.
@@ -777,7 +768,7 @@ class _NilaiDiberikan extends StatelessWidget {
 }
 
 /// 8-C3: TabBar di dalam wadah pil (surfaceContainerHigh) sehingga tampak
-/// seperti tombol tersegmen; indikator pil tab terpilih dari tema.
+/// seperti tombol tersegmen; indikatornya pil kaca (9-C8).
 class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
   const _TabTersegmen({required this.tabBar});
 

@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 /// - [kurangi]: tanpa geser, pantul, dan perbesaran.
 enum ModeGerak { selaluTampil, ikutiSistem, kurangi }
 
-/// Pengaturan aplikasi: mode tema, gerak & animasi, notifikasi, dan waktu
-/// pengingat sesi.
+/// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, notifikasi,
+/// dan waktu pengingat sesi.
 class PengaturanProvider extends ChangeNotifier {
   /// Dipanggil dengan nama publiknya: `PengaturanProvider(modeGerak: …)`.
   PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil});
@@ -18,6 +18,7 @@ class PengaturanProvider extends ChangeNotifier {
 
   ThemeMode _modeTema = ThemeMode.light;
   ModeGerak _modeGerak;
+  bool _kurangiTransparansi = false;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
@@ -26,6 +27,10 @@ class PengaturanProvider extends ChangeNotifier {
 
   /// Diterapkan ke seluruh aplikasi oleh `GerakAplikasi`.
   ModeGerak get modeGerak => _modeGerak;
+
+  /// 9-C8: true = semua bahan kaca menjadi solid, tanpa blur (seperti "Reduce
+  /// Transparency" di iOS). Dibaca KacaBuram & LatarBuram.
+  bool get kurangiTransparansi => _kurangiTransparansi;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -40,6 +45,12 @@ class PengaturanProvider extends ChangeNotifier {
   void aturModeGerak(ModeGerak mode) {
     if (mode == _modeGerak) return;
     _modeGerak = mode;
+    notifyListeners();
+  }
+
+  void aturKurangiTransparansi(bool kurangi) {
+    if (kurangi == _kurangiTransparansi) return;
+    _kurangiTransparansi = kurangi;
     notifyListeners();
   }
 

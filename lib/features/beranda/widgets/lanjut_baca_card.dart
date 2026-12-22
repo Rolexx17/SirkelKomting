@@ -18,14 +18,20 @@ class LanjutBacaCard extends StatelessWidget {
     super.key,
     required this.materi,
     required this.rasio,
-    required this.onTap,
+    this.onBuka,
   });
 
   final Materi materi;
 
   /// Progres baca 0–1 (MateriProvider.rasioBaca).
   final double rasio;
-  final VoidCallback onTap;
+
+  /// Kartu diketuk; menerima context kartu ini agar halaman berikutnya bisa
+  /// membesar dari letaknya. null = gambar saja (tidak bisa diketuk).
+  final ValueChanged<BuildContext>? onBuka;
+
+  /// 9-E8: gambar kartu ini saja, untuk gerak zoom ke Pembaca.
+  LanjutBacaCard get gambar => LanjutBacaCard(materi: materi, rasio: rasio);
 
   static const _ukuranSampul = 56.0;
   static const _radiusSampul = 16.0;
@@ -36,6 +42,8 @@ class LanjutBacaCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final persen = (rasio * 100).round();
+    final buka = onBuka;
+    final ketuk = buka == null ? null : () => buka(context);
 
     return Semantics(
       button: true,
@@ -45,12 +53,12 @@ class LanjutBacaCard extends StatelessWidget {
         persen,
       ),
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: ketuk,
       child: KetukMengecil(
         child: Card(
           margin: EdgeInsets.zero,
           child: InkWell(
-            onTap: onTap,
+            onTap: ketuk,
             child: Padding(
               padding: const EdgeInsets.all(AppSizes.sm),
               child: Row(

@@ -6,8 +6,8 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
 
-/// Layar Pengaturan: tema (Radio), gerak & animasi (Radio, 9-C7), dan pengingat
-/// sesi (Switch + Slider).
+/// Layar Pengaturan: tema (Radio), gerak & animasi (Radio, 9-C7) + kurangi
+/// transparansi (Switch, 9-C8), dan pengingat sesi (Switch + Slider).
 /// Nilai dibaca & disimpan di PengaturanProvider, jadi langsung berlaku di
 /// seluruh aplikasi (tema MaterialApp, pengingat di Notifikasi).
 class PengaturanScreen extends StatelessWidget {
@@ -107,6 +107,21 @@ class PengaturanScreen extends StatelessWidget {
                         secondary: Icon(Icons.motion_photos_off_outlined),
                         title: Text(PengaturanStrings.gerakKurangi),
                         subtitle: Text(PengaturanStrings.gerakKurangiSub),
+                      ),
+                      pemisah,
+                      // P11: Switch bahan kaca (aksesibilitas).
+                      SwitchListTile(
+                        secondary: const Icon(Icons.blur_off),
+                        title: const Text(
+                          PengaturanStrings.kurangiTransparansi,
+                        ),
+                        subtitle: const Text(
+                          PengaturanStrings.kurangiTransparansiSub,
+                        ),
+                        value: pengaturan.kurangiTransparansi,
+                        onChanged: (v) => context
+                            .read<PengaturanProvider>()
+                            .aturKurangiTransparansi(v),
                       ),
                     ],
                   ),

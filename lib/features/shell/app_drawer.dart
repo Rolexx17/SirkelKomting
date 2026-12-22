@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/logo_sirkel.dart';
@@ -24,11 +25,19 @@ import 'shell_strings.dart';
 ///
 /// 8-C3: kepala berisi logo + avatar + nama ExtraBold; destinasi berbentuk pil
 /// (indikator dari tema); grup dipisah garis tipis. Isi & tujuan item tetap.
+/// 9-C8: berlatar kaca; layar di belakangnya terlihat buram.
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.shell});
 
   /// Dipakai untuk navigasi setelah drawer ditutup dan untuk memutar tur.
   final MainShellState shell;
+
+  /// Sudut kanan membulat, sama dengan Drawer Material 3.
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.horizontal(
+      right: Radius.circular(AppSizes.radiusXL),
+    ),
+  );
 
   static const _sirkelSaya = 0,
       _simpanan = 1,
@@ -77,7 +86,10 @@ class AppDrawer extends StatelessWidget {
       (ikon: Icons.info_outline, label: ShellStrings.tentang),
     ];
 
-    return NavigationDrawer(
+    final drawer = NavigationDrawer(
+      // Alfa 0: latar sebenarnya digambar KacaBuram.
+      backgroundColor: scheme.surface.withValues(alpha: 0),
+      elevation: 0,
       selectedIndex: null,
       onDestinationSelected: (i) => _pilih(context, i),
       // 8-C3: indikator destinasi pil (StadiumBorder), sama dengan tab bawah.
@@ -108,6 +120,11 @@ class AppDrawer extends StatelessWidget {
         ),
         const SizedBox(height: AppSizes.m),
       ],
+    );
+    return KacaBuram.tebal(
+      varian: VarianKaca.lembar,
+      bentuk: _bentuk,
+      child: drawer,
     );
   }
 }

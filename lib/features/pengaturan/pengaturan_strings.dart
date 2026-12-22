@@ -17,6 +17,10 @@ class PengaturanStrings {
   static const gerakKurangi = 'Kurangi';
   static const gerakKurangiSub =
       'Tanpa geser dan pantul, cocok bila mudah pusing';
+  // 9-C8: bahan kaca.
+  static const kurangiTransparansi = 'Kurangi transparansi';
+  static const kurangiTransparansiSub =
+      'Bar, sheet, dan dialog kaca menjadi warna solid';
   static const notifikasi = 'Notifikasi';
   static const pengingatSesi = 'Pengingat sesi';
   static const pengingatSesiSub = 'Kabar di Notifikasi sebelum sesi dimulai';

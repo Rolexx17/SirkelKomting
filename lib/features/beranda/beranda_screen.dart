@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
@@ -17,6 +18,7 @@ import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
@@ -113,6 +115,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _ukuranAvatarRingkas = 28.0;
   static const _barisRingkasan = 2;
 
+  /// 9-C8: tinggi latar buram di bawah status bar: bar ringkas, sapaan, dan
+  /// bagian atas kartu sesi.
+  static const _tinggiLatar = 300.0;
+
   /// Tinggi bar progres lencana di ubin bento.
   static const _tinggiBarLencana = 6.0;
 
@@ -140,9 +146,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     _mataKuliah = context.read<AuthProvider>().akademik.krs;
   }
 
-  void _buka(String route, {Object? arguments}) {
-    Navigator.of(context).pushNamed(route, arguments: arguments);
-  }
+  void _buka(String route) => Navigator.of(context).pushNamed(route);
 
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
@@ -288,7 +292,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
           // 9-C7: sapaan + nama = judul besar ala iOS. Digulir, ia menyusut
           // menjadi bar kaca berisi avatar kecil, "Beranda", dan lonceng.
-          return CustomScrollView(
+          final halaman = CustomScrollView(
             slivers: [
               _judulBesar(context),
               SliverTarikSegarkan(onSegarkan: _segarkan),
@@ -302,8 +306,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverToBoxAdapter(
-                  // 8-C2: isi Beranda masuk bertahap saat pertama tampil.
+                  // 8-C2: isi Beranda masuk bertahap saat pertama tampil,
+                  // 9-C8: sambil membesar tipis.
                   child: MasukBertahap(
+                    berskala: true,
                     children: [
                       // P7: ≥ 840 dua kolom (kiri: sesi, mata kuliah, jadwal;
                       // kanan: rekomendasi).
@@ -336,9 +342,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ],
           );
+          // 9-C8: warna halaman datang dari gambar nyata yang sedang relevan:
+          // sampul sesi terdekat, diburamkan besar di belakang sapaan.
+          return LatarKepala(
+            path: _gambarLatar(context, sirkelSesi),
+            tinggi: MediaQuery.paddingOf(context).top + _tinggiLatar,
+            child: halaman,
+          );
         },
       ),
     );
+  }
+
+  /// 9-C8: gambar latar kepala: sampul sesi terdekat, avatar pengguna bila
+  /// tidak ada sesi, atau ilustrasi aplikasi untuk akun tanpa foto.
+  String _gambarLatar(BuildContext context, Sirkel? sirkelSesi) {
+    if (sirkelSesi != null) return sirkelSesi.cover;
+    final avatar = context.watch<AuthProvider>().pengguna?.avatar ?? '';
+    return avatar.isEmpty ? AppAssets.onboarding1 : avatar;
   }
 
   /// 9-C7: tarik-untuk-segarkan. Pengingat sesi (N menit sebelum mulai) dan
@@ -454,6 +475,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       judul: ShellStrings.beranda,
       halamanTab: true,
       bisaDisegarkan: true,
+      tembusDiPuncak: true,
       lebarIsi: double.infinity,
       // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
       // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
@@ -501,9 +523,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final scheme = Theme.of(context).colorScheme;
     // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
     // dibaca berubah (bukan seluruh header/Beranda).
-    return Selector<NotifikasiProvider, bool>(
-      selector: (_, n) => n.adaBelumDibaca,
-      builder: (context, adaBelumDibaca, _) => IconButton(
+    return Selector<NotifikasiProvider, int>(
+      selector: (_, n) => n.jumlahBelumDibaca,
+      builder: (context, belumDibaca, _) => IconButton(
         tooltip: BerandaStrings.tooltipNotifikasi,
         onPressed: _bukaNotifikasi,
         // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
@@ -514,7 +536,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
         // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
         icon: TweenAnimationBuilder<double>(
-          tween: Tween(end: adaBelumDibaca ? 1 : 0),
+          tween: Tween(end: belumDibaca > 0 ? 1 : 0),
           duration: AppMotion.durasi(context, AppMotion.sedang),
           curve: AppMotion.kurva,
           builder: (context, t, ikon) => Badge(
@@ -522,7 +544,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
             smallSize: _ukuranTitikBadge * t,
             child: ikon,
           ),
-          child: const Icon(Icons.notifications_outlined),
+          // 9-C8: berayun sekali saat ada kabar baru.
+          child: LoncengBerayun(
+            jumlah: belumDibaca,
+            child: const Icon(Icons.notifications_outlined),
+          ),
         ),
       ),
     );
@@ -671,8 +697,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
             child: LanjutBacaCard(
               materi: materi,
               rasio: materiProvider.rasioBaca(materi.id),
-              // Pembaca dibuka di bagian terakhir (bagianAwal null).
-              onTap: () => bukaPembacaMateri(context, materi.id),
+              // Pembaca dibuka di bagian terakhir (bagianAwal null); 9-E8:
+              // kartunya membesar menjadi Pembaca.
+              onBuka: (kartu) => bukaPembacaMateri(
+                kartu,
+                materi.id,
+                pratinjau: (kartu.widget as LanjutBacaCard).gambar,
+              ),
             ),
           );
     return AnimatedSwitcher(
@@ -1007,21 +1038,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                             sirkel: daftar[j],
                             compact: kolom > 1,
                             menuKonteks: true,
-                            // Sampul terbang ke header Detail (tag konteks Beranda).
-                            heroTag: SirkelCard.tagSampul(
-                              'beranda',
-                              daftar[j].id,
-                            ),
-                            onTap: () => _buka(
-                              AppRoutes.detailSirkel,
-                              arguments: DetailSirkelArgumen(
-                                daftar[j].id,
-                                heroTag: SirkelCard.tagSampul(
-                                  'beranda',
-                                  daftar[j].id,
-                                ),
-                              ),
-                            ),
+                            // 9-J8: kartu membesar menjadi Detail sirkel.
+                            onBuka: bukaDetailSirkel,
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -1032,4 +1050,65 @@ class _BerandaScreenState extends State<BerandaScreen> {
       ],
     );
   }
+}
+
+/// 9-C8: ikon lonceng yang berayun sekali (dua ayunan yang mereda lalu diam)
+/// setiap [jumlah] kabar belum dibaca bertambah. Diam saat jumlahnya berkurang
+/// atau gerak dikurangi.
+///
+/// Dasar: Apple HIG Motion — gerak kecil yang menjawab kejadian nyata, sekali.
+class LoncengBerayun extends StatefulWidget {
+  const LoncengBerayun({super.key, required this.jumlah, required this.child});
+
+  final int jumlah;
+  final Widget child;
+
+  @override
+  State<LoncengBerayun> createState() => _LoncengBerayunState();
+}
+
+class _LoncengBerayunState extends State<LoncengBerayun>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ayun;
+
+  /// Simpangan terbesar (putaran penuh = 1) dan banyaknya ayunan.
+  static const _simpangan = 0.05;
+  static const _ayunan = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    _ayun = AnimationController(vsync: this, duration: AppMotion.sukses);
+  }
+
+  @override
+  void didUpdateWidget(LoncengBerayun oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.jumlah <= oldWidget.jumlah) return;
+    if (AppMotion.durasi(context, AppMotion.sukses) == Duration.zero) return;
+    _ayun.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _ayun.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _ayun,
+    // Berputar pada gantungannya (tepi atas), bukan pada pusat ikon.
+    builder: (context, ikon) => Transform.rotate(
+      angle:
+          2 *
+          math.pi *
+          _simpangan *
+          math.sin(_ayun.value * _ayunan * 2 * math.pi) *
+          (1 - _ayun.value),
+      alignment: Alignment.topCenter,
+      child: ikon,
+    ),
+    child: widget.child,
+  );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
@@ -10,6 +11,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
 import '../../state/notifikasi_provider.dart';
 import '../shell/main_shell.dart';
@@ -329,10 +331,17 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         spacing: AppSizes.s,
         children: [
           for (final k in KategoriNotifikasi.values)
-            ChoiceChip(
-              label: _labelChip(k, jumlahBelumDibaca(semua, k)),
-              selected: _kategori == k,
-              onSelected: (_) => setState(() => _kategori = k),
+            // 9-C8: chip memantul tipis saat terpilih/dilepas.
+            PegasTerpilih(
+              terpilih: _kategori == k,
+              child: ChoiceChip(
+                label: _labelChip(k, jumlahBelumDibaca(semua, k)),
+                selected: _kategori == k,
+                onSelected: (_) {
+                  if (_kategori != k) AppHaptik.ringan();
+                  setState(() => _kategori = k);
+                },
+              ),
             ),
         ],
       ),
