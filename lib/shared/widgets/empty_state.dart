@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import 'ilustrasi_kursi.dart';
+import 'kaca_buram.dart';
 import 'masuk_bertahap.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
@@ -67,10 +68,23 @@ class EmptyState extends StatelessWidget {
                 child: child,
               ),
             ),
-            child: IlustrasiKursi(
-              ukuran: ringkas ? _ukuranIlustrasiRingkas : _ukuranIlustrasi,
-              ikon: ikon,
-            ),
+            // 9-E8: ilustrasi berdiri di atas lingkaran kaca tipis. Tanpa blur
+            // (latarnya polos); versi ringkas tanpa lingkaran agar aksinya
+            // tetap terlihat tanpa menggulir.
+            child: ringkas
+                ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
+                : KacaBuram.tipis(
+                    bentuk: const CircleBorder(),
+                    warna: scheme.surfaceContainerHigh,
+                    buram: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSizes.m),
+                      child: IlustrasiKursi(
+                        ukuran: _ukuranIlustrasi,
+                        ikon: ikon,
+                      ),
+                    ),
+                  ),
           ),
           SizedBox(height: ringkas ? AppSizes.s : AppSizes.m),
           ItemMasukBertahap(

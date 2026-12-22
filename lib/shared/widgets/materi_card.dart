@@ -26,6 +26,7 @@ class MateriCard extends StatelessWidget {
     super.key,
     required this.materi,
     this.onTap,
+    this.onBuka,
     this.heroTag,
     this.menuKonteks = false,
   });
@@ -33,17 +34,26 @@ class MateriCard extends StatelessWidget {
   final Materi materi;
   final VoidCallback? onTap;
 
+  /// 9-E8: seperti [onTap], tetapi menerima context kartu ini agar Detail
+  /// materi membesar dari letak kartu (`bukaDetailMateri`). Diabaikan bila
+  /// [onTap] terisi.
+  final ValueChanged<BuildContext>? onBuka;
+
   /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero.
   final Object? heroTag;
 
   /// 9-E7: true = tekan-lama membuka menu Buka, Lanjut baca (bila ada progres),
   /// dan Simpan/Hapus dari simpanan (Ruang materi, Simpanan). Hanya bila
-  /// [onTap] terisi.
+  /// [onTap] atau [onBuka] terisi.
   final bool menuKonteks;
 
   /// Tag Hero unik per konteks layar (Ruang Materi, Simpanan).
   static String tagSampul(String konteks, String materiId) =>
       'materi-$konteks-$materiId';
+
+  /// 9-E8: gambar kartu ini saja (tanpa onTap, Hero, dan menu), dipakai menu
+  /// konteks dan gerak zoom ke Detail materi.
+  MateriCard get gambar => MateriCard(materi: materi);
 
   static const tinggiSampul = 92.0;
 
@@ -101,13 +111,17 @@ class MateriCard extends StatelessWidget {
       (p) => p.disimpan(materi.id),
     );
 
+    final dariKartu = onBuka;
+    final ketuk =
+        onTap ?? (dariKartu == null ? null : () => dariKartu(context));
+
     // P4: Card warna surfaceContainerLow, elevation 0, sudut 24 (dari cardTheme).
     // KetukMengecil (Listener) hanya menambah efek tekan.
     final kartu = KetukMengecil(
-      enabled: onTap != null,
+      enabled: ketuk != null,
       child: Card(
         child: InkWell(
-          onTap: onTap,
+          onTap: ketuk,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -255,15 +269,14 @@ class MateriCard extends StatelessWidget {
         ),
       ),
     );
-    final buka = onTap;
-    if (!menuKonteks || buka == null) return kartu;
+    if (!menuKonteks || ketuk == null) return kartu;
     // 9-E7: menu konteks yang sama dengan SirkelCard (9-J7).
     return MenuKonteks(
       aksi: [
         AksiKonteks(
           label: MateriStrings.buka,
           ikon: Icons.open_in_full,
-          onPilih: buka,
+          onPilih: ketuk,
         ),
         if (rasioBaca != null)
           AksiKonteks(
@@ -281,8 +294,7 @@ class MateriCard extends StatelessWidget {
           onPilih: () => toggleSimpanMateri(context, materi.id),
         ),
       ],
-      // Tanpa onTap, Hero, dan menu: hanya gambar kartunya.
-      pratinjau: MateriCard(materi: materi),
+      pratinjau: gambar,
       child: kartu,
     );
   }

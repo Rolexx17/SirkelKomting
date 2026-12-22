@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/rute_zoom.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
@@ -18,7 +20,9 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/momen_sukses.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -298,6 +302,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// 9-E8: letak kartu pratinjau, asal gerak zoom ke Detail setelah terbit.
+  final _kunciKartu = GlobalKey();
+
   /// Id sirkel pratinjau (bukan sirkel sungguhan, tidak pernah disimpan).
   static const kunciPratinjau = 'pratinjau';
 
@@ -415,15 +422,24 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final messenger = ScaffoldMessenger.of(context);
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
     // tidak membuka formulir lagi. Id dikirim sebagai argumen route.
-    Navigator.pushReplacementNamed(
-      context,
-      AppRoutes.detailSirkel,
-      arguments: id,
-    );
+    _bukaDetailBaru(id);
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );
   }
+
+  /// 9-E8: kartu pratinjau membesar menjadi Detail sirkel yang baru terbit.
+  /// Tidak ditunggu: selesainya baru saat Detail ditutup.
+  void _bukaDetailBaru(String id) => unawaited(
+    bukaDenganZoom(
+      context,
+      asal: _kunciKartu.currentContext ?? context,
+      nama: AppRoutes.detailSirkel,
+      argumen: id,
+      pratinjau: SirkelCard(sirkel: _sirkelPratinjau()),
+      ganti: true,
+    ),
+  );
 
   /// 9-E1: pesan saat terbit ditolak. Bentrok → pesan bentrok di kolom jadwal
   /// (sama dengan validasi form); tidak berhak → SnackBar galat yang lugas.
@@ -587,41 +603,59 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    final sirkel = _sirkelPratinjau();
+    // 9-E8: pratinjau berdiri di atas sampul terpilih yang diburamkan, seperti
+    // nanti di Detail sirkel (sebelum ada sampul: polos).
+    return PanelKacaGambar(
+      path: sirkel.cover,
+      warna: sirkel.cover.isEmpty ? scheme.surfaceContainerLow : null,
+      bentuk: KacaBuram.bentukLembar,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              BuatSirkelStrings.pratinjau,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            Row(
+              children: [
+                Text(
+                  BuatSirkelStrings.pratinjau,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: Text(
+                    BuatSirkelStrings.gantiSampul,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSizes.s),
-            Expanded(
-              child: Text(
-                BuatSirkelStrings.gantiSampul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            const SizedBox(height: AppSizes.s),
+            // 9-E6: teks, sampul, dan pil mode berganti dengan pudar silang
+            // (ditangani SirkelCard), sehingga kartu terasa menjawab isian.
+            KeyedSubtree(
+              key: _kunciKartu,
+              child: Tooltip(
+                message: BuatSirkelStrings.gantiSampul,
+                child: SirkelCard(
+                  key: const ValueKey(kunciPratinjau),
+                  sirkel: sirkel,
+                  labelJadwal: _jadwalPratinjau(),
+                  penandaSampul: BuatSirkelStrings.pilihSampul,
+                  pudarIsi: true,
+                  onTap: _pilihSampul,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSizes.s),
-        // 9-E6: teks, sampul, dan pil mode berganti dengan pudar silang
-        // (ditangani SirkelCard), sehingga kartu terasa menjawab isian.
-        Tooltip(
-          message: BuatSirkelStrings.gantiSampul,
-          child: SirkelCard(
-            key: const ValueKey(kunciPratinjau),
-            sirkel: _sirkelPratinjau(),
-            labelJadwal: _jadwalPratinjau(),
-            penandaSampul: BuatSirkelStrings.pilihSampul,
-            pudarIsi: true,
-            onTap: _pilihSampul,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -996,8 +1030,9 @@ class _KolomPicker extends StatelessWidget {
   }
 }
 
-/// 8-E3: satu bagian form Buat Sirkel dalam kartu bersudut 24 (CardTheme):
-/// judul titleMedium ExtraBold berikon, lalu isinya.
+/// 8-E3: satu bagian form Buat Sirkel dalam kartu bersudut 24: judul
+/// titleMedium ExtraBold berikon, lalu isinya. 9-E8: berbahan kaca tipis
+/// (tanpa blur, karena latar halaman polos).
 class _KartuBagianForm extends StatelessWidget {
   const _KartuBagianForm({
     required this.judul,
@@ -1012,28 +1047,34 @@ class _KartuBagianForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.m),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(ikon, size: AppSizes.l, color: scheme.primary),
-                const SizedBox(width: AppSizes.s),
-                Expanded(
-                  child: Text(
-                    judul,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+    return KacaBuram.tipis(
+      warna: scheme.surfaceContainerLow,
+      bentuk: PanelKacaGambar.bentukKartu,
+      buram: false,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                  const SizedBox(width: AppSizes.s),
+                  Expanded(
+                    child: Text(
+                      judul,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSizes.sm),
-            ...children,
-          ],
+                ],
+              ),
+              const SizedBox(height: AppSizes.sm),
+              ...children,
+            ],
+          ),
         ),
       ),
     );

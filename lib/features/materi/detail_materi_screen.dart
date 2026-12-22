@@ -5,21 +5,40 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
+import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
 import 'simpan_materi.dart';
 import 'widgets/materi_tidak_ditemukan.dart';
+
+/// 9-E8: membuka Detail materi dari [kartu] (context sebuah [MateriCard]):
+/// kartunya membesar menjadi halaman, dan mengecil kembali saat ditutup (atau
+/// ditarik ke bawah). Dipakai Ruang materi & Simpanan lewat
+/// [MateriCard.onBuka].
+Future<void> bukaDetailMateri(BuildContext kartu) {
+  final asal = kartu.widget as MateriCard;
+  return bukaDenganZoom(
+    kartu,
+    asal: kartu,
+    nama: AppRoutes.detailMateri,
+    argumen: asal.materi.id,
+    pratinjau: asal.gambar,
+  );
+}
 
 /// Argumen route Detail Materi bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -80,17 +99,20 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
         MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
     final aksi = [
-      IconButton(
-        tooltip: tersimpan
-            ? MateriStrings.tooltipBatalSimpan
-            : MateriStrings.tooltipSimpan,
-        // Pola gerak sama dengan bookmark Detail Sirkel.
-        icon: IkonSimpan(disimpan: tersimpan),
-        onPressed: () => toggleSimpanMateri(context, materi.id),
+      _TombolBar(
+        child: IconButton(
+          tooltip: tersimpan
+              ? MateriStrings.tooltipBatalSimpan
+              : MateriStrings.tooltipSimpan,
+          // Pola gerak sama dengan bookmark Detail Sirkel.
+          icon: IkonSimpan(disimpan: tersimpan),
+          onPressed: () => toggleSimpanMateri(context, materi.id),
+        ),
       ),
+      const SizedBox(width: AppSizes.s),
     ];
 
-    return Scaffold(
+    final halaman = Scaffold(
       // 9-E7: isi tergulir di belakang bar aksi kaca.
       extendBody: true,
       // 9-E6: layar tegak memakai SliverAppBar dengan pratinjau yang melar
@@ -130,6 +152,27 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
             : () => _buka(materi),
       ),
     );
+    // 9-E8: tombol kaca, bar judul, dan bar aksi berbagi satu pemburaman.
+    return GrupKaca(child: halaman);
+  }
+}
+
+/// 9-E8: tombol di bar Detail materi: kaca bulat selama pratinjau terlihat,
+/// lalu kacanya memudar saat bar sendiri sudah menjadi kaca (isi tergulir di
+/// belakangnya). Di HP landscape bar-nya polos, jadi tanpa kaca.
+class _TombolBar extends StatelessWidget {
+  const _TombolBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    return TombolKaca(
+      melayang: bar != null && !(bar.isScrolledUnder ?? false),
+      child: child,
+    );
   }
 }
 
@@ -158,6 +201,9 @@ class _TataLetakTegak extends StatelessWidget {
           stretch: true,
           // Judul di tengah bar kaca, sama dengan bar ringkas SliverJudulBesar.
           centerTitle: true,
+          leading: ModalRoute.of(context)?.canPop ?? false
+              ? const _TombolBar(child: BackButton())
+              : null,
           title: Text(
             MateriStrings.judulDetail,
             style: Theme.of(context).textTheme.titleMedium,
@@ -205,6 +251,8 @@ class _TataLetakTegak extends StatelessWidget {
 /// - Digulir: pratinjau bergerak setengah kecepatan isi (parallax), masuk ke
 ///   balik bar, dan memudar; bar menjadi [KacaBuram] bergaris rambut begitu
 ///   isi berada di belakangnya.
+/// - 9-E8: di belakang semuanya, sampul yang sama diburamkan besar
+///   ([LatarBuram]) sampai ke balik status bar, dan memudar bersama pratinjau.
 /// Dasar: Apple HIG Motion — gerak mengikuti guliran & kedalaman lewat bahan.
 class _KepalaMateri extends StatelessWidget {
   const _KepalaMateri({required this.materi, required this.heroTag});
@@ -231,8 +279,16 @@ class _KepalaMateri extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(
+              child: Opacity(
+                opacity: math.max(0, 1 - tergulir / penuh),
+                child: LatarBuram(path: materi.cover),
+              ),
+            ),
+            Positioned.fill(
               child: KacaBuram(
                 aktif: ukuran.isScrolledUnder ?? false,
+                warnaDiam: Theme.of(context).colorScheme.surface
+                    .withValues(alpha: 0),
                 garisBawah: true,
               ),
             ),

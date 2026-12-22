@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/rute_zoom.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../shell/main_shell.dart';
@@ -29,15 +31,27 @@ class PembacaMateriArgumen {
 
 /// Membuka Pembaca lewat named route [AppRoutes.pembacaMateri] (6-E5), di
 /// [bagianAwal] (dari Daftar isi) atau di bagian terakhir yang dibaca.
+///
+/// 9-E8: bila [pratinjau] terisi, [context] adalah kartu yang diketuk (Lanjut
+/// baca di Beranda): kartu itu membesar menjadi Pembaca (RuteZoom).
 Future<void> bukaPembacaMateri(
   BuildContext context,
   String materiId, {
   int? bagianAwal,
+  Widget? pratinjau,
 }) {
-  return Navigator.of(context).pushNamed(
-    AppRoutes.pembacaMateri,
-    arguments: PembacaMateriArgumen(materiId, bagianAwal: bagianAwal),
-  );
+  final argumen = PembacaMateriArgumen(materiId, bagianAwal: bagianAwal);
+  if (pratinjau != null) {
+    return bukaDenganZoom(
+      context,
+      asal: context,
+      nama: AppRoutes.pembacaMateri,
+      argumen: argumen,
+      pratinjau: pratinjau,
+    );
+  }
+  return Navigator.of(context)
+      .pushNamed(AppRoutes.pembacaMateri, arguments: argumen);
 }
 
 /// Halaman route `/pembaca-materi`: membaca [PembacaMateriArgumen] dari
@@ -315,7 +329,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
-    return Scaffold(
+    final halaman = Scaffold(
       backgroundColor: scheme.surfaceContainer,
       // 9-E6: isi terbentang di belakang kedua bar, sehingga posisi teks tidak
       // melompat saat bar menyingkir. Tinggi bar masuk ke padding MediaQuery
@@ -333,6 +347,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
             // mengikuti terang-gelapnya permukaan.
             backgroundColor: scheme.surfaceContainer.withValues(alpha: 0),
             flexibleSpace: KacaBuram(warna: scheme.surfaceContainer),
+            leading: ModalRoute.of(context)?.canPop ?? false
+                ? const TombolKaca(diAtasBar: true, child: BackButton())
+                : null,
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -370,11 +387,18 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
             tween: Tween(end: (_bagian + 1) / _jumlah),
             duration: AppMotion.durasi(context, AppMotion.sedang),
             curve: AppMotion.kurva,
-            builder: (context, progres, _) => LinearProgressIndicator(
-              value: progres,
-              minHeight: _tinggiBilah,
-              color: scheme.primary,
-              backgroundColor: scheme.surfaceContainerHighest,
+            // 9-E8: ujung bilah bercahaya lembut (diam, tidak berkedip).
+            builder: (context, progres, _) => CustomPaint(
+              foregroundPainter: _PelukisUjungBilah(
+                progres: progres,
+                warna: scheme.primary,
+              ),
+              child: LinearProgressIndicator(
+                value: progres,
+                minHeight: _tinggiBilah,
+                color: scheme.primary,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
             ),
           ),
         ),
@@ -489,7 +513,32 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
         ),
       ),
     );
+    // 9-E8: bar atas dan bar bawah berbagi satu pemburaman.
+    return GrupKaca(child: halaman);
   }
+}
+
+/// 9-E8: cahaya lembut di ujung bilah progres bacaan, mengikuti [progres].
+class _PelukisUjungBilah extends CustomPainter {
+  const _PelukisUjungBilah({required this.progres, required this.warna});
+
+  final double progres;
+  final Color warna;
+
+  static const _jariJari = 4.0;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawCircle(
+    Offset(size.width * progres, size.height / 2),
+    _jariJari,
+    Paint()
+      ..color = warna.withValues(alpha: 0.55)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _jariJari),
+  );
+
+  @override
+  bool shouldRepaint(_PelukisUjungBilah lama) =>
+      lama.progres != progres || lama.warna != warna;
 }
 
 /// 9-E7: teks yang berganti saat pindah bagian: yang baru masuk searah geseran

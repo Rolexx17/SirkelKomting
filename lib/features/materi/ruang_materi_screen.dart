@@ -6,12 +6,11 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/models/materi.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../state/materi_provider.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../tur/tur_kunci.dart';
@@ -228,18 +227,6 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     setState(() => _versiGrid++);
   }
 
-  Future<void> _bukaDetail(Materi materi) async {
-    // Id + tag Hero dikirim; Detail Materi mengambil datanya sendiri dari MateriProvider.
-    await Navigator.pushNamed(
-      context,
-      AppRoutes.detailMateri,
-      arguments: DetailMateriArgumen(
-        materi.id,
-        heroTag: MateriCard.tagSampul('ruang', materi.id),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Dipantau di sini; isinya dibaca dari _materi di _daftar (builder itu
@@ -365,9 +352,9 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
                   urutan: i,
                   child: MateriCard(
                     materi: hasil[i],
-                    heroTag: MateriCard.tagSampul('ruang', hasil[i].id),
                     menuKonteks: true,
-                    onTap: () => _bukaDetail(hasil[i]),
+                    // 9-E8: kartu membesar menjadi Detail materi.
+                    onBuka: bukaDetailMateri,
                   ),
                 );
                 // Kartu-kartu awal ikut masuk bertahap saat tab pertama
@@ -418,19 +405,25 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           // 9-E5: ChoiceChip (M3) karena hanya satu yang bisa dipilih.
-          ChoiceChip(
-            label: const Text(MateriStrings.semua),
-            selected: _materi.tanpaFilter,
-            onSelected: (_) => _pilih(null),
+          PegasTerpilih(
+            terpilih: _materi.tanpaFilter,
+            child: ChoiceChip(
+              label: const Text(MateriStrings.semua),
+              selected: _materi.tanpaFilter,
+              onSelected: (_) => _pilih(null),
+            ),
           ),
           const SizedBox(width: AppSizes.s),
-          ChoiceChip(
-            // 9-R1: disorot tur pengenalan (langkah "KRS saya").
-            key: TurKunci.materiKrs,
-            label: const Text(MateriStrings.krsSaya),
-            selected: _materi.hanyaKrs,
-            // Mengetuk lagi saat aktif mengembalikan ke "Semua".
-            onSelected: _pilihKrs,
+          PegasTerpilih(
+            terpilih: _materi.hanyaKrs,
+            child: ChoiceChip(
+              // 9-R1: disorot tur pengenalan (langkah "KRS saya").
+              key: TurKunci.materiKrs,
+              label: const Text(MateriStrings.krsSaya),
+              selected: _materi.hanyaKrs,
+              // Mengetuk lagi saat aktif mengembalikan ke "Semua".
+              onSelected: _pilihKrs,
+            ),
           ),
         ],
       ),
