@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import 'jelajah_strings.dart';
 
@@ -54,11 +55,13 @@ class MenuPilihan extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, label) in pilihan.indexed)
-                  RadioMenuButton<int>(
-                    value: i,
-                    groupValue: terpilih,
-                    onChanged: (_) => onPilih(i),
-                    child: Text(label),
+                  KetukMengecil(
+                    child: RadioMenuButton<int>(
+                      value: i,
+                      groupValue: terpilih,
+                      onChanged: (_) => onPilih(i),
+                      child: Text(label),
+                    ),
                   ),
               ],
             ),

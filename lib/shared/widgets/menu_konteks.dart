@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'ketuk_mengecil.dart';
 import 'sheet_form.dart';
 
 /// Satu aksi di [MenuKonteks].
@@ -95,10 +96,12 @@ class _MenuKonteksState extends State<MenuKonteks> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final a in widget.aksi)
-              ListTile(
-                leading: Icon(a.ikon),
-                title: Text(a.label),
-                onTap: () => Navigator.of(context).pop(a),
+              KetukMengecil(
+                child: ListTile(
+                  leading: Icon(a.ikon),
+                  title: Text(a.label),
+                  onTap: () => Navigator.of(context).pop(a),
+                ),
               ),
           ],
         ),

@@ -8,6 +8,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/konfeti.dart';
 import '../../state/auth_provider.dart';
 import 'ajak_teman.dart';
@@ -91,24 +92,30 @@ class _GabungDialog extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton(
-          onPressed: () {
-            final nav = Navigator.of(context);
-            nav.pop();
-            nav.pushNamed(AppRoutes.sirkelSaya);
-          },
-          child: const Text(SirkelStrings.lihatJadwal),
+        KetukMengecil(
+          child: FilledButton(
+            onPressed: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              nav.pushNamed(AppRoutes.sirkelSaya);
+            },
+            child: const Text(SirkelStrings.lihatJadwal),
+          ),
         ),
         const SizedBox(height: AppSizes.xs),
         // 9-J3: ajak teman langsung dari momen gabung (dialog tetap terbuka).
-        TextButton.icon(
-          onPressed: () => salinTautanSirkel(context, sirkel.id),
-          icon: const Icon(Icons.share_outlined),
-          label: const Text(SirkelStrings.ajakTeman),
+        KetukMengecil(
+          child: TextButton.icon(
+            onPressed: () => salinTautanSirkel(context, sirkel.id),
+            icon: const Icon(Icons.share_outlined),
+            label: const Text(SirkelStrings.ajakTeman),
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(SirkelStrings.nanti),
+        KetukMengecil(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(SirkelStrings.nanti),
+          ),
         ),
       ],
     );

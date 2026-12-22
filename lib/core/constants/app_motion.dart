@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 import 'package:flutter/widgets.dart';
 
 /// Pola gerak bersama (design system): semua animasi umpan balik di aplikasi
@@ -5,9 +8,10 @@ import 'package:flutter/widgets.dart';
 ///
 /// Animasi hanya menyertai aksi pengguna (memilih, menyimpan, bergabung,
 /// mengetik, menekan kartu) atau kemunculan isi layar (masuk bertahap, cincin
-/// progres terisi, konfeti sekali). Semuanya selalu berhenti sendiri (tidak ada
-/// animasi berulang tanpa henti) dan menjadi 0 ms bila pengguna mematikan
-/// animasi (lihat [durasi]).
+/// progres terisi, konfeti sekali). Semuanya selalu berhenti sendiri dan
+/// menjadi 0 ms bila pengguna mematikan animasi (lihat [durasi]). Satu-satunya
+/// gerak yang berulang adalah widget GerakDiam (9-J9), dengan syarat berhenti
+/// yang ketat.
 class AppMotion {
   AppMotion._();
 
@@ -46,19 +50,11 @@ class AppMotion {
 
   // ---- 9-J6: rasa Apple ----
   // Dasar: Apple HIG Motion — gerak menjawab sentuhan & guliran, bisa disela,
-  // berbasis fisika (pegas), lalu diam. Tidak ada gerak hias yang berulang.
+  // berbasis fisika (pegas), lalu diam.
 
   /// Melambat halus sampai diam, untuk elemen yang masuk (sheet, dialog, isi
   /// tab). Nilainya mendekati kurva sheet iOS.
   static const kurvaMelambat = Cubic(0.32, 0.72, 0, 1);
-
-  /// Pegas umpan balik tekan/pilih: rasio redam ±0,56, jadi memantul sekali
-  /// tipis lalu diam (ikon tab terpilih).
-  static const pegasTekan = SpringDescription(
-    mass: 1,
-    stiffness: 380,
-    damping: 22,
-  );
 
   /// Pegas perpindahan tanpa pantul (rasio redam ±1): bisa disela dan
   /// meneruskan kecepatan gerak sebelumnya (bar Pembaca menyingkir/kembali).
@@ -72,12 +68,14 @@ class AppMotion {
   static const sheetMasuk = Duration(milliseconds: 400);
   static const sheetKeluar = Duration(milliseconds: 250);
 
-  /// Dialog: mengecil dari [skalaDialog] ke 1 sambil memudar masuk (ala alert
-  /// iOS). Saat ditutup hanya memudar, selesai di 60% pertama durasinya.
-  /// 9-R9: 1,06 → 1,08, kurvanya pegas halus.
-  static const dialog = Duration(milliseconds: 250);
-  static const skalaDialog = 1.08;
-  static const kurvaDialogKeluar = Interval(0.4, 1);
+  /// Dialog: membesar dari [skalaDialog], melewati 1 sampai ±1,02, lalu diam
+  /// (9-R10). Saat ditutup hanya memudar, selesai di ±150 ms pertama.
+  /// [dialogLugas] untuk konfirmasi yang harus cepat (Keluar): tanpa pantulan.
+  static const dialog = Duration(milliseconds: 420);
+  static const dialogLugas = Duration(milliseconds: 200);
+  static const skalaDialog = 0.9;
+  static const kurvaDialog = KurvaMembal(0.2);
+  static const kurvaDialogKeluar = Interval(0.64, 1);
 
   /// Isi tab yang baru tampil membesar dari skala ini ke 1 (fade-through).
   static const skalaTab = 0.98;
@@ -130,16 +128,162 @@ class AppMotion {
   static const meleleh = Duration(milliseconds: 450);
 
   /// Banner kabar: kapsul memekar menjadi kartu, dan menyusut kembali.
-  static const pulau = Duration(milliseconds: 500);
+  /// 9-C9: 500 → 640 ms, karena lebar, tinggi, isi, dan ikonnya berurutan.
+  static const pulau = Duration(milliseconds: 640);
 
   /// Kapsul navigasi mengecil/membesar saat isi digulir.
   static const kapsul = Duration(milliseconds: 280);
 
   /// Isi yang masuk bertahap di atas kaca membesar dari skala ini ke 1.
-  static const skalaMasuk = 0.98;
+  /// 9-J9: 0,98 → 0,94 agar terlihat.
+  static const skalaMasuk = 0.94;
 
   /// Lencana yang baru didapat: cincinnya berputar terisi sekali.
   static const lencanaBaru = Duration(milliseconds: 900);
+
+  // ---- 9-J9: hidup & membal ----
+  // Dasar: pantulan dirancang dari PUNCAK yang ingin terlihat, bukan dari
+  // konstanta pegas saja: jarak 0,92 → 1 dengan redaman biasa hanya melewati
+  // tujuan ±1%, jadi tidak terasa. [membal] mencari kecepatan awal yang
+  // membuat puncaknya tepat, lalu diam. Yang memantul hanya skala, posisi, dan
+  // bentuk; opasitas & paragraf memakai [kurva].
+
+  /// Pegas dasar [membal]: rasio redam 0,6 dan ω 22/detik. Satu lonjakan
+  /// terlihat (ayunan baliknya < 10% lonjakan) dan diam dalam ±0,4 detik.
+  static const pegasMembal = SpringDescription(
+    mass: 1,
+    stiffness: _omega * _omega,
+    damping: 2 * _redam * _omega,
+  );
+  static const _omega = 22.0;
+  static const _redam = 0.6;
+
+  /// Mengecil saat jari menekan; pegas baru berjalan saat dilepas.
+  static const tekan = Duration(milliseconds: 90);
+
+  /// Skala tekan & puncak pantulan per jenis elemen (kartu: [skalaTekan]).
+  static const skalaTekanTombol = 0.94;
+  static const skalaTekanIkon = 0.88;
+  static const puncakKartu = 1.015;
+  static const puncakTombol = 1.04;
+  static const puncakIkon = 1.05;
+
+  /// Pil penanda & lencana: elemen kecil, pantulannya paling jelas.
+  static const puncakPil = 1.07;
+
+  /// Pantulan sebagai kurva, untuk gerak yang memakai Interval/durasi: melewati
+  /// tujuan 18% dari jaraknya sekali, lalu diam. Pakai durasi [lamaMembal].
+  static const kurvaMembal = KurvaMembal(0.18);
+
+  /// Pantulan tipis (7%) untuk perpindahan jauh: pil meleleh, kartu tur, bar
+  /// progres.
+  static const kurvaMembalTipis = KurvaMembal(0.07);
+  static const lamaMembal = Duration(milliseconds: 520);
+
+  /// Pulau kabar: lebar mendahului, tinggi menyusul sejauh ini.
+  static const jedaTinggiPulau = Duration(milliseconds: 60);
+
+  /// Pulau aksi (konfirmasi singkat) bertahan sebelum menyusut.
+  static const pulauAksi = Duration(milliseconds: 2000);
+
+  /// TombolProses: tombol menyusut menjadi lingkaran, lalu centangnya
+  /// tergambar. Proses simulasi gabung = [prosesSingkat]; bersama centangnya
+  /// tidak lebih dari 500 ms.
+  static const prosesSingkat = Duration(milliseconds: 240);
+  static const centangTombol = Duration(milliseconds: 260);
+
+  /// ReaksiGulir: kartu di tepi layar mengecil & memudar sampai nilai ini, dalam
+  /// zona sejauh [zonaTepi]; sampulnya bergeser paling jauh [geserParallax].
+  static const skalaTepi = 0.94;
+  static const opasitasTepi = 0.7;
+  static const zonaTepi = 80.0;
+  static const geserParallax = 10.0;
+
+  /// GerakDiam: satu putaran setiap ragam, waktu kembali ke posisi diam, dan
+  /// lama tanpa sentuhan sebelum berhenti.
+  static const hanyut = Duration(seconds: 16);
+  static const apung = Duration(seconds: 5);
+  static const napas = Duration(milliseconds: 3600);
+  static const batasDiam = Duration(seconds: 20);
+
+  /// Lingkaran tema baru membesar dari titik sentuh (Pengaturan).
+  static const gantiTema = Duration(milliseconds: 460);
+
+  /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
+  /// [puncak] satu kali, lalu berhenti persis di [akhir] (≤ 600 ms).
+  ///
+  /// [awal] boleh sama dengan [akhir]: ketukan yang sangat cepat tetap
+  /// memantul. Bila lonjakan alami pegas dari [awal] sudah lebih besar daripada
+  /// [puncak], redamannya dinaikkan sehingga puncaknya tetap tepat.
+  static SpringSimulation membal({
+    required double awal,
+    double akhir = 1,
+    required double puncak,
+  }) {
+    final arah = puncak >= akhir ? 1.0 : -1.0;
+    final jarak = (akhir - awal) * arah;
+    final lonjakan = (puncak - akhir) * arah;
+    final skala = math.max(jarak.abs(), lonjakan);
+    final toleransi = Tolerance(
+      distance: math.max(skala, 0.001) * 0.01,
+      velocity: math.max(skala, 0.001) * 0.3,
+    );
+    if (jarak > 0 && jarak * _lonjakanAlami(_redam) > lonjakan) {
+      return SpringSimulation(
+        SpringDescription(
+          mass: 1,
+          stiffness: _omega * _omega,
+          damping: 2 * redamUntuk(lonjakan / jarak) * _omega,
+        ),
+        awal,
+        akhir,
+        0,
+        snapToEnd: true,
+        tolerance: toleransi,
+      );
+    }
+    // Puncak naik seiring kecepatan awal, jadi cukup dibagi dua.
+    var bawah = 0.0;
+    var atas = _omega * (jarak.abs() + lonjakan) * 8;
+    for (var i = 0; i < 32; i++) {
+      final tengah = (bawah + atas) / 2;
+      if (_puncakDari(jarak, tengah) < lonjakan) {
+        bawah = tengah;
+      } else {
+        atas = tengah;
+      }
+    }
+    return SpringSimulation(
+      pegasMembal,
+      awal,
+      akhir,
+      atas * arah,
+      snapToEnd: true,
+      tolerance: toleransi,
+    );
+  }
+
+  /// Lonjakan pegas yang dilepas diam dari jarak 1, untuk rasio redam [redam].
+  static double _lonjakanAlami(double redam) =>
+      math.exp(-redam * math.pi / math.sqrt(1 - redam * redam));
+
+  /// Rasio redam yang lonjakan alaminya [porsi] dari jarak (0–1).
+  static double redamUntuk(double porsi) {
+    if (porsi <= 0.0001) return 1;
+    final l = math.log(1 / porsi);
+    return l / math.sqrt(math.pi * math.pi + l * l);
+  }
+
+  /// Titik tertinggi di atas tujuan bila [pegasMembal] berangkat dari [jarak]
+  /// di bawahnya dengan kecepatan [laju] (> 0) ke arah tujuan.
+  static double _puncakDari(double jarak, double laju) {
+    final omegaD = _omega * math.sqrt(1 - _redam * _redam);
+    final a = -jarak;
+    final b = (laju + _redam * _omega * a) / omegaD;
+    final fase = math.atan2(laju, _redam * _omega * b + omegaD * a);
+    return math.exp(-_redam * _omega * fase / omegaD) *
+        (a * math.cos(fase) + b * math.sin(fase));
+  }
 
   /// Gaya animasi bottom sheet; tanpa animasi bila pengguna mematikannya.
   static AnimationStyle gayaSheet(BuildContext context) =>
@@ -158,4 +302,32 @@ class AppMotion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false
       ? Duration.zero
       : durasi;
+}
+
+/// 9-J9: pegas sebagai [Curve]: melewati tujuan sejauh [lonjakan] (porsi dari
+/// jaraknya) tepat satu kali yang terlihat, lalu diam. Untuk skala & posisi
+/// saja; jangan dipakai untuk opasitas (nilainya melewati 1).
+class KurvaMembal extends Curve {
+  const KurvaMembal(this.lonjakan) : assert(lonjakan > 0 && lonjakan < 1);
+
+  final double lonjakan;
+
+  @override
+  double transformInternal(double t) {
+    final redam = AppMotion.redamUntuk(lonjakan);
+    // Sisa ayunan di akhir durasi ±0,3% dari jarak.
+    final omega = 5.8 / redam;
+    final akar = math.sqrt(1 - redam * redam);
+    final fase = omega * akar * t;
+    return 1 -
+        math.exp(-redam * omega * t) *
+            (math.cos(fase) + redam / akar * math.sin(fase));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is KurvaMembal && other.lonjakan == lonjakan;
+
+  @override
+  int get hashCode => lonjakan.hashCode;
 }

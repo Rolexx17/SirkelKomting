@@ -3,12 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_strings.dart';
+import '../../shared/widgets/pulau_aksi.dart';
 import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
 
 /// Menyimpan sirkel [id] atau menghapusnya dari simpanan, dengan umpan balik
-/// yang sama di Detail Sirkel dan menu konteks SirkelCard (9-J7): getar ringan
-/// dan SnackBar. Menghapus bisa diurungkan (9-J2; tanpa dark pattern: aksi
+/// yang sama di Detail Sirkel dan menu konteks SirkelCard (9-J7): getar ringan,
+/// lalu pulau aksi (disimpan) atau SnackBar ber-Urungkan (dihapus). Menghapus bisa diurungkan (9-J2; tanpa dark pattern: aksi
 /// merugikan mudah dibatalkan), kembali ke posisinya semula di Simpanan.
 void toggleSimpanSirkel(BuildContext context, String id) {
   final provider = context.read<SirkelProvider>();
@@ -16,20 +17,23 @@ void toggleSimpanSirkel(BuildContext context, String id) {
   final posisi = provider.idTersimpan.indexOf(id);
   provider.toggleSimpan(id);
   AppHaptik.ringan();
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      provider.disimpan(id)
-          ? const SnackBar(content: Text(SirkelStrings.disimpan))
-          : SnackBar(
-              content: const Text(SirkelStrings.dihapusDariSimpanan),
-              action: SnackBarAction(
-                label: AppStrings.urungkan,
-                // Provider global, jadi tetap aman walau layar sudah ditutup.
-                onPressed: () => _urungkanHapus(provider, id, posisi),
-              ),
-            ),
-    );
+  messenger.hideCurrentSnackBar();
+  // 9-C9: berhasil tanpa aksi lanjutan → pulau aksi; yang bisa diurungkan
+  // tetap SnackBar (P14).
+  if (provider.disimpan(id)) {
+    PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan);
+    return;
+  }
+  messenger.showSnackBar(
+    SnackBar(
+      content: const Text(SirkelStrings.dihapusDariSimpanan),
+      action: SnackBarAction(
+        label: AppStrings.urungkan,
+        // Provider global, jadi tetap aman walau layar sudah ditutup.
+        onPressed: () => _urungkanHapus(provider, id, posisi),
+      ),
+    ),
+  );
 }
 
 /// 9-J2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila

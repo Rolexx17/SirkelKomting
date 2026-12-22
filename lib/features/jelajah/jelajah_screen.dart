@@ -14,8 +14,10 @@ import '../../data/util/waktu_data.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
+import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
@@ -167,6 +169,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// false = FAB bulat "+". ValueNotifier agar hanya FAB yang dibangun ulang.
   final _fabBerteks = ValueNotifier(true);
 
+  /// 9-J9: berapa kali tombol urutan diketuk (ikonnya berputar 180° setiap
+  /// kali).
+  int _putaranUrutan = 0;
+
   /// Jarak gulir yang masih dianggap "di puncak".
   static const _batasPuncak = AppSizes.s;
 
@@ -252,7 +258,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
   /// FAB Buat Sirkel: form hanya terbuka untuk mentor (diperiksa bukaBuatSirkel).
   /// Sirkel baru langsung terlihat karena daftar membaca SirkelProvider.
-  Future<void> _bukaBuatSirkel() => bukaBuatSirkel(context);
+  /// 9-J9: halamannya membesar dari kotak FAB ([tombol] = context FAB).
+  Future<void> _bukaBuatSirkel(BuildContext tombol) =>
+      bukaBuatSirkel(context, asal: tombol, pratinjau: const _GambarFab());
 
   /// × pada InputChip mata kuliah: hanya mata kuliah itu yang dilepas.
   void _hapusMataKuliah(String mataKuliah) => _ubahHasil(
@@ -527,6 +535,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                           sirkel: hasil[i],
                           compact: compactCard,
                           menuKonteks: true,
+                          parallax: true,
                           // 9-J8: kartu membesar menjadi Detail sirkel (id
                           // dikirim sebagai argumen route).
                           onBuka: (kartu) {
@@ -538,10 +547,12 @@ class _JelajahScreenState extends State<JelajahScreen> {
                       );
                       // 8-J2: saat Jelajah baru dibuka, kartu-kartu awal ikut
                       // masuk bertahap setelah header (kartu berikutnya langsung).
-                      final masuk =
-                          _versiHasil == 0 && i < AppMotion.maksBertahap
-                          ? ItemMasukBertahap(indeks: i + 3, child: kartu)
-                          : kartu;
+                      // 9-J9: kartu bereaksi saat digulir (tepi layar).
+                      final masuk = ReaksiGulir(
+                        child: _versiHasil == 0 && i < AppMotion.maksBertahap
+                            ? ItemMasukBertahap(indeks: i + 3, child: kartu)
+                            : kartu,
+                      );
                       // Kartu pertama disorot tur pengenalan (langkah "Gabung sirkel").
                       return i == 0
                           ? KeyedSubtree(
@@ -592,14 +603,16 @@ class _JelajahScreenState extends State<JelajahScreen> {
     final filter = Badge.count(
       count: jumlahFilter,
       isLabelVisible: jumlahFilter > 0,
-      child: IconButton.filledTonal(
-        key: TurKunci.filterJelajah,
-        tooltip: JelajahStrings.tooltipFilter,
-        icon: const Icon(Icons.tune),
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(AppSizes.searchBarHeight),
+      child: KetukMengecil(
+        child: IconButton.filledTonal(
+          key: TurKunci.filterJelajah,
+          tooltip: JelajahStrings.tooltipFilter,
+          icon: const Icon(Icons.tune),
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(AppSizes.searchBarHeight),
+          ),
+          onPressed: _bukaFilter,
         ),
-        onPressed: _bukaFilter,
       ),
     );
     // 9-J7: "Batal" bergeser masuk dan mempersempit kolom cari (pola iOS).
@@ -609,9 +622,11 @@ class _JelajahScreenState extends State<JelajahScreen> {
       child: SizedBox(
         height: AppSizes.buttonHeight,
         child: _fokusCari.hasFocus
-            ? TextButton(
-                onPressed: _batalCari,
-                child: const Text(JelajahStrings.batalCari, maxLines: 1),
+            ? KetukMengecil(
+                child: TextButton(
+                  onPressed: _batalCari,
+                  child: const Text(JelajahStrings.batalCari, maxLines: 1),
+                ),
               )
             : null,
       ),
@@ -665,11 +680,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
             children: [
               for (final kata
                   in context.watch<SirkelProvider>().riwayatPencarian)
-                InputChip(
-                  label: Text(kata),
-                  onPressed: () => _pakaiRiwayat(kata),
-                  onDeleted: () => _hapusRiwayat(kata),
-                  deleteButtonTooltipMessage: JelajahStrings.hapusRiwayat,
+                KetukMengecil(
+                  child: InputChip(
+                    label: Text(kata),
+                    onPressed: () => _pakaiRiwayat(kata),
+                    onDeleted: () => _hapusRiwayat(kata),
+                    deleteButtonTooltipMessage: JelajahStrings.hapusRiwayat,
+                  ),
                 ),
             ],
           ),
@@ -718,13 +735,24 @@ class _JelajahScreenState extends State<JelajahScreen> {
               ],
               terpilih: _filter.urutan.index,
               onPilih: _pilihUrutan,
-              pembuka: (context, ketuk) => TextButton.icon(
-                onPressed: ketuk,
-                icon: const Icon(Icons.swap_vert),
-                label: Text(
-                  JelajahStrings.labelUrutan(_filter.urutan),
-                  semanticsLabel: JelajahStrings.urutanAktif(
+              pembuka: (context, ketuk) => KetukMengecil(
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() => _putaranUrutan++);
+                    ketuk();
+                  },
+                  // 9-J9: ikon berputar setengah lingkaran setiap diketuk.
+                  icon: AnimatedRotation(
+                    turns: _putaranUrutan / 2,
+                    duration: AppMotion.durasi(context, AppMotion.lamaMembal),
+                    curve: AppMotion.kurvaMembal,
+                    child: const Icon(Icons.swap_vert),
+                  ),
+                  label: Text(
                     JelajahStrings.labelUrutan(_filter.urutan),
+                    semanticsLabel: JelajahStrings.urutanAktif(
+                      JelajahStrings.labelUrutan(_filter.urutan),
+                    ),
                   ),
                 ),
               ),
@@ -800,9 +828,11 @@ class _JelajahScreenState extends State<JelajahScreen> {
   Widget? _aksiMataKuliah(String mataKuliah) {
     final aksi = aksiMataKuliah(context.read<AuthProvider>(), mataKuliah);
     if (aksi == null) return null;
-    return TextButton(
-      onPressed: () => jalankanAksiMataKuliah(context, aksi, mataKuliah),
-      child: Text(labelAksiMataKuliah(aksi)),
+    return KetukMengecil(
+      child: TextButton(
+        onPressed: () => jalankanAksiMataKuliah(context, aksi, mataKuliah),
+        child: Text(labelAksiMataKuliah(aksi)),
+      ),
     );
   }
 
@@ -811,7 +841,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        OutlinedButton(onPressed: onPressed, child: Text(label)),
+        KetukMengecil(
+          child: OutlinedButton(onPressed: onPressed, child: Text(label)),
+        ),
         if (tambahan != null) ...[
           const SizedBox(height: AppSizes.xs),
           tambahan,
@@ -835,15 +867,18 @@ class _JelajahScreenState extends State<JelajahScreen> {
           for (final mk in urutAbjad(_filter.mataKuliah))
             // 8-J2: filter mata kuliah aktif berlatar primary agar jelas
             // sedang menyaring.
-            InputChip(
-              avatar: Icon(Icons.menu_book, color: scheme.onPrimary),
-              label: Text(mk),
-              labelStyle: TextStyle(color: scheme.onPrimary),
-              backgroundColor: scheme.primary,
-              deleteIconColor: scheme.onPrimary,
-              side: BorderSide.none,
-              onDeleted: () => _hapusMataKuliah(mk),
-              deleteButtonTooltipMessage: JelajahStrings.hapusFilterMataKuliah,
+            KetukMengecil(
+              child: InputChip(
+                avatar: Icon(Icons.menu_book, color: scheme.onPrimary),
+                label: Text(mk),
+                labelStyle: TextStyle(color: scheme.onPrimary),
+                backgroundColor: scheme.primary,
+                deleteIconColor: scheme.onPrimary,
+                side: BorderSide.none,
+                onDeleted: () => _hapusMataKuliah(mk),
+                deleteButtonTooltipMessage:
+                    JelajahStrings.hapusFilterMataKuliah,
+              ),
             ),
           // 9-J3: KRS saya sebelum Online/Offline, sama seperti Ruang materi.
           // Dasar: otonomi (SDT) — saringan yang paling sering dipakai cukup
@@ -902,17 +937,19 @@ class _JelajahScreenState extends State<JelajahScreen> {
 ///
 /// 9-J8: berbahan kaca bertint primary; kartu di belakangnya terlihat samar,
 /// sedangkan ikon & teksnya onPrimary (kontras ≥ 4,5:1, diuji).
+/// 9-J9: membal saat diketuk; [onPressed] menerima context tombol ini agar
+/// halaman Buat sirkel membesar dari kotaknya.
 class _FabBuatSirkel extends StatelessWidget {
   const _FabBuatSirkel({required this.berteks, required this.onPressed});
 
   final bool berteks;
-  final VoidCallback onPressed;
+  final ValueChanged<BuildContext> onPressed;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tombol = FloatingActionButton.extended(
-      onPressed: onPressed,
+      onPressed: () => onPressed(context),
       tooltip: JelajahStrings.buatSirkel,
       // Alfa 0: latar sebenarnya digambar KacaBuram.
       backgroundColor: scheme.primary.withValues(alpha: 0),
@@ -935,11 +972,28 @@ class _FabBuatSirkel extends StatelessWidget {
             : const SizedBox.shrink(),
       ),
     );
-    return KacaBuram.tipis(
-      warna: scheme.primary,
-      alfa: KacaBuram.alfaTint(scheme.brightness),
-      sorotSentuh: true,
-      child: tombol,
+    return KetukMengecil(
+      ukuran: UkuranKetuk.tombol,
+      child: KacaBuram.tipis(
+        warna: scheme.primary,
+        alfa: KacaBuram.alfaTint(scheme.brightness),
+        sorotSentuh: true,
+        child: tombol,
+      ),
+    );
+  }
+}
+
+/// 9-J9: gambar FAB di awal gerak zoom ke halaman Buat sirkel.
+class _GambarFab extends StatelessWidget {
+  const _GambarFab();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.primary,
+      child: Center(child: Icon(Icons.add, color: scheme.onPrimary)),
     );
   }
 }

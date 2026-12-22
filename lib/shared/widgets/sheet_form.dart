@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import 'kaca_buram.dart';
+import 'masuk_bertahap.dart';
 
 // 7.5: ATURAN SHEET & DIALOG (berlaku untuk semua layar)
 // - Setiap bottom sheet: isScrollControlled + useSafeArea + showDragHandle +
@@ -18,6 +19,9 @@ import 'kaca_buram.dart';
 // - 9-J8: semua sheet berlatar kaca (KacaBuram varian lembar): halaman di
 //   belakangnya terlihat buram. Pegangannya digambar di sini ([PeganganSheet])
 //   agar kacanya sampai ke tepi atas sheet.
+// - 9-J9: isi sheet masuk bertahap dengan satu pantulan ([bertahapkan]).
+//   Lembarnya sendiri tidak dipantulkan: bila naik melewati posisi akhirnya,
+//   celah di bawah sheet akan terlihat.
 // - Setiap AlertDialog memakai `scrollable: true` agar teks panjang atau
 //   ukuran huruf besar tidak overflow di HP landscape.
 // - Uji render memakai ukuran & padding sistem HP nyata: 360×800 dan 915×412
@@ -167,7 +171,7 @@ class SheetFormBody extends StatelessWidget {
           AppSizes.pagePadding,
           AppSizes.pagePadding,
         ),
-        child: builder(context, padatDari(context)),
+        child: bertahapkan(builder(context, padatDari(context))),
       ),
     );
   }
@@ -191,7 +195,9 @@ Future<T?> showSheetPilihan<T>(
     context,
     (sheetContext) => SafeArea(
       top: false,
-      child: SingleChildScrollView(child: Builder(builder: builder)),
+      child: SingleChildScrollView(
+        child: Builder(builder: (context) => bertahapkan(builder(context))),
+      ),
     ),
   );
 }

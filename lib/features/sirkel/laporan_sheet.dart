@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../state/sirkel_provider.dart';
@@ -56,13 +58,9 @@ class _LaporanSheetState extends State<_LaporanSheet> {
       alasan: alasan,
       komentar: _komentar.text,
     );
-    final messenger = ScaffoldMessenger.of(context);
+    final pulau = PulauAksi.dari(context);
     Navigator.of(context).pop(true);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(SirkelStrings.laporanTerkirim)),
-      );
+    pulau.tampilkan(SirkelStrings.laporanTerkirim);
   }
 
   @override
@@ -110,12 +108,14 @@ class _LaporanSheetState extends State<_LaporanSheet> {
                         endIndent: AppSizes.m,
                         color: scheme.surfaceContainerHighest,
                       ),
-                    RadioListTile<String>(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.s,
+                    KetukMengecil(
+                      child: RadioListTile<String>(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSizes.s,
+                        ),
+                        value: a,
+                        title: Text(a),
                       ),
-                      value: a,
-                      title: Text(a),
                     ),
                   ],
                 ],
@@ -134,9 +134,11 @@ class _LaporanSheetState extends State<_LaporanSheet> {
             maxLines: 4,
           ),
           const SizedBox(height: AppSizes.m),
-          FilledButton(
-            onPressed: _kirim,
-            child: const Text(SirkelStrings.kirimLaporan),
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: _kirim,
+              child: const Text(SirkelStrings.kirimLaporan),
+            ),
           ),
         ],
       ),

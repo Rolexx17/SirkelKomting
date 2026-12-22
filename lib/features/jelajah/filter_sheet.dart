@@ -4,6 +4,8 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../sirkel/sirkel_strings.dart';
@@ -383,20 +385,26 @@ class _FilterSheetState extends State<_FilterSheet> {
         runSpacing: AppSizes.s,
         children: [
           for (final mk in tampil)
-            FilterChip(
-              label: Text(mk),
-              selected: _mataKuliah.contains(mk),
-              onSelected: (v) => _ubahSet(_mataKuliah, mk, v),
+            KetukMengecil(
+              child: FilterChip(
+                label: Text(mk),
+                selected: _mataKuliah.contains(mk),
+                onSelected: (v) => _ubahSet(_mataKuliah, mk, v),
+              ),
             ),
           if (sisa > 0)
-            ActionChip(
-              label: Text(SirkelStrings.chipLainnya(sisa)),
-              onPressed: () => setState(() => _semuaMataKuliah = true),
+            KetukMengecil(
+              child: ActionChip(
+                label: Text(SirkelStrings.chipLainnya(sisa)),
+                onPressed: () => setState(() => _semuaMataKuliah = true),
+              ),
             )
           else if (bisaDiringkas)
-            ActionChip(
-              label: const Text(JelajahStrings.lebihSedikit),
-              onPressed: () => setState(() => _semuaMataKuliah = false),
+            KetukMengecil(
+              child: ActionChip(
+                label: const Text(JelajahStrings.lebihSedikit),
+                onPressed: () => setState(() => _semuaMataKuliah = false),
+              ),
             ),
         ],
       ),
@@ -436,175 +444,197 @@ class _FilterSheetState extends State<_FilterSheet> {
                 AppSizes.pagePadding,
                 AppSizes.m,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 8-J3: jumlah filter aktif di samping judul, dihitung
-                  // dengan getter yang sama dengan Badge tombol filter
-                  // Jelajah (FilterSirkel.jumlahAktif), jadi angkanya selalu
-                  // konsisten.
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          JelajahStrings.filterJudul,
-                          style: text.titleLarge,
+              child: bertahapkan(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 8-J3: jumlah filter aktif di samping judul, dihitung
+                    // dengan getter yang sama dengan Badge tombol filter
+                    // Jelajah (FilterSirkel.jumlahAktif), jadi angkanya selalu
+                    // konsisten.
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            JelajahStrings.filterJudul,
+                            style: text.titleLarge,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: AppSizes.s),
-                      Badge.count(
-                        key: kunciBadgeFilterSheet,
-                        count: jumlahAktif,
-                        isLabelVisible: jumlahAktif > 0,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.l),
-                  Text(JelajahStrings.urutkan, style: labelStyle),
-                  const SizedBox(height: AppSizes.s),
-                  // ChoiceChip: hanya satu urutan yang bisa dipilih.
-                  Wrap(
-                    spacing: AppSizes.s,
-                    runSpacing: AppSizes.s,
-                    children: [
-                      for (final u in UrutanSirkel.values)
-                        ChoiceChip(
-                          label: Text(JelajahStrings.labelUrutan(u)),
-                          selected: _urutan == u,
-                          onSelected: (_) => setState(() => _urutan = u),
+                        const SizedBox(width: AppSizes.s),
+                        Badge.count(
+                          key: kunciBadgeFilterSheet,
+                          count: jumlahAktif,
+                          isLabelVisible: jumlahAktif > 0,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.l),
-                  Text(JelajahStrings.mataKuliah, style: labelStyle),
-                  const SizedBox(height: AppSizes.s),
-                  _chipMataKuliah(),
-                  const SizedBox(height: AppSizes.l),
-                  Text(JelajahStrings.modeBelajar, style: labelStyle),
-                  const SizedBox(height: AppSizes.s),
-                  SegmentedButton<_PilihanMode>(
-                    expandedInsets: EdgeInsets.zero,
-                    segments: const [
-                      ButtonSegment(
-                        value: _PilihanMode.semua,
-                        label: Text(JelajahStrings.modeSemua),
-                      ),
-                      ButtonSegment(
-                        value: _PilihanMode.online,
-                        label: Text(SirkelStrings.online),
-                      ),
-                      ButtonSegment(
-                        value: _PilihanMode.offline,
-                        label: Text(SirkelStrings.offline),
-                      ),
-                    ],
-                    selected: {_mode},
-                    onSelectionChanged: (pilihan) =>
-                        setState(() => _mode = pilihan.first),
-                  ),
-                  const SizedBox(height: AppSizes.l),
-                  Text(JelajahStrings.tanggal, style: labelStyle),
-                  const SizedBox(height: AppSizes.s),
-                  Wrap(
-                    spacing: AppSizes.s,
-                    runSpacing: AppSizes.s,
-                    children: [
-                      ChoiceChip(
-                        label: const Text(JelajahStrings.kapanSaja),
-                        selected: _waktu == null && _tanggal == null,
-                        onSelected: (_) => _aturWaktu(),
-                      ),
-                      // 9-J5: sama dengan pilihan chip Waktu di Jelajah.
-                      ChoiceChip(
-                        label: const Text(JelajahStrings.waktuHariIni),
-                        selected: _waktu == WaktuCepat.hariIni,
-                        onSelected: (_) =>
-                            _aturWaktu(waktu: WaktuCepat.hariIni),
-                      ),
-                      ChoiceChip(
-                        label: const Text(JelajahStrings.waktuMingguIni),
-                        selected: _waktu == WaktuCepat.mingguIni,
-                        onSelected: (_) =>
-                            _aturWaktu(waktu: WaktuCepat.mingguIni),
-                      ),
-                      // Sebelum memilih: chip "Pilih tanggal". Sesudahnya: InputChip
-                      // bertanggal (ketuk untuk mengganti, × untuk menghapus).
-                      if (_tanggal case final tanggal?)
-                        InputChip(
-                          avatar: const Icon(Icons.event),
-                          label: Text(formatTanggalSingkat(tanggal)),
-                          selected: true,
-                          showCheckmark: false,
-                          onPressed: _pilihTanggal,
-                          onDeleted: _aturWaktu,
-                          deleteButtonTooltipMessage:
-                              JelajahStrings.hapusTanggal,
-                        )
-                      else
-                        ChoiceChip(
-                          avatar: const Icon(Icons.event),
-                          label: const Text(JelajahStrings.pilihTanggal),
-                          selected: false,
-                          onSelected: (_) => _pilihTanggal(),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.l),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(JelajahStrings.jamMulai, style: labelStyle),
-                      ),
-                      Text(
-                        JelajahStrings.rentangJam(
-                          _labelJam(_jam.start),
-                          _labelJam(_jam.end),
-                        ),
-                        style: text.labelLarge,
-                      ),
-                    ],
-                  ),
-                  // P11: RangeSlider jam mulai 07.00–21.00 per jam, dengan label nilai.
-                  RangeSlider(
-                    values: _jam,
-                    min: FilterSirkel.jamMinimum.toDouble(),
-                    max: FilterSirkel.jamMaksimum.toDouble(),
-                    divisions:
-                        FilterSirkel.jamMaksimum - FilterSirkel.jamMinimum,
-                    labels: RangeLabels(
-                      _labelJam(_jam.start),
-                      _labelJam(_jam.end),
+                      ],
                     ),
-                    onChanged: (nilai) => setState(() => _jam = nilai),
-                  ),
-                  const SizedBox(height: AppSizes.s),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              JelajahStrings.hanyaAdaKursi,
-                              style: text.bodyLarge,
+                    const SizedBox(height: AppSizes.l),
+                    Text(JelajahStrings.urutkan, style: labelStyle),
+                    const SizedBox(height: AppSizes.s),
+                    // ChoiceChip: hanya satu urutan yang bisa dipilih.
+                    Wrap(
+                      spacing: AppSizes.s,
+                      runSpacing: AppSizes.s,
+                      children: [
+                        for (final u in UrutanSirkel.values)
+                          KetukMengecil(
+                            child: ChoiceChip(
+                              label: Text(JelajahStrings.labelUrutan(u)),
+                              selected: _urutan == u,
+                              onSelected: (_) => setState(() => _urutan = u),
                             ),
-                            Text(
-                              JelajahStrings.hanyaAdaKursiSub,
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSizes.l),
+                    Text(JelajahStrings.mataKuliah, style: labelStyle),
+                    const SizedBox(height: AppSizes.s),
+                    _chipMataKuliah(),
+                    const SizedBox(height: AppSizes.l),
+                    Text(JelajahStrings.modeBelajar, style: labelStyle),
+                    const SizedBox(height: AppSizes.s),
+                    KetukMengecil(
+                      child: SegmentedButton<_PilihanMode>(
+                        expandedInsets: EdgeInsets.zero,
+                        segments: const [
+                          ButtonSegment(
+                            value: _PilihanMode.semua,
+                            label: Text(JelajahStrings.modeSemua),
+                          ),
+                          ButtonSegment(
+                            value: _PilihanMode.online,
+                            label: Text(SirkelStrings.online),
+                          ),
+                          ButtonSegment(
+                            value: _PilihanMode.offline,
+                            label: Text(SirkelStrings.offline),
+                          ),
+                        ],
+                        selected: {_mode},
+                        onSelectionChanged: (pilihan) =>
+                            setState(() => _mode = pilihan.first),
+                      ),
+                    ),
+                    const SizedBox(height: AppSizes.l),
+                    Text(JelajahStrings.tanggal, style: labelStyle),
+                    const SizedBox(height: AppSizes.s),
+                    Wrap(
+                      spacing: AppSizes.s,
+                      runSpacing: AppSizes.s,
+                      children: [
+                        KetukMengecil(
+                          child: ChoiceChip(
+                            label: const Text(JelajahStrings.kapanSaja),
+                            selected: _waktu == null && _tanggal == null,
+                            onSelected: (_) => _aturWaktu(),
+                          ),
                         ),
+                        // 9-J5: sama dengan pilihan chip Waktu di Jelajah.
+                        KetukMengecil(
+                          child: ChoiceChip(
+                            label: const Text(JelajahStrings.waktuHariIni),
+                            selected: _waktu == WaktuCepat.hariIni,
+                            onSelected: (_) =>
+                                _aturWaktu(waktu: WaktuCepat.hariIni),
+                          ),
+                        ),
+                        KetukMengecil(
+                          child: ChoiceChip(
+                            label: const Text(JelajahStrings.waktuMingguIni),
+                            selected: _waktu == WaktuCepat.mingguIni,
+                            onSelected: (_) =>
+                                _aturWaktu(waktu: WaktuCepat.mingguIni),
+                          ),
+                        ),
+                        // Sebelum memilih: chip "Pilih tanggal". Sesudahnya: InputChip
+                        // bertanggal (ketuk untuk mengganti, × untuk menghapus).
+                        if (_tanggal case final tanggal?)
+                          KetukMengecil(
+                            child: InputChip(
+                              avatar: const Icon(Icons.event),
+                              label: Text(formatTanggalSingkat(tanggal)),
+                              selected: true,
+                              showCheckmark: false,
+                              onPressed: _pilihTanggal,
+                              onDeleted: _aturWaktu,
+                              deleteButtonTooltipMessage:
+                                  JelajahStrings.hapusTanggal,
+                            ),
+                          )
+                        else
+                          KetukMengecil(
+                            child: ChoiceChip(
+                              avatar: const Icon(Icons.event),
+                              label: const Text(JelajahStrings.pilihTanggal),
+                              selected: false,
+                              onSelected: (_) => _pilihTanggal(),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSizes.l),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            JelajahStrings.jamMulai,
+                            style: labelStyle,
+                          ),
+                        ),
+                        Text(
+                          JelajahStrings.rentangJam(
+                            _labelJam(_jam.start),
+                            _labelJam(_jam.end),
+                          ),
+                          style: text.labelLarge,
+                        ),
+                      ],
+                    ),
+                    // P11: RangeSlider jam mulai 07.00–21.00 per jam, dengan label nilai.
+                    RangeSlider(
+                      values: _jam,
+                      min: FilterSirkel.jamMinimum.toDouble(),
+                      max: FilterSirkel.jamMaksimum.toDouble(),
+                      divisions:
+                          FilterSirkel.jamMaksimum - FilterSirkel.jamMinimum,
+                      labels: RangeLabels(
+                        _labelJam(_jam.start),
+                        _labelJam(_jam.end),
                       ),
-                      const SizedBox(width: AppSizes.m),
-                      Switch(
-                        value: _hanyaAdaKursi,
-                        onChanged: (v) => setState(() => _hanyaAdaKursi = v),
-                      ),
-                    ],
-                  ),
-                ],
+                      onChanged: (nilai) => setState(() => _jam = nilai),
+                    ),
+                    const SizedBox(height: AppSizes.s),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                JelajahStrings.hanyaAdaKursi,
+                                style: text.bodyLarge,
+                              ),
+                              Text(
+                                JelajahStrings.hanyaAdaKursiSub,
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSizes.m),
+                        KetukMengecil(
+                          child: Switch(
+                            value: _hanyaAdaKursi,
+                            onChanged: (v) =>
+                                setState(() => _hanyaAdaKursi = v),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -619,31 +649,35 @@ class _FilterSheetState extends State<_FilterSheet> {
               children: [
                 // 8-J3: Atur ulang = TextButton (aksi tambahan), Tampilkan =
                 // FilledButton pil (aksi utama).
-                TextButton(
-                  onPressed: _reset,
-                  child: const Text(JelajahStrings.reset),
+                KetukMengecil(
+                  child: TextButton(
+                    onPressed: _reset,
+                    child: const Text(JelajahStrings.reset),
+                  ),
                 ),
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(_filter),
-                    // Umpan balik: angka hasil berganti (geser naik + fade)
-                    // setiap pilihan filter diubah.
-                    child: AnimatedSwitcher(
-                      duration: AppMotion.durasi(context, AppMotion.pendek),
-                      transitionBuilder: (child, animasi) => FadeTransition(
-                        opacity: animasi,
-                        child: SlideTransition(
-                          position: Tween(
-                            begin: const Offset(0, 0.4),
-                            end: Offset.zero,
-                          ).animate(animasi),
-                          child: child,
+                  child: KetukMengecil(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(_filter),
+                      // Umpan balik: angka hasil berganti (geser naik + fade)
+                      // setiap pilihan filter diubah.
+                      child: AnimatedSwitcher(
+                        duration: AppMotion.durasi(context, AppMotion.pendek),
+                        transitionBuilder: (child, animasi) => FadeTransition(
+                          opacity: animasi,
+                          child: SlideTransition(
+                            position: Tween(
+                              begin: const Offset(0, 0.4),
+                              end: Offset.zero,
+                            ).animate(animasi),
+                            child: child,
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        JelajahStrings.tampilkan(jumlah),
-                        key: ValueKey(jumlah),
+                        child: Text(
+                          JelajahStrings.tampilkan(jumlah),
+                          key: ValueKey(jumlah),
+                        ),
                       ),
                     ),
                   ),

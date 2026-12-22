@@ -17,6 +17,8 @@ import '../constants/app_sizes.dart';
 /// - [pratinjau]: gambar kartu itu (tanpa onTap, Hero, dan GlobalKey), tampil
 ///   di awal gerak lalu memudar menjadi isi halaman.
 /// - [ganti]: true = menggantikan halaman ini (Buat sirkel → Detail).
+/// - [bisaDitarik]: false = tanpa tarik ke bawah untuk menutup (form berisian);
+///   geser dari tepi kiri tetap bisa.
 ///
 /// Halamannya tetap diambil dari tabel route aplikasi (`AppRoutes.routes`), dan
 /// `RouteSettings` berisi [nama] & [argumen] seperti `pushNamed`. Bila gerak
@@ -32,6 +34,7 @@ Future<void> bukaDenganZoom(
   required Widget pratinjau,
   double radius = AppSizes.radiusM,
   bool ganti = false,
+  bool bisaDitarik = true,
 }) async {
   final navigator = Navigator.of(context);
   final mati = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -50,6 +53,7 @@ Future<void> bukaDenganZoom(
     builder: halaman,
     asal: kartu,
     kotakAwal: kotak,
+    bisaDitarik: bisaDitarik,
     settings: RouteSettings(name: nama, arguments: argumen),
   );
   if (ganti) {
@@ -114,6 +118,7 @@ class RuteZoom<T> extends PageRoute<T> {
     required this.builder,
     required this.asal,
     required this.kotakAwal,
+    this.bisaDitarik = true,
     super.settings,
   });
 
@@ -122,6 +127,9 @@ class RuteZoom<T> extends PageRoute<T> {
 
   /// Kotak kartu saat diketuk; null = halaman muncul dari tengah.
   final Rect? kotakAwal;
+
+  /// 9-J9: true = isi di puncak bisa ditarik ke bawah untuk menutup.
+  final bool bisaDitarik;
 
   @override
   Duration get transitionDuration => AppMotion.zoom;
@@ -368,6 +376,7 @@ class _GerakZoomState extends State<_GerakZoom>
   }
 
   bool _pantauGulir(ScrollNotification n) {
+    if (!widget.rute.bisaDitarik) return false;
     if (_jari == null || n.metrics.axis != Axis.vertical) return false;
     final batas = n.metrics.minScrollExtent;
     // Dua bentuk "melewati puncak": gulir memantul (posisi < batas) dan gulir
