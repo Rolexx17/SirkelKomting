@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -8,6 +7,7 @@ import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/ubin_stat.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'sirkel_strings.dart';
 
@@ -192,9 +192,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
           const SizedBox(height: AppSizes.s),
           // Chip ringkas agar bagian Ulasan sudah terlihat di tinggi awal sheet.
           // Umpan balik: mengetuk "+N lainnya" memanjangkan daftar dengan halus.
-          AnimatedSize(
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            curve: AppMotion.kurva,
+          UkuranHalus(
             alignment: Alignment.topCenter,
             child: _chipMataKuliah(mataKuliah, scheme),
           ),

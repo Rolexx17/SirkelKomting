@@ -14,6 +14,7 @@ import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/spinner_tombol.dart';
 import '../../shared/widgets/teks_galat.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
@@ -302,9 +303,7 @@ class _RingkasAkademik extends StatelessWidget {
 
     // Umpan balik: kartu muncul (tinggi membesar + fade) saat NIM dikenali dan
     // hilang halus saat NIM diubah menjadi tidak valid.
-    return AnimatedSize(
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
+    return UkuranHalus(
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
         duration: AppMotion.durasi(context, AppMotion.sedang),

@@ -4,6 +4,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../sirkel/sirkel_strings.dart';
 import 'jelajah_strings.dart';
 
@@ -378,9 +379,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           ];
     final sisa = semua.length - tampil.length;
 
-    return AnimatedSize(
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
+    return UkuranHalus(
       alignment: Alignment.topLeft,
       child: Wrap(
         spacing: AppSizes.s,

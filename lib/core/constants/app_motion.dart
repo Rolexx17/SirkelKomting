@@ -44,6 +44,61 @@ class AppMotion {
   /// Kurva pegas: ikon simpan, kursi mendarat, centang.
   static const kurvaPegas = Curves.easeOutBack;
 
+  // ---- 9-J6: rasa Apple ----
+  // Dasar: Apple HIG Motion — gerak menjawab sentuhan & guliran, bisa disela,
+  // berbasis fisika (pegas), lalu diam. Tidak ada gerak hias yang berulang.
+
+  /// Melambat halus sampai diam, untuk elemen yang masuk (sheet, dialog, isi
+  /// tab). Nilainya mendekati kurva sheet iOS.
+  static const kurvaMelambat = Cubic(0.32, 0.72, 0, 1);
+
+  /// Pegas umpan balik tekan/pilih: rasio redam ±0,56, jadi memantul sekali
+  /// tipis lalu diam (ikon tab terpilih).
+  static const pegasTekan = SpringDescription(
+    mass: 1,
+    stiffness: 380,
+    damping: 22,
+  );
+
+  /// Pegas perpindahan tanpa pantul (rasio redam ±1): bisa disela dan
+  /// meneruskan kecepatan gerak sebelumnya (bar Pembaca menyingkir/kembali).
+  static const pegasHalus = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 35,
+  );
+
+  /// Bottom sheet: masuk melambat, keluar lebih cepat.
+  static const sheetMasuk = Duration(milliseconds: 400);
+  static const sheetKeluar = Duration(milliseconds: 250);
+
+  /// Dialog: mengecil dari [skalaDialog] ke 1 sambil memudar masuk (ala alert
+  /// iOS). Saat ditutup hanya memudar, selesai di 60% pertama durasinya.
+  static const dialog = Duration(milliseconds: 250);
+  static const skalaDialog = 1.06;
+  static const kurvaDialogKeluar = Interval(0.4, 1);
+
+  /// Isi tab yang baru tampil membesar dari skala ini ke 1 (fade-through).
+  static const skalaTab = 0.98;
+
+  /// Angka statistik berhitung ke nilainya (AngkaBerjalan).
+  static const angka = Duration(milliseconds: 600);
+
+  /// Kolom yang salah bergoyang singkat ([ayunanGoyang] ayunan lalu diam).
+  static const goyang = Duration(milliseconds: 300);
+  static const ayunanGoyang = 3;
+
+  /// Gaya animasi bottom sheet; tanpa animasi bila pengguna mematikannya.
+  static AnimationStyle gayaSheet(BuildContext context) =>
+      durasi(context, sheetMasuk) == Duration.zero
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: sheetMasuk,
+          reverseDuration: sheetKeluar,
+          curve: kurvaMelambat,
+          reverseCurve: kurva,
+        );
+
   /// [durasi] apa adanya, atau [Duration.zero] bila pengguna mengaktifkan
   /// "kurangi gerak" (MediaQuery.disableAnimations) — aksesibilitas.
   static Duration durasi(BuildContext context, Duration durasi) =>

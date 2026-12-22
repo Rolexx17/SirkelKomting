@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 
 // 7.5: ATURAN SHEET & DIALOG (berlaku untuk semua layar)
@@ -28,6 +29,8 @@ Future<T?> showSheetForm<T>(
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+    // 9-J6: masuk melambat ala iOS, keluar lebih cepat.
+    sheetAnimationStyle: AppMotion.gayaSheet(context),
     builder: builder,
   );
 }
@@ -95,6 +98,8 @@ Future<T?> showSheetPilihan<T>(
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+    // 9-J6: masuk melambat ala iOS, keluar lebih cepat.
+    sheetAnimationStyle: AppMotion.gayaSheet(context),
     builder: (sheetContext) => SafeArea(
       top: false,
       child: SingleChildScrollView(child: Builder(builder: builder)),

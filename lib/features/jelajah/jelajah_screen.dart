@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +16,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
@@ -349,19 +352,35 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
     // 8.2b: ruang bawah untuk FAB (mentor). Body memakai SafeArea
     // bottom: false, sedangkan FAB diletakkan Scaffold di atas padding sistem
-    // bawah (nav bar), jadi padding itu ikut ditambahkan. Di dalam MainShell
-    // padding ini 0 karena sudah dipakai NavigationBar.
-    final ruangFab = AppSizes.fabSpace + MediaQuery.paddingOf(context).bottom;
+    // bawah (nav bar), jadi padding itu ikut ditambahkan. 9-C6: di dalam
+    // MainShell padding ini = tinggi bar navigasi kaca, karena isi tab
+    // tergulir di belakangnya.
+    final paddingBawah = MediaQuery.paddingOf(context).bottom;
+    final ruangFab = AppSizes.fabSpace + paddingBawah;
+    final ruangBawah = mentor ? ruangFab : AppSizes.pagePadding + paddingBawah;
+
+    // 9-C6: Scaffold menaruh FAB di atas viewPadding sistem, tetapi tidak tahu
+    // tinggi bar kaca milik Scaffold MainShell. Selisihnya ditambahkan agar
+    // FAB tetap di atas bar (0 bila Jelajah dibuka tanpa MainShell).
+    final angkatFab = math.max(
+      0.0,
+      paddingBawah - MediaQuery.viewPaddingOf(context).bottom,
+    );
 
     return Scaffold(
       // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
       // (ponsel, landscape, tablet, desktop), hanya untuk mentor. NavigationRail
       // tidak lagi punya tombol Buat sirkel.
       floatingActionButton: mentor
-          ? ValueListenableBuilder<bool>(
-              valueListenable: _fabBerteks,
-              builder: (context, berteks, _) =>
-                  _FabBuatSirkel(berteks: berteks, onPressed: _bukaBuatSirkel),
+          ? Padding(
+              padding: EdgeInsets.only(bottom: angkatFab),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _fabBerteks,
+                builder: (context, berteks, _) => _FabBuatSirkel(
+                  berteks: berteks,
+                  onPressed: _bukaBuatSirkel,
+                ),
+              ),
             )
           : null,
       body: SafeArea(
@@ -413,7 +432,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                       AppSizes.pagePadding,
                       AppSizes.pagePadding,
                       AppSizes.pagePadding,
-                      mentor ? ruangFab : AppSizes.pagePadding,
+                      ruangBawah,
                     ),
                     child: _kosong(
                       mendatang,
@@ -437,8 +456,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     AppSizes.pagePadding,
                     0,
                     AppSizes.pagePadding,
-                    // Ruang untuk FAB agar kartu terakhir tidak tertutup.
-                    mentor ? ruangFab : AppSizes.pagePadding,
+                    // Ruang untuk FAB & bar kaca agar kartu terakhir tidak
+                    // tertutup.
+                    ruangBawah,
                   ),
                   sliver: SliverDaftarKartu(
                     kolom: kolom,
@@ -843,9 +863,7 @@ class _FabBuatSirkel extends StatelessWidget {
         // Saat bulat, namanya tetap terbaca pembaca layar.
         semanticLabel: berteks ? null : JelajahStrings.buatSirkel,
       ),
-      label: AnimatedSize(
-        duration: AppMotion.durasi(context, AppMotion.sedang),
-        curve: AppMotion.kurva,
+      label: UkuranHalus(
         alignment: Alignment.centerLeft,
         child: berteks
             ? const Padding(

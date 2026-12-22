@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/sheet_form.dart';
@@ -77,27 +78,27 @@ class AppDrawer extends StatelessWidget {
           color: scheme.surfaceContainerHigh,
         ),
         const SizedBox(height: AppSizes.s),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.groups_outlined),
           label: Text(ShellStrings.sirkelSaya),
         ),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.bookmarks_outlined),
           label: Text(ShellStrings.simpanan),
         ),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.settings_outlined),
           label: Text(ShellStrings.pengaturan),
         ),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.tour_outlined),
           label: Text(ShellStrings.panduan),
         ),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.help_outline),
           label: Text(ShellStrings.bantuan),
         ),
-        const NavigationDrawerDestination(
+        const TujuanDrawer(
           icon: Icon(Icons.info_outline),
           label: Text(ShellStrings.tentang),
         ),
@@ -107,7 +108,7 @@ class AppDrawer extends StatelessWidget {
           color: scheme.surfaceContainerHigh,
         ),
         // Aksi yang mengakhiri sesi berwarna error, sama dengan menu Profil.
-        NavigationDrawerDestination(
+        TujuanDrawer(
           icon: Icon(Icons.logout, color: scheme.error),
           label: Text(
             ShellStrings.keluar,
@@ -171,6 +172,17 @@ Future<void> showPilihanPanduanSheet(
   } else {
     await Navigator.of(context).pushNamed(AppRoutes.panduan);
   }
+}
+
+/// 9-J6: destinasi Drawer dengan efek tekan (mengecil sekilas). InkWell
+/// bawaan NavigationDrawer mengunci warna tekannya transparan, jadi tanpa
+/// riak destinasi tidak memberi tanda ditekan.
+class TujuanDrawer extends NavigationDrawerDestination {
+  const TujuanDrawer({super.key, required super.icon, required super.label});
+
+  @override
+  Widget build(BuildContext context) =>
+      KetukMengecil(child: super.build(context));
 }
 
 /// Kepala drawer: logo kecil + nama aplikasi, lalu avatar, nama ExtraBold,

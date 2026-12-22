@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
+import 'transisi_halaman.dart';
 import 'warna_sirkel.dart';
 
 /// Tema Material 3 aplikasi Sirkel: semua warna diturunkan dari satu seed color,
@@ -54,6 +55,14 @@ class AppTheme {
       // 8-J1: warna tambahan dari logo, dibaca widget lewat `context.warna`.
       extensions: <ThemeExtension<dynamic>>[warna],
       scaffoldBackgroundColor: scheme.surface,
+      // 9-J6: transisi halaman gaya iOS di semua platform.
+      pageTransitionsTheme: temaTransisiHalaman,
+      // 9-J6: tanpa riak Material. Tanda "sedang ditekan" adalah lapisan warna
+      // yang muncul-hilang halus: highlightColor untuk InkWell, ListTile,
+      // chip, FAB, dan rail; overlayColor (lihat [_lapisanTekan]) untuk tombol,
+      // tab, dan bar navigasi. Kartu juga mengecil lewat KetukMengecil.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: scheme.onSurface.withValues(alpha: _alfaTekan),
       appBarTheme: AppBarThemeData(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
@@ -63,12 +72,17 @@ class AppTheme {
         titleTextStyle: tt.titleLarge,
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(AppSizes.xxl * 2, AppSizes.buttonHeight),
-          padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
-          shape: const StadiumBorder(),
-          textStyle: tt.labelLarge,
-        ),
+        style:
+            FilledButton.styleFrom(
+              minimumSize: const Size(AppSizes.xxl * 2, AppSizes.buttonHeight),
+              padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
+              shape: const StadiumBorder(),
+              textStyle: tt.labelLarge,
+            ).copyWith(
+              // Tombol berisi warna meredup saat ditekan (scrim), sehingga tetap
+              // terlihat di varian primary maupun tonal, terang maupun gelap.
+              overlayColor: _lapisanTekan(scheme.scrim, alfa: _alfaTekanIsi),
+            ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -77,14 +91,17 @@ class AppTheme {
           shape: const StadiumBorder(),
           side: BorderSide(color: scheme.outline),
           textStyle: tt.labelLarge,
-        ),
+        ).copyWith(overlayColor: _lapisanTekan(scheme.primary)),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
           shape: const StadiumBorder(),
           textStyle: tt.labelLarge,
-        ),
+        ).copyWith(overlayColor: _lapisanTekan(scheme.primary)),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(overlayColor: _lapisanTekan(scheme.onSurface)),
       ),
       // Input tetap outlined berikon awalan; sudut 16 (lebih lembut dari 8).
       inputDecorationTheme: InputDecorationThemeData(
@@ -123,6 +140,7 @@ class AppTheme {
         elevation: 0,
         indicatorColor: scheme.primary,
         indicatorShape: const StadiumBorder(),
+        overlayColor: _lapisanTekan(scheme.onSurface),
         // 8.1c: fromMap (bukan resolveWith) agar bisa dibandingkan dengan ==.
         // resolveWith membungkus closure baru setiap AppTheme dibuat, sehingga
         // dua tema yang sama dianggap berbeda dan animasi tema berjalan.
@@ -187,6 +205,7 @@ class AppTheme {
       tabBarTheme: TabBarThemeData(
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
+        overlayColor: _lapisanTekan(scheme.onSurface),
         labelColor: scheme.onPrimaryContainer,
         unselectedLabelColor: scheme.onSurfaceVariant,
         labelStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -224,6 +243,24 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
     );
   }
+
+  /// 9-J6: kepekatan lapisan saat elemen ditekan (tombol berisi warna sedikit
+  /// lebih pekat), disorot kursor, dan difokuskan keyboard.
+  static const _alfaTekan = 0.12;
+  static const _alfaTekanIsi = 0.18;
+  static const _alfaKursor = 0.08;
+  static const _alfaFokus = 0.10;
+
+  /// Lapisan umpan balik tekan ala iOS (pengganti riak). fromMap, bukan
+  /// resolveWith, agar tema yang dibuat ulang tetap setara (pelajaran 8.1c).
+  static WidgetStateProperty<Color?> _lapisanTekan(
+    Color warna, {
+    double alfa = _alfaTekan,
+  }) => WidgetStateProperty<Color?>.fromMap({
+    WidgetState.pressed: warna.withValues(alpha: alfa),
+    WidgetState.hovered: warna.withValues(alpha: _alfaKursor),
+    WidgetState.focused: warna.withValues(alpha: _alfaFokus),
+  });
 
   /// Jarak huruf judul: −2% dari ukuran huruf (judul ExtraBold lebih rapat).
   static double _rapat(double ukuran) => ukuran * -0.02;
