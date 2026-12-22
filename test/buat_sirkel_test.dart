@@ -11,6 +11,7 @@ import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
+import 'package:sirkel_mobile/core/theme/rute_zoom.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/core/utils/responsive.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
@@ -62,14 +63,17 @@ import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
+import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
+import 'package:sirkel_mobile/shared/widgets/tombol_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/state/auth_provider.dart';
 import 'package:sirkel_mobile/state/materi_provider.dart';
 import 'package:sirkel_mobile/state/notifikasi_provider.dart';
+import 'package:sirkel_mobile/state/pengaturan_provider.dart';
 import 'package:sirkel_mobile/state/provider_aplikasi.dart';
 import 'package:sirkel_mobile/state/sirkel_provider.dart';
 
@@ -4225,7 +4229,8 @@ void main() {
         final teks = find.text(j);
         expect(teks, findsOneWidget, reason: j);
         expect(
-          find.ancestor(of: teks, matching: find.byType(Card)),
+          // 9-E8: kartu bagian = KacaBuram.tipis.
+          find.ancestor(of: teks, matching: find.byType(KacaBuram)),
           findsOneWidget,
           reason: j,
         );
@@ -4241,7 +4246,7 @@ void main() {
           of: find.byType(SegmentedButton<int>),
           matching: find.byWidgetPredicate(
             (w) =>
-                w is Card &&
+                w is KacaBuram &&
                 find
                     .descendant(
                       of: find.byWidget(w),
@@ -6032,10 +6037,13 @@ void main() {
         matching: find.byType(CoverImage),
       );
       // 9-E7: bar aksi bawah kini juga kaca, jadi dicari di dalam AppBar.
+      // 9-E8: tombol di bar juga kaca (TombolKaca); latar bar = yang bergaris.
       KacaBuram kaca() => tester.widget<KacaBuram>(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.byType(KacaBuram),
+          matching: find.byWidgetPredicate(
+            (w) => w is KacaBuram && w.garisBawah,
+          ),
         ),
       );
       final awal = tester.getRect(sampul);
@@ -6511,6 +6519,309 @@ void main() {
         expect(pudar(), 1);
         expect(pudarJudul(), 1);
         expect(lebar(), moreOrLessEquals(penuh));
+      }
+    });
+  });
+
+  group('Iterasi 9 (9-E8): zoom materi, latar buram, pratinjau & terbit', () {
+    /// Memasang [layar] seperti di aplikasi (gulir memantul, padding sistem,
+    /// route aplikasi). [animasiMati] meniru mode gerak "Kurangi".
+    Future<void> pasangE98(
+      WidgetTester tester,
+      Widget layar, {
+      Size ukuran = const Size(360, 800),
+      bool animasiMati = false,
+    }) async {
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              scrollBehavior: const PerilakuGulirSirkel(),
+              routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: animasiMati),
+                child: child!,
+              ),
+              home: layar,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ketukE98(WidgetTester tester, Finder f) async {
+      await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    /// Menyalakan "Kurangi transparansi" di Pengaturan.
+    Future<void> kurangiTransparansiE98(WidgetTester tester) async {
+      tester
+          .element(find.byType(Navigator).first)
+          .read<PengaturanProvider>()
+          .aturKurangiTransparansi(true);
+      await tester.pumpAndSettle();
+    }
+
+    const penuh = Rect.fromLTWH(0, 0, 360, 800);
+
+    testWidgets('Ruang materi → Detail materi: kartu membesar, ditarik ke '
+        'bawah → kembali; Kurangi → route biasa', (tester) async {
+      final detail = find.byType(DetailMateriScreen);
+      await pasangE98(tester, const Scaffold(body: RuangMateriScreen()));
+      final kartu = find.byType(MateriCard).first;
+      await Scrollable.ensureVisible(tester.element(kartu), alignment: 0.5);
+      await tester.pumpAndSettle();
+      final asal = tester.getRect(kartu);
+      final id = tester.widget<MateriCard>(kartu).materi.id;
+      await tester.tap(kartu);
+      // Hero menahan halaman offstage satu frame; waktu belum maju.
+      await tester.pump();
+      await tester.pump();
+      final awal = tester.getRect(detail);
+      expect(awal.width, closeTo(asal.width, 12));
+      expect(awal.top, closeTo(asal.top, 12));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(detail), penuh);
+      final rute = ModalRoute.of(tester.element(detail))!;
+      expect(rute, isA<RuteZoom<dynamic>>());
+      expect(rute.settings.name, AppRoutes.detailMateri);
+      expect(rute.settings.arguments, id);
+
+      final jari = await tester.startGesture(const Offset(180, 450));
+      await jari.moveBy(const Offset(0, 40));
+      for (var i = 0; i < 12; i++) {
+        await jari.moveBy(const Offset(0, 20));
+        await tester.pump();
+      }
+      expect(tester.getRect(detail).width, lessThan(penuh.width));
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(detail, findsNothing);
+      expect(find.byType(RuangMateriScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await pasangE98(
+        tester,
+        const Scaffold(body: RuangMateriScreen()),
+        animasiMati: true,
+      );
+      await ketukE98(tester, find.byType(MateriCard).first);
+      expect(
+        ModalRoute.of(tester.element(detail)),
+        isNot(isA<RuteZoom<dynamic>>()),
+      );
+    });
+
+    testWidgets('Detail materi: sampul buram di belakang pratinjau, tombol '
+        'kaca; memudar saat digulir; Kurangi transparansi → tanpa blur', (
+      tester,
+    ) async {
+      // Layar pendek: dengan font aplikasi (dimuat grup 7.1b) isi m1 muat utuh
+      // di 360×800, sehingga tidak ada ruang untuk digulir.
+      await pasangE98(
+        tester,
+        const Scaffold(body: Text('asal')),
+        ukuran: const Size(360, 520),
+      );
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushNamed(AppRoutes.detailMateri, arguments: 'm1');
+      await tester.pumpAndSettle();
+      final bar = find.byType(AppBar);
+      final latar = find.descendant(of: bar, matching: find.byType(LatarBuram));
+      expect(
+        tester.widget<LatarBuram>(latar).path,
+        DummyData.cariMateri('m1')!.cover,
+      );
+      final tombol = find.descendant(
+        of: bar,
+        matching: find.byType(TombolKaca),
+      );
+      expect(tombol, findsNWidgets(2));
+      expect(tester.widget<TombolKaca>(tombol.first).melayang, isTrue);
+      expect(find.byType(BackButton), findsOneWidget);
+
+      double pudar() => tester
+          .widget<Opacity>(
+            find.ancestor(of: latar, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      expect(pudar(), 1);
+      final posisi = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(posisi.maxScrollExtent, greaterThan(100));
+      posisi.jumpTo(100);
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, 100);
+      expect(pudar(), inExclusiveRange(0, 1));
+
+      await kurangiTransparansiE98(tester);
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Pembaca: bar kaca + tombol kembali kaca tanpa blur kedua', (
+      tester,
+    ) async {
+      await pasangE98(tester, const Scaffold(body: Text('asal')));
+      bukaPembacaMateri(tester.element(find.text('asal')), 'm1');
+      await tester.pumpAndSettle();
+      final bar = find.byType(AppBar);
+      final tombol = find.descendant(
+        of: bar,
+        matching: find.byType(TombolKaca),
+      );
+      expect(tombol, findsOneWidget);
+      expect(tester.widget<TombolKaca>(tombol).diAtasBar, isTrue);
+      expect(
+        find.descendant(of: bar, matching: find.byType(BackdropFilter)),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(PembacaMateriScreen), findsNothing);
+    });
+
+    testWidgets('Buat sirkel: pratinjau di atas sampul terpilih yang '
+        'diburamkan; sebelum memilih latarnya polos', (tester) async {
+      _jadikanMentor();
+      await pasangE98(tester, const BuatSirkelScreen());
+      final panel = find.ancestor(
+        of: find.byType(SirkelCard),
+        matching: find.byType(PanelKacaGambar),
+      );
+      final gambar = find.descendant(
+        of: panel,
+        matching: find.byType(ImageFiltered),
+      );
+      expect(gambar, findsNothing);
+
+      await ketukE98(tester, find.byType(DropdownMenu<String>).first);
+      await ketukE98(
+        tester,
+        find.widgetWithText(MenuItemButton, 'Kalkulus I').last,
+      );
+      expect(
+        tester.widget<PanelKacaGambar>(panel).path,
+        KurikulumData.sampul('Kalkulus I'),
+      );
+      expect(gambar, findsOneWidget);
+    });
+
+    testWidgets(
+      'terbit: pratinjau membesar menjadi Detail (menggantikan form)',
+      (tester) async {
+        DummyData.keluarSirkel('s3');
+        _jadikanMentor();
+        await pasangE98(tester, const Scaffold(body: Text('asal')));
+        Navigator.of(tester.element(find.text('asal'))).push(
+          MaterialPageRoute<void>(builder: (_) => const BuatSirkelScreen()),
+        );
+        await tester.pumpAndSettle();
+        await ketukE98(tester, find.byType(DropdownMenu<String>).first);
+        await ketukE98(
+          tester,
+          find.widgetWithText(MenuItemButton, 'Kalkulus I').last,
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, BuatSirkelStrings.judulSirkel),
+          'Kupas Limit',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, BuatSirkelStrings.deskripsi),
+          'Latihan soal limit dan turunan, bawa catatan kuliah.',
+        );
+        await ketukE98(tester, find.byType(DropdownMenu<String>).last);
+        await ketukE98(
+          tester,
+          find.widgetWithText(MenuItemButton, 'Zoom').last,
+        );
+        await isiTanggalDanJam(tester);
+        await tester.tap(
+          find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan),
+        );
+        await tester.pumpAndSettle();
+
+        final detail = find.byType(DetailSirkelScreen);
+        expect(detail, findsOneWidget);
+        final rute = ModalRoute.of(tester.element(detail))!;
+        expect(rute, isA<RuteZoom<dynamic>>());
+        expect(rute.settings.name, AppRoutes.detailSirkel);
+        expect(rute.settings.arguments, DummyData.semuaSirkel.first.id);
+        expect(tester.getRect(detail), penuh);
+
+        // Kembali tidak membuka formulir lagi.
+        Navigator.of(tester.element(detail)).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(BuatSirkelScreen), findsNothing);
+        expect(find.text('asal'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('EmptyState: ilustrasi di atas lingkaran kaca tipis; versi '
+        'ringkas tanpa lingkaran', (tester) async {
+      for (final ringkas in const [false, true]) {
+        await pasangE98(
+          tester,
+          Scaffold(
+            body: EmptyState(
+              title: 'Kosong',
+              message: 'Belum ada isi.',
+              ringkas: ringkas,
+            ),
+          ),
+        );
+        final kaca = find.ancestor(
+          of: find.byType(IlustrasiKursi),
+          matching: find.byType(KacaBuram),
+        );
+        expect(kaca, ringkas ? findsNothing : findsOneWidget);
+        if (!ringkas) {
+          final ukuran = tester.getSize(kaca);
+          expect(ukuran.width, ukuran.height);
+        }
+      }
+    });
+
+    testWidgets('render Kurangi transparansi: Ruang materi, Detail materi, '
+        'Pembaca, Buat sirkel (4 ukuran × 2 tema)', (tester) async {
+      final m1 = DummyData.cariMateri('m1')!;
+      for (final layar in <Widget>[
+        const Scaffold(body: RuangMateriScreen()),
+        const DetailMateriScreen(materiId: 'm1'),
+        PembacaMateriScreen(materi: m1),
+        const BuatSirkelScreen(),
+      ]) {
+        await _ujiRender(
+          tester,
+          () => layar,
+          sebelum: _jadikanMentor,
+          label: 'Kurangi transparansi · $layar',
+          siapkan: (tester) async {
+            await kurangiTransparansiE98(tester);
+            expect(find.byType(BackdropFilter), findsNothing);
+            expect(find.byType(ImageFiltered), findsNothing);
+          },
+        );
       }
     });
   });
