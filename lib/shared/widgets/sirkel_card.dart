@@ -14,6 +14,7 @@ import 'ikon_simpan.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'mode_badge.dart';
+import 'ukuran_halus.dart';
 import 'user_avatar.dart';
 
 /// Kartu ringkasan satu sirkel. Dipakai di Beranda, Jelajah, Sirkel Saya, dan Simpanan.
@@ -32,6 +33,7 @@ class SirkelCard extends StatelessWidget {
     this.penandaSampul,
     this.labelJadwal,
     this.labelPeran,
+    this.pudarIsi = false,
   });
 
   final Sirkel sirkel;
@@ -54,6 +56,11 @@ class SirkelCard extends StatelessWidget {
   /// Label peran di samping ModeBadge, misalnya "Kamu mentor" (Sirkel Saya);
   /// null = tanpa label.
   final String? labelPeran;
+
+  /// 9-E6: true = mata kuliah, judul, dan jadwal berganti dengan pudar silang
+  /// (pratinjau Buat Sirkel, yang isinya berubah saat mengetik).
+  /// Di daftar biasa false: isi kartu tidak berubah selagi tampil.
+  final bool pudarIsi;
 
   /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
   /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
@@ -100,6 +107,38 @@ class SirkelCard extends StatelessWidget {
     );
     final tag = heroTag;
     return tag == null ? gambar : Hero(tag: tag, child: gambar);
+  }
+
+  /// Teks kartu; berganti dengan pudar silang bila [pudarIsi]. Tinggi baris
+  /// menyesuaikan halus saat judul bertambah satu baris.
+  Widget _teksIsi(
+    BuildContext context,
+    String isi, {
+    required int maksBaris,
+    TextStyle? gaya,
+  }) {
+    final lama = AppMotion.durasi(context, AppMotion.pendek);
+    final teks = Text(
+      isi,
+      key: pudarIsi ? ValueKey(isi) : null,
+      maxLines: maksBaris,
+      overflow: TextOverflow.ellipsis,
+      style: gaya,
+    );
+    // Animasi mati: teks langsung berganti, tanpa pembungkus apa pun.
+    if (!pudarIsi || lama == Duration.zero) return teks;
+    return UkuranHalus(
+      duration: AppMotion.pendek,
+      alignment: Alignment.topLeft,
+      child: AnimatedSwitcher(
+        duration: lama,
+        layoutBuilder: (sekarang, sebelumnya) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...sebelumnya, ?sekarang],
+        ),
+        child: teks,
+      ),
+    );
   }
 
   /// Lebar baris pil di bawah nilai ini: lokasi di pil mode disembunyikan.
@@ -275,18 +314,18 @@ class SirkelCard extends StatelessWidget {
                     // Eyebrow mata kuliah (labelSmall kapital, primary).
                     // 9-J5 (V3): dua baris bila tinggi kartu mengikuti isi;
                     // satu baris di grid ([compact]) yang tingginya tetap.
-                    Text(
+                    _teksIsi(
+                      context,
                       sirkel.mataKuliah.toUpperCase(),
-                      maxLines: compact ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelSmall?.copyWith(color: scheme.primary),
+                      maksBaris: compact ? 1 : 2,
+                      gaya: text.labelSmall?.copyWith(color: scheme.primary),
                     ),
                     const SizedBox(height: AppSizes.xs),
-                    Text(
+                    _teksIsi(
+                      context,
                       sirkel.judul,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(
+                      maksBaris: 2,
+                      gaya: text.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -329,12 +368,12 @@ class SirkelCard extends StatelessWidget {
                           ),
                           const SizedBox(width: AppSizes.xs),
                           Expanded(
-                            child: Text(
+                            child: _teksIsi(
+                              context,
                               labelJadwal ??
                                   formatTanggalJamSingkat(sirkel.waktuMulai),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelMedium,
+                              maksBaris: 1,
+                              gaya: text.labelMedium,
                             ),
                           ),
                           const SizedBox(width: AppSizes.s),

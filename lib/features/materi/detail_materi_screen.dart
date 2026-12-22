@@ -13,6 +13,7 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
@@ -119,21 +120,28 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
-    return Scaffold(
-      appBar: AppBar(
-        // Judul halaman konsisten dengan layar lain yang punya AppBar.
-        title: const Text(MateriStrings.judulDetail),
-        actions: [
-          IconButton(
-            tooltip: tersimpan
-                ? MateriStrings.tooltipBatalSimpan
-                : MateriStrings.tooltipSimpan,
-            // Pola gerak sama dengan bookmark Detail Sirkel.
-            icon: IkonSimpan(disimpan: tersimpan),
-            onPressed: () => _toggleSimpan(materi),
-          ),
-        ],
+    final aksi = [
+      IconButton(
+        tooltip: tersimpan
+            ? MateriStrings.tooltipBatalSimpan
+            : MateriStrings.tooltipSimpan,
+        // Pola gerak sama dengan bookmark Detail Sirkel.
+        icon: IkonSimpan(disimpan: tersimpan),
+        onPressed: () => _toggleSimpan(materi),
       ),
+    ];
+
+    return Scaffold(
+      // 9-E6: layar tegak memakai SliverAppBar dengan pratinjau yang melar
+      // (lihat _KepalaMateri); HP landscape tetap AppBar biasa karena
+      // pratinjaunya diam di kiri.
+      appBar: landscapeHp
+          ? AppBar(
+              // Judul halaman konsisten dengan layar lain yang punya AppBar.
+              title: const Text(MateriStrings.judulDetail),
+              actions: aksi,
+            )
+          : null,
       body: landscapeHp
           ? _TataLetakLandscape(
               materi: materi,
@@ -143,6 +151,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
           : _TataLetakTegak(
               materi: materi,
               heroTag: heroTag,
+              aksi: aksi,
               onBukaBagian: (i) => _buka(materi, bagian: i),
             ),
       bottomNavigationBar: _BarBawah(
@@ -163,47 +172,146 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
   }
 }
 
-/// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah.
+/// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah,
+/// di bawah kepala pratinjau yang melar (9-E6).
 class _TataLetakTegak extends StatelessWidget {
   const _TataLetakTegak({
     required this.materi,
     required this.heroTag,
+    required this.aksi,
     required this.onBukaBagian,
   });
 
   final Materi materi;
   final Object heroTag;
+  final List<Widget> aksi;
   final ValueChanged<int> onBukaBagian;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
-              AppSizes.s,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Pratinjau(
-                  materi: materi,
-                  tinggi: _Pratinjau.tinggiNormal,
-                  heroTag: heroTag,
+    final scheme = Theme.of(context).colorScheme;
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          stretch: true,
+          // Judul di tengah bar kaca, sama dengan bar ringkas SliverJudulBesar.
+          centerTitle: true,
+          title: Text(
+            MateriStrings.judulDetail,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          actions: aksi,
+          // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
+          // mengikuti surface; latar sebenarnya digambar KacaBuram.
+          backgroundColor: scheme.surface.withValues(alpha: 0),
+          expandedHeight:
+              kToolbarHeight +
+              _KepalaMateri.jarakAtas +
+              _Pratinjau.tinggiNormal,
+          flexibleSpace: _KepalaMateri(materi: materi, heroTag: heroTag),
+        ),
+        SliverToBoxAdapter(
+          // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.maxContentWidth,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.pagePadding,
+                  AppSizes.xl,
+                  AppSizes.pagePadding,
+                  AppSizes.pagePadding,
                 ),
-                const SizedBox(height: AppSizes.xl),
-                _Info(materi: materi, onBukaBagian: onBukaBagian),
-              ],
+                child: _Info(materi: materi, onBukaBagian: onBukaBagian),
+              ),
             ),
           ),
         ),
-      ),
+      ],
+    );
+  }
+}
+
+/// 9-E6: ruang di bawah bar Detail materi berisi pratinjau sampul.
+/// - Ditarik melewati atas: pratinjau melar mengikuti jari.
+/// - Digulir: pratinjau bergerak setengah kecepatan isi (parallax), masuk ke
+///   balik bar, dan memudar; bar menjadi [KacaBuram] bergaris rambut begitu
+///   isi berada di belakangnya.
+/// Dasar: Apple HIG Motion — gerak mengikuti guliran & kedalaman lewat bahan.
+class _KepalaMateri extends StatelessWidget {
+  const _KepalaMateri({required this.materi, required this.heroTag});
+
+  final Materi materi;
+  final Object heroTag;
+
+  static const jarakAtas = AppSizes.s;
+
+  /// Porsi guliran yang diikuti pratinjau (1 = secepat isi).
+  static const _parallax = 0.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final ukuran = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+    return LayoutBuilder(
+      builder: (context, batas) {
+        const penuh = jarakAtas + _Pratinjau.tinggiNormal;
+        // Tinggi ruang di bawah bar: < penuh saat digulir, > penuh saat ditarik.
+        final ruang = math.max(0.0, batas.maxHeight - ukuran.minExtent);
+        final tergulir = math.max(0.0, penuh - ruang);
+        final tarikan = math.max(0.0, ruang - penuh);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: KacaBuram(
+                aktif: ukuran.isScrolledUnder ?? false,
+                garisBawah: true,
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ruang,
+              child: ClipRect(
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: jarakAtas - tergulir * _parallax,
+                      height: _Pratinjau.tinggiNormal + tarikan,
+                      child: Opacity(
+                        opacity: 1 - tergulir / penuh,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizes.maxContentWidth,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSizes.pagePadding,
+                              ),
+                              child: _Pratinjau(
+                                materi: materi,
+                                tinggi: _Pratinjau.tinggiNormal + tarikan,
+                                heroTag: heroTag,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

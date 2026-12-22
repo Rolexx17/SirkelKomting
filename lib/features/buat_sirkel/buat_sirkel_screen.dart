@@ -19,6 +19,7 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/teks_galat.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
@@ -606,7 +607,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           ],
         ),
         const SizedBox(height: AppSizes.s),
-        // Sampul cross-fade dan ModeBadge berganti sudah ditangani SirkelCard.
+        // 9-E6: teks, sampul, dan pil mode berganti dengan pudar silang
+        // (ditangani SirkelCard), sehingga kartu terasa menjawab isian.
         Tooltip(
           message: BuatSirkelStrings.gantiSampul,
           child: SirkelCard(
@@ -614,6 +616,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             sirkel: _sirkelPratinjau(),
             labelJadwal: _jadwalPratinjau(),
             penandaSampul: BuatSirkelStrings.pilihSampul,
+            pudarIsi: true,
             onTap: _pilihSampul,
           ),
         ),
@@ -737,9 +740,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             const SizedBox(height: AppSizes.m),
             // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus)
             // dengan fade, dan tingginya menyesuaikan halus, saat mode diganti.
-            AnimatedSize(
-              duration: AppMotion.durasi(context, AppMotion.sedang),
-              curve: AppMotion.kurva,
+            UkuranHalus(
               alignment: Alignment.topCenter,
               child: AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.sedang),
