@@ -8,6 +8,7 @@ import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/models/materi.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/konfeti.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/ubin_stat.dart';
@@ -86,12 +87,20 @@ class MateriTuntasSheet extends StatelessWidget {
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
-                  const Positioned.fill(child: Konfeti()),
+                  // 9-E9: konfeti menyusul setelah cincin mendarat (membal).
+                  Positioned.fill(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: AppMotion.durasi(context, AppMotion.panjang),
+                      builder: (context, t, _) => Konfeti(aktif: t == 1),
+                    ),
+                  ),
                   CincinProgres(
                     nilai: 1,
                     ukuran: _ukuranCincin,
                     tebal: _tebalCincin,
                     warna: warna.aksen,
+                    membal: true,
                     semanticsLabel: MateriStrings.tuntasJudul,
                     child: const _CentangPegas(ukuran: _ukuranCentang),
                   ),
@@ -148,21 +157,25 @@ class MateriTuntasSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSizes.l),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(context).pop(PilihanMateriTuntas.cariSirkel),
-            child: Text(
-              adaSirkel
-                  ? MateriStrings.cariSirkelMk(materi.mataKuliah)
-                  : MateriStrings.jelajahiSirkel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: () =>
+                  Navigator.of(context).pop(PilihanMateriTuntas.cariSirkel),
+              child: Text(
+                adaSirkel
+                    ? MateriStrings.cariSirkelMk(materi.mataKuliah)
+                    : MateriStrings.jelajahiSirkel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.xs),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(MateriStrings.kembaliKeMateri),
+          KetukMengecil(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(MateriStrings.kembaliKeMateri),
+            ),
           ),
         ],
       ),

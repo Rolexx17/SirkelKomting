@@ -12,8 +12,9 @@ import '../../core/theme/warna_sirkel.dart';
 ///
 /// Dasar: show, don't tell — kursi kosong menggambarkan "belum ada isinya,
 /// masih ada tempat untukmu" tanpa kalimat panjang; warnanya dari logo
-/// (identitas). Berputar masuk −40° → 0° sekali saat tampil (0 ms bila
-/// animasi dimatikan).
+/// (identitas). Berputar masuk −40° → 0° sekali saat tampil, sementara
+/// kursinya muncul satu per satu dengan pantulan (9-E9); 0 ms bila animasi
+/// dimatikan.
 class IlustrasiKursi extends StatelessWidget {
   const IlustrasiKursi({
     super.key,
@@ -34,6 +35,7 @@ class IlustrasiKursi extends StatelessWidget {
 
   /// Sudut awal putaran masuk (derajat).
   static const _putarAwal = -40.0;
+  static const _putar = Interval(0, 0.5, curve: AppMotion.kurva);
 
   /// Diameter lingkaran tengah terhadap [ukuran].
   static const _rasioTengah = 0.42;
@@ -50,20 +52,21 @@ class IlustrasiKursi extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: _putarAwal, end: 0),
-            duration: AppMotion.durasi(context, AppMotion.panjang),
-            curve: AppMotion.kurva,
-            builder: (context, derajat, child) =>
-                Transform.rotate(angle: derajat * math.pi / 180, child: child),
-            child: CustomPaint(
-              size: Size.square(ukuran),
-              painter: PelukisKursi(
-                warnaGaris: scheme.outline,
-                warnaTerisi: [
-                  scheme.primaryContainer,
-                  warna.aksenContainer,
-                  warna.lembutContainer,
-                ],
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: AppMotion.durasi(context, AppMotion.cincin),
+            builder: (context, t, _) => Transform.rotate(
+              angle: _putarAwal * (1 - _putar.transform(t)) * math.pi / 180,
+              child: CustomPaint(
+                size: Size.square(ukuran),
+                painter: PelukisKursi(
+                  kemajuan: t,
+                  warnaGaris: scheme.outline,
+                  warnaTerisi: [
+                    scheme.primaryContainer,
+                    warna.aksenContainer,
+                    warna.lembutContainer,
+                  ],
+                ),
               ),
             ),
           ),
@@ -88,7 +91,25 @@ class IlustrasiKursi extends StatelessWidget {
 
 /// Painter lingkaran kursi [IlustrasiKursi]. Publik untuk test.
 class PelukisKursi extends CustomPainter {
-  PelukisKursi({required this.warnaGaris, required this.warnaTerisi});
+  PelukisKursi({
+    required this.warnaGaris,
+    required this.warnaTerisi,
+    this.kemajuan = 1,
+  });
+
+  /// 9-E9: 0 = belum ada kursi, 1 = semua kursi diam di tempatnya.
+  final double kemajuan;
+
+  /// Skala kursi ke-[i] pada [kemajuan]: masuk bergiliran searah jarum jam,
+  /// masing-masing melewati ukurannya sekali.
+  static double skalaKursi(int i, double kemajuan) {
+    const jeda = 0.06;
+    final awal = i * jeda;
+    const lama = 1 - (jumlahKursi - 1) * jeda;
+    return AppMotion.kurvaMembal.transform(
+      ((kemajuan - awal) / lama).clamp(0.0, 1.0),
+    );
+  }
 
   final Color warnaGaris;
 
@@ -109,8 +130,8 @@ class PelukisKursi extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final d = math.min(size.width, size.height);
-    final rKursi = d * _rasioKursi;
-    final rLingkar = d / 2 - rKursi - 1;
+    final rPenuh = d * _rasioKursi;
+    final rLingkar = d / 2 - rPenuh - 1;
     final pusat = size.center(Offset.zero);
     final garis = Paint()
       ..color = warnaGaris
@@ -119,6 +140,8 @@ class PelukisKursi extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     for (var i = 0; i < jumlahKursi; i++) {
+      final rKursi = rPenuh * skalaKursi(i, kemajuan);
+      if (rKursi <= 0) continue;
       final sudut = -math.pi / 2 + i * 2 * math.pi / jumlahKursi;
       final titik = pusat + Offset(math.cos(sudut), math.sin(sudut)) * rLingkar;
       final urutan = indeksTerisi.indexOf(i);
@@ -141,6 +164,7 @@ class PelukisKursi extends CustomPainter {
 
   @override
   bool shouldRepaint(PelukisKursi oldDelegate) =>
+      oldDelegate.kemajuan != kemajuan ||
       oldDelegate.warnaGaris != warnaGaris ||
       !listEquals(oldDelegate.warnaTerisi, warnaTerisi);
 }

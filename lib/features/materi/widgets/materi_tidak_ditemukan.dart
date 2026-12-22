@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/judul_besar.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../shell/main_shell.dart';
 import '../materi_strings.dart';
 
@@ -21,13 +22,15 @@ class MateriTidakDitemukan extends StatelessWidget {
         // Menutup Detail/Pembaca lalu kembali ke tab Materi (filter tetap);
         // tanpa MainShell di bawahnya: kembali satu halaman atau diganti
         // MainShell di tab Materi.
-        action: OutlinedButton(
-          onPressed: () => MainShell.kembaliKeShell(
-            context,
-            (shell) => shell.pindahTab(MainShell.tabMateri),
-            tabCadangan: MainShell.tabMateri,
+        action: KetukMengecil(
+          child: OutlinedButton(
+            onPressed: () => MainShell.kembaliKeShell(
+              context,
+              (shell) => shell.pindahTab(MainShell.tabMateri),
+              tabCadangan: MainShell.tabMateri,
+            ),
+            child: const Text(MateriStrings.kembaliKeRuangMateri),
           ),
-          child: const Text(MateriStrings.kembaliKeRuangMateri),
         ),
       ),
     );

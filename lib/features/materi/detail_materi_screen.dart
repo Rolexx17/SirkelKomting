@@ -12,8 +12,10 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -120,6 +122,10 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
       // pratinjaunya diam di kiri.
       appBar: landscapeHp
           ? AppBar(
+              // 9-E9: tombol kembali bawaan, dibungkus agar ikut membal.
+              leading: ModalRoute.of(context)?.canPop ?? false
+                  ? const KetukMengecil(child: BackButton())
+                  : null,
               // Judul halaman konsisten dengan layar lain yang punya AppBar.
               title: const Text(MateriStrings.judulDetail),
               actions: aksi,
@@ -281,7 +287,13 @@ class _KepalaMateri extends StatelessWidget {
             Positioned.fill(
               child: Opacity(
                 opacity: math.max(0, 1 - tergulir / penuh),
-                child: LatarBuram(path: materi.cover),
+                // 9-E9: latar hanyut sangat pelan saat halaman diam.
+                child: ClipRect(
+                  child: GerakDiam(
+                    ragam: RagamDiam.hanyut,
+                    child: LatarBuram(path: materi.cover),
+                  ),
+                ),
               ),
             ),
             Positioned.fill(
@@ -502,6 +514,7 @@ class _Info extends StatelessWidget {
           ukuran: _ukuranCincin,
           tebal: _tebalCincin,
           warna: selesai ? warna.aksen : scheme.primary,
+          membal: true,
           semanticsLabel: MateriStrings.semantikBagianDibaca(dilewati, jumlah),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -597,61 +610,63 @@ class _BarisDaftarIsi extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final sekunder = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
-    // 8-E4: baris daftar isi (bukan kartu) → tanpa KetukMengecil.
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 8-E2: centang bulat — sudah dibaca = lingkaran primary berisi
-            // centang, belum = lingkaran bergaris berisi nomor.
-            // Umpan balik: berganti dengan fade saat bagian dilewati.
-            AnimatedSwitcher(
-              duration: AppMotion.durasi(context, AppMotion.pendek),
-              child: Container(
-                key: ValueKey(sudahDibaca),
-                width: _ukuranBulat,
-                height: _ukuranBulat,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: sudahDibaca ? scheme.primary : null,
-                  border: sudahDibaca
-                      ? null
-                      : Border.all(color: scheme.outline),
+    // 9-E9: baris daftar isi juga membal (dulu tanpa efek tekan).
+    return KetukMengecil(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 8-E2: centang bulat — sudah dibaca = lingkaran primary berisi
+              // centang, belum = lingkaran bergaris berisi nomor.
+              // Umpan balik: berganti dengan fade saat bagian dilewati.
+              AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.pendek),
+                child: Container(
+                  key: ValueKey(sudahDibaca),
+                  width: _ukuranBulat,
+                  height: _ukuranBulat,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: sudahDibaca ? scheme.primary : null,
+                    border: sudahDibaca
+                        ? null
+                        : Border.all(color: scheme.outline),
+                  ),
+                  child: sudahDibaca
+                      ? Icon(
+                          Icons.check,
+                          size: AppSizes.iconS,
+                          color: scheme.onPrimary,
+                        )
+                      : Text('$nomor', style: text.labelMedium),
                 ),
-                child: sudahDibaca
-                    ? Icon(
-                        Icons.check,
-                        size: AppSizes.iconS,
-                        color: scheme.onPrimary,
-                      )
-                    : Text('$nomor', style: text.labelMedium),
               ),
-            ),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(judul, style: text.bodyLarge),
-                  if (terakhirDibaca)
-                    Text(
-                      MateriStrings.terakhirDibaca,
-                      style: text.labelSmall?.copyWith(color: scheme.primary),
-                    ),
-                ],
+              const SizedBox(width: AppSizes.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(judul, style: text.bodyLarge),
+                    if (terakhirDibaca)
+                      Text(
+                        MateriStrings.terakhirDibaca,
+                        style: text.labelSmall?.copyWith(color: scheme.primary),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: AppSizes.s),
-            Text(
-              MateriStrings.rentang(rentang.awal, rentang.akhir),
-              style: sekunder,
-            ),
-          ],
+              const SizedBox(width: AppSizes.s),
+              Text(
+                MateriStrings.rentang(rentang.awal, rentang.akhir),
+                style: sekunder,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -779,18 +794,20 @@ class _BarBawah extends StatelessWidget {
     // Susunan & padding sama dengan bar bawah Detail Sirkel dan Buat Sirkel;
     // tombol utama selebar bar.
     return BarAksiBawah(
-      child: FilledButton.icon(
-        onPressed: onBuka,
-        icon: const Icon(Icons.menu_book_outlined),
-        // Umpan balik: label berganti dengan fade saat progres berubah
-        // (Mulai baca → Lanjut baca).
-        label: AnimatedSwitcher(
-          duration: AppMotion.durasi(context, AppMotion.pendek),
-          child: Text(
-            labelBuka,
-            key: ValueKey(labelBuka),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      child: KetukMengecil(
+        child: FilledButton.icon(
+          onPressed: onBuka,
+          icon: const Icon(Icons.menu_book_outlined),
+          // Umpan balik: label berganti dengan fade saat progres berubah
+          // (Mulai baca → Lanjut baca).
+          label: AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.pendek),
+            child: Text(
+              labelBuka,
+              key: ValueKey(labelBuka),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ),
