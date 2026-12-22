@@ -22,10 +22,20 @@ import 'tur_strings.dart';
 /// Dipanggil otomatis setelah daftar akun (AuthProvider.akunBaru) dan bisa
 /// diputar ulang dari menu "Panduan aplikasi". [shell] diisi bila dipanggil
 /// dari state MainShell sendiri; selain itu dicari dari [context].
+///
+/// 9-R12: selama tur info singkat di atas kapsul tab ditiadakan. Penandanya
+/// dilepas di `finally`, jadi berlaku untuk semua cara menutup tur (Lewati,
+/// Mulai belajar, tombol kembali, atau route-nya dibuang).
 Future<void> mulaiTur(BuildContext context, {MainShellState? shell}) async {
   final kerangka = shell ?? MainShell.maybeOf(context);
   if (kerangka == null) return;
-  await Navigator.of(context).push(_RuteTur(kerangka));
+  final navigator = Navigator.of(context);
+  kerangka.aturTur(berjalan: true);
+  try {
+    await navigator.push(_RuteTur(kerangka));
+  } finally {
+    kerangka.aturTur(berjalan: false);
+  }
 }
 
 /// Route transparan berisi lapisan tur. Layar di bawahnya tetap tampil dan

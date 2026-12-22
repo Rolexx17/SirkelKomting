@@ -45,6 +45,16 @@ import 'lencana_item.dart';
       _ => null,
     };
 
+/// 9-R12: tab yang dibuka [jalankanAksiLencana] untuk lencana [id]; null bila
+/// aksinya membuka halaman, bukan tab.
+int? tabAksiLencana(String id) => switch (id) {
+  IdLencana.sirkelPertama ||
+  IdLencana.anggotaAktif ||
+  IdLencana.penjelajah => MainShell.tabJelajah,
+  IdLencana.kolektorMateri => MainShell.tabMateri,
+  _ => null,
+};
+
 /// 9-R3: menjalankan aksi lencana [id] dari [context] (layar di bawah sheet)
 /// memakai helper navigasi yang sudah ada.
 Future<void> jalankanAksiLencana(BuildContext context, String id) async {

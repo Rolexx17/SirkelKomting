@@ -16,8 +16,8 @@ import '../../core/constants/app_motion.dart';
 /// jumlah lencana); [nilai] mengisi ruas berurutan searah jarum jam.
 ///
 /// Isi beranimasi dari 0 ke [nilai] saat pertama tampil, dan dari nilai lama
-/// ke nilai baru saat [nilai] berubah ([AppMotion.cincin]); 0 ms bila
-/// animasi dimatikan.
+/// ke nilai baru saat [nilai] berubah (selama [lama]); 0 ms bila animasi
+/// dimatikan.
 class CincinProgres extends StatelessWidget {
   const CincinProgres({
     super.key,
@@ -30,6 +30,7 @@ class CincinProgres extends StatelessWidget {
     this.warnaSegmen,
     this.segmen,
     this.membal = false,
+    this.lama = AppMotion.cincin,
     this.child,
   });
 
@@ -62,6 +63,10 @@ class CincinProgres extends StatelessWidget {
   /// materi tuntas).
   final bool membal;
 
+  /// 9-R12: lama gerak ke nilai baru. Cincin yang nilainya berubah setiap
+  /// detik memakai durasi pendek agar geraknya tidak saling menyambung.
+  final Duration lama;
+
   /// Isi di tengah cincin.
   final Widget? child;
 
@@ -80,7 +85,7 @@ class CincinProgres extends StatelessWidget {
         // pernah null (jebakan assertion di brief).
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: target),
-          duration: AppMotion.durasi(context, AppMotion.cincin),
+          duration: AppMotion.durasi(context, lama),
           curve: membal ? AppMotion.kurvaMembalTipis : AppMotion.kurva,
           builder: (context, isi, tengah) => CustomPaint(
             painter: PelukisCincin(

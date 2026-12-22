@@ -14,6 +14,9 @@ class ProfilStrings {
   // peran Profil & Drawer serta teks bawaan LabelStatus menunggu.
   static const peranMenunggu = 'Sedang ditinjau';
 
+  /// 9-R12: judul info singkat selama pengajuan pertama ditinjau.
+  static const pengajuanMentor = 'Pengajuan mentor';
+
   /// 8-R2: kepala Profil, contoh "Sistem Informasi · Semester 1".
   static String prodiSemester(String prodi, String semester) =>
       '$prodi · $semester';
