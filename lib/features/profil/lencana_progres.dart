@@ -208,6 +208,8 @@ List<ProgresLencana> periksaLencanaBaru({NotifikasiProvider? notifikasi}) {
   ];
   if (notifikasi != null) {
     for (final p in baru) {
+      // 9-R9: dirayakan sekali saat lencananya pertama kali terlihat.
+      DummyData.tandaiLencanaBaru(p.id);
       notifikasi.tambah(
         teks: ProfilStrings.kabarLencanaBaru(p.lencana.nama, p.syarat),
         jenis: JenisNotifikasi.lencana,

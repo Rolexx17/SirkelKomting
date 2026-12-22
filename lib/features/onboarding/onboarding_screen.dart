@@ -4,6 +4,7 @@ import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/spinner_tombol.dart';
 import 'onboarding_page.dart';
@@ -80,6 +81,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -133,14 +135,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       const SizedBox(height: AppSizes.xl),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _lanjut,
-                          // 9-R8: "Lanjut" → "Mulai sekarang" berganti halus.
-                          child: IsiTombolProses(
-                            memproses: false,
-                            label: _slideTerakhir
-                                ? OnboardingStrings.mulaiSekarang
-                                : OnboardingStrings.lanjut,
+                        // 9-R9: kapsul kaca bertint primary. Tanpa blur: tidak
+                        // ada gambar di baliknya.
+                        child: KacaBuram.tipis(
+                          warna: scheme.primary,
+                          alfa: KacaBuram.alfaTint(scheme.brightness),
+                          buram: false,
+                          sorotSentuh: true,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                            ),
+                            onPressed: _lanjut,
+                            // 9-R8: "Lanjut" → "Mulai sekarang" berganti halus.
+                            child: IsiTombolProses(
+                              memproses: false,
+                              label: _slideTerakhir
+                                  ? OnboardingStrings.mulaiSekarang
+                                  : OnboardingStrings.lanjut,
+                            ),
                           ),
                         ),
                       ),

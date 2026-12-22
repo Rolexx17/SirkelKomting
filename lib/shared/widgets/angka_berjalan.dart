@@ -1,9 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 
 /// 9-R7: angka yang berhitung sekali dari 0 ke [nilai] saat pertama tampil,
 /// lalu dari nilai lama ke nilai baru setiap kali [nilai] berubah.
+///
+/// 9-R9: berhitung seperti odometer: setiap digit adalah kolom yang bergulir
+/// ke atas; kolom di kirinya baru ikut bergulir saat digit di kanannya
+/// melewati 9. Begitu selesai, angkanya menjadi satu teks biasa.
 ///
 /// Dasar: Self-Determination Theory (rasa mampu) + Apple HIG Motion —
 /// perubahan progres terlihat terjadi, lalu diam.
@@ -22,19 +28,18 @@ class AngkaBerjalan extends StatelessWidget {
 
   final num nilai;
 
-  /// Jumlah angka di belakang koma selama berhitung dan pada format bawaan.
+  /// Jumlah angka di belakang koma pada format bawaan.
   final int desimal;
 
-  /// Mengubah nilai yang sedang tampil menjadi teks, misalnya "3 dari 6
-  /// lencana"; null = angka saja dengan koma desimal ("25,5"). Nilai yang
-  /// diterima sudah dibulatkan ke [desimal].
+  /// Mengubah [nilai] menjadi teks akhir, misalnya "3 dari 6 lencana"; null =
+  /// angka saja dengan koma desimal ("25,5"). Angka pertama di teks itu yang
+  /// bergulir, sisanya diam.
   final String Function(num nilai)? format;
 
   /// null = gaya teks induk.
   final TextStyle? style;
 
-  String _teks(num v) =>
-      format?.call(v) ?? v.toStringAsFixed(desimal).replaceAll('.', ',');
+  static final _polaAngka = RegExp(r'\d+(?:,(\d+))?');
 
   @override
   Widget build(BuildContext context) {
@@ -42,19 +47,126 @@ class AngkaBerjalan extends StatelessWidget {
     final gaya = (style ?? const TextStyle()).copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final teks =
+        format?.call(nilai) ??
+        nilai.toStringAsFixed(desimal).replaceAll('.', ',');
+    final angka = _polaAngka.firstMatch(teks);
+    final diam = Text(teks, semanticsLabel: teks, style: gaya);
+    if (angka == null) return diam;
+
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: akhir),
       duration: AppMotion.durasi(context, AppMotion.angka),
       curve: AppMotion.kurva,
-      builder: (context, v, _) => Text(
-        // Di akhir selalu nilai persis, tanpa sisa pembulatan.
-        _teks(v == akhir ? nilai : _bulatkan(v)),
-        semanticsLabel: _teks(nilai),
-        style: gaya,
-      ),
+      builder: (context, v, _) {
+        // Di akhir selalu teks utuh dengan nilai persis.
+        if (v == akhir) return diam;
+        final awalan = teks.substring(0, angka.start);
+        final akhiran = teks.substring(angka.end);
+        final kolom = OdometerDigit(
+          nilai: v,
+          panjang: angka[0]!.replaceAll(',', '').length,
+          desimal: angka[1]?.length ?? 0,
+          gaya: gaya,
+        );
+        return Semantics(
+          label: teks,
+          excludeSemantics: true,
+          child: awalan.isEmpty && akhiran.isEmpty
+              // Tidak pernah meluap di ubin sempit atau huruf besar.
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: kolom,
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (awalan.isNotEmpty)
+                      Flexible(child: Text(awalan, style: gaya)),
+                    kolom,
+                    if (akhiran.isNotEmpty)
+                      Flexible(child: Text(akhiran, style: gaya)),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// 9-R9: satu saat dari odometer: kolom-kolom digit untuk [nilai] yang sedang
+/// berhitung, paling sedikit [panjang] kolom (jumlah digit nilai akhirnya),
+/// [desimal] di antaranya di belakang koma. Digit depan yang belum tercapai
+/// dikosongkan, bukan ditulis 0.
+class OdometerDigit extends StatelessWidget {
+  const OdometerDigit({
+    super.key,
+    required this.nilai,
+    required this.panjang,
+    this.desimal = 0,
+    this.gaya,
+  });
+
+  final double nilai;
+  final int panjang;
+  final int desimal;
+  final TextStyle? gaya;
+
+  /// Posisi setiap kolom, dari kiri: 3,4 = digit 3 sudah bergulir 40% menuju
+  /// 4. Kolom selain yang paling kanan hanya bergulir selama digit di kanannya
+  /// bergulir dari 9 ke 0. Fungsi murni agar mudah diuji.
+  static List<double> posisi(double nilai, {int panjang = 1, int desimal = 0}) {
+    final skala = math.max(0, nilai) * math.pow(10, desimal);
+    var sisa = skala.floor();
+    var geser = (skala - sisa).toDouble();
+    final kolom = <double>[];
+    while (kolom.length < math.max(panjang, desimal + 1) || sisa > 0) {
+      final digit = sisa % 10;
+      kolom.insert(0, digit + geser);
+      if (digit != 9) geser = 0;
+      sisa ~/= 10;
+    }
+    return kolom;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kolom = posisi(nilai, panjang: panjang, desimal: desimal);
+    final utuh = kolom.length - desimal;
+    // Kolom depan yang masih 0 (kecuali satuan).
+    var kosong = 0;
+    while (kosong < utuh - 1 && kolom[kosong] < 1) {
+      kosong++;
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, p) in kolom.indexed) ...[
+          if (i == utuh) Text(',', style: gaya),
+          _kolom(p, depan: i < kosong),
+        ],
+      ],
     );
   }
 
-  num _bulatkan(double v) =>
-      desimal == 0 ? v.round() : num.parse(v.toStringAsFixed(desimal));
+  /// Digit yang keluar ke atas dan digit berikutnya yang masuk dari bawah.
+  Widget _kolom(double posisi, {required bool depan}) {
+    final digit = posisi.floor();
+    final geser = posisi - digit;
+    return ClipRect(
+      child: Stack(
+        children: [
+          FractionalTranslation(
+            translation: Offset(0, -geser),
+            child: Text(depan ? '' : '$digit', style: gaya),
+          ),
+          FractionalTranslation(
+            translation: Offset(0, 1 - geser),
+            child: Text('${(digit + 1) % 10}', style: gaya),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -2,13 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../shared/widgets/kaca_buram.dart';
+import '../../../shared/widgets/latar_buram.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import 'auth_brand_panel.dart';
 
 /// Kerangka layar Masuk dan Daftar: [isi] di atas, [bawah] menempel di dasar layar,
 /// bisa di-scroll, dan berubah menjadi dua panel di layar lebar.
+///
+/// 9-R9: form berada di kartu kaca tebal di atas ilustrasi aplikasi yang
+/// diburamkan besar. Dasar: identitas aplikasi sudah terasa sebelum masuk,
+/// sementara form tetap di permukaan yang tenang.
 class AuthFormLayout extends StatelessWidget {
   const AuthFormLayout({super.key, required this.isi, required this.bawah});
 
@@ -27,20 +34,36 @@ class AuthFormLayout extends StatelessWidget {
             children: [
               const Expanded(child: AuthBrandPanel()),
               Expanded(
-                child: SafeArea(
-                  left: false,
-                  child: _AreaForm(isi: isi, bawah: bawah),
+                child: _denganLatar(
+                  SafeArea(
+                    left: false,
+                    child: _AreaForm(isi: isi, bawah: bawah),
+                  ),
                 ),
               ),
             ],
           );
         }
-        return SafeArea(
-          child: _AreaForm(isi: isi, bawah: bawah),
+        return _denganLatar(
+          SafeArea(
+            child: _AreaForm(isi: isi, bawah: bawah),
+          ),
         );
       },
     );
   }
+
+  Widget _denganLatar(Widget child) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const LatarBuram(
+        path: AppAssets.onboarding1,
+        // Tautan "Daftar"/"Masuk" berwarna primary langsung di atas latar.
+        alfa: LatarBuram.alfaPekat,
+      ),
+      child,
+    ],
+  );
 }
 
 class _AreaForm extends StatelessWidget {
@@ -74,7 +97,20 @@ class _AreaForm extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 9-R8: form lalu tautan bawah masuk halus sekali.
-                  ItemMasukBertahap(indeks: 0, child: isi),
+                  ItemMasukBertahap(
+                    indeks: 0,
+                    // Tanpa blur: gambar di baliknya sudah diburamkan.
+                    child: KacaBuram.tebal(
+                      buram: false,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSizes.m),
+                          child: isi,
+                        ),
+                      ),
+                    ),
+                  ),
                   ItemMasukBertahap(
                     indeks: 2,
                     child: Padding(

@@ -8,6 +8,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../state/auth_provider.dart';
@@ -598,22 +599,31 @@ class _MasukPegas extends StatelessWidget {
   }
 }
 
-/// Bingkai kartu tur: latar surfaceContainerHigh bersudut 28 (8-R3, sama dengan
-/// kartu sorotan & dialog). Isinya bisa digulir bila layar sangat pendek (HP
-/// landscape).
+/// Bingkai kartu tur: kaca tebal bersudut 28 (9-R9; sudutnya sama dengan
+/// kartu sorotan & dialog, 8-R3). Isinya bisa digulir bila layar sangat pendek
+/// (HP landscape).
 class _BingkaiKartu extends StatelessWidget {
   const _BingkaiKartu({required this.child});
 
   final Widget child;
 
+  /// Lebih pekat dari kaca lain: di belakangnya tirai gelap, dan tombol
+  /// Lewati/Kembali berwarna primary harus tetap ≥ 4,5:1.
+  static const _alfa = 0.90;
+
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSizes.l),
-        child: child,
+    return KacaBuram.tebal(
+      alfa: _alfa,
+      bentuk: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusSorotan)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSizes.l),
+          child: child,
+        ),
       ),
     );
   }

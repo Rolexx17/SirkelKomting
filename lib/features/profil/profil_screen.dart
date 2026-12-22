@@ -14,7 +14,9 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/ubin_stat.dart';
@@ -269,8 +271,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   /// [pengguna] dan [statusMentor] dibaca dari AuthProvider di build, jadi
   /// perubahan dari Ubah profil atau pengajuan mentor langsung tampil.
   ///
-  /// 9-R8: kartu identitas gaya Pengaturan iOS: avatar besar bercincin di
-  /// kiri, nama & keterangan rata kiri, lalu Ubah profil di bawahnya.
+  /// 9-R9: kartu identitas gaya Apple ID: avatar besar bercincin di tengah,
+  /// nama besar, keterangan, lalu Ubah profil, di atas avatar yang diburamkan.
   ///
   /// 8-R2: avatar dalam cincin bersegmen (satu ruas per lencana, ruas terisi
   /// = lencana didapat, warna bergiliran seperti logo), nama ExtraBold, prodi
@@ -299,81 +301,77 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final didapat = progres.where((p) => p.didapat).length;
     final semester = context.read<AuthProvider>().akademik.semester;
 
-    return Card(
-      shape: _bentukKartu,
-      margin: EdgeInsets.zero,
+    // 9-R9: avatar yang sama diburamkan besar di belakang kartu, jadi warna
+    // setiap profil berasal dari fotonya sendiri (akun tanpa foto: polos).
+    return PanelKacaGambar(
+      path: pengguna.avatar,
+      warna: pengguna.avatar.isEmpty
+          ? scheme.surfaceContainerLow
+          : scheme.surface,
+      alfa: LatarBuram.alfaPekat,
+      bentuk: _bentukKartu,
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                // Akun baru (avatar kosong) tampil sebagai inisial nama.
-                // Dasar: identitas dari logo + Self-Determination Theory
-                // (kompeten) — cincin 3 warna logo terisi sesuai lencana yang
-                // sudah didapat.
-                UserAvatar(
-                  imagePath: pengguna.avatar,
-                  size: _ukuranAvatarCincin,
-                  nama: pengguna.nama,
-                  cincin: CincinAvatar(
-                    nilai: progres.isEmpty ? 0 : didapat / progres.length,
-                    segmen: progres.length,
-                    tebal: _tebalCincinAvatar,
-                    jarak: _jarakCincinAvatar,
-                    warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
-                    warnaLatar: scheme.surfaceContainerHigh,
-                    semanticsLabel: ProfilStrings.lencanaTerkumpul(
-                      didapat,
-                      progres.length,
-                    ),
-                  ),
+            const SizedBox(height: AppSizes.s),
+            // Akun baru (avatar kosong) tampil sebagai inisial nama.
+            // Dasar: identitas dari logo + Self-Determination Theory
+            // (kompeten) — cincin 3 warna logo terisi sesuai lencana yang
+            // sudah didapat.
+            UserAvatar(
+              imagePath: pengguna.avatar,
+              size: _ukuranAvatarCincin,
+              nama: pengguna.nama,
+              cincin: CincinAvatar(
+                nilai: progres.isEmpty ? 0 : didapat / progres.length,
+                segmen: progres.length,
+                tebal: _tebalCincinAvatar,
+                jarak: _jarakCincinAvatar,
+                warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
+                warnaLatar: scheme.surfaceContainerHigh,
+                semanticsLabel: ProfilStrings.lencanaTerkumpul(
+                  didapat,
+                  progres.length,
                 ),
-                const SizedBox(width: AppSizes.m),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        pengguna.nama,
-                        style: text.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.xs),
-                      Text(
-                        ProfilStrings.prodiSemester(
-                          pengguna.prodi,
-                          AppStrings.labelSemester(semester),
-                        ),
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.s),
-                      // Label peran statis (ikon + teks, tanpa bentuk chip)
-                      // agar tidak tampak seperti tombol. Status mentor hanya
-                      // tampil di sini, tidak diulang di menu.
-                      LabelStatus(
-                        jenisPeran,
-                        key: ProfilScreen.kunciLabelPeran,
-                        teks: labelPeran,
-                        gaya: text.labelLarge,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(height: AppSizes.sm),
+            Text(
+              pengguna.nama,
+              textAlign: TextAlign.center,
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              ProfilStrings.prodiSemester(
+                pengguna.prodi,
+                AppStrings.labelSemester(semester),
+              ),
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSizes.s),
+            // Label peran statis (ikon + teks, tanpa bentuk chip) agar tidak
+            // tampak seperti tombol. Status mentor hanya tampil di sini, tidak
+            // diulang di menu.
+            LabelStatus(
+              jenisPeran,
+              key: ProfilScreen.kunciLabelPeran,
+              teks: labelPeran,
+              gaya: text.labelLarge,
             ),
             // 9-R4 (T2): saat pengajuan ditinjau label peran sudah berbunyi
             // "Sedang ditinjau", jadi tanpa keterangan tambahan. Keterangan
             // mentor ("Membimbing …") ada di kartu status mentor (8-R2).
             const SizedBox(height: AppSizes.m),
-            OutlinedButton.icon(
-              onPressed: _ubahProfil,
-              icon: const Icon(Icons.edit),
-              label: const Text(ProfilStrings.ubahProfil),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _ubahProfil,
+                icon: const Icon(Icons.edit),
+                label: const Text(ProfilStrings.ubahProfil),
+              ),
             ),
           ],
         ),
@@ -696,8 +694,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   static const _paddingKartu = AppSizes.m;
 
-  /// 9-R8: avatar kepala 76 (dulu 92, di atas nama) di dalam cincin bersegmen
-  /// (tebal 5, jarak 3), agar nama di sampingnya tetap lapang di 360 px.
+  /// Avatar kepala 76 di dalam cincin bersegmen (tebal 5, jarak 3).
   static const _ukuranAvatarFoto = 76.0;
   static const _tebalCincinAvatar = 5.0;
   static const _jarakCincinAvatar = 3.0;
@@ -720,44 +717,49 @@ class _ProfilScreenState extends State<ProfilScreen> {
       indent: _indenPemisah,
       color: scheme.surfaceContainerHighest,
     );
-    return Card(
-      shape: _bentukKartu,
-      margin: EdgeInsets.zero,
-      child: Column(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.groups),
-            title: const Text(ProfilStrings.menuSirkelSaya),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _bukaSirkelSaya,
-          ),
-          pemisah,
-          ListTile(
-            leading: const Icon(Icons.bookmarks_outlined),
-            title: const Text(ProfilStrings.menuSimpanan),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
-                Badge.count(
-                  count: jumlahSimpanan,
-                  isLabelVisible: jumlahSimpanan > 0,
-                ),
-                const SizedBox(width: AppSizes.s),
-                const Icon(Icons.chevron_right),
-              ],
+    // 9-R9: kaca tipis bertepi cahaya; tanpa blur karena latarnya polos.
+    return KacaBuram.tipis(
+      warna: scheme.surfaceContainerLow,
+      bentuk: _bentukKartu,
+      buram: false,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.groups),
+              title: const Text(ProfilStrings.menuSirkelSaya),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _bukaSirkelSaya,
             ),
-            onTap: _bukaSimpanan,
-          ),
-          pemisah,
-          ListTile(
-            leading: const Icon(Icons.logout),
-            iconColor: scheme.error,
-            textColor: scheme.error,
-            title: const Text(ProfilStrings.keluar),
-            onTap: _keluar,
-          ),
-        ],
+            pemisah,
+            ListTile(
+              leading: const Icon(Icons.bookmarks_outlined),
+              title: const Text(ProfilStrings.menuSimpanan),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
+                  Badge.count(
+                    count: jumlahSimpanan,
+                    isLabelVisible: jumlahSimpanan > 0,
+                  ),
+                  const SizedBox(width: AppSizes.s),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              onTap: _bukaSimpanan,
+            ),
+            pemisah,
+            ListTile(
+              leading: const Icon(Icons.logout),
+              iconColor: scheme.error,
+              textColor: scheme.error,
+              title: const Text(ProfilStrings.keluar),
+              onTap: _keluar,
+            ),
+          ],
+        ),
       ),
     );
   }

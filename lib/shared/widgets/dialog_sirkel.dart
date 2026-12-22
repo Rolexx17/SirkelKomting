@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
+import '../../core/constants/app_sizes.dart';
+import 'kaca_buram.dart';
+import 'sheet_form.dart' show alfaTirai;
 
 /// 9-R7: satu pintu dialog aplikasi (pengganti `showDialog`), dengan gerak ala
 /// alert iOS: latar meredup, dialog memudar masuk sambil mengecil dari skala
-/// 1,06 ke 1, lalu ditutup dengan pudar cepat. Langsung tampil bila animasi
-/// dimatikan.
+/// [AppMotion.skalaDialog] ke 1, lalu ditutup dengan pudar cepat. Langsung
+/// tampil bila animasi dimatikan.
+///
+/// 9-R9: kartunya berbahan kaca: halaman di belakangnya diburamkan sekali,
+/// lalu dialog tembus pandang bertepi cahaya digambar di atasnya (AlertDialog
+/// tetap dipakai). Aksi utama (FilledButton) bertulisan tebal ala iOS.
+/// "Kurangi transparansi" → dialog solid tanpa blur.
 ///
 /// Dasar: Apple HIG Motion — gerak singkat yang memusatkan perhatian ke
 /// keputusan yang diminta, lalu diam.
@@ -29,16 +37,66 @@ Future<T?> tampilkanDialog<T>(
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor:
         DialogTheme.of(context).barrierColor ??
-        Theme.of(context).colorScheme.scrim.withValues(alpha: _alfaLatar),
+        Theme.of(context).colorScheme.scrim.withValues(alpha: alfaTirai),
     transitionDuration: AppMotion.durasi(context, AppMotion.dialog),
-    pageBuilder: (_, _, _) =>
-        SafeArea(child: tema.wrap(Builder(builder: builder))),
+    pageBuilder: (_, _, _) => tema.wrap(
+      _LatarDialog(
+        child: SafeArea(child: Builder(builder: builder)),
+      ),
+    ),
     transitionBuilder: (_, animasi, _, child) => _transisi(animasi, child),
   );
 }
 
-/// Kepekatan latar di belakang dialog (sama dengan bawaan Material).
-const _alfaLatar = 0.54;
+/// 9-R9: blur seluruh halaman + tema dialog kaca untuk [child].
+class _LatarDialog extends StatelessWidget {
+  const _LatarDialog({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final scheme = tema.colorScheme;
+    final solid = context.kurangiTransparansi;
+    final (terang, redup) = TepiCahaya.warna(scheme);
+    final kepekatan = KacaBuram.alfaVarian(
+      VarianKaca.lembar,
+      scheme.brightness,
+    );
+    return Theme(
+      data: tema.copyWith(
+        dialogTheme: solid
+            ? null
+            : tema.dialogTheme.copyWith(
+                backgroundColor: scheme.surface.withValues(alpha: kepekatan),
+                shape: BentukKaca(
+                  borderRadius: BorderRadius.circular(AppSizes.radiusXL),
+                  terang: terang,
+                  redup: redup,
+                ),
+              ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: tema.filledButtonTheme.style?.copyWith(
+            textStyle: WidgetStatePropertyAll(
+              tema.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Ketukan di luar dialog tetap sampai ke tirai (menutup dialog).
+          IgnorePointer(
+            child: solid ? const SizedBox.shrink() : const KacaBuram.latar(),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
 
 /// Dipanggil setiap frame transisi, jadi arah geraknya dibaca dari status:
 /// menutup = hanya memudar (skala tetap 1) dan selesai lebih awal.
