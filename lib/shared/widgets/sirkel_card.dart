@@ -33,6 +33,7 @@ class SirkelCard extends StatelessWidget {
     super.key,
     required this.sirkel,
     this.onTap,
+    this.onBuka,
     this.compact = false,
     this.heroTag,
     this.penandaSampul,
@@ -44,6 +45,11 @@ class SirkelCard extends StatelessWidget {
 
   final Sirkel sirkel;
   final VoidCallback? onTap;
+
+  /// 9-J8: seperti [onTap], tetapi menerima context kartu ini, sehingga
+  /// halaman tujuan bisa membesar dari letak kartu (`bukaDetailSirkel`).
+  /// Diabaikan bila [onTap] terisi.
+  final ValueChanged<BuildContext>? onBuka;
 
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
@@ -69,13 +75,19 @@ class SirkelCard extends StatelessWidget {
   final bool pudarIsi;
 
   /// 9-J7: true = tekan-lama membuka menu Buka, Simpan/Hapus dari simpanan,
-  /// dan Ajak teman (Jelajah, Beranda, Simpanan). Hanya bila [onTap] terisi.
+  /// dan Ajak teman (Jelajah, Beranda, Simpanan). Hanya bila [onTap] atau
+  /// [onBuka] terisi.
   final bool menuKonteks;
 
   /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
   /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
   static String tagSampul(String konteks, String sirkelId) =>
       'sampul-$konteks-$sirkelId';
+
+  /// 9-J8: gambar kartu ini saja (tanpa onTap, Hero, dan menu), dipakai menu
+  /// konteks dan gerak zoom ke Detail sirkel.
+  SirkelCard get gambar =>
+      SirkelCard(sirkel: sirkel, compact: compact, labelPeran: labelPeran);
 
   /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
@@ -389,14 +401,18 @@ class SirkelCard extends StatelessWidget {
       (p) => p.disimpan(sirkel.id),
     );
 
+    final dariKartu = onBuka;
+    final ketuk =
+        onTap ?? (dariKartu == null ? null : () => dariKartu(context));
+
     // InkWell di dalam Card: efek ripple tergambar di permukaan Card dan ikut
     // terpotong sudut 24 karena Card memakai clipBehavior antiAlias (tema).
     // KetukMengecil (Listener) hanya menambah efek tekan, tidak merebut onTap.
     final kartu = KetukMengecil(
-      enabled: onTap != null,
+      enabled: ketuk != null,
       child: Card(
         child: InkWell(
-          onTap: onTap,
+          onTap: ketuk,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -495,16 +511,10 @@ class SirkelCard extends StatelessWidget {
         ),
       ),
     );
-    final buka = onTap;
-    if (!menuKonteks || buka == null) return kartu;
+    if (!menuKonteks || ketuk == null) return kartu;
     return MenuKonteks(
-      aksi: _aksiKonteks(context, disimpan: disimpan, buka: buka),
-      // Tanpa onTap, Hero, dan menu: hanya gambar kartunya.
-      pratinjau: SirkelCard(
-        sirkel: sirkel,
-        compact: compact,
-        labelPeran: labelPeran,
-      ),
+      aksi: _aksiKonteks(context, disimpan: disimpan, buka: ketuk),
+      pratinjau: gambar,
       child: kartu,
     );
   }

@@ -11,6 +11,8 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/info_row.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/sirkel_provider.dart';
 import 'denah_data.dart';
 import 'denah_painter.dart';
@@ -41,11 +43,16 @@ Future<void> bukaDenah(BuildContext context, Sirkel sirkel) {
 /// 9-J7: tampilan imersif. Denah memenuhi layar sampai ke balik bar judul
 /// (KacaBuram), jadi memakai AppBar ringkas, bukan judul besar (pengecualian
 /// bernama di test aturan kode). Pin tujuan jatuh memantul sekali saat dibuka.
+/// 9-J8: kartu info berupa kaca di atas denah; saat denah diperbesar atau
+/// digeser, gambarnya terlihat samar di balik kartu.
 class DenahScreen extends StatelessWidget {
   const DenahScreen({super.key, this.argumen});
 
   /// Opsional; bila null, dibaca dari `ModalRoute.settings.arguments`.
   final DenahArgumen? argumen;
+
+  /// Key kartu info ruang tujuan (dipakai test).
+  static const kunciInfo = ValueKey('denah-info');
 
   /// Lebar kartu info di samping denah saat landscape.
   static const _lebarInfo = 340.0;
@@ -86,8 +93,15 @@ class DenahScreen extends StatelessWidget {
             garisBawah: true,
             child: SizedBox.expand(),
           ),
+          leading: ModalRoute.of(context)?.canPop ?? false
+              ? const TombolKaca(diAtasBar: true, child: BackButton())
+              : null,
           title: Text(lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi),
           bottom: TabBar(
+            // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya & Simpanan.
+            indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+            indicatorAnimation: TabIndicatorAnimation.elastic,
+            onTap: getarTab,
             tabs: [
               for (final l in lantai) Tab(text: SirkelStrings.lantai(l.nomor)),
             ],
@@ -100,6 +114,9 @@ class DenahScreen extends StatelessWidget {
               // Geser antar-lantai lewat tab saja, agar seret di denah dipakai
               // InteractiveViewer untuk menggeser/zoom.
               final denah = TabBarView(
+                // Denah yang diperbesar boleh lewat di balik kartu info
+                // (kartunya digambar setelah denah).
+                clipBehavior: Clip.none,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   for (final l in lantai)
@@ -119,6 +136,7 @@ class DenahScreen extends StatelessWidget {
                 child: ItemMasukBertahap(
                   indeks: 1,
                   child: _KartuInfo(
+                    key: kunciInfo,
                     lokasi: lokasi,
                     tujuan: tujuan,
                     sirkel: sirkel,
@@ -253,6 +271,7 @@ class _DenahLantaiState extends State<_DenahLantai>
     final tujuan = widget.tujuan;
     final ruangDiSini = _lantaiTujuan ? tujuan?.ruang : null;
     return InteractiveViewer(
+      clipBehavior: Clip.none,
       maxScale: _zoomMaks,
       boundaryMargin: const EdgeInsets.all(AppSizes.xxl),
       child: Padding(
@@ -287,6 +306,7 @@ class _DenahLantaiState extends State<_DenahLantai>
 /// Kartu info: nama ruang, gedung & lantai, petunjuk singkat, jadwal sesi.
 class _KartuInfo extends StatelessWidget {
   const _KartuInfo({
+    super.key,
     required this.lokasi,
     required this.tujuan,
     required this.sirkel,
@@ -296,12 +316,17 @@ class _KartuInfo extends StatelessWidget {
   final TujuanDenah? tujuan;
   final Sirkel? sirkel;
 
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusM)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final t = tujuan;
     final s = sirkel;
-    return Card(
+    return KacaBuram.tebal(
+      bentuk: _bentuk,
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(

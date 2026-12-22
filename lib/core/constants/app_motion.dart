@@ -74,8 +74,9 @@ class AppMotion {
 
   /// Dialog: mengecil dari [skalaDialog] ke 1 sambil memudar masuk (ala alert
   /// iOS). Saat ditutup hanya memudar, selesai di 60% pertama durasinya.
+  /// 9-R9: 1,06 → 1,08, kurvanya pegas halus.
   static const dialog = Duration(milliseconds: 250);
-  static const skalaDialog = 1.06;
+  static const skalaDialog = 1.08;
   static const kurvaDialogKeluar = Interval(0.4, 1);
 
   /// Isi tab yang baru tampil membesar dari skala ini ke 1 (fade-through).
@@ -114,6 +115,31 @@ class AppMotion {
   /// Momen sukses singkat (centang tergambar, bintang memantul). Paling lama
   /// 600 ms agar tidak menahan pengguna.
   static const sukses = Duration(milliseconds: 600);
+
+  // ---- 9-J8: bahan kaca & gerak khas ----
+
+  /// Sorot cahaya di titik sentuh kaca: muncul lalu memudar sekali.
+  static const sorot = Duration(milliseconds: 300);
+
+  /// Kartu membesar menjadi halaman detail (RuteZoom), dan mengecil kembali.
+  static const zoom = Duration(milliseconds: 480);
+  static const zoomTutup = Duration(milliseconds: 380);
+
+  /// Pil penanda meluncur sambil melebar ke arah tujuan, lalu menyusut pas
+  /// (tab bawah, rail, tanggal, titik Onboarding).
+  static const meleleh = Duration(milliseconds: 450);
+
+  /// Banner kabar: kapsul memekar menjadi kartu, dan menyusut kembali.
+  static const pulau = Duration(milliseconds: 500);
+
+  /// Kapsul navigasi mengecil/membesar saat isi digulir.
+  static const kapsul = Duration(milliseconds: 280);
+
+  /// Isi yang masuk bertahap di atas kaca membesar dari skala ini ke 1.
+  static const skalaMasuk = 0.98;
+
+  /// Lencana yang baru didapat: cincinnya berputar terisi sekali.
+  static const lencanaBaru = Duration(milliseconds: 900);
 
   /// Gaya animasi bottom sheet; tanpa animasi bila pengguna mematikannya.
   static AnimationStyle gayaSheet(BuildContext context) =>

@@ -20,6 +20,7 @@ class MasukBertahap extends StatelessWidget {
     this.sumbu = Axis.vertical,
     this.crossAxisAlignment = CrossAxisAlignment.stretch,
     this.mainAxisSize = MainAxisSize.min,
+    this.berskala = false,
   }) : itemCount = null,
        itemBuilder = null;
 
@@ -31,6 +32,7 @@ class MasukBertahap extends StatelessWidget {
     this.sumbu = Axis.vertical,
     this.crossAxisAlignment = CrossAxisAlignment.stretch,
     this.mainAxisSize = MainAxisSize.min,
+    this.berskala = false,
   }) : children = null;
 
   final List<Widget>? children;
@@ -41,6 +43,9 @@ class MasukBertahap extends StatelessWidget {
   final Axis sumbu;
   final CrossAxisAlignment crossAxisAlignment;
   final MainAxisSize mainAxisSize;
+
+  /// 9-J8: lihat [ItemMasukBertahap.berskala].
+  final bool berskala;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +58,7 @@ class MasukBertahap extends StatelessWidget {
       mainAxisSize: mainAxisSize,
       children: [
         for (var i = 0; i < daftar.length; i++)
-          ItemMasukBertahap(indeks: i, child: daftar[i]),
+          ItemMasukBertahap(indeks: i, berskala: berskala, child: daftar[i]),
       ],
     );
   }
@@ -65,10 +70,15 @@ class ItemMasukBertahap extends StatefulWidget {
   const ItemMasukBertahap({
     super.key,
     required this.indeks,
+    this.berskala = false,
     required this.child,
   });
 
   final int indeks;
+
+  /// 9-J8: true = juga membesar tipis ([AppMotion.skalaMasuk] → 1), untuk
+  /// kartu di atas latar gambar (Beranda).
+  final bool berskala;
   final Widget child;
 
   /// Jarak geser awal (px) dari bawah.
@@ -130,7 +140,14 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
         animation: _nilai,
         builder: (context, child) => Transform.translate(
           offset: Offset(0, ItemMasukBertahap.geser * (1 - _nilai.value)),
-          child: child,
+          child: widget.berskala
+              ? Transform.scale(
+                  scale:
+                      AppMotion.skalaMasuk +
+                      (1 - AppMotion.skalaMasuk) * _nilai.value,
+                  child: child,
+                )
+              : child,
         ),
         child: widget.child,
       ),
@@ -139,7 +156,8 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
 }
 
 /// 9-J7: kartu hasil (Jelajah, Ruang materi) yang masuk dengan pudar + geser
-/// kecil dari bawah saat daftar berganti karena pilihan pengguna. Beri key baru
+/// kecil dari bawah (9-J8: + membesar 0,98 → 1) saat daftar berganti karena
+/// pilihan pengguna. Beri key baru
 /// setiap hasil berganti. Kartu-kartu teratas masuk bertahap menurut [urutan];
 /// kartu di bawahnya tanpa jeda agar menggulir tidak terasa lambat.
 /// [aktif] false (layar baru dibuka) = tampil langsung.
@@ -175,7 +193,10 @@ class MasukHalus extends StatelessWidget {
         opacity: t,
         child: Transform.translate(
           offset: Offset(0, AppMotion.geserIsi * (1 - t)),
-          child: child,
+          child: Transform.scale(
+            scale: AppMotion.skalaMasuk + (1 - AppMotion.skalaMasuk) * t,
+            child: child,
+          ),
         ),
       ),
       child: child,

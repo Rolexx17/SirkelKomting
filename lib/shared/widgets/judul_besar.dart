@@ -36,6 +36,8 @@ class SliverJudulBesar extends StatefulWidget {
     this.bisaDisegarkan = false,
     this.paksaKaca = false,
     this.tinggiBar = kToolbarHeight,
+    this.varianKaca = VarianKaca.tebal,
+    this.tembusDiPuncak = false,
   });
 
   final String judul;
@@ -78,6 +80,14 @@ class SliverJudulBesar extends StatefulWidget {
   /// 9-J7: kaca aktif walau judul belum lewat batasnya (NestedScrollView:
   /// isi tab sudah tergulir di belakang bar).
   final bool paksaKaca;
+
+  /// 9-J8: ketebalan kaca bar setelah digulir (tipis untuk bar yang juga
+  /// memuat kolom cari & chip).
+  final VarianKaca varianKaca;
+
+  /// 9-C8: true = di puncak bar tanpa latar sama sekali, sehingga gambar buram
+  /// di belakang halaman (Beranda, Profil) terlihat; kaca muncul saat digulir.
+  final bool tembusDiPuncak;
 
   /// Penanda judul besar & judul kecil di bar ringkas (dipakai test).
   static const kunciJudulBesar = ValueKey('judul-besar');
@@ -198,6 +208,8 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         gayaSubjudul: ukuran.gayaSubjudul,
         padding: padding,
         tinggiBawah: tinggiBawah,
+        varianKaca: widget.varianKaca,
+        tembusDiPuncak: widget.tembusDiPuncak,
       ),
     );
   }
@@ -424,6 +436,8 @@ class _KepalaJudul extends StatelessWidget {
     required this.gayaSubjudul,
     required this.padding,
     required this.tinggiBawah,
+    required this.varianKaca,
+    required this.tembusDiPuncak,
   });
 
   final String judul;
@@ -435,6 +449,8 @@ class _KepalaJudul extends StatelessWidget {
   final TextStyle gayaSubjudul;
   final EdgeInsets padding;
   final double tinggiBawah;
+  final VarianKaca varianKaca;
+  final bool tembusDiPuncak;
 
   /// Ruang di bawah judul besar (sebelum isi halaman).
   static const jarakBawah = AppSizes.s;
@@ -479,6 +495,10 @@ class _KepalaJudul extends StatelessWidget {
             Positioned.fill(
               child: KacaBuram(
                 aktif: ukuran.isScrolledUnder ?? false,
+                varian: varianKaca,
+                warnaDiam: tembusDiPuncak
+                    ? Theme.of(context).colorScheme.surface.withValues(alpha: 0)
+                    : null,
                 garisBawah: true,
               ),
             ),

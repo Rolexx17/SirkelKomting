@@ -6,11 +6,11 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../state/materi_provider.dart';
@@ -56,11 +56,6 @@ class SimpananScreen extends StatefulWidget {
 }
 
 class _SimpananScreenState extends State<SimpananScreen> {
-  // Item yang batal disimpan di Detail langsung hilang dari sini lewat provider.
-  void _buka(String route, Object argumen) {
-    Navigator.of(context).pushNamed(route, arguments: argumen);
-  }
-
   List<String> _idTersimpan({required bool sirkel}) => sirkel
       ? context.read<SirkelProvider>().idTersimpan
       : context.read<MateriProvider>().idTersimpan;
@@ -135,6 +130,10 @@ class _SimpananScreenState extends State<SimpananScreen> {
         // (geser kartu ke kiri untuk menghapus).
         bisaDigeser: false,
         tabBar: TabBar(
+          // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+          indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+          indicatorAnimation: TabIndicatorAnimation.elastic,
+          onTap: getarTab,
           tabs: [
             Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
             Tab(text: ProfilStrings.tabMateri(materi.length)),
@@ -280,16 +279,9 @@ class _SimpananScreenState extends State<SimpananScreen> {
           SirkelCard(
             sirkel: daftar[i],
             compact: compact,
-            // Sampul terbang ke header Detail (tag konteks Simpanan).
-            heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
             menuKonteks: true,
-            onTap: () => _buka(
-              AppRoutes.detailSirkel,
-              DetailSirkelArgumen(
-                daftar[i].id,
-                heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
-              ),
-            ),
+            // 9-J8: kartu membesar menjadi Detail sirkel.
+            onBuka: bukaDetailSirkel,
           ),
           daftar[i].id,
           sirkel: true,
@@ -323,17 +315,9 @@ class _SimpananScreenState extends State<SimpananScreen> {
           _bisaDigeser(
             MateriCard(
               materi: daftar[i],
-              // Sampul terbang ke pratinjau Detail Materi (tag konteks
-              // Simpanan).
-              heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
               menuKonteks: true,
-              onTap: () => _buka(
-                AppRoutes.detailMateri,
-                DetailMateriArgumen(
-                  daftar[i].id,
-                  heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
-                ),
-              ),
+              // 9-E8: kartu membesar menjadi Detail materi.
+              onBuka: bukaDetailMateri,
             ),
             daftar[i].id,
             sirkel: false,

@@ -11,10 +11,11 @@ import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
@@ -249,11 +250,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
     if (hasil != null && mounted) _ubahHasil(() => _filter = hasil);
   }
 
-  // Perubahan data setelah kembali (gabung/keluar) sudah diterima lewat SirkelProvider.
-  void _buka(String route, {Object? arguments}) {
-    Navigator.of(context).pushNamed(route, arguments: arguments);
-  }
-
   /// FAB Buat Sirkel: form hanya terbuka untuk mentor (diperiksa bukaBuatSirkel).
   /// Sirkel baru langsung terlihat karena daftar membaca SirkelProvider.
   Future<void> _bukaBuatSirkel() => bukaBuatSirkel(context);
@@ -436,6 +432,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 subjudul: JelajahStrings.subjudul,
                 halamanTab: true,
                 bisaDisegarkan: true,
+                // 9-J8: kaca tipis; kolom cari & chip di atasnya punya latar
+                // sendiri, jadi teksnya tetap terbaca.
+                varianKaca: VarianKaca.tipis,
                 tinggiBar: chipMenempel ? kToolbarHeight : 0,
                 lebarIsi: double.infinity,
                 bawah: PreferredSize(
@@ -519,7 +518,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     tinggiSel: tinggiKartu,
                     jumlah: hasil.length,
                     bangun: (context, i) {
-                      final tag = SirkelCard.tagSampul('jelajah', hasil[i].id);
                       final Widget kartu = MasukHalus(
                         // Key berganti setiap hasil berubah → kartu masuk ulang.
                         key: ValueKey((_versiHasil, hasil[i].id)),
@@ -528,20 +526,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
                         child: SirkelCard(
                           sirkel: hasil[i],
                           compact: compactCard,
-                          heroTag: tag,
                           menuKonteks: true,
-                          // Id + tag Hero dikirim sebagai argumen route; Detail
-                          // mengambil datanya sendiri.
-                          onTap: () {
+                          // 9-J8: kartu membesar menjadi Detail sirkel (id
+                          // dikirim sebagai argumen route).
+                          onBuka: (kartu) {
                             // Kata kunci yang berhasil menemukan sirkel ikut dicatat.
                             _catatPencarian();
-                            _buka(
-                              AppRoutes.detailSirkel,
-                              arguments: DetailSirkelArgumen(
-                                hasil[i].id,
-                                heroTag: tag,
-                              ),
-                            );
+                            bukaDetailSirkel(kartu);
                           },
                         ),
                       );
@@ -857,11 +848,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
           // 9-J3: KRS saya sebelum Online/Offline, sama seperti Ruang materi.
           // Dasar: otonomi (SDT) — saringan yang paling sering dipakai cukup
           // satu ketukan.
-          FilterChip(
-            avatar: const Icon(Icons.school_outlined),
-            label: const Text(JelajahStrings.chipKrs),
-            selected: _filter.hanyaKrs,
-            onSelected: _pilihKrs,
+          PegasTerpilih(
+            terpilih: _filter.hanyaKrs,
+            child: FilterChip(
+              avatar: const Icon(Icons.school_outlined),
+              label: const Text(JelajahStrings.chipKrs),
+              selected: _filter.hanyaKrs,
+              onSelected: _pilihKrs,
+            ),
           ),
           // 9-J5: Mode dan Waktu masing-masing satu nilai (menu bertombol
           // radio); nilainya sama dengan sheet Filter.
@@ -905,6 +899,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
 /// mengecil halus menjadi bulat berisi "+" saat digulir agar tidak menutupi
 /// kartu. Lebarnya mengikuti label yang beranimasi (0 ms bila animasi mati),
 /// jadi tidak memakai `isExtended` yang berganti seketika.
+///
+/// 9-J8: berbahan kaca bertint primary; kartu di belakangnya terlihat samar,
+/// sedangkan ikon & teksnya onPrimary (kontras ≥ 4,5:1, diuji).
 class _FabBuatSirkel extends StatelessWidget {
   const _FabBuatSirkel({required this.berteks, required this.onPressed});
 
@@ -913,9 +910,13 @@ class _FabBuatSirkel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
+    final scheme = Theme.of(context).colorScheme;
+    final tombol = FloatingActionButton.extended(
       onPressed: onPressed,
       tooltip: JelajahStrings.buatSirkel,
+      // Alfa 0: latar sebenarnya digambar KacaBuram.
+      backgroundColor: scheme.primary.withValues(alpha: 0),
+      foregroundColor: scheme.onPrimary,
       // Tanpa label: ikon 24 + padding 16 + 16 = 56 → lingkaran.
       extendedPadding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
       extendedIconLabelSpacing: 0,
@@ -933,6 +934,12 @@ class _FabBuatSirkel extends StatelessWidget {
               )
             : const SizedBox.shrink(),
       ),
+    );
+    return KacaBuram.tipis(
+      warna: scheme.primary,
+      alfa: KacaBuram.alfaTint(scheme.brightness),
+      sorotSentuh: true,
+      child: tombol,
     );
   }
 }
