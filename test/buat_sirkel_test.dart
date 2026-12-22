@@ -29,6 +29,8 @@ import 'package:sirkel_mobile/data/models/notifikasi.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
+import 'package:sirkel_mobile/features/beranda/beranda_strings.dart';
+import 'package:sirkel_mobile/features/beranda/widgets/hari_ini_card.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
@@ -44,9 +46,12 @@ import 'package:sirkel_mobile/features/materi/widgets/materi_tuntas_sheet.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
+import 'package:sirkel_mobile/features/shell/info_singkat.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
+import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/angka_berjalan.dart';
@@ -7063,6 +7068,197 @@ void main() {
         await tester.pumpAndSettle();
         periksaTombolMembal(label);
       }
+    });
+  });
+
+  group('Iterasi 9 (9-E11): sumber info singkat', () {
+    /// Senin, 14 Desember 2026 pukul 19.00 (waktu acuan tetap).
+    final acuanE11 = DateTime(2026, 12, 14, 19);
+
+    Sirkel sirkelE11(String id, DateTime waktu, {int menit = 90}) =>
+        DummyData.cariSirkel('s1')!.copyWith(
+          id: id,
+          judul: 'Sirkel $id',
+          waktuMulai: waktu,
+          durasi: Duration(minutes: menit),
+        );
+
+    const pengajuanE11 = InfoSingkat(
+      jenis: JenisInfo.pengajuan,
+      id: 'mentor',
+      judul: ProfilStrings.pengajuanMentor,
+      keterangan: ProfilStrings.peranMenunggu,
+      ikon: Icons.hourglass_top,
+      tabLewat: {MainShell.tabProfil},
+    );
+    const lencanaE11 = InfoSingkat(
+      jenis: JenisInfo.lencana,
+      id: IdLencana.anggotaAktif,
+      judul: ProfilStrings.lencanaAnggotaAktif,
+      keterangan: 'Tinggal 1 lagi',
+      ikon: Icons.groups,
+      tabLewat: {MainShell.tabBeranda, MainShell.tabProfil},
+    );
+
+    /// Memanggil pilihInfoSingkat dengan jadwal dari [sirkel] pada [sekarang].
+    InfoSingkat? pilihE11({
+      int tab = MainShell.tabJelajah,
+      DateTime? sekarang,
+      List<Sirkel> sirkel = const [],
+      InfoSingkat? pengajuan,
+      Materi? bacaan,
+      List<InfoSingkat> lencana = const [],
+      Set<String> disembunyikan = const {},
+    }) {
+      final kini = sekarang ?? acuanE11;
+      final jadwal = [
+        for (final s in sirkel)
+          if (!s.sudahSelesai(kini)) s.sesi,
+      ]..sort((a, b) => a.waktu.compareTo(b.waktu));
+      return pilihInfoSingkat(
+        tab: tab,
+        sekarang: kini,
+        jadwal: jadwal,
+        cariSirkel: (id) => sirkel.where((s) => s.id == id).firstOrNull,
+        pengajuan: pengajuan,
+        bacaan: bacaan,
+        rasioBacaan: 0.4,
+        lencana: lencana,
+        disembunyikan: disembunyikan,
+      );
+    }
+
+    test('urutan prioritas: berlangsung → pengajuan → sesi berikutnya → bacaan '
+        '→ lencana → tidak ada', () {
+      final berjalan = sirkelE11('jalan', acuanE11);
+      final besok = sirkelE11('besok', acuanE11.add(const Duration(days: 1)));
+      final materi = DummyData.semuaMateri.first;
+      InfoSingkat? mulaiDari(int prioritas) => pilihE11(
+        sirkel: [if (prioritas <= 1) berjalan, if (prioritas <= 3) besok],
+        pengajuan: prioritas <= 2 ? pengajuanE11 : null,
+        bacaan: prioritas <= 4 ? materi : null,
+        lencana: [if (prioritas <= 5) lencanaE11],
+      );
+
+      final satu = mulaiDari(1)!;
+      expect(satu.jenis, JenisInfo.berlangsung);
+      expect(satu.id, 'jalan');
+      expect(satu.judul, berjalan.judul);
+      expect(satu.keterangan, SirkelStrings.sedangBerlangsung);
+      expect(satu.nilai, isNull);
+
+      expect(mulaiDari(2)?.jenis, JenisInfo.pengajuan);
+
+      final tiga = mulaiDari(3)!;
+      expect(tiga.jenis, JenisInfo.sesi);
+      expect(tiga.id, 'besok');
+      expect(tiga.keterangan, teksMulai(besok.waktuMulai, acuanE11));
+      expect(
+        tiga.nilai,
+        HariIniCard.nilaiHitungMundur(besok.waktuMulai, acuanE11),
+      );
+
+      final empat = mulaiDari(4)!;
+      expect(empat.jenis, JenisInfo.bacaan);
+      expect(empat.id, materi.id);
+      expect(empat.judul, materi.judul);
+      expect(empat.keterangan, BerandaStrings.lanjutBaca);
+      expect(empat.nilai, 0.4);
+
+      expect(mulaiDari(5)?.jenis, JenisInfo.lencana);
+      expect(mulaiDari(6), isNull);
+    });
+
+    test('aturan per tab: tidak mengulang isi layar', () {
+      final besok = sirkelE11('besok', acuanE11.add(const Duration(days: 1)));
+      final materi = DummyData.semuaMateri.first;
+      JenisInfo? di(int tab, {bool sesi = false, bool pengajuan = false}) =>
+          pilihE11(
+            tab: tab,
+            sirkel: [if (sesi) besok],
+            pengajuan: pengajuan ? pengajuanE11 : null,
+            bacaan: materi,
+            lencana: const [lencanaE11],
+          )?.jenis;
+
+      // Beranda: hanya pengajuan mentor.
+      expect(di(MainShell.tabBeranda, sesi: true), isNull);
+      expect(
+        di(MainShell.tabBeranda, sesi: true, pengajuan: true),
+        JenisInfo.pengajuan,
+      );
+      expect(
+        pilihE11(
+          tab: MainShell.tabBeranda,
+          sirkel: [sirkelE11('jalan', acuanE11)],
+        ),
+        isNull,
+      );
+      // Materi: bacaan dilewati; Profil: pengajuan & lencana dilewati.
+      expect(di(MainShell.tabMateri, sesi: true), JenisInfo.sesi);
+      expect(di(MainShell.tabMateri), JenisInfo.lencana);
+      expect(di(MainShell.tabProfil, pengajuan: true), JenisInfo.bacaan);
+      expect(
+        pilihE11(tab: MainShell.tabProfil, lencana: const [lencanaE11]),
+        isNull,
+      );
+    });
+
+    test('berlangsung memakai durasi sirkelnya: sesi 60 dan 120 menit', () {
+      JenisInfo? setelah(int menit, {required int durasi}) => pilihE11(
+        sekarang: acuanE11.add(Duration(minutes: menit)),
+        sirkel: [sirkelE11('x', acuanE11, menit: durasi)],
+      )?.jenis;
+      expect(setelah(-1, durasi: 60), JenisInfo.sesi);
+      expect(setelah(0, durasi: 60), JenisInfo.berlangsung);
+      expect(setelah(59, durasi: 60), JenisInfo.berlangsung);
+      expect(setelah(60, durasi: 60), isNull);
+      // Lewat 90 menit (durasi bawaan) masih berlangsung.
+      expect(setelah(100, durasi: 120), JenisInfo.berlangsung);
+      expect(setelah(120, durasi: 120), isNull);
+    });
+
+    test('sesi berikutnya: tepat 7 hari lagi tampil, 8 hari tidak', () {
+      InfoSingkat? hari(int n) =>
+          pilihE11(sirkel: [sirkelE11('x', acuanE11.add(Duration(days: n)))]);
+      expect(hari(7)?.jenis, JenisInfo.sesi);
+      expect(hari(7)?.keterangan, SirkelSayaStrings.mulaiHari(7));
+      expect(hari(8), isNull);
+    });
+
+    test('disembunyikan: tidak digantikan prioritas di bawahnya di tab mana '
+        'pun; yang lebih tinggi tetap tampil', () {
+      final besok = sirkelE11('besok', acuanE11.add(const Duration(days: 1)));
+      final kunci = pilihE11(sirkel: [besok])!.kunci;
+      InfoSingkat? pilih(int tab, {InfoSingkat? pengajuan}) => pilihE11(
+        tab: tab,
+        sirkel: [besok],
+        pengajuan: pengajuan,
+        bacaan: DummyData.semuaMateri.first,
+        lencana: const [lencanaE11],
+        disembunyikan: {kunci},
+      );
+      for (final tab in const [
+        MainShell.tabBeranda,
+        MainShell.tabJelajah,
+        MainShell.tabMateri,
+        MainShell.tabProfil,
+      ]) {
+        expect(pilih(tab), isNull, reason: 'tab $tab');
+      }
+      expect(
+        pilih(MainShell.tabJelajah, pengajuan: pengajuanE11)?.jenis,
+        JenisInfo.pengajuan,
+      );
+      // Sesi yang sama mulai berjalan: kuncinya lain, jadi tampil lagi.
+      expect(
+        pilihE11(
+          sekarang: besok.waktuMulai,
+          sirkel: [besok],
+          disembunyikan: {kunci},
+        )?.jenis,
+        JenisInfo.berlangsung,
+      );
     });
   });
 

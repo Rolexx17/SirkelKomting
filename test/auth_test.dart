@@ -38,6 +38,7 @@ import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
+import 'package:sirkel_mobile/features/profil/info_profil.dart';
 import 'package:sirkel_mobile/features/profil/keluar_akun.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
@@ -47,6 +48,8 @@ import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
 import 'package:sirkel_mobile/features/profil/widgets/semua_lencana_sheet.dart';
 import 'package:sirkel_mobile/features/profil/widgets/ubah_sandi_sheet.dart';
+import 'package:sirkel_mobile/features/shell/info_singkat.dart';
+import 'package:sirkel_mobile/features/shell/kapsul_info.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/shell/shell_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
@@ -6564,6 +6567,189 @@ void main() {
         await tester.pumpAndSettle();
         periksaTombolMembal(label);
       }
+    });
+  });
+
+  group('Iterasi 9 (9-R12): info singkat dari Profil & selama tur', () {
+    final infoR12 = find.byKey(KapsulInfo.kunciKaca);
+
+    List<InfoSingkat> lencanaR12({
+      int sirkel = 0,
+      int jam = 0,
+      int materi = 0,
+      int simpanan = 0,
+      StatusMentor status = StatusMentor.peserta,
+    }) => infoLencana(
+      hitungProgresLencana(
+        sirkelDiikuti: sirkel,
+        jamBelajar: jam,
+        materiTersimpan: materi,
+        sirkelTersimpan: simpanan,
+        mentor: status == StatusMentor.mentor,
+      ),
+      status,
+    );
+
+    Rect tabR12(WidgetTester tester) =>
+        tester.getRect(find.byType(NavigationBar));
+
+    test('lencana hampir didapat: Nadia 3/4 Anggota Aktif tampil; nilai 0 dan '
+        'sisa lebih dari 2 tidak; Mentor Sebaya tidak pernah', () {
+      final nadia = infoLencana(
+        progresLencanaSaatIni(),
+        StatusMentor.peserta,
+      ).firstWhere((i) => i.id == IdLencana.anggotaAktif);
+      expect(nadia.judul, ProfilStrings.lencanaAnggotaAktif);
+      expect(nadia.keterangan, ProfilStrings.sisaMenujuLencana(1));
+      expect(nadia.nilai, 0.75);
+
+      expect(lencanaR12(), isEmpty);
+      // 1/4 Anggota Aktif: masih sisa 3.
+      expect(lencanaR12(sirkel: 1), isEmpty);
+      expect(lencanaR12(sirkel: 2).single.id, IdLencana.anggotaAktif);
+      expect(lencanaR12(jam: targetRajinHadir - 3), isEmpty);
+      expect(
+        lencanaR12(jam: targetRajinHadir - 2).single.id,
+        IdLencana.rajinHadir,
+      );
+      for (final status in StatusMentor.values) {
+        final id = lencanaR12(
+          sirkel: 3,
+          jam: 19,
+          materi: 2,
+          simpanan: 1,
+          status: status,
+        ).map((i) => i.id);
+        expect(id, isNot(contains(IdLencana.mentorSebaya)), reason: '$status');
+        expect(id, contains(IdLencana.kolektorMateri), reason: '$status');
+      }
+    });
+
+    test('lencana yang aksinya membuka tab aktif dilewati, diganti lencana '
+        'berikutnya; tidak ada di Beranda & Profil', () {
+      final lencana = lencanaR12(sirkel: 3, materi: 1);
+      InfoSingkat? di(int tab) => pilihInfoSingkat(
+        tab: tab,
+        sekarang: DateTime.now(),
+        jadwal: const [],
+        cariSirkel: (_) => null,
+        lencana: lencana,
+      );
+      expect(di(MainShell.tabJelajah)?.id, IdLencana.kolektorMateri);
+      expect(di(MainShell.tabMateri)?.id, IdLencana.anggotaAktif);
+      expect(di(MainShell.tabBeranda), isNull);
+      expect(di(MainShell.tabProfil), isNull);
+      // Tab tujuan setiap aksi sama dengan yang dibuka jalankanAksiLencana.
+      expect(tabAksiLencana(IdLencana.penjelajah), MainShell.tabJelajah);
+      expect(tabAksiLencana(IdLencana.rajinHadir), isNull);
+    });
+
+    test('pengajuan mentor: cincin = waktu tinjauan yang sudah lewat; tanpa '
+        'pengajuan → tidak ada', () {
+      const lama = DummyData.lamaPeninjauanMentor;
+      expect(infoPengajuanMentor(null), isNull);
+      expect(infoPengajuanMentor(lama)?.nilai, 0);
+      expect(infoPengajuanMentor(lama ~/ 2)?.nilai, closeTo(0.5, 0.001));
+      expect(infoPengajuanMentor(Duration.zero)?.nilai, 1);
+      expect(infoPengajuanMentor(-lama)?.nilai, 1);
+      final info = infoPengajuanMentor(lama)!;
+      expect(info.judul, ProfilStrings.pengajuanMentor);
+      expect(info.keterangan, ProfilStrings.peranMenunggu);
+    });
+
+    testWidgets('selama tur tidak ada info singkat, tab & sorotannya tetap di '
+        'tempatnya; kembali setelah tur ditutup dengan cara apa pun', (
+      tester,
+    ) async {
+      await pasang(tester, const MainShell());
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      final tab = tabR12(tester);
+      shell.pindahTab(MainShell.tabJelajah);
+      await tester.pumpAndSettle();
+      expect(infoR12, findsOneWidget);
+      expect(tabR12(tester), tab);
+
+      for (final caraTutup in <Future<void> Function()>[
+        () => tester.tap(find.text(TurStrings.lewati)),
+        () => tester.binding.handlePopRoute(),
+      ]) {
+        shell.pindahTab(MainShell.tabJelajah);
+        await tester.pumpAndSettle();
+        // Tidak di-await: Future selesai saat tur ditutup.
+        mulaiTur(shell.context, shell: shell);
+        await tester.pump();
+        await tester.pump();
+        expect(infoR12, findsNothing);
+        await tester.pumpAndSettle();
+
+        // Juga di tab lain selama tur (langkah 3 ada di Jelajah).
+        shell.pindahTab(MainShell.tabJelajah);
+        await tester.pumpAndSettle();
+        expect(infoR12, findsNothing);
+        expect(tabR12(tester), tab);
+
+        await caraTutup();
+        await tester.pumpAndSettle();
+        expect(find.text(TurStrings.sambutanJudul), findsNothing);
+        shell.pindahTab(MainShell.tabJelajah);
+        await tester.pumpAndSettle();
+        expect(infoR12, findsOneWidget);
+      }
+
+      // Langkah tab: sorotan tetap tepat di tab-nya.
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 4; i++) {
+        final kunci = langkahTurUji[i].firstWhere(
+          (k) => k.currentContext != null,
+        );
+        await tester.tapAt(tester.getCenter(find.byKey(kunci)));
+        await tester.pumpAndSettle();
+      }
+      expect(indikatorTur(5), findsOneWidget);
+      expect(
+        lubangSorotanTur(tester)!
+            .contains(tester.getCenter(find.byKey(TurKunci.navMateri))),
+        isTrue,
+      );
+      expect(infoR12, findsNothing);
+    });
+
+    testWidgets('akun baru: info singkat baru tampil setelah turnya selesai', (
+      tester,
+    ) async {
+      await pasang(tester, const MainShell(initialIndex: MainShell.tabJelajah));
+      await tester.pumpAndSettle();
+      final auth = authDari(tester);
+      final daftar = auth.daftar(
+        nama: 'Uji Info',
+        nim: '241100125',
+        email: 'uji.info@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      );
+      await tester.pump(auth.jedaProses);
+      expect(await daftar, HasilDaftar.berhasil);
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian >= 3,
+      );
+      Provider.of<MateriProvider>(
+        tester.element(find.byType(Navigator).first),
+        listen: false,
+      ).catatBagian(materi.id, 1);
+      await tester.pumpAndSettle();
+      expect(auth.akunBaru, isTrue);
+      expect(infoR12, findsNothing);
+
+      auth.selesaiTur();
+      await tester.pumpAndSettle();
+      expect(infoR12, findsOneWidget);
+      expect(
+        find.descendant(of: infoR12, matching: find.text(materi.judul)),
+        findsOneWidget,
+      );
     });
   });
 
