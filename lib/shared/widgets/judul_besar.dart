@@ -29,6 +29,13 @@ class SliverJudulBesar extends StatefulWidget {
     this.leading,
     this.actions,
     this.bawah,
+    this.kepala,
+    this.judulRingkas,
+    this.lebarIsi = AppSizes.maxContentWidth,
+    this.halamanTab = false,
+    this.bisaDisegarkan = false,
+    this.paksaKaca = false,
+    this.tinggiBar = kToolbarHeight,
   });
 
   final String judul;
@@ -38,8 +45,39 @@ class SliverJudulBesar extends StatefulWidget {
   final Widget? leading;
   final List<Widget>? actions;
 
-  /// Bagian yang ikut menempel di bawah judul, misalnya TabBar.
+  /// Bagian yang ikut menempel di bawah judul, misalnya TabBar, atau kolom
+  /// cari + chip (Jelajah, Ruang materi).
   final PreferredSizeWidget? bawah;
+
+  /// 9-C7: pengganti judul besar + subjudul (sapaan Beranda); null = teks
+  /// [judul] biasa.
+  final KepalaBesar? kepala;
+
+  /// 9-C7: pengganti teks judul di bar ringkas (Beranda: avatar kecil +
+  /// "Beranda"); null = teks [judul].
+  final Widget? judulRingkas;
+
+  /// P7: lebar isi halaman, agar judul sejajar dengannya; double.infinity =
+  /// selebar layar (Beranda, Jelajah, Ruang materi yang berisi grid).
+  final double lebarIsi;
+
+  /// 9-J7: true = isi tab MainShell: tanpa tombol kembali/menu bawaan AppBar
+  /// (Drawer yang terbuka tidak boleh memunculkan tombol kembali).
+  final bool halamanTab;
+
+  /// 9-J7: true bila halaman memakai SliverTarikSegarkan tepat di bawah judul:
+  /// tarikan membuka celah untuk indikatornya, bukan memanjangkan bar.
+  final bool bisaDisegarkan;
+
+  /// 9-J7: tinggi bar ringkas. 0 = tanpa bar ringkas: judul besar tergulir
+  /// habis dan hanya [bawah] yang menempel. Dipakai tab Jelajah & Materi di HP
+  /// landscape, yang tingginya terlalu pendek untuk bar dua baris (nama tab
+  /// tetap terlihat di rail).
+  final double tinggiBar;
+
+  /// 9-J7: kaca aktif walau judul belum lewat batasnya (NestedScrollView:
+  /// isi tab sudah tergulir di belakang bar).
+  final bool paksaKaca;
 
   /// Penanda judul besar & judul kecil di bar ringkas (dipakai test).
   static const kunciJudulBesar = ValueKey('judul-besar');
@@ -49,6 +87,19 @@ class SliverJudulBesar extends StatefulWidget {
   /// pada tarikan [tarikanPenuh] piksel.
   static const pembesaranMaks = 0.05;
   static const tarikanPenuh = 160.0;
+
+  /// 9-C7: tinggi [teks] bergaya [gaya] bila dibungkus selebar [lebar] dan
+  /// paling banyak [maksBaris] baris, mengikuti skala teks pengguna. Untuk
+  /// menghitung [KepalaBesar.tinggi].
+  static double ukurTeks(
+    BuildContext context,
+    String teks,
+    TextStyle? gaya,
+    double lebar, {
+    int? maksBaris,
+  }) =>
+      _UkuranJudul.dari(context)
+          .ukur(teks, gaya ?? const TextStyle(), lebar, maksBaris: maksBaris);
 
   @override
   State<SliverJudulBesar> createState() => _SliverJudulBesarState();
@@ -92,15 +143,17 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
   Widget _bar(_UkuranJudul ukuran, double lebar) {
     // P7: judul sejajar dengan isi yang dibatasi 560 px di layar lebar.
     final tepi =
-        math.max(0.0, (lebar - AppSizes.maxContentWidth) / 2) +
-        AppSizes.pagePadding;
+        math.max(0.0, (lebar - widget.lebarIsi) / 2) + AppSizes.pagePadding;
     final padding = EdgeInsets.only(
       left: math.max(tepi, ukuran.aman.left + AppSizes.pagePadding),
       right: math.max(tepi, ukuran.aman.right + AppSizes.pagePadding),
     );
     final lebarTeks = math.max(0.0, lebar - padding.horizontal);
-    final subjudul = widget.subjudul;
-    final tinggiJudul = ukuran.ukur(widget.judul, ukuran.gayaBesar, lebarTeks);
+    final kepala = widget.kepala;
+    final subjudul = kepala == null ? widget.subjudul : null;
+    final tinggiJudul = kepala == null
+        ? ukuran.ukur(widget.judul, ukuran.gayaBesar, lebarTeks)
+        : kepala.tinggi(lebarTeks);
     final tinggiSubjudul = subjudul == null
         ? 0.0
         : AppSizes.xs + ukuran.ukur(subjudul, ukuran.gayaSubjudul, lebarTeks);
@@ -108,13 +161,16 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
 
     return SliverAppBar(
       pinned: true,
-      stretch: true,
+      stretch: !widget.bisaDisegarkan,
+      forceElevated: widget.paksaKaca,
+      automaticallyImplyLeading: !widget.halamanTab,
       centerTitle: true,
       leading: widget.leading,
       actions: widget.actions,
       bottom: widget.bawah,
+      toolbarHeight: widget.tinggiBar,
       expandedHeight:
-          kToolbarHeight +
+          widget.tinggiBar +
           tinggiJudul +
           tinggiSubjudul +
           _KepalaJudul.jarakBawah +
@@ -122,17 +178,21 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
       // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap mengikuti
       // terang-gelapnya surface; latar sebenarnya digambar KacaBuram.
       backgroundColor: ukuran.latar.withValues(alpha: 0),
-      title: _JudulKecil(
-        judul: widget.judul,
-        gaya: ukuran.gayaKecil,
-        // Muncul saat sebagian besar judul besar sudah di balik bar.
-        batas:
-            tinggiSubjudul +
-            _KepalaJudul.jarakBawah +
-            tinggiJudul * _porsiJudulTersisa,
-      ),
+      title: widget.tinggiBar == 0
+          ? null
+          : _JudulKecil(
+              judul: widget.judul,
+              pengganti: widget.judulRingkas,
+              gaya: ukuran.gayaKecil,
+              // Muncul saat sebagian besar judul besar sudah di balik bar.
+              batas:
+                  tinggiSubjudul +
+                  _KepalaJudul.jarakBawah +
+                  tinggiJudul * _porsiJudulTersisa,
+            ),
       flexibleSpace: _KepalaJudul(
         judul: widget.judul,
+        kepala: kepala?.isi,
         subjudul: subjudul,
         gayaJudul: ukuran.gayaBesar,
         gayaSubjudul: ukuran.gayaSubjudul,
@@ -144,6 +204,125 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
 
   /// Porsi tinggi judul besar yang masih terlihat saat judul kecil muncul.
   static const _porsiJudulTersisa = 0.25;
+}
+
+/// 9-C7: isi judul besar buatan sendiri untuk [SliverJudulBesar.kepala]. Tinggi
+/// SliverAppBar harus diketahui sebelum layout, jadi [tinggi] dihitung dari
+/// lebar yang tersedia (lihat [SliverJudulBesar.ukurTeks]).
+class KepalaBesar {
+  const KepalaBesar({required this.tinggi, required this.isi});
+
+  final double Function(double lebar) tinggi;
+  final Widget isi;
+}
+
+/// 9-J7: halaman singkat berjudul besar dengan satu isi di tengah (data tidak
+/// ditemukan, keadaan kosong satu halaman penuh). Isi bisa digulir di HP
+/// landscape.
+class HalamanJudulBesar extends StatelessWidget {
+  const HalamanJudulBesar({
+    super.key,
+    required this.judul,
+    required this.child,
+    this.actions,
+  });
+
+  final String judul;
+  final Widget child;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverJudulBesar(judul: judul, actions: actions),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSizes.pagePadding),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 9-J7: halaman berjudul besar dengan TabBar yang menempel di bar kaca
+/// (Sirkel saya, Simpanan). Judul besar tergulir bersama isi tab mana pun,
+/// sedangkan TabBar tetap di tempatnya.
+///
+/// Pasang di bawah TabController (misalnya DefaultTabController). Setiap isi
+/// [tab] berupa daftar sliver; posisi gulir masing-masing tab terjaga.
+class HalamanTabJudulBesar extends StatelessWidget {
+  const HalamanTabJudulBesar({
+    super.key,
+    required this.judul,
+    required this.tabBar,
+    required this.tab,
+    this.actions,
+    this.bisaDigeser = true,
+  });
+
+  final String judul;
+  final PreferredSizeWidget tabBar;
+  final List<Widget>? actions;
+
+  /// Sliver isi setiap tab, urut tab.
+  final List<List<Widget>> tab;
+
+  /// false = pindah tab hanya lewat TabBar (geser mendatar dipakai isinya).
+  final bool bisaDigeser;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // P6: NestedScrollView menyambung guliran judul dengan guliran isi tab.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, tergulir) => [
+          // Tinggi bar yang menempel dititipkan ke setiap tab (injector di
+          // bawah), sehingga isi mulai tepat di bawah bar lalu tergulir di
+          // belakang kacanya.
+          SliverOverlapAbsorber(
+            handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+            sliver: SliverJudulBesar(
+              judul: judul,
+              actions: actions,
+              bawah: tabBar,
+              paksaKaca: tergulir,
+            ),
+          ),
+        ],
+        body: TabBarView(
+          physics: bisaDigeser ? null : const NeverScrollableScrollPhysics(),
+          children: [
+            for (final (i, isi) in tab.indexed)
+              // Builder: context di bawah NestedScrollView.
+              Builder(
+                builder: (context) => CustomScrollView(
+                  key: PageStorageKey('$judul-$i'),
+                  slivers: [
+                    SliverOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                    ),
+                    ...isi,
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 9-C6: isi halaman statis di bawah [SliverJudulBesar]: dibatasi 560 px dan
@@ -222,11 +401,12 @@ class _UkuranJudul {
 
   /// Tinggi [teks] bila dibungkus selebar [lebar] (judul panjang atau huruf
   /// besar boleh beberapa baris, tidak dipotong).
-  double ukur(String teks, TextStyle gaya, double lebar) {
+  double ukur(String teks, TextStyle gaya, double lebar, {int? maksBaris}) {
     final pelukis = TextPainter(
       text: TextSpan(text: teks, style: gaya),
       textDirection: arah,
       textScaler: skala,
+      maxLines: maksBaris,
     )..layout(maxWidth: lebar);
     final tinggi = pelukis.height.ceilToDouble();
     pelukis.dispose();
@@ -238,6 +418,7 @@ class _UkuranJudul {
 class _KepalaJudul extends StatelessWidget {
   const _KepalaJudul({
     required this.judul,
+    required this.kepala,
     required this.subjudul,
     required this.gayaJudul,
     required this.gayaSubjudul,
@@ -246,6 +427,9 @@ class _KepalaJudul extends StatelessWidget {
   });
 
   final String judul;
+
+  /// Pengganti judul & subjudul ([SliverJudulBesar.kepala]).
+  final Widget? kepala;
   final String? subjudul;
   final TextStyle gayaJudul;
   final TextStyle gayaSubjudul;
@@ -260,15 +444,36 @@ class _KepalaJudul extends StatelessWidget {
     final ukuran = context
         .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
     final sub = subjudul;
+    final isiKepala = kepala;
+    // 9-J7: halaman yang bisa disegarkan tidak memanjangkan bar saat ditarik,
+    // jadi tarikannya dibaca dari posisi gulir.
+    final posisi = Scrollable.maybeOf(context)?.position;
+    double skalaUntuk(double tarikan) =>
+        1 +
+        SliverJudulBesar.pembesaranMaks *
+            math.min(1, math.max(0, tarikan) / SliverJudulBesar.tarikanPenuh);
     return LayoutBuilder(
       builder: (context, batas) {
         // Daerah judul besar = di antara bar ringkas dan [bawah].
         final tinggiDaerah = batas.maxHeight - ukuran.minExtent;
-        final tarikan = math.max(0.0, batas.maxHeight - ukuran.maxExtent);
-        final skala =
-            1 +
-            SliverJudulBesar.pembesaranMaks *
-                math.min(1, tarikan / SliverJudulBesar.tarikanPenuh);
+        final tarikanBar = batas.maxHeight - ukuran.maxExtent;
+        Widget denganTarikan(Widget child) => posisi == null
+            ? Transform.scale(
+                scale: skalaUntuk(tarikanBar),
+                alignment: Alignment.bottomLeft,
+                child: child,
+              )
+            : AnimatedBuilder(
+                animation: posisi,
+                builder: (context, child) => Transform.scale(
+                  scale: skalaUntuk(
+                    math.max(tarikanBar, posisi.hasPixels ? -posisi.pixels : 0),
+                  ),
+                  alignment: Alignment.bottomLeft,
+                  child: child,
+                ),
+                child: child,
+              );
         return Stack(
           children: [
             Positioned.fill(
@@ -291,31 +496,32 @@ class _KepalaJudul extends StatelessWidget {
                     alignment: Alignment.bottomLeft,
                     minHeight: 0,
                     maxHeight: double.infinity,
-                    child: Transform.scale(
-                      scale: skala,
-                      alignment: Alignment.bottomLeft,
-                      child: Padding(
+                    child: denganTarikan(
+                      Padding(
                         padding: padding.copyWith(bottom: jarakBawah),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Semantics(
-                              header: true,
-                              // Nama halaman bagi pembaca layar saat dibuka.
-                              namesRoute: true,
-                              child: Text(
-                                judul,
-                                key: SliverJudulBesar.kunciJudulBesar,
-                                style: gayaJudul,
-                              ),
+                        child:
+                            isiKepala ??
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  // Nama halaman bagi pembaca layar saat
+                                  // dibuka.
+                                  namesRoute: true,
+                                  child: Text(
+                                    judul,
+                                    key: SliverJudulBesar.kunciJudulBesar,
+                                    style: gayaJudul,
+                                  ),
+                                ),
+                                if (sub != null) ...[
+                                  const SizedBox(height: AppSizes.xs),
+                                  Text(sub, style: gayaSubjudul),
+                                ],
+                              ],
                             ),
-                            if (sub != null) ...[
-                              const SizedBox(height: AppSizes.xs),
-                              Text(sub, style: gayaSubjudul),
-                            ],
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -333,11 +539,15 @@ class _KepalaJudul extends StatelessWidget {
 class _JudulKecil extends StatelessWidget {
   const _JudulKecil({
     required this.judul,
+    required this.pengganti,
     required this.gaya,
     required this.batas,
   });
 
   final String judul;
+
+  /// Pengganti teks judul ([SliverJudulBesar.judulRingkas]).
+  final Widget? pengganti;
   final TextStyle gaya;
   final double batas;
 
@@ -349,6 +559,7 @@ class _JudulKecil extends StatelessWidget {
     final ukuran = context
         .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
     final tampil = ukuran.currentExtent - ukuran.minExtent <= batas;
+    final khusus = pengganti;
     return AnimatedSwitcher(
       duration: AppMotion.durasi(context, AppMotion.pendek),
       switchInCurve: AppMotion.kurva,
@@ -361,13 +572,18 @@ class _JudulKecil extends StatelessWidget {
         ),
       ),
       child: tampil
-          ? Text(
-              judul,
-              key: SliverJudulBesar.kunciJudulKecil,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: gaya,
-            )
+          ? khusus == null
+                ? Text(
+                    judul,
+                    key: SliverJudulBesar.kunciJudulKecil,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: gaya,
+                  )
+                : KeyedSubtree(
+                    key: SliverJudulBesar.kunciJudulKecil,
+                    child: khusus,
+                  )
           : const SizedBox.shrink(),
     );
   }

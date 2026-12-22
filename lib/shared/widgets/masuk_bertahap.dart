@@ -137,3 +137,48 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
     );
   }
 }
+
+/// 9-J7: kartu hasil (Jelajah, Ruang materi) yang masuk dengan pudar + geser
+/// kecil dari bawah saat daftar berganti karena pilihan pengguna. Beri key baru
+/// setiap hasil berganti. Kartu-kartu teratas masuk bertahap menurut [urutan];
+/// kartu di bawahnya tanpa jeda agar menggulir tidak terasa lambat.
+/// [aktif] false (layar baru dibuka) = tampil langsung.
+class MasukHalus extends StatelessWidget {
+  const MasukHalus({
+    super.key,
+    required this.aktif,
+    required this.urutan,
+    required this.child,
+  });
+
+  final bool aktif;
+  final int urutan;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!aktif) return child;
+    // Umpan balik: hasil baru memudar masuk saat kata kunci/filter/urutan berubah.
+    final jeda = urutan < AppMotion.maksBertahap
+        ? AppMotion.jedaBertahap * urutan
+        : Duration.zero;
+    final total = AppMotion.sedang + jeda;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, total),
+      curve: Interval(
+        jeda.inMicroseconds / total.inMicroseconds,
+        1,
+        curve: AppMotion.kurva,
+      ),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, AppMotion.geserIsi * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}

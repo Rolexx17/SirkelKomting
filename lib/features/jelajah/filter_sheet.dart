@@ -4,6 +4,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../sirkel/sirkel_strings.dart';
 import 'jelajah_strings.dart';
@@ -211,13 +212,9 @@ Future<FilterSirkel?> showFilterSheet(
   required List<Sirkel> sumber,
   DateTime? hariIni,
 }) {
-  return showModalBottomSheet<FilterSirkel>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    // P7: di layar lebar sheet tidak melebar penuh, maksimum 640 px.
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  // 9-J7: isi mengatur gulirnya sendiri (tombol Tampilkan tetap di bawah).
+  return showSheetIsi<FilterSirkel>(
+    context,
     builder: (_) => _FilterSheet(awal: awal, sumber: sumber, hariIni: hariIni),
   );
 }

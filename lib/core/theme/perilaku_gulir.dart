@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 
 /// 9-J6: perilaku gulir seluruh aplikasi (dipasang di MaterialApp): daftar
@@ -13,6 +15,21 @@ class PerilakuGulirSirkel extends MaterialScrollBehavior {
   static const fisika = BouncingScrollPhysics(
     parent: RangeMaintainingScrollPhysics(),
   );
+
+  /// 9-J7: mouse & trackpad juga bisa menyeret isi (Chrome/laptop), sehingga
+  /// pantulan dan tarik-untuk-segarkan terasa sama seperti dengan jari. Roda
+  /// mouse tetap menggulir seperti biasa.
+  static const perangkatSeret = <PointerDeviceKind>{
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.unknown,
+  };
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => perangkatSeret;
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) => fisika;

@@ -41,10 +41,11 @@ class AppSizes {
 
   /// Tinggi bagian teks SirkelCard (tanpa sampul), dipakai menghitung tinggi sel
   /// grid ≥ 2 kolom (9-J5: di 1 kolom tinggi kartu mengikuti isinya).
-  /// 8-J2: 144 → 180 (judul maks 2 baris + bar keterisian):
-  /// 12 + eyebrow 16 + 4 + judul 2×22 + 8 + mentor 24 + 8 + jadwal 24 + 12 +
-  /// bar 6 + 16 = 174, ditambah cadangan 6.
-  static const sirkelCardBody = 180.0;
+  /// 9-J7: 180 → 204 (jadwal punya baris sendiri, boleh 2 baris; wajah
+  /// peserta, bar keterisian, dan sisa kursi menjadi satu baris):
+  /// 12 + eyebrow 16 + 4 + judul 2×22 + 8 + mentor 24 + 8 + jadwal 2×16 + 12 +
+  /// peserta 24 + 16 = 200, ditambah cadangan 4.
+  static const sirkelCardBody = 204.0;
   static const detailHeader = 220.0;
 
   /// P7: tinggi header Detail saat HP landscape (tinggi layar ±360–430 px).

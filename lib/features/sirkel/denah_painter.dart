@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import 'denah_data.dart';
 import 'sirkel_strings.dart';
 
@@ -18,7 +19,8 @@ class DenahPainter extends CustomPainter {
     required this.gayaTeks,
     required this.warnaPin,
     required this.warnaTitikPin,
-  });
+    this.jatuhPin,
+  }) : super(repaint: jatuhPin);
 
   final LantaiDenah lantai;
 
@@ -33,6 +35,11 @@ class DenahPainter extends CustomPainter {
   /// menonjol di denah (Dasar: Von Restorff); titik di dalamnya onAksen.
   final Color warnaPin;
   final Color warnaTitikPin;
+
+  /// 9-J7: ketinggian pin di atas ruangnya (satuan denah) selama pin jatuh;
+  /// 0 atau null = sudah mendarat. Hanya denah yang digambar ulang saat
+  /// nilainya berubah.
+  final Animation<double>? jatuhPin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -286,7 +293,17 @@ class DenahPainter extends CustomPainter {
   }
 
   /// Pin lokasi (tetes) di atas [ujung]; ujung runcing tepat di [ujung].
-  void _gambarPin(Canvas canvas, Offset ujung, double s) {
+  ///
+  /// 9-J7: selama jatuh pin digambar lebih tinggi dan memudar masuk. Nilai
+  /// negatif (pegas melewati titik diam) dipantulkan ke atas, seperti benda
+  /// yang memantul di lantai.
+  void _gambarPin(Canvas canvas, Offset tujuanPin, double s) {
+    final tinggi = (jatuhPin?.value ?? 0).abs();
+    final ujung = tujuanPin.translate(0, -tinggi * s);
+    final alfa =
+        ((AppMotion.tinggiJatuhPin - tinggi) /
+                (AppMotion.tinggiJatuhPin * _porsiPudarPin))
+            .clamp(0.0, 1.0);
     final jari = math.max(6.0, 2.2 * s);
     final pusat = ujung.translate(0, -jari * 1.6);
     final bentuk = Path()
@@ -298,9 +315,16 @@ class DenahPainter extends CustomPainter {
         largeArc: true,
       )
       ..close();
-    canvas.drawPath(bentuk, Paint()..color = warnaPin);
-    canvas.drawCircle(pusat, jari * 0.4, Paint()..color = warnaTitikPin);
+    canvas.drawPath(bentuk, Paint()..color = warnaPin.withValues(alpha: alfa));
+    canvas.drawCircle(
+      pusat,
+      jari * 0.4,
+      Paint()..color = warnaTitikPin.withValues(alpha: alfa),
+    );
   }
+
+  /// Pin sudah terlihat penuh setelah menempuh porsi jatuh ini.
+  static const _porsiPudarPin = 0.3;
 
   @override
   bool shouldRepaint(DenahPainter lama) =>
@@ -309,5 +333,6 @@ class DenahPainter extends CustomPainter {
       lama.scheme != scheme ||
       lama.gayaTeks != gayaTeks ||
       lama.warnaPin != warnaPin ||
-      lama.warnaTitikPin != warnaTitikPin;
+      lama.warnaTitikPin != warnaTitikPin ||
+      lama.jatuhPin != jatuhPin;
 }

@@ -88,6 +88,33 @@ class AppMotion {
   static const goyang = Duration(milliseconds: 300);
   static const ayunanGoyang = 3;
 
+  // ---- 9-J7: rasa Apple di semua layar ----
+
+  /// Tarik-untuk-segarkan: jeda simulasi sebelum indikator menutup lagi.
+  static const segarkan = Duration(milliseconds: 700);
+
+  /// Isi layar yang baru berganti (hasil saringan, tab, tahap form) bergeser
+  /// masuk sejauh ini (px) sambil memudar.
+  static const geserIsi = 16.0;
+
+  /// Pin denah jatuh dari ketinggian ini (satuan denah) lalu memantul sekali.
+  static const tinggiJatuhPin = 14.0;
+
+  /// Pegas pin denah: rasio redam ±0,45, pantulannya terlihat jelas sekali.
+  static const pegasJatuh = SpringDescription(
+    mass: 1,
+    stiffness: 180,
+    damping: 12,
+  );
+
+  /// Pegas halus sebagai kurva (melewati tujuan ±3% lalu kembali), untuk
+  /// penanda yang berpindah tempat: pil tanggal Sirkel saya.
+  static const kurvaPegasHalus = Cubic(0.3, 1.15, 0.5, 1);
+
+  /// Momen sukses singkat (centang tergambar, bintang memantul). Paling lama
+  /// 600 ms agar tidak menahan pengguna.
+  static const sukses = Duration(milliseconds: 600);
+
   /// Gaya animasi bottom sheet; tanpa animasi bila pengguna mematikannya.
   static AnimationStyle gayaSheet(BuildContext context) =>
       durasi(context, sheetMasuk) == Duration.zero

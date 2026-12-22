@@ -45,6 +45,10 @@ class SirkelProvider extends ChangeNotifier {
 
   Sirkel? cari(String id) => DummyData.cariSirkel(id);
 
+  /// 9-J7: tarik-untuk-segarkan. Data ada di memori, jadi cukup membaca ulang
+  /// (status waktu seperti "Sedang berlangsung" dihitung dari jam sekarang).
+  void segarkan() => notifyListeners();
+
   bool sudahGabung(String id) => DummyData.sudahGabung(id);
 
   bool adalahMentor(String id) => DummyData.adalahMentorSirkel(id);

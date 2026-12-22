@@ -11,6 +11,10 @@ class JelajahStrings {
   // kuliah. 9-J5 (V3): dipendekkan agar utuh di lebar 360.
   static const cariHint = 'Cari sirkel atau mentor';
   static const tooltipFilter = 'Filter';
+
+  /// 9-J7: tombol di samping kolom cari selama kolom itu difokuskan:
+  /// mengosongkan kata kunci dan menutup keyboard.
+  static const batalCari = 'Batal';
   // 9-J3: chip cepat KRS saya (sama dengan Ruang materi) + keadaan kosongnya.
   static const chipKrs = 'KRS saya';
   static const kosongKrsJudul = 'Sirkel KRS-mu belum dibuka';

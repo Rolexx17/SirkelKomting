@@ -5,7 +5,9 @@ import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
+import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -19,12 +21,8 @@ import 'sirkel_strings.dart';
 /// Terverifikasi aksenContainer, 3 ubin angka dari data yang sudah ada, dan
 /// ulasan dalam kartu bergrup.
 Future<void> showProfilMentorSheet(BuildContext context, AppUser mentor) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  return showSheetIsi<void>(
+    context,
     builder: (_) => _ProfilMentorSheet(mentor: mentor),
   );
 }
@@ -161,7 +159,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 Expanded(
                   child: UbinStat(
                     label: SirkelStrings.sesiDipandu,
-                    nilai: '${DummyData.sesiDipandu(mentor.id)}',
+                    nilai: AngkaBerjalan(DummyData.sesiDipandu(mentor.id)),
                     warnaLatar: scheme.primaryContainer,
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
@@ -170,7 +168,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 Expanded(
                   child: UbinStat(
                     label: SirkelStrings.jamMembimbing,
-                    nilai: '${DummyData.jamMembimbing(mentor.id)}',
+                    nilai: AngkaBerjalan(DummyData.jamMembimbing(mentor.id)),
                     warnaLatar: warna.aksenContainer,
                     warnaTeks: warna.onAksenContainer,
                   ),
@@ -179,7 +177,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 Expanded(
                   child: UbinStat(
                     label: SirkelStrings.ulasan,
-                    nilai: '${ulasan.length}',
+                    nilai: AngkaBerjalan(ulasan.length),
                     warnaLatar: warna.lembutContainer,
                     warnaTeks: warna.onLembutContainer,
                   ),

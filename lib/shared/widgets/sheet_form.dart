@@ -10,19 +10,19 @@ import '../../core/constants/app_sizes.dart';
 //   HP landscape (Pixel 8 ±915×412 dengan status bar & nav bar) isi terpotong.
 // - Sheet berisi kolom teks → [showSheetForm] + [SheetFormBody] (aman keyboard).
 // - Sheet pilihan/info tanpa kolom teks → [showSheetPilihan].
+// - 9-J7: sheet yang mengatur gulirnya sendiri (tombol tetap di bawah,
+//   DraggableScrollableSheet, daftar berjudul tetap) → [showSheetIsi].
+// - Ketiganya lewat satu pintu [_bukaSheet]; showModalBottomSheet hanya di
+//   file ini (dijaga test aturan kode).
 // - Setiap AlertDialog memakai `scrollable: true` agar teks panjang atau
 //   ukuran huruf besar tidak overflow di HP landscape.
 // - Uji render memakai ukuran & padding sistem HP nyata: 360×800 dan 915×412
 //   dengan padding atas/bawah 24, ditambah 768×1024 dan 1280×800.
 
-/// Membuka bottom sheet berisi form yang aman keyboard: boleh setinggi layar
+/// Aturan bersama semua bottom sheet: boleh setinggi layar
 /// (isScrollControlled), di bawah status bar (useSafeArea), ada drag handle,
-/// dan lebarnya dibatasi [AppSizes.sheetMaxWidth] di layar lebar.
-/// Isi sheet sebaiknya dibungkus [SheetFormBody].
-Future<T?> showSheetForm<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-}) {
+/// lebar maks [AppSizes.sheetMaxWidth], dan gerak masuk/keluar yang sama.
+Future<T?> _bukaSheet<T>(BuildContext context, WidgetBuilder builder) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -34,6 +34,21 @@ Future<T?> showSheetForm<T>(
     builder: builder,
   );
 }
+
+/// Membuka bottom sheet berisi form yang aman keyboard (aturan [_bukaSheet]).
+/// Isi sheet sebaiknya dibungkus [SheetFormBody].
+Future<T?> showSheetForm<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => _bukaSheet<T>(context, builder);
+
+/// 9-J7: membuka bottom sheet yang isinya mengatur gulir & SafeArea sendiri,
+/// misalnya Filter (tombol tetap di bawah), Anggota (judul tetap di atas), dan
+/// Profil mentor (DraggableScrollableSheet). Aturan [_bukaSheet] tetap sama.
+Future<T?> showSheetIsi<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => _bukaSheet<T>(context, builder);
 
 /// Pembangun isi sheet; [padat] true bila tinggi di atas keyboard sempit
 /// (misalnya HP landscape dengan keyboard terbuka), sehingga teks sekunder
@@ -92,15 +107,9 @@ Future<T?> showSheetPilihan<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    // 9-J6: masuk melambat ala iOS, keluar lebih cepat.
-    sheetAnimationStyle: AppMotion.gayaSheet(context),
-    builder: (sheetContext) => SafeArea(
+  return _bukaSheet<T>(
+    context,
+    (sheetContext) => SafeArea(
       top: false,
       child: SingleChildScrollView(child: Builder(builder: builder)),
     ),

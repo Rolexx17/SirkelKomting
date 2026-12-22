@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
@@ -15,6 +14,8 @@ import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -35,6 +36,7 @@ import 'denah_screen.dart';
 import 'gabung_dialog.dart';
 import 'laporan_sheet.dart';
 import 'profil_mentor_sheet.dart';
+import 'simpan_sirkel.dart';
 import 'sirkel_layout.dart';
 import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
@@ -194,33 +196,6 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     _snack(SirkelStrings.keluarBerhasil);
   }
 
-  // Status simpan disimpan di SirkelProvider, jadi tetap sama saat Detail dibuka lagi.
-  // 9-J2: getar ringan setiap simpan/hapus; hapus simpanan bisa diurungkan
-  // dari SnackBar (tanpa dark pattern: aksi merugikan mudah dibatalkan).
-  void _toggleSimpan(String id) {
-    final sirkelProvider = context.read<SirkelProvider>();
-    // Posisi di daftar Simpanan dicatat agar Urungkan memulihkan urutannya.
-    final posisi = sirkelProvider.idTersimpan.indexOf(id);
-    sirkelProvider.toggleSimpan(id);
-    AppHaptik.ringan();
-    if (sirkelProvider.disimpan(id)) {
-      _snack(SirkelStrings.disimpan);
-      return;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text(SirkelStrings.dihapusDariSimpanan),
-          action: SnackBarAction(
-            label: AppStrings.urungkan,
-            // Provider global, jadi tetap aman walau Detail sudah ditutup.
-            onPressed: () => _urungkanHapus(sirkelProvider, id, posisi),
-          ),
-        ),
-      );
-  }
-
   /// 9-J3: konfirmasi lalu batalkan sirkel (mentor). Berhasil → kembali ke
   /// layar sebelumnya (atau tab Jelajah bila Detail adalah halaman pertama)
   /// + SnackBar. Sirkel ditandai dibatalkan, anggota dikabari (9-E3).
@@ -257,15 +232,6 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     (shell) => shell.bukaJelajah(mataKuliah: sirkel.mataKuliah),
     tabCadangan: MainShell.tabJelajah,
   );
-
-  /// 9-J2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila
-  /// sudah disimpan lagi, misalnya Urungkan ditekan dua kali).
-  static void _urungkanHapus(SirkelProvider provider, String id, int posisi) {
-    if (provider.disimpan(id)) return;
-    final ids = [...provider.idTersimpan];
-    final aman = posisi < 0 || posisi > ids.length ? ids.length : posisi;
-    provider.aturTersimpan(ids..insert(aman, id));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -321,8 +287,10 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
         : AppSizes.detailHeader;
 
     return Scaffold(
+      // 9-J7: isi tergulir di belakang bar aksi kaca (BarAksiBawah).
+      extendBody: true,
       // P9 (6-J5): SliverAppBar ber-pin. Saat terbuka berisi sampul (Hero,
-      // parallax); saat diciutkan menjadi AppBar biasa dengan judul sirkel.
+      // parallax); saat diciutkan menjadi bar kaca dengan judul sirkel.
       body: CustomScrollView(
         controller: _gulir,
         slivers: [
@@ -332,7 +300,9 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
             heroTag: _heroTag(sirkel.id),
             ciut: _ciut,
             disimpan: disimpan,
-            onSimpan: () => _toggleSimpan(sirkel.id),
+            // Status simpan disimpan di SirkelProvider, jadi tetap sama saat
+            // Detail dibuka lagi.
+            onSimpan: () => toggleSimpanSirkel(context, sirkel.id),
             onAjakTeman: bisaDiajak
                 ? () => salinTautanSirkel(context, sirkel.id)
                 : null,
@@ -347,33 +317,37 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
             onBatalkan: bisaDiurus ? () => _batalkan(sirkel) : null,
           ),
           // P7: di layar lebar konten dibatasi 560 px dan ditengahkan,
-          // sedangkan header di atas tetap selebar layar.
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppSizes.maxContentWidth,
-                ),
-                child: Padding(
-                  // Atas lebih rapat: tepi lembar (24) di bawah sampul sudah
-                  // memberi jarak.
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSizes.pagePadding,
-                    AppSizes.xs,
-                    AppSizes.pagePadding,
-                    AppSizes.pagePadding,
+          // sedangkan header di atas tetap selebar layar. SliverSafeArea
+          // memberi ruang bawah setinggi bar aksi.
+          SliverSafeArea(
+            top: false,
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSizes.maxContentWidth,
                   ),
-                  child: _Konten(
-                    sirkel: sirkel,
-                    mentorSendiri: mentorSendiri,
-                    baruGabung: _baruGabung,
-                    // Data anggota terbaru dibaca saat sheet dibuka.
-                    onLihatAnggota: () => showAnggotaSheet(
-                      context,
-                      sirkelProvider.cari(sirkel.id) ?? sirkel,
+                  child: Padding(
+                    // Atas lebih rapat: tepi lembar (24) di bawah sampul sudah
+                    // memberi jarak.
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSizes.pagePadding,
+                      AppSizes.xs,
+                      AppSizes.pagePadding,
+                      AppSizes.pagePadding,
                     ),
-                    onLihatMentor: () =>
-                        showProfilMentorSheet(context, sirkel.mentor),
+                    child: _Konten(
+                      sirkel: sirkel,
+                      mentorSendiri: mentorSendiri,
+                      baruGabung: _baruGabung,
+                      // Data anggota terbaru dibaca saat sheet dibuka.
+                      onLihatAnggota: () => showAnggotaSheet(
+                        context,
+                        sirkelProvider.cari(sirkel.id) ?? sirkel,
+                      ),
+                      onLihatMentor: () =>
+                          showProfilMentorSheet(context, sirkel.mentor),
+                    ),
                   ),
                 ),
               ),
@@ -531,6 +505,8 @@ Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
 /// SliverAppBar Detail Sirkel: [tinggi] saat terbuka (sampul di
 /// FlexibleSpaceBar dengan Hero yang sama dari kartu asal), lalu menciut
 /// menjadi AppBar biasa.
+/// 9-J7: sampul melar saat ditarik melewati atas; setelah menciut, latarnya
+/// [KacaBuram] bergaris rambut dan isi terlihat samar di belakangnya.
 /// Judul sirkel muncul halus di AppBar hanya saat [ciut]. Aksi: kembali
 /// (bawaan), Ajak teman (9-J3), Simpan, dan menu Lainnya (peserta: Laporkan
 /// sirkel; mentor sebelum mulai: Ubah/Batalkan sirkel), semuanya bertooltip.
@@ -575,6 +551,9 @@ class _AppBarSampul extends StatelessWidget {
 
     return SliverAppBar(
       pinned: true,
+      stretch: true,
+      // Alfa 0: latar sebenarnya digambar KacaBuram.
+      backgroundColor: scheme.surface.withValues(alpha: 0),
       expandedHeight: tinggi,
       // Tombol kembali bawaan (BackButton) dengan latar bulat agar terbaca di
       // atas sampul; null bila Detail adalah halaman pertama.
@@ -660,22 +639,28 @@ class _AppBarSampul extends StatelessWidget {
         const SizedBox(width: AppSizes.s),
       ],
       // 8-J2: tepi atas lembar isi (sudut 28) menumpuk 24 px di atas sampul.
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(_tumpukLembar),
-        child: _TepiLembar(),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(_tumpukLembar),
+        child: _TepiLembar(tampil: !ciut),
       ),
-      flexibleSpace: FlexibleSpaceBar(
-        collapseMode: CollapseMode.parallax,
-        // Sampul kartu yang diketuk terbang ke sini (Hero).
-        background: Hero(
-          tag: heroTag,
-          child: CoverImage(
-            path: sirkel.cover,
-            width: double.infinity,
-            height: double.infinity,
-            radius: 0,
+      flexibleSpace: Stack(
+        fit: StackFit.expand,
+        children: [
+          KacaBuram(aktif: ciut, garisBawah: true),
+          FlexibleSpaceBar(
+            collapseMode: CollapseMode.parallax,
+            // Sampul kartu yang diketuk terbang ke sini (Hero).
+            background: Hero(
+              tag: heroTag,
+              child: CoverImage(
+                path: sirkel.cover,
+                width: double.infinity,
+                height: double.infinity,
+                radius: 0,
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -683,16 +668,21 @@ class _AppBarSampul extends StatelessWidget {
 
 /// Tepi atas lembar isi Detail: pita setinggi [_tumpukLembar] berwarna
 /// surface dengan sudut atas [AppSizes.radiusSorotan], diletakkan di bagian
-/// bawah SliverAppBar sehingga menumpuk di atas sampul.
+/// bawah SliverAppBar sehingga menumpuk di atas sampul. 9-J7: tembus pandang
+/// saat header menciut ([tampil] false), agar kaca bar terlihat utuh.
 class _TepiLembar extends StatelessWidget {
-  const _TepiLembar();
+  const _TepiLembar({required this.tampil});
+
+  final bool tampil;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: AppMotion.durasi(context, AppMotion.pendek),
       height: _tumpukLembar,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).colorScheme.surface
+            .withValues(alpha: tampil ? 1 : 0),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppSizes.radiusSorotan),
         ),
@@ -1363,27 +1353,22 @@ class _TidakDitemukan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text(SirkelStrings.judulDetail)),
-      // 6-J5: tampilan kosong seragam lewat EmptyState. 7-J4: aksi "Kembali ke
-      // Jelajah" menutup halaman di atas MainShell lalu membuka tab Jelajah
-      // (filter yang sedang dipakai tetap); tanpa MainShell di bawahnya,
-      // kembali satu halaman atau diganti MainShell di tab Jelajah.
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSizes.pagePadding),
-          child: EmptyState(
-            title: SirkelStrings.tidakDitemukan,
-            message: SirkelStrings.tidakDitemukanPesan,
-            action: OutlinedButton(
-              onPressed: () => MainShell.kembaliKeShell(
-                context,
-                (shell) => shell.pindahTab(MainShell.tabJelajah),
-                tabCadangan: MainShell.tabJelajah,
-              ),
-              child: const Text(SirkelStrings.kembaliKeJelajah),
-            ),
+    // 6-J5: tampilan kosong seragam lewat EmptyState. 7-J4: aksi "Kembali ke
+    // Jelajah" menutup halaman di atas MainShell lalu membuka tab Jelajah
+    // (filter yang sedang dipakai tetap); tanpa MainShell di bawahnya, kembali
+    // satu halaman atau diganti MainShell di tab Jelajah.
+    return HalamanJudulBesar(
+      judul: SirkelStrings.judulDetail,
+      child: EmptyState(
+        title: SirkelStrings.tidakDitemukan,
+        message: SirkelStrings.tidakDitemukanPesan,
+        action: OutlinedButton(
+          onPressed: () => MainShell.kembaliKeShell(
+            context,
+            (shell) => shell.pindahTab(MainShell.tabJelajah),
+            tabCadangan: MainShell.tabJelajah,
           ),
+          child: const Text(SirkelStrings.kembaliKeJelajah),
         ),
       ),
     );

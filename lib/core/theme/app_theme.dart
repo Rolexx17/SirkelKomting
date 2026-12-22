@@ -246,8 +246,10 @@ class AppTheme {
 
   /// 9-J6: kepekatan lapisan saat elemen ditekan (tombol berisi warna sedikit
   /// lebih pekat), disorot kursor, dan difokuskan keyboard.
-  static const _alfaTekan = 0.12;
-  static const _alfaTekanIsi = 0.18;
+  /// 9-J7: sedikit lebih kuat (0,12 → 0,16 dan 0,18 → 0,24) agar terlihat
+  /// walau ketukannya cepat.
+  static const _alfaTekan = 0.16;
+  static const _alfaTekanIsi = 0.24;
   static const _alfaKursor = 0.08;
   static const _alfaFokus = 0.10;
 
@@ -265,6 +267,14 @@ class AppTheme {
   /// Jarak huruf judul: −2% dari ukuran huruf (judul ExtraBold lebih rapat).
   static double _rapat(double ukuran) => ukuran * -0.02;
 
+  /// 9-J7: judul besar & headline −2,6% (makin besar huruf, makin rapat, ala
+  /// tipografi iOS).
+  static double _rapatBesar(double ukuran) => ukuran * -0.026;
+
+  /// 9-J7: semua digit selebar sama, sehingga angka statistik yang berhitung
+  /// dan jadwal yang berganti tidak menggeser teks di sampingnya.
+  static const _angkaTabular = [FontFeature.tabularFigures()];
+
   // Skala tipografi Plus Jakarta Sans (8-J1): judul ExtraBold (w800) dengan
   // jarak huruf −2%, label kecil kapital (eyebrow MATA KULIAH) w700 renggang.
   static TextTheme _textTheme(TextTheme t) {
@@ -273,19 +283,21 @@ class AppTheme {
         fontSize: 36,
         height: 40 / 36,
         fontWeight: FontWeight.w800,
-        letterSpacing: _rapat(36),
+        letterSpacing: _rapatBesar(36),
+        fontFeatures: _angkaTabular,
       ),
       headlineMedium: t.headlineMedium?.copyWith(
         fontSize: 28,
         height: 34 / 28,
         fontWeight: FontWeight.w800,
-        letterSpacing: _rapat(28),
+        letterSpacing: _rapatBesar(28),
+        fontFeatures: _angkaTabular,
       ),
       headlineSmall: t.headlineSmall?.copyWith(
         fontSize: 24,
         height: 30 / 24,
         fontWeight: FontWeight.w800,
-        letterSpacing: _rapat(24),
+        letterSpacing: _rapatBesar(24),
       ),
       titleLarge: t.titleLarge?.copyWith(
         fontSize: 22,
@@ -323,6 +335,7 @@ class AppTheme {
         fontSize: 12,
         height: 16 / 12,
         fontWeight: FontWeight.w600,
+        fontFeatures: _angkaTabular,
       ),
       labelSmall: t.labelSmall?.copyWith(
         fontSize: 11,
