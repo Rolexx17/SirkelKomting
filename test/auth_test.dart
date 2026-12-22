@@ -38,6 +38,7 @@ import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_screen.dart';
 import 'package:sirkel_mobile/features/onboarding/onboarding_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
+import 'package:sirkel_mobile/features/profil/keluar_akun.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_screen.dart';
@@ -56,10 +57,12 @@ import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/features/tur/tur_pengenalan.dart';
 import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/angka_berjalan.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/bingkai_ilustrasi.dart';
 import 'package:sirkel_mobile/shared/widgets/centang_wajib.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
+import 'package:sirkel_mobile/shared/widgets/dialog_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
@@ -5188,6 +5191,413 @@ void main() {
           reason: '$folder tengah',
         );
       }
+    });
+  });
+
+  group('Iterasi 9 (9-R7): dialog, angka berjalan, goyang kolom Masuk', () {
+    /// Halaman kosong bertulisan "asal" sebagai pemanggil dialog/widget uji.
+    Future<void> pasangR97(
+      WidgetTester tester, {
+      Widget isi = const Text('asal'),
+      bool animasiMati = false,
+    }) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animasiMati),
+              child: child!,
+            ),
+            home: Scaffold(body: Center(child: isi)),
+          ),
+        ),
+      );
+    }
+
+    /// Kepekatan dan skala dialog yang sedang tampil.
+    (double, double) gerakDialogR97(WidgetTester tester) {
+      final dialog = find.byType(AlertDialog);
+      final pudar = tester.widget<FadeTransition>(
+        find.ancestor(of: dialog, matching: find.byType(FadeTransition)).first,
+      );
+      final skala = tester.widget<ScaleTransition>(
+        find.ancestor(of: dialog, matching: find.byType(ScaleTransition)).first,
+      );
+      return (pudar.opacity.value, skala.scale.value);
+    }
+
+    Widget dialogR97(BuildContext context) => AlertDialog(
+      scrollable: true,
+      title: const Text('Judul dialog'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Ya'),
+        ),
+      ],
+    );
+
+    test(
+      'showDialog( tidak dipakai langsung di lib/ (lewat tampilkanDialog)',
+      () {
+        // Test penjaga (pola 8-J4): baris komentar dilewati.
+        final pola = RegExp(r'\bshowDialog\s*[<(]');
+        final langgar = <String>[];
+        var pemakai = 0;
+        for (final berkas
+            in Directory('lib')
+                .listSync(recursive: true)
+                .whereType<File>()
+                .where((f) => f.path.endsWith('.dart'))) {
+          final path = berkas.path.replaceAll(r'\', '/');
+          for (final (i, baris) in berkas.readAsLinesSync().indexed) {
+            final teks = baris.trim();
+            if (teks.startsWith('//')) continue;
+            if (pola.hasMatch(teks)) langgar.add('$path:${i + 1}: $teks');
+            if (teks.contains('tampilkanDialog<')) pemakai++;
+          }
+        }
+        expect(langgar, isEmpty, reason: langgar.join('\n'));
+        expect(pemakai, greaterThan(1));
+      },
+    );
+
+    testWidgets('tampilkanDialog: memudar masuk sambil mengecil ke 1,0; '
+        'ditutup hanya memudar; hasil pop dikembalikan', (tester) async {
+      await pasangR97(tester);
+      Object? hasil = 'belum';
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        builder: dialogR97,
+      ).then((nilai) => hasil = nilai);
+      await tester.pump();
+      await tester.pump(AppMotion.dialog ~/ 10);
+      final (pudarMasuk, skalaMasuk) = gerakDialogR97(tester);
+      expect(pudarMasuk, inExclusiveRange(0, 1));
+      expect(skalaMasuk, inExclusiveRange(1, AppMotion.skalaDialog));
+
+      await tester.pumpAndSettle();
+      expect(gerakDialogR97(tester), (1.0, 1.0));
+
+      await tester.tap(find.text('Ya'));
+      await tester.pump();
+      await tester.pump(AppMotion.dialog ~/ 5);
+      final (pudarKeluar, skalaKeluar) = gerakDialogR97(tester);
+      expect(pudarKeluar, inExclusiveRange(0, 1));
+      expect(skalaKeluar, 1);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(hasil, isTrue);
+    });
+
+    testWidgets('tampilkanDialog: ketuk di luar menutup (hasil null) kecuali '
+        'barrierDismissible false; animasi dimatikan → langsung', (
+      tester,
+    ) async {
+      await pasangR97(tester, animasiMati: true);
+      Object? hasil = 'belum';
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        builder: dialogR97,
+      ).then((nilai) => hasil = nilai);
+      await tester.pump();
+      expect(gerakDialogR97(tester), (1.0, 1.0));
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(hasil, isNull);
+
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        barrierDismissible: false,
+        builder: dialogR97,
+      );
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('dialog Keluar akun memakai gerak bersama; Batal → tetap '
+        'masuk', (tester) async {
+      await pasangR97(tester);
+      konfirmasiKeluarAkun(tester.element(find.text('asal')));
+      await tester.pump();
+      await tester.pump(AppMotion.dialog ~/ 10);
+      expect(gerakDialogR97(tester).$2, greaterThan(1));
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.keluarJudul), findsOneWidget);
+      await tester.tap(find.text(ProfilStrings.batal));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(authDari(tester).pengguna, isNotNull);
+    });
+
+    testWidgets('AngkaBerjalan: 0 → nilai → nilai baru, berakhir tepat; '
+        'pembaca layar langsung membaca nilai akhir', (tester) async {
+      Text teks() => tester.widget<Text>(
+        find.descendant(
+          of: find.byType(AngkaBerjalan),
+          matching: find.byType(Text),
+        ),
+      );
+      await pasangR97(tester, isi: const AngkaBerjalan(40));
+      expect(teks().data, '0');
+      expect(teks().semanticsLabel, '40');
+      expect(teks().style?.fontFeatures, const [
+        ui.FontFeature.tabularFigures(),
+      ]);
+      await tester.pump(AppMotion.angka ~/ 6);
+      expect(int.parse(teks().data!), inExclusiveRange(0, 40));
+      await tester.pumpAndSettle();
+      expect(teks().data, '40');
+
+      // Nilai berubah: berhitung dari nilai lama, bukan dari 0 lagi.
+      await pasangR97(tester, isi: const AngkaBerjalan(50));
+      expect(teks().semanticsLabel, '50');
+      await tester.pump(AppMotion.angka ~/ 6);
+      expect(int.parse(teks().data!), inInclusiveRange(40, 50));
+      await tester.pumpAndSettle();
+      expect(teks().data, '50');
+
+      // Desimal berkoma, dan teks utuh lewat format.
+      await pasangR97(
+        tester,
+        isi: const AngkaBerjalan(25.5, key: ValueKey('desimal'), desimal: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(teks().data, '25,5');
+      await pasangR97(
+        tester,
+        isi: AngkaBerjalan(
+          2,
+          key: const ValueKey('format'),
+          format: (n) => ProfilStrings.lencanaTerkumpul(n.toInt(), 6),
+        ),
+      );
+      expect(teks().semanticsLabel, ProfilStrings.lencanaTerkumpul(2, 6));
+      await tester.pumpAndSettle();
+      expect(teks().data, ProfilStrings.lencanaTerkumpul(2, 6));
+    });
+
+    testWidgets(
+      'AngkaBerjalan dengan animasi dimatikan: langsung nilai akhir',
+      (tester) async {
+        await pasangR97(
+          tester,
+          isi: const AngkaBerjalan(40),
+          animasiMati: true,
+        );
+        await tester.pump();
+        expect(find.text('40'), findsOneWidget);
+        expect(tester.hasRunningAnimations, isFalse);
+      },
+    );
+
+    testWidgets('Profil: ketiga ubin statistik memakai AngkaBerjalan', (
+      tester,
+    ) async {
+      await pasang(tester, const ProfilScreen());
+      await tester.pumpAndSettle();
+      for (final (label, nilai) in [
+        (ProfilStrings.statSirkel, '${DummyData.jadwalPengguna().length}'),
+        (ProfilStrings.statJamBelajar, formatJam(DummyData.jumlahJamBelajar)),
+        (
+          ProfilStrings.statMateriDisimpan,
+          '${DummyData.materiTersimpan.length}',
+        ),
+      ]) {
+        final angka = find.descendant(
+          of: find.ancestor(
+            of: find.text(label),
+            matching: find.byType(UbinStat),
+          ),
+          matching: find.byType(AngkaBerjalan),
+        );
+        expect(angka, findsOneWidget, reason: label);
+        expect(
+          find.descendant(of: angka, matching: find.text(nilai)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+    });
+
+    /// Mencatat panggilan HapticFeedback (argumen 'HapticFeedbackType.*').
+    List<String> catatGetarR97(WidgetTester tester) {
+      final log = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    /// Mengisi form Masuk lalu menekan Masuk sampai simulasi proses selesai
+    /// dan galatnya tampil (animasi goyang baru dimulai).
+    Future<void> cobaMasukR97(
+      WidgetTester tester, {
+      required String email,
+      required String sandi,
+    }) async {
+      await tester.enterText(find.byType(TextFormField).at(0), email);
+      await tester.enterText(find.byType(TextFormField).at(1), sandi);
+      await tester.pumpAndSettle();
+      await tester.tap(tombolMasuk());
+      await tester.pump();
+      await tester.pump(authDari(tester).jedaProses);
+      await tester.pump();
+    }
+
+    /// Simpangan mendatar terjauh kolom Masuk ke-[i] selama goyang berjalan,
+    /// diukur tiap 10 ms.
+    Future<double> simpanganR97(WidgetTester tester, int i) async {
+      final awal = tester.getTopLeft(find.byType(KolomBergoyang).at(i)).dx;
+      var terjauh = 0.0;
+      for (var ms = 0; ms < AppMotion.goyang.inMilliseconds; ms += 10) {
+        await tester.pump(const Duration(milliseconds: 10));
+        final x = tester.getTopLeft(find.byType(TextFormField).at(i)).dx;
+        terjauh = math.max(terjauh, (x - awal).abs());
+      }
+      return terjauh;
+    }
+
+    testWidgets('sandi salah: kolom sandi bergoyang lalu kembali tepat, '
+        'getar ringan sekali; kolom email diam', (tester) async {
+      await pasangMasuk(tester);
+      final getar = catatGetarR97(tester);
+      final posisi = [
+        for (var i = 0; i < 2; i++)
+          tester.getTopLeft(find.byType(TextFormField).at(i)).dx,
+      ];
+      await cobaMasukR97(
+        tester,
+        email: AkunData.nadia.email,
+        sandi: 'salah123',
+      );
+      expect(find.text(AuthStrings.sandiSalah), findsOneWidget);
+      expect(await simpanganR97(tester, 1), inInclusiveRange(2, 10));
+
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        expect(
+          tester.getTopLeft(find.byType(TextFormField).at(i)).dx,
+          posisi[i],
+        );
+      }
+      expect(getar, ['HapticFeedbackType.selectionClick']);
+
+      // Email belum terdaftar: giliran kolom email, kolom sandi diam.
+      await cobaMasukR97(
+        tester,
+        email: 'orang.lain@kampus.ac.id',
+        sandi: 'apaSaja123',
+      );
+      expect(find.text(AuthStrings.emailBelumTerdaftar), findsOneWidget);
+      var sandiBergeser = false;
+      for (var ms = 0; ms < AppMotion.goyang.inMilliseconds; ms += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final x = tester.getTopLeft(find.byType(TextFormField).at(1)).dx;
+        sandiBergeser = sandiBergeser || x != posisi[1];
+      }
+      expect(sandiBergeser, isFalse);
+      await tester.pumpAndSettle();
+      expect(getar, hasLength(2));
+    });
+
+    testWidgets('sandi salah dengan animasi dimatikan: tanpa goyang, pesan & '
+        'getar tetap ada', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pasangMasuk(tester);
+      final getar = catatGetarR97(tester);
+      await cobaMasukR97(
+        tester,
+        email: AkunData.nadia.email,
+        sandi: 'salah123',
+      );
+      expect(await simpanganR97(tester, 1), 0);
+      await tester.pumpAndSettle();
+      expect(find.text(AuthStrings.sandiSalah), findsOneWidget);
+      expect(getar, ['HapticFeedbackType.selectionClick']);
+    });
+  });
+
+  group('Iterasi 9 (9-J6, 9.6b): Daftar dengan animasi dimatikan', () {
+    /// Daftar dengan pengaturan sistem "kurangi gerak" aktif.
+    Future<void> pasangDaftarMatiJ96b(WidgetTester tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pasang(tester, const DaftarScreen());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('kartu akademik muncul & hilang mengikuti NIM tanpa '
+        'exception', (tester) async {
+      await pasangDaftarMatiJ96b(tester);
+      final kolomNim = find.byType(TextFormField).at(1);
+      final data = DummyData.cariDataAkademik('261200123')!;
+      final ringkas = find.text(
+        AuthStrings.ringkasAkademik(
+          data.prodi,
+          data.angkatan,
+          data.semester,
+          data.krs.length,
+        ),
+      );
+
+      await tester.enterText(kolomNim, '261200123');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(ringkas, findsOneWidget);
+
+      await tester.enterText(kolomNim, '2612');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(ringkas, findsNothing);
+    });
+
+    testWidgets('indikator sandi muncul, berganti, dan hilang tanpa '
+        'exception', (tester) async {
+      await pasangDaftarMatiJ96b(tester);
+      final kolomSandi = find.byType(TextFormField).at(3);
+      final indikator = find.byType(IndikatorSandi);
+      expect(tester.getSize(indikator).height, 0);
+
+      for (final (sandi, label) in const [
+        ('abcdef', AuthStrings.sandiLemah),
+        ('Abcdef12!', AuthStrings.sandiKuat),
+      ]) {
+        await tester.enterText(kolomSandi, sandi);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: sandi);
+        expect(find.text(label), findsOneWidget);
+        expect(tester.getSize(indikator).height, greaterThan(0));
+      }
+
+      await tester.enterText(kolomSandi, '');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(indikator).height, 0);
     });
   });
 

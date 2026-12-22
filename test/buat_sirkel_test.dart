@@ -9,6 +9,7 @@ import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/core/utils/responsive.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
@@ -55,6 +56,7 @@ import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
+import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
@@ -5841,6 +5843,286 @@ void main() {
       expect(terpilih(MateriStrings.semua), isFalse);
       expect(terpilih(MateriStrings.krsSaya), isTrue);
       expect(TurKunci.materiKrs.currentWidget, isA<ChoiceChip>());
+    });
+  });
+
+  group('Iterasi 9 (9-E6): Pembaca imersif, kepala Detail materi melar, '
+      'pratinjau hidup', () {
+    /// Memasang [layar] seperti di aplikasi (gulir memantul) pada [ukuran]
+    /// dengan padding sistem HP. [media] mengubah MediaQuery, mis. meniru
+    /// pengaturan sistem "kurangi gerak".
+    Future<void> pasangE96(
+      WidgetTester tester,
+      Widget layar, {
+      Size ukuran = const Size(360, 640),
+      MediaQueryData Function(MediaQueryData data)? media,
+    }) async {
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        KeyedSubtree(
+          // Key baru: State layar sebelumnya tidak dipakai ulang.
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              scrollBehavior: const PerilakuGulirSirkel(),
+              routes: _routesRender,
+              builder: (context, child) {
+                final data = MediaQuery.of(context);
+                return MediaQuery(
+                  data: media == null ? data : media(data),
+                  child: child!,
+                );
+              },
+              home: layar,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Bagian materi dengan isi terpanjang, agar kertas pasti bisa digulir.
+    (Materi, int) bagianTerpanjangE96() => materiTerbesar(
+      (b) => b.paragraf.join().length + (b.kode?.isi.length ?? 0),
+    );
+
+    /// Posisi gulir vertikal utama di dalam [akar].
+    ScrollPosition gulirE96(WidgetTester tester, Finder akar) => tester
+        .stateList<ScrollableState>(
+          find.descendant(of: akar, matching: find.byType(Scrollable)),
+        )
+        .firstWhere(
+          (s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical,
+        )
+        .position;
+
+    /// Kotak kedua bar Pembaca dan bilah progres saat ini.
+    ({Rect atas, Rect bawah, Rect progres}) barE96(WidgetTester tester) => (
+      atas: tester.getRect(find.byType(AppBar)),
+      bawah: tester.getRect(find.byType(BarAksiBawah)),
+      progres: tester.getRect(find.byType(LinearProgressIndicator)),
+    );
+
+    testWidgets('Pembaca: digulir ke bawah → kedua bar menyingkir, bilah '
+        'progres menempel di bawah status bar; ke atas sedikit → kembali', (
+      tester,
+    ) async {
+      final (materi, bagian) = bagianTerpanjangE96();
+      await pasangE96(
+        tester,
+        PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+      );
+      final kertas = find.byType(PageView);
+      final posisi = gulirE96(tester, kertas);
+      expect(posisi.maxScrollExtent, greaterThan(300));
+      final awal = barE96(tester);
+      expect(awal.atas.top, 0);
+      expect(awal.bawah.bottom, 640);
+      expect(awal.progres.top, _paddingSistem + kToolbarHeight);
+
+      await tester.drag(kertas, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      final sembunyi = barE96(tester);
+      expect(sembunyi.atas.bottom, lessThanOrEqualTo(_paddingSistem));
+      expect(sembunyi.bawah.top, greaterThanOrEqualTo(640));
+      expect(sembunyi.progres.top, _paddingSistem);
+      expect(sembunyi.progres.height, awal.progres.height);
+
+      await tester.drag(kertas, const Offset(0, 60));
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, greaterThan(0));
+      expect(barE96(tester), awal);
+
+      // Sembunyi lagi, lalu sampai di ujung bawah: bar kembali.
+      await tester.drag(kertas, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(barE96(tester).bawah.top, greaterThanOrEqualTo(640));
+      posisi.jumpTo(posisi.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(barE96(tester), awal);
+    });
+
+    testWidgets('Pembaca: di ujung bagian terakhir tombol Selesai kembali '
+        'dan bisa diketuk', (tester) async {
+      final materi = bagianTerpanjangE96().$1;
+      await pasangE96(
+        tester,
+        PembacaMateriScreen(
+          materi: materi,
+          bagianAwal: materi.jumlahBagian - 1,
+        ),
+      );
+      final kertas = find.byType(PageView);
+      await tester.drag(kertas, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      final posisi = gulirE96(tester, kertas);
+      posisi.jumpTo(posisi.maxScrollExtent);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(MateriStrings.selesai));
+      await tester.pumpAndSettle();
+      expect(find.byType(MateriTuntasSheet), findsOneWidget);
+    });
+
+    testWidgets('Pembaca: animasi dimatikan atau pembaca layar aktif → bar '
+        'tetap tampil saat digulir', (tester) async {
+      final (materi, bagian) = bagianTerpanjangE96();
+      final daftarMedia = <MediaQueryData Function(MediaQueryData)>[
+        (data) => data.copyWith(disableAnimations: true),
+        (data) => data.copyWith(accessibleNavigation: true),
+      ];
+      for (final media in daftarMedia) {
+        await pasangE96(
+          tester,
+          PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+          media: media,
+        );
+        final awal = barE96(tester);
+        final kertas = find.byType(PageView);
+        await tester.drag(kertas, const Offset(0, -200));
+        await tester.pumpAndSettle();
+        expect(gulirE96(tester, kertas).pixels, greaterThan(0));
+        expect(barE96(tester), awal);
+      }
+    });
+
+    testWidgets('Detail materi: pratinjau melar saat ditarik, bergerak '
+        'setengah kecepatan saat digulir, lalu bar menjadi kaca bergaris', (
+      tester,
+    ) async {
+      await pasangE96(
+        tester,
+        const DetailMateriScreen(materiId: 'm1'),
+        ukuran: const Size(360, 520),
+      );
+      final sampul = find.descendant(
+        of: find.byType(Hero),
+        matching: find.byType(CoverImage),
+      );
+      KacaBuram kaca() => tester.widget<KacaBuram>(find.byType(KacaBuram));
+      final awal = tester.getRect(sampul);
+      expect(awal.top, greaterThanOrEqualTo(_paddingSistem + kToolbarHeight));
+      expect(kaca().aktif, isFalse);
+
+      // Ditarik melewati atas: tinggi bertambah, tepi atas tetap.
+      final jari = await tester.startGesture(const Offset(180, 200));
+      await jari.moveBy(const Offset(0, 40));
+      await jari.moveBy(const Offset(0, 150));
+      await tester.pump();
+      expect(tester.getRect(sampul).height, greaterThan(awal.height + 10));
+      expect(
+        tester.getRect(sampul).top,
+        moreOrLessEquals(awal.top, epsilon: 0.5),
+      );
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(sampul).height,
+        moreOrLessEquals(awal.height, epsilon: 0.5),
+      );
+
+      final posisi = gulirE96(tester, find.byType(DetailMateriScreen));
+      posisi.jumpTo(100);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(sampul).top,
+        moreOrLessEquals(awal.top - 50, epsilon: 0.5),
+      );
+      expect(kaca().aktif, isFalse);
+
+      posisi.jumpTo(posisi.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(kaca().aktif, isTrue);
+      expect(kaca().garisBawah, isTrue);
+      // Bar yang menempel tetap berjudul dan memuat penanda simpan.
+      final bar = find.byType(AppBar);
+      expect(
+        find.descendant(
+          of: bar,
+          matching: find.text(MateriStrings.judulDetail),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: bar, matching: find.byType(IkonSimpan)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('pratinjau Buat sirkel: judul lama & baru bersilang pudar, '
+        'lalu hanya yang baru; animasi dimatikan → langsung', (tester) async {
+      Finder diPratinjau(String teks) => find.descendant(
+        of: find.byType(SirkelCard),
+        matching: find.text(teks),
+      );
+      final kolomJudul = find.widgetWithText(
+        TextFormField,
+        BuatSirkelStrings.judulSirkel,
+      );
+      for (final mati in const [false, true]) {
+        DummyData.resetUntukTes();
+        _jadikanMentor();
+        await pasangE96(
+          tester,
+          const BuatSirkelScreen(),
+          media: (data) => data.copyWith(disableAnimations: mati),
+        );
+        expect(diPratinjau(BuatSirkelStrings.judulPratinjau), findsOneWidget);
+        await tester.enterText(kolomJudul, 'Kupas Limit');
+        await tester.pump();
+        await tester.pump(AppMotion.pendek ~/ 3);
+        expect(diPratinjau('Kupas Limit'), findsOneWidget);
+        expect(
+          diPratinjau(BuatSirkelStrings.judulPratinjau),
+          mati ? findsNothing : findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+        expect(diPratinjau('Kupas Limit'), findsOneWidget);
+        expect(diPratinjau(BuatSirkelStrings.judulPratinjau), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('9.6b: animasi dimatikan → kolom lokasi berganti mode tanpa '
+        'exception', (tester) async {
+      _jadikanMentor();
+      await pasangE96(
+        tester,
+        const BuatSirkelScreen(),
+        media: (data) => data.copyWith(disableAnimations: true),
+      );
+      Finder kolomLokasi(ModeBelajar mode) => find.byWidgetPredicate(
+        (w) => w is FormField<String> && w.key == ValueKey(mode),
+      );
+      expect(kolomLokasi(ModeBelajar.online), findsOneWidget);
+
+      final offline = find.text(BuatSirkelStrings.offline).first;
+      await Scrollable.ensureVisible(tester.element(offline), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(offline);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(kolomLokasi(ModeBelajar.offline), findsOneWidget);
+      expect(kolomLokasi(ModeBelajar.online), findsNothing);
+    });
+
+    testWidgets('render Pembaca & Detail materi setelah digulir sampai ujung', (
+      tester,
+    ) async {
+      final (materi, bagian) = bagianTerpanjangE96();
+      await _ujiRender(
+        tester,
+        () => PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+        label: 'Pembaca ${materi.id}',
+        siapkan: _gulirSampaiUjungE,
+      );
+      await _ujiRender(
+        tester,
+        () => const DetailMateriScreen(materiId: 'm1'),
+        label: 'Detail materi',
+        siapkan: _gulirSampaiUjungE,
+      );
     });
   });
 

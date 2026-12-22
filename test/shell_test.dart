@@ -7,6 +7,7 @@ import 'package:sirkel_mobile/app.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
@@ -37,6 +38,7 @@ import 'package:sirkel_mobile/features/pengaturan/pengaturan_screen.dart';
 import 'package:sirkel_mobile/features/pengaturan/pengaturan_strings.dart';
 import 'package:sirkel_mobile/features/pengaturan/tentang_screen.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
+import 'package:sirkel_mobile/features/profil/profil_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/shell/app_drawer.dart';
@@ -55,6 +57,8 @@ import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/avatar_stack.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
+import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
+import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
@@ -3741,12 +3745,10 @@ void main() {
         tester.widget<NavigationDrawer>(drawer).indicatorShape,
         isA<StadiumBorder>(),
       );
-      // Isi drawer tidak berubah: 7 tujuan.
+      // Isi drawer tidak berubah: 7 tujuan. 9-J6: memakai TujuanDrawer
+      // (NavigationDrawerDestination dengan efek tekan, karena tanpa riak).
       expect(
-        find.descendant(
-          of: drawer,
-          matching: find.byType(NavigationDrawerDestination),
-        ),
+        find.descendant(of: drawer, matching: find.byType(TujuanDrawer)),
         findsNWidgets(7),
       );
     });
@@ -5115,6 +5117,319 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-C6): bar navigasi kaca, pindah tab halus, judul '
+      'besar', () {
+    /// Memasang [layar] seperti di aplikasi (gulir memantul) pada [ukuran]
+    /// dengan padding sistem HP.
+    Future<void> pasangC96(
+      WidgetTester tester,
+      Widget layar, {
+      Size ukuran = const Size(360, 800),
+      bool animasiMati = false,
+    }) async {
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            scrollBehavior: const PerilakuGulirSirkel(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animasiMati),
+              child: child!,
+            ),
+            home: layar,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Area gulir vertikal utama di dalam [layar].
+    ScrollableState gulirUtamaC96(WidgetTester tester, Finder layar) => tester
+        .stateList<ScrollableState>(
+          find.descendant(of: layar, matching: find.byType(Scrollable)),
+        )
+        .firstWhere(
+          (s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical,
+        );
+
+    /// Menggulir sampai ujung bawah. Daftar lazy memperbarui panjangnya saat
+    /// digulir, jadi diulang sampai posisinya tetap.
+    Future<void> keUjungBawahC96(
+      WidgetTester tester,
+      ScrollableState gulir,
+    ) async {
+      for (var i = 0; i < 20; i++) {
+        final posisi = gulir.position;
+        if (posisi.pixels >= posisi.maxScrollExtent) break;
+        posisi.jumpTo(posisi.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    /// Mencatat panggilan HapticFeedback (argumen 'HapticFeedbackType.*').
+    List<String> catatGetarC96(WidgetTester tester) {
+      final log = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    Finder tabC96(String label) => find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
+
+    /// Kepekatan dan skala isi tab (pembungkus terdekat IndexedStack).
+    (double, double) isiTabC96(WidgetTester tester) {
+      final tumpukan = find.byType(IndexedStack).first;
+      final pudar = tester.widget<FadeTransition>(
+        find
+            .ancestor(of: tumpukan, matching: find.byType(FadeTransition))
+            .first,
+      );
+      final skala = tester.widget<ScaleTransition>(
+        find
+            .ancestor(of: tumpukan, matching: find.byType(ScaleTransition))
+            .first,
+      );
+      return (pudar.opacity.value, skala.scale.value);
+    }
+
+    testWidgets('aplikasi memakai PerilakuGulirSirkel', (tester) async {
+      await tester.pumpWidget(const SirkelApp());
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).scrollBehavior,
+        isA<PerilakuGulirSirkel>(),
+      );
+      // Biarkan timer Splash selesai agar tidak ada timer tertunda.
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('360×800: isi keempat tab tergulir di belakang bar kaca, dan '
+        'isi terakhirnya bisa digulir sampai di atas bar', (tester) async {
+      await pasangC96(tester, const MainShell());
+      final bar = tester.getRect(find.byType(NavigationBar));
+      expect(bar.bottom, 800);
+      final kaca = tester.widget<KacaBuram>(
+        find.ancestor(
+          of: find.byType(NavigationBar),
+          matching: find.byType(KacaBuram),
+        ),
+      );
+      expect(kaca.aktif, isTrue);
+      expect(kaca.garisAtas, isTrue);
+
+      for (final (tab, jenis) in const [
+        (MainShell.tabBeranda, BerandaScreen),
+        (MainShell.tabJelajah, JelajahScreen),
+        (MainShell.tabMateri, RuangMateriScreen),
+        (MainShell.tabProfil, ProfilScreen),
+      ]) {
+        tester.state<MainShellState>(find.byType(MainShell)).pindahTab(tab);
+        await tester.pumpAndSettle();
+        final layar = find.byType(jenis);
+        final gulir = gulirUtamaC96(tester, layar);
+        // Area gulir sampai ke tepi bawah layar, bukan berhenti di atas bar.
+        expect(
+          tester.getRect(find.byWidget(gulir.widget)).bottom,
+          800,
+          reason: '$jenis',
+        );
+        await keUjungBawahC96(tester, gulir);
+        expect(gulir.position.pixels, greaterThan(0), reason: '$jenis');
+        for (final teks
+            in find
+                .descendant(of: layar, matching: find.byType(Text))
+                .evaluate()) {
+          // Lewat elemennya, bukan find.byWidget: Text const bisa dipakai di
+          // beberapa tempat sekaligus.
+          final kotak = teks.renderObject! as RenderBox;
+          expect(
+            kotak.localToGlobal(Offset(0, kotak.size.height)).dy,
+            lessThanOrEqualTo(bar.top),
+            reason: '$jenis: ${teks.widget}',
+          );
+        }
+      }
+    });
+
+    testWidgets('Jelajah (mentor): FAB di atas bar kaca, kartu terakhir di '
+        'atas FAB', (tester) async {
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasangC96(
+        tester,
+        const MainShell(initialIndex: MainShell.tabJelajah),
+      );
+      final bar = tester.getRect(find.byType(NavigationBar));
+      final fab = find.byType(FloatingActionButton);
+      expect(tester.getRect(fab).bottom, lessThan(bar.top));
+
+      await keUjungBawahC96(
+        tester,
+        gulirUtamaC96(tester, find.byType(JelajahScreen)),
+      );
+      expect(tester.getRect(fab).bottom, lessThan(bar.top));
+      expect(
+        tester.getRect(find.byType(SirkelCard).last).bottom,
+        lessThanOrEqualTo(tester.getRect(fab).top),
+      );
+    });
+
+    testWidgets('pindah tab: isi memudar & membesar masuk sekali lalu diam, '
+        'getar ringan sekali; mengetuk tab yang sama tidak bergetar', (
+      tester,
+    ) async {
+      await pasangC96(tester, const MainShell());
+      final getar = catatGetarC96(tester);
+      expect(isiTabC96(tester), (1.0, 1.0));
+
+      await tester.tap(tabC96(ShellStrings.materi));
+      await tester.pump();
+      await tester.pump(AppMotion.sedang ~/ 5);
+      final (pudar, skala) = isiTabC96(tester);
+      expect(pudar, inExclusiveRange(0, 1));
+      expect(skala, inExclusiveRange(AppMotion.skalaTab, 1));
+
+      await tester.pumpAndSettle();
+      expect(isiTabC96(tester), (1.0, 1.0));
+      expect(find.byType(RuangMateriScreen), findsOneWidget);
+      expect(getar, ['HapticFeedbackType.selectionClick']);
+
+      await tester.tap(tabC96(ShellStrings.materi));
+      await tester.pump();
+      expect(isiTabC96(tester), (1.0, 1.0));
+      await tester.pumpAndSettle();
+      expect(getar, hasLength(1));
+    });
+
+    testWidgets('pindah tab dengan animasi dimatikan: isi tab langsung utuh, '
+        'getar ringan tetap sekali', (tester) async {
+      await pasangC96(tester, const MainShell(), animasiMati: true);
+      final getar = catatGetarC96(tester);
+      await tester.tap(tabC96(ShellStrings.profil));
+      await tester.pump();
+      expect(find.byType(ProfilScreen), findsOneWidget);
+      expect(isiTabC96(tester), (1.0, 1.0));
+      await tester.pumpAndSettle();
+      expect(getar, ['HapticFeedbackType.selectionClick']);
+    });
+
+    testWidgets('SliverJudulBesar: di puncak judul besar tanpa garis; digulir '
+        '→ judul kecil di bar kaca bergaris; kembali ke puncak → semula', (
+      tester,
+    ) async {
+      // Layar pendek agar halaman pasti bisa digulir melewati judul besar.
+      await pasangC96(
+        tester,
+        const BantuanScreen(),
+        ukuran: const Size(360, 560),
+      );
+      final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
+      final kecil = find.byKey(SliverJudulBesar.kunciJudulKecil);
+      KacaBuram kaca() => tester.widget<KacaBuram>(find.byType(KacaBuram));
+
+      expect(tester.widget<Text>(besar).data, PengaturanStrings.judulBantuan);
+      expect(kecil, findsNothing);
+      expect(kaca().aktif, isFalse);
+      // Judul tetap header bagi pembaca layar.
+      expect(
+        find.ancestor(
+          of: besar,
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.header ?? false),
+          ),
+        ),
+        findsWidgets,
+      );
+
+      final gulir = gulirUtamaC96(tester, find.byType(BantuanScreen));
+      await keUjungBawahC96(tester, gulir);
+      expect(besar, findsNothing);
+      expect(tester.widget<Text>(kecil).data, PengaturanStrings.judulBantuan);
+      expect(
+        find.ancestor(of: kecil, matching: find.byType(AppBar)),
+        findsOneWidget,
+      );
+      expect(kaca().aktif, isTrue);
+      expect(kaca().garisBawah, isTrue);
+      // Judul kecil di tengah bar ringkas.
+      expect(tester.getCenter(kecil).dx, moreOrLessEquals(180, epsilon: 1));
+
+      gulir.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(besar, findsOneWidget);
+      expect(kecil, findsNothing);
+      expect(kaca().aktif, isFalse);
+    });
+
+    testWidgets('SliverJudulBesar: ditarik melewati atas → judul besar '
+        'membesar (maks 5%), dilepas → kembali', (tester) async {
+      await pasangC96(tester, const BantuanScreen());
+      double skalaJudul() => tester
+          .widget<Transform>(
+            find
+                .ancestor(
+                  of: find.byKey(SliverJudulBesar.kunciJudulBesar),
+                  matching: find.byType(Transform),
+                )
+                .first,
+          )
+          .transform
+          .entry(0, 0);
+      expect(skalaJudul(), 1);
+
+      final jari = await tester.startGesture(const Offset(180, 300));
+      await jari.moveBy(const Offset(0, 40));
+      await jari.moveBy(const Offset(0, 200));
+      await tester.pump();
+      expect(skalaJudul(), greaterThan(1));
+      expect(skalaJudul(), lessThanOrEqualTo(1.0501));
+
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(skalaJudul(), moreOrLessEquals(1, epsilon: 0.001));
+    });
+
+    testWidgets('render Notifikasi, Pengaturan, Bantuan, Tentang berjudul '
+        'besar, digulir sampai ujung', (tester) async {
+      for (final (judul, layar) in const [
+        (NotifikasiStrings.judul, NotifikasiScreen()),
+        (PengaturanStrings.judul, PengaturanScreen()),
+        (PengaturanStrings.judulBantuan, BantuanScreen()),
+        (PengaturanStrings.judulTentang, TentangScreen()),
+      ]) {
+        await _ujiRender(
+          tester,
+          () => layar,
+          label: judul,
+          siapkan: (tester) async {
+            expect(
+              tester
+                  .widget<Text>(find.byKey(SliverJudulBesar.kunciJudulBesar))
+                  .data,
+              judul,
+            );
+            await _gulirSampaiUjungC(tester);
+          },
+        );
+      }
+    });
+  });
+
   // 9-C4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-C4): font besar', () {
@@ -5366,6 +5681,33 @@ void main() {
       // Membuang pohon: Timer banner ikut dibatalkan.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+
+    // 9-C6: judul besar diukur dari skala teks, jadi tetap utuh di huruf besar.
+    testWidgets('judul besar Notifikasi, Pengaturan, Bantuan, Tentang tidak '
+        'terpotong, juga setelah digulir', (tester) async {
+      for (final (judul, layar) in const [
+        (NotifikasiStrings.judul, NotifikasiScreen()),
+        (PengaturanStrings.judul, PengaturanScreen()),
+        (PengaturanStrings.judulBantuan, BantuanScreen()),
+        (PengaturanStrings.judulTentang, TentangScreen()),
+      ]) {
+        await _ujiFontBesarC(
+          tester,
+          'judul besar $judul',
+          () => layar,
+          siapkan: (tester) async {
+            final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
+            // Seluruh judul berada di bawah bar ringkas (24 status bar + 56).
+            expect(
+              tester.getRect(besar).top,
+              greaterThanOrEqualTo(_paddingSistem + kToolbarHeight),
+              reason: judul,
+            );
+            await _gulirSampaiUjungC(tester);
+          },
+        );
+      }
     });
   });
 }
