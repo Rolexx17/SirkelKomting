@@ -8,6 +8,15 @@ class PengaturanStrings {
   static const terang = 'Terang';
   static const gelap = 'Gelap';
   static const ikutiSistem = 'Ikuti sistem';
+  // 9-C7: gerak & animasi.
+  static const gerak = 'Gerak & animasi';
+  static const gerakSelalu = 'Selalu tampil';
+  static const gerakSelaluSub = 'Walau animasi di HP dimatikan';
+  static const gerakSistem = ikutiSistem;
+  static const gerakSistemSub = 'Sesuai pengaturan animasi HP';
+  static const gerakKurangi = 'Kurangi';
+  static const gerakKurangiSub =
+      'Tanpa geser dan pantul, cocok bila mudah pusing';
   static const notifikasi = 'Notifikasi';
   static const pengingatSesi = 'Pengingat sesi';
   static const pengingatSesiSub = 'Kabar di Notifikasi sebelum sesi dimulai';

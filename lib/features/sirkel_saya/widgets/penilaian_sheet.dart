@@ -50,6 +50,13 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
   /// Bintang yang baru diketuk; membesar sesaat lalu kembali (null = tidak ada).
   int? _denyut;
 
+  /// 9-C7: penilaian sudah terkirim; sheet ditutup setelah bintang terpilih
+  /// memantul sekali. Mencegah Kirim ditekan dua kali.
+  bool _terkirim = false;
+
+  /// true sesaat setelah terkirim: semua bintang terpilih membesar.
+  bool _memantul = false;
+
   /// 8-C3: bintang membesar sekilas lalu kembali dengan kurva pegas.
   static const _skalaDenyut = 1.25;
 
@@ -70,7 +77,8 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
     super.dispose();
   }
 
-  void _kirim() {
+  Future<void> _kirim() async {
+    if (_terkirim) return;
     if (_bintang == 0) {
       setState(() => _sudahKirim = true);
       gulirKeGalatPertama(context);
@@ -84,7 +92,19 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
     // 9-C2: penilaian terkirim = momen puncak kecil → getar sekali.
     AppHaptik.berhasil();
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop(true);
+    final navigator = Navigator.of(context);
+    _terkirim = true;
+    // 9-C7: bintang terpilih memantul sekali sebelum sheet turun (dilewati
+    // bila gerak dikurangi). Dasar: peak–end rule.
+    final jeda = AppMotion.durasi(context, AppMotion.pendek);
+    if (jeda > Duration.zero) {
+      setState(() => _memantul = true);
+      await Future<void>.delayed(jeda);
+      if (mounted) setState(() => _memantul = false);
+      await Future<void>.delayed(jeda);
+    }
+    // Sheet bisa saja sudah ditutup pengguna selama jeda.
+    if (mounted) navigator.pop(true);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -136,7 +156,9 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
                     // Umpan balik: bintang yang diketuk membesar sesaat
                     // (kurva pegas, 8-C3).
                     icon: AnimatedScale(
-                      scale: _denyut == i ? _skalaDenyut : 1,
+                      scale: _denyut == i || (_memantul && i <= _bintang)
+                          ? _skalaDenyut
+                          : 1,
                       duration: AppMotion.durasi(context, AppMotion.panjang),
                       curve: AppMotion.kurvaPegas,
                       onEnd: () {

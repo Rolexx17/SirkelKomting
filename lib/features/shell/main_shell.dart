@@ -313,14 +313,20 @@ class MainShellState extends State<MainShell>
       );
     }
 
+    // 9-C7: rail memakai bahan & garis rambut yang sama dengan bar bawah.
+    // Isi tab hanya tergulir vertikal di sampingnya, jadi tidak ada yang lewat
+    // di balik rail; yang terlihat adalah warna kacanya.
     return _denganTombolKembali(
       Scaffold(
         key: _kunciScaffold,
         drawer: drawer,
         body: Row(
           children: [
-            _rail(tampilLabel: ukuran == WindowSize.expanded),
-            const VerticalDivider(width: 1),
+            KacaBuram(
+              warna: Theme.of(context).colorScheme.surfaceContainer,
+              garisKanan: true,
+              child: _rail(tampilLabel: ukuran == WindowSize.expanded),
+            ),
             Expanded(child: isi),
           ],
         ),
@@ -353,6 +359,8 @@ class MainShellState extends State<MainShell>
           child: SizedBox(
             height: math.max(constraints.maxHeight, _tinggiMinimumRail),
             child: NavigationRail(
+              // Latarnya dari KacaBuram.
+              backgroundColor: Colors.transparent,
               selectedIndex: _index,
               onDestinationSelected: _ketukTab,
               // P7: ≥ 840 label selalu tampil; 600–839 cukup ikon agar hemat ruang.

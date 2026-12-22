@@ -6,6 +6,7 @@ import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/perilaku_gulir.dart';
 import 'features/notifikasi/widgets/banner_kabar.dart';
+import 'features/pengaturan/widgets/gerak_aplikasi.dart';
 import 'routes/app_routes.dart';
 import 'shared/widgets/ketuk_tutup_keyboard.dart';
 import 'state/pengaturan_provider.dart';
@@ -42,6 +43,13 @@ class _AplikasiBertema extends StatelessWidget {
   /// untuk membuka tujuan saat banner diketuk.
   static final _kunciNavigator = GlobalKey<NavigatorState>();
 
+  /// Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner kabar
+  /// baru dipasang di atasnya (hanya tampil saat sudah masuk).
+  static final _lapisan = BannerKabar.builder(
+    _kunciNavigator,
+    dalam: KetukTutupKeyboard.builder,
+  );
+
   @override
   Widget build(BuildContext context) {
     final modeTema = context.select<PengaturanProvider, ThemeMode>(
@@ -56,11 +64,10 @@ class _AplikasiBertema extends StatelessWidget {
       // 9-C6: gulir memantul di ujung (semua platform), tanpa glow/stretch.
       scrollBehavior: const PerilakuGulirSirkel(),
       navigatorKey: _kunciNavigator,
-      // Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner
-      // kabar baru dipasang di atasnya (hanya tampil saat sudah masuk).
-      builder: BannerKabar.builder(
-        _kunciNavigator,
-        dalam: KetukTutupKeyboard.builder,
+      // 9-C7: pengaturan Gerak & animasi berlaku untuk semua yang di bawahnya
+      // (Navigator, banner). Builder: context di bawah GerakAplikasi.
+      builder: (context, child) => GerakAplikasi(
+        child: Builder(builder: (context) => _lapisan(context, child)),
       ),
       locale: SirkelApp.locale,
       supportedLocales: const [SirkelApp.locale],

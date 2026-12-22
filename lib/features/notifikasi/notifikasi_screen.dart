@@ -10,6 +10,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/tarik_segarkan.dart';
 import '../../state/notifikasi_provider.dart';
 import '../shell/main_shell.dart';
 import 'notifikasi_strings.dart';
@@ -190,6 +191,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
               slivers: [
                 SliverJudulBesar(
                   judul: NotifikasiStrings.judul,
+                  bisaDisegarkan: true,
                   actions: [
                     // Ikon + tooltip agar bar tidak sesak di 360 px;
                     // nonaktif bila semua sudah dibaca.
@@ -200,6 +202,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                     ),
                     const SizedBox(width: AppSizes.xs),
                   ],
+                ),
+                // 9-C7: pengingat sesi & kabar mentor dihitung ulang dari jam
+                // sekarang.
+                SliverTarikSegarkan(
+                  onSegarkan: () =>
+                      context.read<NotifikasiProvider>().segarkan(),
                 ),
                 // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
                 // utama OutlinedButton). Sisa layar diisi EmptyState di tengah;

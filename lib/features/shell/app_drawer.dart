@@ -8,6 +8,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/logo_sirkel.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -64,6 +65,17 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // 9-C7: destinasi masuk bertahap setiap Drawer dibuka (isi Drawer dibuat
+    // baru saat dibuka). NavigationDrawer menghitung destinasi dari tipenya,
+    // jadi efek masuknya berada di dalam TujuanDrawer.
+    const tujuan = [
+      (ikon: Icons.groups_outlined, label: ShellStrings.sirkelSaya),
+      (ikon: Icons.bookmarks_outlined, label: ShellStrings.simpanan),
+      (ikon: Icons.settings_outlined, label: ShellStrings.pengaturan),
+      (ikon: Icons.tour_outlined, label: ShellStrings.panduan),
+      (ikon: Icons.help_outline, label: ShellStrings.bantuan),
+      (ikon: Icons.info_outline, label: ShellStrings.tentang),
+    ];
 
     return NavigationDrawer(
       selectedIndex: null,
@@ -71,37 +83,15 @@ class AppDrawer extends StatelessWidget {
       // 8-C3: indikator destinasi pil (StadiumBorder), sama dengan tab bawah.
       indicatorShape: const StadiumBorder(),
       children: [
-        const _KepalaDrawer(),
+        const ItemMasukBertahap(indeks: 0, child: _KepalaDrawer()),
         Divider(
           indent: AppSizes.xl,
           endIndent: AppSizes.xl,
           color: scheme.surfaceContainerHigh,
         ),
         const SizedBox(height: AppSizes.s),
-        const TujuanDrawer(
-          icon: Icon(Icons.groups_outlined),
-          label: Text(ShellStrings.sirkelSaya),
-        ),
-        const TujuanDrawer(
-          icon: Icon(Icons.bookmarks_outlined),
-          label: Text(ShellStrings.simpanan),
-        ),
-        const TujuanDrawer(
-          icon: Icon(Icons.settings_outlined),
-          label: Text(ShellStrings.pengaturan),
-        ),
-        const TujuanDrawer(
-          icon: Icon(Icons.tour_outlined),
-          label: Text(ShellStrings.panduan),
-        ),
-        const TujuanDrawer(
-          icon: Icon(Icons.help_outline),
-          label: Text(ShellStrings.bantuan),
-        ),
-        const TujuanDrawer(
-          icon: Icon(Icons.info_outline),
-          label: Text(ShellStrings.tentang),
-        ),
+        for (final (i, t) in tujuan.indexed)
+          TujuanDrawer(urutan: i + 1, icon: Icon(t.ikon), label: Text(t.label)),
         Divider(
           indent: AppSizes.xl,
           endIndent: AppSizes.xl,
@@ -109,6 +99,7 @@ class AppDrawer extends StatelessWidget {
         ),
         // Aksi yang mengakhiri sesi berwarna error, sama dengan menu Profil.
         TujuanDrawer(
+          urutan: tujuan.length + 1,
           icon: Icon(Icons.logout, color: scheme.error),
           label: Text(
             ShellStrings.keluar,
@@ -176,13 +167,23 @@ Future<void> showPilihanPanduanSheet(
 
 /// 9-J6: destinasi Drawer dengan efek tekan (mengecil sekilas). InkWell
 /// bawaan NavigationDrawer mengunci warna tekannya transparan, jadi tanpa
-/// riak destinasi tidak memberi tanda ditekan.
+/// riak destinasi tidak memberi tanda ditekan. 9-C7: masuk bertahap menurut
+/// [urutan].
 class TujuanDrawer extends NavigationDrawerDestination {
-  const TujuanDrawer({super.key, required super.icon, required super.label});
+  const TujuanDrawer({
+    super.key,
+    this.urutan = 0,
+    required super.icon,
+    required super.label,
+  });
+
+  final int urutan;
 
   @override
-  Widget build(BuildContext context) =>
-      KetukMengecil(child: super.build(context));
+  Widget build(BuildContext context) => ItemMasukBertahap(
+    indeks: urutan,
+    child: KetukMengecil(child: super.build(context)),
+  );
 }
 
 /// Kepala drawer: logo kecil + nama aplikasi, lalu avatar, nama ExtraBold,

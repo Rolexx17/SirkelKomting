@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,12 +13,15 @@ import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
+import '../../shared/widgets/tarik_segarkan.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -103,6 +108,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _ukuranAvatarHeader = 48.0;
   static const _tebalCincinAvatar = 3.0;
   static const _jarakCincinAvatar = 2.0;
+
+  /// 9-C7: avatar kecil di bar ringkas, dan baris maksimum ringkasan minggu.
+  static const _ukuranAvatarRingkas = 28.0;
+  static const _barisRingkasan = 2;
 
   /// Tinggi bar progres lencana di ubin bento.
   static const _tinggiBarLencana = 6.0;
@@ -225,6 +234,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final sesiDinilai = perluDinilai.isEmpty ? null : perluDinilai.first;
 
     return SafeArea(
+      // Tepi atas diurus SliverJudulBesar, tepi bawah oleh padding isi.
+      top: false,
       bottom: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -275,74 +286,116 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ],
           ];
 
-          return SingleChildScrollView(
-            // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah
-            // MediaQuery), agar isi terakhir bisa digulir ke atas bar.
-            padding: EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
-            ),
-            // 8-C2: isi Beranda masuk bertahap saat pertama tampil.
-            child: MasukBertahap(
-              children: [
-                _header(context),
-                const SizedBox(height: AppSizes.xl),
-                // P7: ≥ 840 dua kolom (kiri: sesi, mata kuliah, jadwal; kanan: rekomendasi).
-                if (ukuran == WindowSize.expanded)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          // 9-C7: sapaan + nama = judul besar ala iOS. Digulir, ia menyusut
+          // menjadi bar kaca berisi avatar kecil, "Beranda", dan lonceng.
+          return CustomScrollView(
+            slivers: [
+              _judulBesar(context),
+              SliverTarikSegarkan(onSegarkan: _segarkan),
+              SliverPadding(
+                // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah
+                // MediaQuery), agar isi terakhir bisa digulir ke atas bar.
+                padding: EdgeInsets.fromLTRB(
+                  AppSizes.pagePadding,
+                  AppSizes.s,
+                  AppSizes.pagePadding,
+                  AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverToBoxAdapter(
+                  // 8-C2: isi Beranda masuk bertahap saat pertama tampil.
+                  child: MasukBertahap(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: kiri,
+                      // P7: ≥ 840 dua kolom (kiri: sesi, mata kuliah, jadwal;
+                      // kanan: rekomendasi).
+                      if (ukuran == WindowSize.expanded)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: kiri,
+                              ),
+                            ),
+                            const SizedBox(width: AppSizes.xl),
+                            Expanded(child: _rekomendasi(context, kolom: 1)),
+                          ],
+                        )
+                      else ...[
+                        ...kiri,
+                        const SizedBox(height: AppSizes.xl),
+                        // P7: 600–839 rekomendasi 2 kolom; < 600 satu kolom.
+                        _rekomendasi(
+                          context,
+                          kolom: ukuran == WindowSize.medium ? 2 : 1,
                         ),
-                      ),
-                      const SizedBox(width: AppSizes.xl),
-                      Expanded(child: _rekomendasi(context, kolom: 1)),
+                      ],
                     ],
-                  )
-                else ...[
-                  ...kiri,
-                  const SizedBox(height: AppSizes.xl),
-                  // P7: 600–839 rekomendasi 2 kolom; < 600 satu kolom.
-                  _rekomendasi(
-                    context,
-                    kolom: ukuran == WindowSize.medium ? 2 : 1,
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  Widget _header(BuildContext context) {
+  /// 9-C7: tarik-untuk-segarkan. Pengingat sesi (N menit sebelum mulai) dan
+  /// kabar mentor dihitung ulang dari jam sekarang, jadi bisa muncul lewat
+  /// tarikan tanpa membuka ulang aplikasi.
+  void _segarkan() {
+    context.read<SirkelProvider>().segarkan();
+    context.read<NotifikasiProvider>().segarkan();
+  }
+
+  /// 9-C7: kepala Beranda sebagai [SliverJudulBesar] khusus: avatar bercincin,
+  /// sapaan, nama, dan ringkasan minggu ini; bar ringkasnya avatar kecil +
+  /// "Beranda". Ikon menu (ponsel) dan lonceng tetap di bar saat digulir.
+  /// Dasar: Apple HIG — kontinuitas ruang: identitas pengguna ikut menyusut
+  /// ke bar, bukan hilang.
+  Widget _judulBesar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final pengguna = context.watch<AuthProvider>().pengguna;
-    if (pengguna == null) return const SizedBox.shrink();
+    if (pengguna == null) {
+      return const SliverJudulBesar(
+        judul: ShellStrings.beranda,
+        halamanTab: true,
+        lebarIsi: double.infinity,
+      );
+    }
     final namaDepan = pengguna.nama.split(' ').first;
+    final gayaKecil = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final gayaNama = text.headlineSmall?.copyWith(fontWeight: FontWeight.w800);
+    final sapaan = BerandaScreen.sapaan(DateTime.now().hour);
+    final (ringkasan, semantikRingkasan) = _ringkasanMinggu(context);
     // 8-C2: cincin aksen di avatar = progres lencana terdekat yang belum
     // didapat (semua didapat → cincin penuh).
     final berikut = BerandaScreen.lencanaBerikutnya(progresLencanaSaatIni());
 
-    return Row(
+    // Tinggi kepala harus diketahui sebelum layout: kolom teks di samping
+    // avatar, diukur dengan gaya & skala teks yang sama.
+    double tinggiTeks(double lebar) {
+      final lebarKolom = math.max(
+        0.0,
+        lebar - _ukuranAvatarHeader - AppSizes.sm,
+      );
+      double ukur(String teks, TextStyle? gaya, int baris) =>
+          SliverJudulBesar.ukurTeks(
+            context,
+            teks,
+            gaya,
+            lebarKolom,
+            maksBaris: baris,
+          );
+      return ukur(sapaan, gayaKecil, 1) +
+          ukur(namaDepan, gayaNama, 1) +
+          ukur(ringkasan, gayaKecil, _barisRingkasan);
+    }
+
+    final kepala = Row(
       children: [
-        // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
-        // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
-        if (context.isCompact) ...[
-          IconButton(
-            tooltip: ShellStrings.menu,
-            icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-          const SizedBox(width: AppSizes.xs),
-        ],
         // Akun baru tanpa foto → UserAvatar menampilkan inisial dari nama.
         // Dasar: goal-gradient — cincin menunjukkan seberapa dekat lencana
         // berikutnya.
@@ -370,49 +423,108 @@ class _BerandaScreenState extends State<BerandaScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                BerandaScreen.sapaan(DateTime.now().hour),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                sapaan,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: gayaKecil,
               ),
               Text(
                 namaDepan,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: text.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                style: gayaNama,
+              ),
+              Semantics(
+                label: semantikRingkasan,
+                excludeSemantics: true,
+                child: Text(
+                  ringkasan,
+                  maxLines: _barisRingkasan,
+                  overflow: TextOverflow.ellipsis,
+                  style: gayaKecil,
                 ),
               ),
-              _ringkasanMinggu(context),
             ],
           ),
         ),
-        // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
-        // dibaca berubah (bukan seluruh header/Beranda).
-        Selector<NotifikasiProvider, bool>(
-          selector: (_, n) => n.adaBelumDibaca,
-          builder: (context, adaBelumDibaca, _) => IconButton(
-            tooltip: BerandaStrings.tooltipNotifikasi,
-            onPressed: _bukaNotifikasi,
-            // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerHigh,
-              fixedSize: const Size.square(AppSizes.circleButton),
-            ),
-            // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
-            // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
-            icon: TweenAnimationBuilder<double>(
-              tween: Tween(end: adaBelumDibaca ? 1 : 0),
-              duration: AppMotion.durasi(context, AppMotion.sedang),
-              curve: AppMotion.kurva,
-              builder: (context, t, ikon) => Badge(
-                isLabelVisible: t > 0,
-                smallSize: _ukuranTitikBadge * t,
-                child: ikon,
+      ],
+    );
+
+    return SliverJudulBesar(
+      judul: ShellStrings.beranda,
+      halamanTab: true,
+      bisaDisegarkan: true,
+      lebarIsi: double.infinity,
+      // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
+      // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
+      leading: context.isCompact
+          ? Builder(
+              builder: (context) => IconButton(
+                tooltip: ShellStrings.menu,
+                icon: const Icon(Icons.menu),
+                onPressed: () => Scaffold.of(context).openDrawer(),
               ),
-              child: const Icon(Icons.notifications_outlined),
+            )
+          : null,
+      actions: [
+        _lonceng(context),
+        const SizedBox(width: AppSizes.s),
+      ],
+      judulRingkas: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          UserAvatar(
+            imagePath: pengguna.avatar,
+            nama: pengguna.nama,
+            size: _ukuranAvatarRingkas,
+          ),
+          const SizedBox(width: AppSizes.s),
+          Flexible(
+            child: Text(
+              ShellStrings.beranda,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium,
             ),
           ),
+        ],
+      ),
+      kepala: KepalaBesar(
+        tinggi: (lebar) => math.max(_ukuranAvatarHeader, tinggiTeks(lebar)),
+        isi: kepala,
+      ),
+    );
+  }
+
+  /// Lonceng ber-badge titik di bar atas (tetap terlihat saat digulir).
+  Widget _lonceng(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
+    // dibaca berubah (bukan seluruh header/Beranda).
+    return Selector<NotifikasiProvider, bool>(
+      selector: (_, n) => n.adaBelumDibaca,
+      builder: (context, adaBelumDibaca, _) => IconButton(
+        tooltip: BerandaStrings.tooltipNotifikasi,
+        onPressed: _bukaNotifikasi,
+        // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.surfaceContainerHigh,
+          fixedSize: const Size.square(AppSizes.circleButton),
         ),
-      ],
+        // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
+        // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
+        icon: TweenAnimationBuilder<double>(
+          tween: Tween(end: adaBelumDibaca ? 1 : 0),
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          curve: AppMotion.kurva,
+          builder: (context, t, ikon) => Badge(
+            isLabelVisible: t > 0,
+            smallSize: _ukuranTitikBadge * t,
+            child: ikon,
+          ),
+          child: const Icon(Icons.notifications_outlined),
+        ),
+      ),
     );
   }
 
@@ -437,18 +549,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
       // "3 / 5": angka tuntas besar, jumlah dibuka lebih kecil.
       nilai: dibuka == 0
           ? '0'
-          : Text.rich(
-              TextSpan(
-                text: '$tuntas',
-                children: [
-                  TextSpan(
-                    text: BerandaStrings.materiDariDibuka(dibuka),
+          // 9-C7: angka tuntas berhitung naik; jumlah dibuka diam di sampingnya.
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                AngkaBerjalan(tuntas),
+                Flexible(
+                  child: Text(
+                    BerandaStrings.materiDariDibuka(dibuka),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: text.titleMedium?.copyWith(
                       color: warna.onAksenContainer,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
       keterangan: dibuka == 0
           ? BerandaStrings.ajakMateriPertama
@@ -520,32 +637,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 9-C2 (U2): kartu ajakan penilaian di bawah bento untuk [sesi] (null =
-  /// tidak ada yang perlu dinilai). Keluar dengan animasi singkat (menyusut +
-  /// memudar, 0 ms bila animasi dimatikan) setelah sesi dinilai.
   /// 9-C3 (F3): satu baris "Minggu ini: N sesi · M jam belajar" di bawah nama
-  /// (bukan kartu baru, Beranda tetap lapang). Angka dari getter data
-  /// (SirkelProvider.ringkasanMingguIni). Bila 0: kalimat netral tanpa nada
-  /// menyalahkan. Dasar: progres terlihat per minggu, tanpa streak.
-  Widget _ringkasanMinggu(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+  /// (bukan kartu baru, Beranda tetap lapang) beserta label pembaca layarnya.
+  /// Angka dari getter data (SirkelProvider.ringkasanMingguIni). Bila 0:
+  /// kalimat netral tanpa nada menyalahkan. Dasar: progres terlihat per
+  /// minggu, tanpa streak.
+  (String teks, String semantik) _ringkasanMinggu(BuildContext context) {
     final ringkas = context.watch<SirkelProvider>().ringkasanMingguIni();
+    if (ringkas.sesi == 0) {
+      return (BerandaStrings.mingguIniKosong, BerandaStrings.mingguIniKosong);
+    }
     final jam = formatJam(ringkas.jam);
-    final teks = ringkas.sesi == 0
-        ? BerandaStrings.mingguIniKosong
-        : BerandaStrings.ringkasanMinggu(ringkas.sesi, jam);
-    return Semantics(
-      label: ringkas.sesi == 0
-          ? BerandaStrings.mingguIniKosong
-          : BerandaStrings.semantikRingkasanMinggu(ringkas.sesi, jam),
-      excludeSemantics: true,
-      child: Text(
-        teks,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
+    return (
+      BerandaStrings.ringkasanMinggu(ringkas.sesi, jam),
+      BerandaStrings.semantikRingkasanMinggu(ringkas.sesi, jam),
     );
   }
 
@@ -583,6 +688,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
+  /// 9-C2 (U2): kartu ajakan penilaian di bawah bento untuk [sesi] (null =
+  /// tidak ada yang perlu dinilai). Keluar dengan animasi singkat (menyusut +
+  /// memudar, 0 ms bila animasi dimatikan) setelah sesi dinilai.
   Widget _ajakanPenilaian(BuildContext context, Sesi? sesi, DateTime sekarang) {
     final sirkel = sesi == null
         ? null
@@ -898,6 +1006,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         ? SirkelCard(
                             sirkel: daftar[j],
                             compact: kolom > 1,
+                            menuKonteks: true,
                             // Sampul terbang ke header Detail (tag konteks Beranda).
                             heroTag: SirkelCard.tagSampul(
                               'beranda',

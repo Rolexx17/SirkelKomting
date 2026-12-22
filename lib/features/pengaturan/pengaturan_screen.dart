@@ -6,7 +6,8 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
 
-/// Layar Pengaturan: tema (Radio) dan pengingat sesi (Switch + Slider).
+/// Layar Pengaturan: tema (Radio), gerak & animasi (Radio, 9-C7), dan pengingat
+/// sesi (Switch + Slider).
 /// Nilai dibaca & disimpan di PengaturanProvider, jadi langsung berlaku di
 /// seluruh aplikasi (tema MaterialApp, pengingat di Notifikasi).
 class PengaturanScreen extends StatelessWidget {
@@ -69,6 +70,43 @@ class PengaturanScreen extends StatelessWidget {
                         value: ThemeMode.system,
                         secondary: Icon(Icons.brightness_auto_outlined),
                         title: Text(PengaturanStrings.ikutiSistem),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSizes.m),
+              _Judul(PengaturanStrings.gerak, gaya: judulBagian),
+              Card(
+                // 9-C7: langsung berlaku di seluruh aplikasi (GerakAplikasi).
+                child: RadioGroup<ModeGerak>(
+                  groupValue: pengaturan.modeGerak,
+                  onChanged: (mode) {
+                    if (mode != null) {
+                      context.read<PengaturanProvider>().aturModeGerak(mode);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      const RadioListTile<ModeGerak>(
+                        value: ModeGerak.selaluTampil,
+                        secondary: Icon(Icons.animation),
+                        title: Text(PengaturanStrings.gerakSelalu),
+                        subtitle: Text(PengaturanStrings.gerakSelaluSub),
+                      ),
+                      pemisah,
+                      const RadioListTile<ModeGerak>(
+                        value: ModeGerak.ikutiSistem,
+                        secondary: Icon(Icons.settings_suggest_outlined),
+                        title: Text(PengaturanStrings.gerakSistem),
+                        subtitle: Text(PengaturanStrings.gerakSistemSub),
+                      ),
+                      pemisah,
+                      const RadioListTile<ModeGerak>(
+                        value: ModeGerak.kurangi,
+                        secondary: Icon(Icons.motion_photos_off_outlined),
+                        title: Text(PengaturanStrings.gerakKurangi),
+                        subtitle: Text(PengaturanStrings.gerakKurangiSub),
                       ),
                     ],
                   ),
