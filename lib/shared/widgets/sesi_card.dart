@@ -269,9 +269,12 @@ class _BarisAksi extends StatelessWidget {
           // memakai label status bersama (tertiary + ikon).
           child: Align(
             alignment: Alignment.centerLeft,
-            child: sesiBerlangsung(sesi.waktu, sekarang)
+            child: sesiBerlangsung(sesi.waktu, sekarang, durasi: sesi.durasi)
                 ? LabelStatus(JenisStatus.berlangsung, gaya: gaya)
-                : Text(teksMulai(sesi.waktu, sekarang), style: gaya),
+                : Text(
+                    teksMulai(sesi.waktu, sekarang, durasi: sesi.durasi),
+                    style: gaya,
+                  ),
           ),
         ),
         const SizedBox(width: AppSizes.s),
@@ -317,7 +320,7 @@ class TombolAksiSesi extends StatelessWidget {
     final online = sirkel.mode == ModeBelajar.online;
     final (label, ikon) = !online
         ? (SirkelSayaStrings.lihatDenah, Icons.map_outlined)
-        : bisaMasukSesi(sesi.waktu, sekarang)
+        : bisaMasukSesi(sesi.waktu, sekarang, durasi: sesi.durasi)
         ? (SirkelSayaStrings.masukSesi, Icons.videocam)
         : (SirkelSayaStrings.detailSesi, Icons.info_outline);
 

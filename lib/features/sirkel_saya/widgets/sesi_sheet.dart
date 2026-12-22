@@ -115,13 +115,14 @@ class _SesiSheetState extends State<_SesiSheet> {
     final text = Theme.of(context).textTheme;
     final sirkel = widget.sirkel;
     final mulai = widget.sesi.waktu;
+    final durasi = widget.sesi.durasi;
     final sekarang = DateTime.now();
 
     final online = sirkel.mode == ModeBelajar.online;
     final tautan = SirkelSayaStrings.tautanOnline(sirkel.id);
     // Online: Masuk sesi hanya aktif dari 15 menit sebelum mulai sampai selesai.
     // Offline: lokasi boleh dilihat kapan saja, jadi tombolnya selalu aktif.
-    final bisaMasuk = bisaMasukSesi(mulai, sekarang);
+    final bisaMasuk = bisaMasukSesi(mulai, sekarang, durasi: durasi);
     final tombolAktif = !online || bisaMasuk;
 
     // Gulir & SafeArea bawah disediakan showSheetPilihan.
@@ -198,9 +199,9 @@ class _SesiSheetState extends State<_SesiSheet> {
               formatTanggalPanjang(mulai),
               formatRentangJam(mulai, widget.sesi.waktuSelesai),
             ),
-            subtitle: teksMulai(mulai, sekarang),
+            subtitle: teksMulai(mulai, sekarang, durasi: durasi),
             // "Sedang berlangsung" berwarna label status bersama (tertiary).
-            warnaSubtitle: sesiBerlangsung(mulai, sekarang)
+            warnaSubtitle: sesiBerlangsung(mulai, sekarang, durasi: durasi)
                 ? gayaStatus(scheme, JenisStatus.berlangsung).warna
                 : null,
           ),
