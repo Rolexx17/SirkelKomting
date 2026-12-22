@@ -14,9 +14,14 @@ class NotifikasiStrings {
 
   static const geserDibaca = 'Tandai sudah dibaca';
 
-  // 9-C1: banner kabar baru di atas layar
-  static const baruSaja = 'Baru saja';
+  // 9-C1: kabar baru yang disampaikan maskot
   static String labelBanner(String teks) => 'Kabar baru: $teks';
+
+  // 9-C14: maskot di dinding kanan & sapaannya saat diketuk
+  static const maskot = 'Maskot Sirkel';
+  static const sapaanMaskot = 'Hai, aku teman belajarmu di Sirkel';
+  static const semuaSudahDibaca = 'Semua kabar sudah kamu baca';
+  static String kabarBelumDibaca(int n) => '$n kabar belum dibaca';
 
   // Filter kategori
   static const kategoriKosongJudul = 'Kategori ini masih sepi';

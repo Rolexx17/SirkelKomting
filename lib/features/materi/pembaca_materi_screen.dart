@@ -11,7 +11,6 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
-import '../../shared/widgets/penghalang_bawah.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
@@ -428,105 +427,102 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
       ),
       bottomNavigationBar: _BarMenyingkir(
         sembunyi: _sembunyi,
-        // 9-C10: konfirmasi singkat tampil di atas carousel & bar aksi.
-        child: PenghalangBawah(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!landscapeHp && _jumlah > 1)
-                KacaBuram(
-                  warna: scheme.surfaceContainer,
-                  garisAtas: true,
-                  child: SizedBox(
-                    // 9-E4 (A1): bagian isi thumbnail ikut skala teks pengguna
-                    // agar label + judul 2 baris tidak terpotong saat font
-                    // sistem besar (pola sama dengan carousel Mata kuliahmu di
-                    // Beranda).
-                    height: PembacaMateriScreen.tinggiCarousel(
-                      MediaQuery.textScalerOf(context),
-                    ),
-                    // P6: CarouselView (Material 3) berisi thumbnail bagian;
-                    // ketuk untuk lompat.
-                    child: CarouselView(
-                      controller: _carouselController,
-                      itemExtent: _lebarThumbnail,
-                      padding: const EdgeInsets.all(AppSizes.xs),
-                      // 8-E2: thumbnail bersudut 16.
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(
-                          Radius.circular(_radiusThumbnail),
-                        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!landscapeHp && _jumlah > 1)
+              KacaBuram(
+                warna: scheme.surfaceContainer,
+                garisAtas: true,
+                child: SizedBox(
+                  // 9-E4 (A1): bagian isi thumbnail ikut skala teks pengguna
+                  // agar label + judul 2 baris tidak terpotong saat font
+                  // sistem besar (pola sama dengan carousel Mata kuliahmu di
+                  // Beranda).
+                  height: PembacaMateriScreen.tinggiCarousel(
+                    MediaQuery.textScalerOf(context),
+                  ),
+                  // P6: CarouselView (Material 3) berisi thumbnail bagian;
+                  // ketuk untuk lompat.
+                  child: CarouselView(
+                    controller: _carouselController,
+                    itemExtent: _lebarThumbnail,
+                    padding: const EdgeInsets.all(AppSizes.xs),
+                    // 8-E2: thumbnail bersudut 16.
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(_radiusThumbnail),
                       ),
-                      onTap: _keBagian,
-                      children: [
-                        for (var i = 0; i < _jumlah; i++)
-                          _Thumbnail(
-                            label: MateriStrings.labelBagian(i + 1),
-                            judul: _judulBagian(i),
-                            aktif: i == _bagian,
-                          ),
-                      ],
                     ),
+                    onTap: _keBagian,
+                    children: [
+                      for (var i = 0; i < _jumlah; i++)
+                        _Thumbnail(
+                          label: MateriStrings.labelBagian(i + 1),
+                          judul: _judulBagian(i),
+                          aktif: i == _bagian,
+                        ),
+                    ],
                   ),
                 ),
-              // 6-E5: bar aksi bawah bersama (latar surfaceContainer sama dengan
-              // latar pembaca).
-              BarAksiBawah(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: KetukMengecil(
-                        child: OutlinedButton.icon(
-                          // Tombol nonaktif (null) di bagian pertama.
-                          onPressed: _bagian > 0
-                              ? () => _keBagian(_bagian - 1)
-                              : null,
-                          icon: const Icon(Icons.chevron_left),
-                          label: const Text(MateriStrings.sebelumnya),
-                        ),
+              ),
+            // 6-E5: bar aksi bawah bersama (latar surfaceContainer sama dengan
+            // latar pembaca).
+            BarAksiBawah(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: KetukMengecil(
+                      child: OutlinedButton.icon(
+                        // Tombol nonaktif (null) di bagian pertama.
+                        onPressed: _bagian > 0
+                            ? () => _keBagian(_bagian - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                        label: const Text(MateriStrings.sebelumnya),
                       ),
                     ),
-                    const SizedBox(width: AppSizes.m),
-                    Expanded(
-                      child: KetukMengecil(
-                        child: FilledButton(
-                          // Di bagian terakhir tombol menjadi "Selesai": menandai
-                          // materi selesai dibaca lalu menutup pembaca.
-                          onPressed: _bagianTerakhir
-                              ? _selesai
-                              : () => _keBagian(_bagian + 1),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                // "Berikutnya" ↔ "Selesai" berganti halus.
-                                child: _GantiSearah(
-                                  arah: _arah,
-                                  child: Text(
-                                    _bagianTerakhir
-                                        ? MateriStrings.selesai
-                                        : MateriStrings.berikutnya,
-                                    key: ValueKey(_bagianTerakhir),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                  ),
+                  const SizedBox(width: AppSizes.m),
+                  Expanded(
+                    child: KetukMengecil(
+                      child: FilledButton(
+                        // Di bagian terakhir tombol menjadi "Selesai": menandai
+                        // materi selesai dibaca lalu menutup pembaca.
+                        onPressed: _bagianTerakhir
+                            ? _selesai
+                            : () => _keBagian(_bagian + 1),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              // "Berikutnya" ↔ "Selesai" berganti halus.
+                              child: _GantiSearah(
+                                arah: _arah,
+                                child: Text(
+                                  _bagianTerakhir
+                                      ? MateriStrings.selesai
+                                      : MateriStrings.berikutnya,
+                                  key: ValueKey(_bagianTerakhir),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: AppSizes.s),
-                              Icon(
-                                _bagianTerakhir
-                                    ? Icons.check
-                                    : Icons.chevron_right,
-                              ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: AppSizes.s),
+                            Icon(
+                              _bagianTerakhir
+                                  ? Icons.check
+                                  : Icons.chevron_right,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

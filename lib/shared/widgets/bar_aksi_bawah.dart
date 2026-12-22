@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import 'kaca_buram.dart';
-import 'penghalang_bawah.dart';
 
 /// Bar aksi tetap di bawah halaman (Detail Sirkel, Detail Materi, Buat Sirkel,
 /// Pengajuan mentor) dengan susunan seragam: latar kaca surfaceContainer, aman
@@ -28,24 +27,22 @@ class BarAksiBawah extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PenghalangBawah(
-      child: KacaBuram(
-        warna: Theme.of(context).colorScheme.surfaceContainer,
-        garisAtas: true,
-        child: SafeArea(
-          top: false,
-          // heightFactor 1: tinggi bar mengikuti isinya, bukan setinggi layar.
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: lebarMaks),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSizes.pagePadding,
-                  vertical: AppSizes.sm,
-                ),
-                child: SizedBox(width: double.infinity, child: child),
+    return KacaBuram(
+      warna: Theme.of(context).colorScheme.surfaceContainer,
+      garisAtas: true,
+      child: SafeArea(
+        top: false,
+        // heightFactor 1: tinggi bar mengikuti isinya, bukan setinggi layar.
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: lebarMaks),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.pagePadding,
+                vertical: AppSizes.sm,
               ),
+              child: SizedBox(width: double.infinity, child: child),
             ),
           ),
         ),

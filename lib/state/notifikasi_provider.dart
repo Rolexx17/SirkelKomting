@@ -6,7 +6,7 @@ import 'pengaturan_provider.dart';
 
 /// State global notifikasi pengguna aktif: daftar, jumlah belum dibaca (badge),
 /// tandai dibaca, tambah notifikasi (dipanggil provider lain), dan 9-C1:
-/// antrean kabar baru untuk banner di atas layar (BannerKabar).
+/// antrean kabar baru yang disampaikan maskot (BannerKabar).
 class NotifikasiProvider extends ChangeNotifier {
   NotifikasiProvider() {
     aturUlangKabar();
@@ -25,6 +25,9 @@ class NotifikasiProvider extends ChangeNotifier {
   String? _akunTerlihat;
   final List<Notifikasi> _antrean = [];
   bool _layarNotifikasiTerbuka = false;
+
+  /// true selama layar Notifikasi terbuka.
+  bool get layarNotifikasiTerbuka => _layarNotifikasiTerbuka;
 
   /// 9-R2: banyak penahan banner yang aktif (lihat [tahanKabar]).
   int _penahan = 0;
@@ -101,7 +104,7 @@ class NotifikasiProvider extends ChangeNotifier {
   }
 
   // ---------------- Pulau aksi (9-C9) ----------------
-  // Konfirmasi singkat ("Sirkel disimpan") di pulau yang sama dengan kabar.
+  // Konfirmasi singkat ("Sirkel disimpan") dari maskot yang sama dengan kabar.
   // Bukan notifikasi: tidak masuk daftar dan tidak menambah badge.
   int _nomorAksi = 0;
   ({int nomor, String teks})? _aksi;

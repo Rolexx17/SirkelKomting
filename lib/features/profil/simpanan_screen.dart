@@ -12,6 +12,7 @@ import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
@@ -77,6 +78,7 @@ class _SimpananScreenState extends State<SimpananScreen> {
     if (hasil.posisi == -1) return;
     _aturTersimpan(hasil.daftar, sirkel: sirkel);
 
+    PulauAksi.dari(context).tutup();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

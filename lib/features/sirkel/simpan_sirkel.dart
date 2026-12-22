@@ -24,6 +24,8 @@ void toggleSimpanSirkel(BuildContext context, String id) {
     PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan);
     return;
   }
+  // 9-C14: "disimpan" yang masih tampil di maskot sudah tidak berlaku.
+  PulauAksi.dari(context).tutup();
   messenger.showSnackBar(
     snackBarUrungkan(
       context,

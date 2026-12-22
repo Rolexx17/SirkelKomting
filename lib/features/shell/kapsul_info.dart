@@ -11,7 +11,6 @@ import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
-import '../../shared/widgets/tempat_kabar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
@@ -22,7 +21,7 @@ import 'shell_strings.dart';
 
 /// Isi yang dibangun [PemantauInfo]: [info] yang digambar (null = tidak ada),
 /// [hadir] 0–1 seberapa jauh ia sudah tampil, dan [adaRuang] = ruangnya perlu
-/// disediakan (tetap true selama kabar menempati tempatnya).
+/// disediakan.
 typedef PembangunInfo = Widget Function(
   BuildContext context,
   InfoSingkat? info,
@@ -37,7 +36,6 @@ class PemantauInfo extends StatefulWidget {
     super.key,
     required this.tab,
     required this.aktif,
-    required this.tertutup,
     required this.disembunyikan,
     required this.builder,
   });
@@ -47,9 +45,6 @@ class PemantauInfo extends StatefulWidget {
   /// false = tidak ada info sama sekali (dimatikan di Pengaturan, atau tur
   /// sedang berjalan).
   final bool aktif;
-
-  /// true selama kabar notifikasi menempati tempat info.
-  final bool tertutup;
 
   /// Kunci info yang disembunyikan pengguna ([InfoSingkat.kunci]).
   final Set<String> disembunyikan;
@@ -120,11 +115,10 @@ class _PemantauInfoState extends State<PemantauInfo> {
   Widget build(BuildContext context) {
     final info = _hitung(context);
     if (info != null) _terakhir = info;
-    final tampil = info != null && !widget.tertutup;
     final didepan = ModalRoute.isCurrentOf(context) ?? true;
-    _aturDetak(didepan && !widget.tertutup ? info?.jenis : null);
+    _aturDetak(didepan ? info?.jenis : null);
     return TweenAnimationBuilder<double>(
-      tween: Tween(end: tampil ? 1 : 0),
+      tween: Tween(end: info != null ? 1 : 0),
       // Tur dimulai: langsung hilang, tidak memudar di belakang tirainya.
       duration: widget.aktif
           ? AppMotion.durasi(context, AppMotion.sedang)
@@ -175,8 +169,11 @@ class KapsulInfo extends StatefulWidget {
   static const tinggi = 44.0;
   static const diameter = 52.0;
 
+  /// Jarak info ke tepi atas kapsul tab.
+  static const jarak = 6.0;
+
   /// Ruang tambahan di atas kapsul tab saat ada info.
-  static const ruang = tinggi + TempatKabar.jarak;
+  static const ruang = tinggi + jarak;
 
   /// Ruang di kanan kapsul tab yang ramping untuk lingkaran info.
   static const ruangLingkaran = diameter + AppSizes.s;
@@ -200,7 +197,7 @@ class KapsulInfo extends StatefulWidget {
     final turun = ((t - _batasTahap) / (1 - _batasTahap)).clamp(0.0, 1.0);
     final l = lebar + (diameter - lebar) * sempit;
     final h = tinggi + (diameter - tinggi) * turun;
-    final dasar = (tinggiTab + TempatKabar.jarak) * (1 - turun);
+    final dasar = (tinggiTab + jarak) * (1 - turun);
     return Rect.fromLTWH(lebar - l, -dasar - h, l, h);
   }
 
@@ -280,6 +277,7 @@ class _KapsulInfoState extends State<KapsulInfo> {
                 child: KacaBuram.tipis(
                   key: KapsulInfo.kunciKaca,
                   warna: scheme.surfaceContainer,
+                  cair: true,
                   sorotSentuh: true,
                   // 9-R11: kacanya hadir lewat kekuatan, isinya lewat opasitas.
                   kekuatan: widget.hadir,

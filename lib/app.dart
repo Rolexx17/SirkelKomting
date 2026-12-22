@@ -9,6 +9,7 @@ import 'features/notifikasi/widgets/banner_kabar.dart';
 import 'features/pengaturan/widgets/gerak_aplikasi.dart';
 import 'features/pengaturan/widgets/lingkaran_tema.dart';
 import 'routes/app_routes.dart';
+import 'routes/pengamat_rute.dart';
 import 'shared/widgets/ketuk_tutup_keyboard.dart';
 import 'state/pengaturan_provider.dart';
 import 'state/provider_aplikasi.dart';
@@ -41,13 +42,16 @@ class _AplikasiBertema extends StatelessWidget {
   const _AplikasiBertema();
 
   /// 9-C1: Navigator aplikasi, dipakai BannerKabar (berada di atas Navigator)
-  /// untuk membuka tujuan saat banner diketuk.
+  /// untuk membuka tujuan saat kabarnya diketuk. 9-C14: pengamatnya memberi
+  /// tahu kapan dialog atau sheet terbuka.
   static final _kunciNavigator = GlobalKey<NavigatorState>();
+  static final _pengamat = PengamatRute();
 
-  /// Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner kabar
-  /// baru dipasang di atasnya (hanya tampil saat sudah masuk).
+  /// Ketuk area kosong di layar mana pun menutup keyboard. 9-C14: maskot & semua
+  /// pesannya dipasang di atasnya.
   static final _lapisan = BannerKabar.builder(
     _kunciNavigator,
+    pengamat: _pengamat,
     dalam: KetukTutupKeyboard.builder,
   );
 
@@ -67,8 +71,9 @@ class _AplikasiBertema extends StatelessWidget {
       // 9-C6: gulir memantul di ujung (semua platform), tanpa glow/stretch.
       scrollBehavior: const PerilakuGulirSirkel(),
       navigatorKey: _kunciNavigator,
+      navigatorObservers: [_pengamat],
       // 9-C7: pengaturan Gerak & animasi berlaku untuk semua yang di bawahnya
-      // (Navigator, banner). Builder: context di bawah GerakAplikasi.
+      // (Navigator, maskot). Builder: context di bawah GerakAplikasi.
       builder: (context, child) => GerakAplikasi(
         // 9-C9: tema baru membesar sebagai lingkaran dari titik sentuh.
         child: LingkaranTema(

@@ -12,6 +12,7 @@ import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
+import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../state/auth_provider.dart';
 import '../shell/main_shell.dart';
 import 'tur_kunci.dart';
@@ -48,8 +49,9 @@ class _RuteTur extends PageRouteBuilder<void> {
         barrierDismissible: false,
         transitionDuration: AppMotion.sedang,
         reverseTransitionDuration: AppMotion.sedang,
+        // 9-C14: maskot tidak bersaing dengan yang disorot.
         pageBuilder: (context, animasi, animasiKedua) =>
-            _TurPengenalan(shell: shell),
+            SembunyikanMaskot(child: _TurPengenalan(shell: shell)),
         // 9-R11: tanpa FadeTransition, karena kartu kaca di dalam lapisan
         // ber-opasitas kehilangan blurnya. Tirai dan kartunya mengikuti
         // animasi route ini sendiri-sendiri.
