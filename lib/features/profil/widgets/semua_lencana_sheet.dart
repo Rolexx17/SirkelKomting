@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/app_user.dart';
 import '../../../routes/app_routes.dart';
+import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../state/auth_provider.dart';
 import '../../shell/main_shell.dart';
 import '../lencana_progres.dart';
@@ -126,8 +127,11 @@ class _SemuaLencanaSheet extends StatelessWidget {
         children: [
           Text(ProfilStrings.semuaLencanaJudul, style: text.titleLarge),
           const SizedBox(height: AppSizes.xs),
-          Text(
-            ProfilStrings.lencanaTerkumpul(jumlahDidapat, daftar.length),
+          // 9-R7: jumlah lencana berhitung naik saat sheet dibuka.
+          AngkaBerjalan(
+            jumlahDidapat,
+            format: (n) =>
+                ProfilStrings.lencanaTerkumpul(n.toInt(), daftar.length),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSizes.m),

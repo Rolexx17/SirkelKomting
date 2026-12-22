@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/warna_sirkel.dart';
@@ -12,6 +11,8 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/ubin_stat.dart';
@@ -77,8 +78,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Future<void> _lihatSertifikat() async {
     final pengguna = context.read<AuthProvider>().pengguna;
     if (pengguna == null) return;
-    final unduh = await showDialog<bool>(
-      context: context,
+    final unduh = await tampilkanDialog<bool>(
+      context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
         icon: const Icon(Icons.workspace_premium),
@@ -127,6 +128,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
     return Scaffold(
       body: SafeArea(
+        // 9-C6: isi tergulir di belakang bar navigasi kaca; ruangnya diganti
+        // padding bawah di area gulir.
+        bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
             // P7: statistik dan lencana bersebelahan bila lebar ≥ 600 ATAU layar
@@ -157,7 +161,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
             final mentor = statusMentor == StatusMentor.mentor;
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSizes.pagePadding),
+              padding: EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Align(
                 alignment: Alignment.topCenter,
                 // P7: di layar sangat lebar konten dibatasi agar tidak terlalu melebar.
@@ -428,7 +437,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   /// 8-R2: tiga ubin bento — sirkel diikuti, jam belajar, materi disimpan.
   /// Angkanya sama dengan masukan perhitungan lencana
   /// (`progresLencanaSaatIni`): sirkel yang sedang diikuti, jam belajar, dan
-  /// materi tersimpan. Angka berhitung naik singkat saat Profil tampil.
+  /// materi tersimpan. Angka berhitung naik singkat saat Profil tampil
+  /// (9-R7: [AngkaBerjalan]).
   Widget _kartuStatistik() {
     final scheme = Theme.of(context).colorScheme;
     final warna = context.warna;
@@ -442,7 +452,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           Expanded(
             child: UbinStat(
               label: ProfilStrings.statSirkel,
-              nilai: _angkaNaik('$sirkel', sirkel),
+              nilai: AngkaBerjalan(sirkel),
               warnaLatar: scheme.primaryContainer,
               warnaTeks: scheme.onPrimaryContainer,
             ),
@@ -451,7 +461,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
           Expanded(
             child: UbinStat(
               label: ProfilStrings.statJamBelajar,
-              nilai: _angkaNaik(formatJam(jam), jam),
+              nilai: AngkaBerjalan(
+                jam,
+                desimal: 1,
+                format: (v) => formatJam(v.toDouble()),
+              ),
               warnaLatar: warna.aksenContainer,
               warnaTeks: warna.onAksenContainer,
             ),
@@ -460,26 +474,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
           Expanded(
             child: UbinStat(
               label: ProfilStrings.statMateriDisimpan,
-              nilai: _angkaNaik('$materi', materi),
+              nilai: AngkaBerjalan(materi),
               warnaLatar: scheme.surfaceContainerLow,
               warnaTeks: scheme.onSurface,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  /// Angka yang berhitung naik dari 0 ke [akhir] saat pertama tampil (dan ke
-  /// nilai baru bila berubah); di akhir animasi tampil [nilai] persis.
-  Widget _angkaNaik(String nilai, num akhir) {
-    final target = akhir.toDouble();
-    // Umpan balik: angka statistik berhitung naik singkat saat tampil.
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: target),
-      duration: AppMotion.durasi(context, AppMotion.panjang),
-      curve: AppMotion.kurva,
-      builder: (context, v, _) => Text(v == target ? nilai : '${v.round()}'),
     );
   }
 
@@ -554,30 +555,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   // Expanded membagi lebar kartu menjadi 3 kolom sama besar.
-  /// Satu angka statistik + label. Bila [angka] diisi, angka berhitung naik
-  /// dari 0 saat Profil pertama tampil (dan berhitung ke nilai baru bila
-  /// berubah); di akhir animasi tampil [nilai] persis.
-  Widget _kolomStatistik(String nilai, String label, {num? angka}) {
+  /// Satu angka statistik + label.
+  Widget _kolomStatistik(String nilai, String label) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final akhir = angka?.toDouble();
 
     return Expanded(
       child: Column(
         children: [
-          if (akhir == null)
-            Text(nilai, style: text.headlineSmall)
-          else
-            // Umpan balik: angka statistik berhitung naik singkat saat tampil.
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: akhir),
-              duration: AppMotion.durasi(context, AppMotion.panjang),
-              curve: AppMotion.kurva,
-              builder: (context, v, _) => Text(
-                v == akhir ? nilai : '${v.round()}',
-                style: text.headlineSmall,
-              ),
-            ),
+          Text(nilai, style: text.headlineSmall),
           Text(
             label,
             textAlign: TextAlign.center,
@@ -730,27 +716,29 @@ class _KartuSorotan extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = context.warna;
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.l),
-      decoration: BoxDecoration(
-        color: warna.sorotan,
-        borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            judul,
-            style: text.titleLarge?.copyWith(
-              color: warna.onSorotan,
-              fontWeight: FontWeight.w800,
+    // 9-J6: Material (bukan Container), agar lapisan tekan baris "Memandu N
+    // sirkel" tergambar di atas latar kartu, bukan tertutup olehnya.
+    return Material(
+      color: warna.sorotan,
+      borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              judul,
+              style: text.titleLarge?.copyWith(
+                color: warna.onSorotan,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSizes.xs),
-          isi,
-          const SizedBox(height: AppSizes.m),
-          aksi,
-        ],
+            const SizedBox(height: AppSizes.xs),
+            isi,
+            const SizedBox(height: AppSizes.m),
+            aksi,
+          ],
+        ),
       ),
     );
   }

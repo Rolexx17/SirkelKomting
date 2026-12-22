@@ -7,6 +7,7 @@ import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/konfeti.dart';
 import '../../state/auth_provider.dart';
 import 'ajak_teman.dart';
@@ -19,8 +20,8 @@ Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
   // 9-J2: getar sekali di momen puncak gabung, bersamaan dengan konfeti
   // (peak–end rule, umpan balik multisensori).
   AppHaptik.berhasil();
-  return showDialog<void>(
-    context: context,
+  return tampilkanDialog<void>(
+    context,
     builder: (_) => _GabungDialog(sirkel: sirkel),
   );
 }

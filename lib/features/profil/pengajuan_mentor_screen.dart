@@ -15,6 +15,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/centang_wajib.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/teks_galat.dart';
@@ -268,8 +269,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         namaTranskrip: ProfilStrings.namaTranskrip(nim),
       ),
     );
-    final lolos = await showDialog<bool>(
-      context: context,
+    final lolos = await tampilkanDialog<bool>(
+      context,
       barrierDismissible: false,
       builder: (_) => _DialogVerifikasi(
         lama: widget.lamaVerifikasi,
@@ -326,8 +327,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     }
     final scheme = Theme.of(context).colorScheme;
     // P14: AlertDialog konfirmasi; aksi yang menghapus berwarna error.
-    final ya = await showDialog<bool>(
-      context: context,
+    final ya = await tampilkanDialog<bool>(
+      context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
         title: Text(ProfilStrings.lepasJudul(mk)),
@@ -357,8 +358,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       ..showSnackBar(SnackBar(content: Text(ProfilStrings.dilepas(mk))));
   }
 
-  Future<void> _infoTidakBisaLepas(String mk) => showDialog<void>(
-    context: context,
+  Future<void> _infoTidakBisaLepas(String mk) => tampilkanDialog<void>(
+    context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       icon: const Icon(Icons.info_outline),

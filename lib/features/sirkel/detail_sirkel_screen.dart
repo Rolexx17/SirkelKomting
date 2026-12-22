@@ -12,6 +12,7 @@ import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
@@ -447,8 +448,8 @@ Future<void> _infoBentrok(
   final pesan = dipandu
       ? SirkelStrings.bentrokPesanDipandu
       : SirkelStrings.bentrokPesan;
-  return showDialog<void>(
-    context: context,
+  return tampilkanDialog<void>(
+    context,
     builder: (context) => AlertDialog(
       scrollable: true,
       icon: const Icon(Icons.event_busy),
@@ -473,8 +474,8 @@ Future<void> _infoBentrok(
 
 /// 9-J3: konfirmasi membatalkan sirkel. true bila "Batalkan sirkel" ditekan.
 Future<bool?> _konfirmasiBatal(BuildContext context, Sirkel sirkel) {
-  return showDialog<bool>(
-    context: context,
+  return tampilkanDialog<bool>(
+    context,
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
       return AlertDialog(
@@ -502,8 +503,8 @@ Future<bool?> _konfirmasiBatal(BuildContext context, Sirkel sirkel) {
 /// Dialog konfirmasi keluar. Mengembalikan true bila "Keluar" ditekan,
 /// false untuk "Batal", dan null bila dialog ditutup dengan mengetuk di luar.
 Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
-  return showDialog<bool>(
-    context: context,
+  return tampilkanDialog<bool>(
+    context,
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
       return AlertDialog(

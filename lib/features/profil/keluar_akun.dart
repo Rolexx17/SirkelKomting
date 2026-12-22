@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
 
@@ -12,8 +13,8 @@ import 'profil_strings.dart';
 Future<bool> konfirmasiKeluarAkun(BuildContext context) async {
   const ukuranIkon = 56.0;
   final scheme = Theme.of(context).colorScheme;
-  final ya = await showDialog<bool>(
-    context: context,
+  final ya = await tampilkanDialog<bool>(
+    context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       // 8-R3: ikon dalam lingkaran errorContainer (aksi mengakhiri sesi).
