@@ -1226,13 +1226,14 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                     ),
                   ),
                 ),
-              for (final mk in menunggu)
+              for (final (i, mk) in menunggu.indexed)
                 ListTile(
                   contentPadding: padding,
                   title: Text(mk),
-                  subtitle: const Align(
+                  subtitle: Align(
                     alignment: Alignment.centerLeft,
-                    child: LabelStatus(JenisStatus.menunggu),
+                    // 9-C15: hanya jam pasir pertama yang bergerak.
+                    child: LabelStatus(JenisStatus.menunggu, diam: i > 0),
                   ),
                 ),
             ],

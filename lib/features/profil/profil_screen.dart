@@ -316,8 +316,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
           : scheme.surface,
       pekat: true,
       bentuk: _bentukKartu,
-      // 9-R10: latar identitas hanyut sangat pelan.
-      hanyut: true,
+      // 9-R10: latar identitas hanyut sangat pelan. 9-C15: diam selama ada
+      // jam pasir yang berjalan (paling banyak dua gerak diam per layar).
+      hanyut:
+          statusMentor != StatusMentor.menunggu &&
+          context.read<AuthProvider>().mataKuliahMenunggu.isEmpty,
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(

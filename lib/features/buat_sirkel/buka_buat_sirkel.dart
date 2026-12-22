@@ -7,6 +7,7 @@ import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
+import '../../shared/widgets/ikon_jam_pasir.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/auth_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
@@ -98,7 +99,8 @@ Future<void> _infoDitinjau(BuildContext context) {
       scrollable: true,
       // 8-E3: ikon dalam lingkaran primaryContainer (status ditinjau).
       icon: IkonLingkaranDialog(
-        ikon: Icons.hourglass_top,
+        // 9-C15: jam pasir yang berjalan, sama dengan label statusnya.
+        gambar: const IkonJamPasir(ukuran: IkonLingkaranDialog.ukuranIkon),
         latar: Theme.of(dialogContext).colorScheme.primaryContainer,
         warnaIkon: Theme.of(dialogContext).colorScheme.onPrimaryContainer,
       ),
@@ -121,16 +123,21 @@ Future<void> _infoDitinjau(BuildContext context) {
 class IkonLingkaranDialog extends StatelessWidget {
   const IkonLingkaranDialog({
     super.key,
-    required this.ikon,
+    this.ikon,
+    this.gambar,
     required this.latar,
     required this.warnaIkon,
-  });
+  }) : assert((ikon == null) != (gambar == null), 'isi salah satu');
 
-  final IconData ikon;
+  final IconData? ikon;
+
+  /// Pengganti [ikon]; warnanya mengikuti IconTheme.
+  final Widget? gambar;
   final Color latar;
   final Color warnaIkon;
 
   static const ukuran = 56.0;
+  static const ukuranIkon = AppSizes.xxl - AppSizes.xs;
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +145,12 @@ class IkonLingkaranDialog extends StatelessWidget {
       width: ukuran,
       height: ukuran,
       decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
-      child: Icon(ikon, size: AppSizes.xxl - AppSizes.xs, color: warnaIkon),
+      child: Center(
+        child: IconTheme.merge(
+          data: IconThemeData(size: ukuranIkon, color: warnaIkon),
+          child: gambar ?? Icon(ikon),
+        ),
+      ),
     );
   }
 }

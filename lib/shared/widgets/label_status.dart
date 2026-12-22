@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../features/materi/materi_strings.dart';
 import '../../features/profil/profil_strings.dart';
 import '../../features/sirkel/sirkel_strings.dart';
+import 'ikon_jam_pasir.dart';
 
 /// Status yang tampil sebagai label di beberapa layar (kartu sirkel, Detail
 /// Sirkel, Profil, Drawer, pengajuan mentor, materi).
@@ -51,7 +53,9 @@ enum JenisStatus {
 };
 
 /// Label status statis (ikon kecil + teks, tanpa bentuk chip agar tidak tampak
-/// seperti tombol). Warna dan ikon diambil dari [gayaStatus].
+/// seperti tombol). Warna dan ikon diambil dari [gayaStatus]. 9-C15: ikon status
+/// menunggu berupa [IkonJamPasir] yang berjalan; begitu disetujui, ia berganti
+/// menjadi centang terverifikasi dengan pantulan.
 class LabelStatus extends StatelessWidget {
   const LabelStatus(
     this.jenis, {
@@ -60,6 +64,7 @@ class LabelStatus extends StatelessWidget {
     this.gaya,
     this.warna,
     this.maxBaris = _maksBaris,
+    this.diam = false,
   });
 
   final JenisStatus jenis;
@@ -97,6 +102,9 @@ class LabelStatus extends StatelessWidget {
   /// 8.2b: jumlah baris maksimum (mis. 1 untuk pil di sampul SirkelCard).
   final int maxBaris;
 
+  /// true = jam pasirnya tidak bergerak (baris kedua dst. di sebuah daftar).
+  final bool diam;
+
   @override
   Widget build(BuildContext context) {
     final gayaBawaan = gayaStatus(Theme.of(context).colorScheme, jenis);
@@ -111,7 +119,31 @@ class LabelStatus extends StatelessWidget {
         children: [
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Icon(ikon, size: AppSizes.iconS, color: warna),
+            child: switch (jenis) {
+              JenisStatus.menunggu ||
+              JenisStatus.terverifikasi => AnimatedSwitcher(
+                duration: AppMotion.durasi(context, AppMotion.lamaMembal),
+                transitionBuilder: (anak, animasi) => ScaleTransition(
+                  scale: animasi.drive(
+                    CurveTween(curve: AppMotion.kurvaMembal),
+                  ),
+                  child: anak,
+                ),
+                child: jenis == JenisStatus.menunggu
+                    ? IkonJamPasir(
+                        key: ValueKey(jenis),
+                        warna: warna,
+                        bergerak: !diam,
+                      )
+                    : Icon(
+                        ikon,
+                        key: ValueKey(jenis),
+                        size: AppSizes.iconS,
+                        color: warna,
+                      ),
+              ),
+              _ => Icon(ikon, size: AppSizes.iconS, color: warna),
+            },
           ),
           const WidgetSpan(child: SizedBox(width: AppSizes.xs)),
           TextSpan(text: teksTampil),

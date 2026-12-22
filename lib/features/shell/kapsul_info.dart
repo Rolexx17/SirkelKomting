@@ -9,6 +9,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/cincin_progres.dart';
+import '../../shared/widgets/ikon_jam_pasir.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/auth_provider.dart';
@@ -208,6 +209,7 @@ class KapsulInfo extends StatefulWidget {
 class _KapsulInfoState extends State<KapsulInfo> {
   static const _ukuranPenanda = 24.0;
   static const _tebalCincin = 3.0;
+  static const _ukuranJamPasir = 12.0;
   static const _jarakTepi = AppSizes.sm;
   static const _alfaJalur = 0.24;
 
@@ -324,7 +326,8 @@ class _KapsulInfoState extends State<KapsulInfo> {
 
   /// Cincin (bergerak ke nilai baru saat info berganti) atau ikon.
   Widget _penanda(BuildContext context) {
-    // Kaca tipis: hanya onSurface & onSurfaceVariant yang cukup kontras.
+    // 9-J13: kaca cair, hanya onSurface yang cukup kontras; judul & keterangan
+    // dibedakan lewat ketebalan hurufnya.
     final scheme = Theme.of(context).colorScheme;
     final nilai = widget.info.nilai;
     return AnimatedSwitcher(
@@ -345,6 +348,13 @@ class _KapsulInfoState extends State<KapsulInfo> {
               warnaLatar: scheme.onSurface.withValues(alpha: _alfaJalur),
               lama: AppMotion.sedang,
               semanticsLabel: widget.info.judul,
+              // 9-C15: masih ditinjau = jam pasirnya berjalan.
+              child: widget.info.jenis == JenisInfo.pengajuan
+                  ? IkonJamPasir(
+                      ukuran: _ukuranJamPasir,
+                      warna: scheme.onSurface,
+                    )
+                  : null,
             ),
     );
   }
@@ -396,7 +406,7 @@ class _KapsulInfoState extends State<KapsulInfo> {
                       info.keterangan,
                       maxLines: 1,
                       style: text.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        color: scheme.onSurface,
                       ),
                     ),
                   ),
@@ -405,11 +415,7 @@ class _KapsulInfoState extends State<KapsulInfo> {
             ),
           ),
         ),
-        Icon(
-          Icons.chevron_right,
-          size: ukuranPanah,
-          color: scheme.onSurfaceVariant,
-        ),
+        Icon(Icons.chevron_right, size: ukuranPanah, color: scheme.onSurface),
       ],
     );
   }

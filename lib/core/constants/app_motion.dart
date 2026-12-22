@@ -230,6 +230,17 @@ class AppMotion {
     Duration(seconds: 5),
   ];
 
+  // ---- 9.13 ----
+
+  /// LingkaranKursi berkursi banyak: semua kursi terisi selesai muncul dalam
+  /// waktu ini, berapa pun banyaknya.
+  static const kursiMuncul = Duration(milliseconds: 700);
+
+  /// Jam pasir "Sedang ditinjau": satu putaran = pasir habis mengalir, lalu
+  /// jamnya berbalik dan memantul (porsi terakhir [jamPasirBalik]).
+  static const jamPasir = Duration(milliseconds: 2700);
+  static const jamPasirBalik = 0.26;
+
   /// Guliran berhenti selama ini → maskot yang menyingkir kembali.
   static const maskotKembali = Duration(milliseconds: 600);
 
