@@ -16,6 +16,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/centang_wajib.dart';
+import '../../shared/widgets/dialog_proses.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
@@ -1282,7 +1283,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   }
 }
 
-/// Dialog proses "Memeriksa data…" (P12: CircularProgressIndicator).
+/// Dialog proses "Memeriksa data…" ([DialogProses], 9-C17).
 /// Tidak bisa ditutup; setelah [lama] menutup dirinya dengan hasil [hasil].
 class _DialogVerifikasi extends StatefulWidget {
   const _DialogVerifikasi({required this.lama, required this.hasil});
@@ -1305,26 +1306,9 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
+    return const PopScope(
       canPop: false,
-      child: AlertDialog(
-        scrollable: true,
-        content: Row(
-          children: [
-            const SizedBox.square(
-              dimension: AppSizes.xl,
-              child: CircularProgressIndicator(),
-            ),
-            const SizedBox(width: AppSizes.m),
-            Expanded(
-              child: Text(
-                ProfilStrings.memeriksaData,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: DialogProses(teks: ProfilStrings.memeriksaData),
     );
   }
 }
