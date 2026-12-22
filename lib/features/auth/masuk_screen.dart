@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/akun.dart';
@@ -30,6 +34,10 @@ class _MasukScreenState extends State<MasukScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _sandiController = TextEditingController();
+
+  // 9-R7: kolom yang ditolak bergoyang singkat (lihat [KolomBergoyang]).
+  final _goyangEmail = GlobalKey<KolomBergoyangState>();
+  final _goyangSandi = GlobalKey<KolomBergoyangState>();
 
   // Pengenal ketukan khusus untuk kata "Daftar" di RichText.
   late final TapGestureRecognizer _ketukDaftar;
@@ -77,11 +85,19 @@ class _MasukScreenState extends State<MasukScreen> {
             .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
       case HasilMasuk.emailTidakTerdaftar:
         setState(() => _errorEmail = AuthStrings.emailBelumTerdaftar);
-        gulirKeGalatPertama(context);
+        _tolak(_goyangEmail);
       case HasilMasuk.sandiSalah:
         setState(() => _errorSandi = AuthStrings.sandiSalah);
-        gulirKeGalatPertama(context);
+        _tolak(_goyangSandi);
     }
+  }
+
+  /// 9-R7: masuk ditolak: gulir ke pesannya, goyangkan [kolom] terkait, dan
+  /// getar ringan sekali.
+  void _tolak(GlobalKey<KolomBergoyangState> kolom) {
+    gulirKeGalatPertama(context);
+    kolom.currentState?.goyang();
+    AppHaptik.ringan();
   }
 
   Future<void> _lupaSandi() async {
@@ -132,28 +148,38 @@ class _MasukScreenState extends State<MasukScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSizes.xxl),
-                AppTextField(
-                  label: AuthStrings.labelEmail,
-                  icon: Icons.mail_outline,
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: AuthValidator.email,
-                  errorText: _errorEmail,
-                  onChanged: (_) {
-                    if (_errorEmail != null) setState(() => _errorEmail = null);
-                  },
+                KolomBergoyang(
+                  key: _goyangEmail,
+                  child: AppTextField(
+                    label: AuthStrings.labelEmail,
+                    icon: Icons.mail_outline,
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: AuthValidator.email,
+                    errorText: _errorEmail,
+                    onChanged: (_) {
+                      if (_errorEmail != null) {
+                        setState(() => _errorEmail = null);
+                      }
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSizes.m),
-                AppTextField(
-                  label: AuthStrings.labelSandi,
-                  icon: Icons.lock_outline,
-                  controller: _sandiController,
-                  obscure: true,
-                  validator: AuthValidator.kataSandi,
-                  errorText: _errorSandi,
-                  onChanged: (_) {
-                    if (_errorSandi != null) setState(() => _errorSandi = null);
-                  },
+                KolomBergoyang(
+                  key: _goyangSandi,
+                  child: AppTextField(
+                    label: AuthStrings.labelSandi,
+                    icon: Icons.lock_outline,
+                    controller: _sandiController,
+                    obscure: true,
+                    validator: AuthValidator.kataSandi,
+                    errorText: _errorSandi,
+                    onChanged: (_) {
+                      if (_errorSandi != null) {
+                        setState(() => _errorSandi = null);
+                      }
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSizes.s),
                 Align(
@@ -166,9 +192,10 @@ class _MasukScreenState extends State<MasukScreen> {
                 const SizedBox(height: AppSizes.m),
                 FilledButton(
                   onPressed: memproses ? null : _masuk,
-                  child: memproses
-                      ? const SpinnerTombol()
-                      : const Text(AuthStrings.masuk),
+                  child: IsiTombolProses(
+                    memproses: memproses,
+                    label: AuthStrings.masuk,
+                  ),
                 ),
               ],
             ),
@@ -202,6 +229,62 @@ class _MasukScreenState extends State<MasukScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 9-R7: membuat [child] bergoyang mendatar singkat ([AppMotion.ayunanGoyang]
+/// ayunan yang mengecil) saat [KolomBergoyangState.goyang] dipanggil, lalu
+/// kembali tepat ke posisinya. Tanpa goyang bila animasi dimatikan.
+///
+/// Dasar: Apple HIG — isyarat "ditolak" yang langsung dikenali (seperti sandi
+/// salah di layar kunci), melengkapi pesan galat, bukan menggantikannya.
+class KolomBergoyang extends StatefulWidget {
+  const KolomBergoyang({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<KolomBergoyang> createState() => KolomBergoyangState();
+}
+
+class KolomBergoyangState extends State<KolomBergoyang>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol = AnimationController(vsync: this);
+
+  /// Simpangan terjauh ke kiri/kanan (piksel).
+  static const _simpangan = 10.0;
+
+  void goyang() {
+    final lama = AppMotion.durasi(context, AppMotion.goyang);
+    if (lama == Duration.zero) return;
+    _kontrol
+      ..duration = lama
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  /// Gelombang sinus yang meluruh; 0 di awal dan di akhir.
+  static double _geser(double t) => t == 0 || t == 1
+      ? 0
+      : _simpangan *
+            (1 - t) *
+            math.sin(2 * math.pi * AppMotion.ayunanGoyang * t);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _kontrol,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(_geser(_kontrol.value), 0),
+        child: child,
+      ),
+      child: widget.child,
     );
   }
 }

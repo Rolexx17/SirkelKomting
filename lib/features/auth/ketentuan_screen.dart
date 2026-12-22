@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import 'auth_strings.dart';
 
 /// Argumen route Ketentuan penggunaan. [dariDaftar] true = dibuka dari
@@ -26,7 +28,7 @@ Future<bool> bukaKetentuanDariDaftar(BuildContext context) async {
 
 /// Halaman Ketentuan penggunaan (7-R1): poin singkat bernomor (8-R3). Dari Daftar ada
 /// BarAksiBawah "Saya mengerti" (kembali dengan hasil true); dari tempat lain
-/// (misalnya Tentang) cukup tombol kembali di AppBar.
+/// (misalnya Tentang) cukup tombol kembali di bar judul.
 class KetentuanScreen extends StatelessWidget {
   const KetentuanScreen({super.key});
 
@@ -45,42 +47,39 @@ class KetentuanScreen extends StatelessWidget {
     final dariDaftar = argumen is KetentuanArgumen && argumen.dariDaftar;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(AuthStrings.ketentuanJudul)),
-      body: SafeArea(
-        top: false,
-        // Bila ada BarAksiBawah, area aman bawah sudah diurus bar itu.
-        bottom: !dariDaftar,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppSizes.maxContentWidth,
-            ),
-            child: ListView(
-              padding: const EdgeInsets.all(AppSizes.pagePadding),
-              children: [
-                Text(
-                  AuthStrings.ketentuanPengantar,
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+      // 9-R8: isi tergulir di belakang bar "Saya mengerti" berbahan kaca.
+      extendBody: true,
+      // 9-R8: judul besar ala iOS; poin-poin masuk bertahap di bawahnya.
+      body: CustomScrollView(
+        slivers: [
+          const SliverJudulBesar(judul: AuthStrings.ketentuanJudul),
+          SliverIsiHalaman(
+            children: [
+              Text(
+                AuthStrings.ketentuanPengantar,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(height: AppSizes.s),
-                // 8-R3: semua poin dalam satu kartu bergrup (sudut 24) dengan
-                // pemisah warna permukaan; nomor poin dalam lingkaran
-                // primaryContainer.
-                Card(
-                  key: KetentuanScreen.kunciKartuPoin,
-                  child: Column(
-                    children: [
-                      for (final (i, (judul, isi))
-                          in AuthStrings.poinKetentuan.indexed) ...[
-                        if (i > 0)
-                          Divider(
-                            indent: AppSizes.m,
-                            endIndent: AppSizes.m,
-                            color: scheme.surfaceContainerHigh,
-                          ),
-                        ListTile(
+              ),
+              const SizedBox(height: AppSizes.s),
+              // 8-R3: semua poin dalam satu kartu bergrup (sudut 24) dengan
+              // pemisah warna permukaan; nomor poin dalam lingkaran
+              // primaryContainer.
+              Card(
+                key: KetentuanScreen.kunciKartuPoin,
+                child: Column(
+                  children: [
+                    for (final (i, (judul, isi))
+                        in AuthStrings.poinKetentuan.indexed) ...[
+                      if (i > 0)
+                        Divider(
+                          indent: AppSizes.m,
+                          endIndent: AppSizes.m,
+                          color: scheme.surfaceContainerHigh,
+                        ),
+                      ItemMasukBertahap(
+                        indeks: i,
+                        child: ListTile(
                           leading: Container(
                             width: _ukuranNomor,
                             height: _ukuranNomor,
@@ -105,14 +104,14 @@ class KetentuanScreen extends StatelessWidget {
                           ),
                           subtitle: Text(isi),
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: dariDaftar
           ? BarAksiBawah(

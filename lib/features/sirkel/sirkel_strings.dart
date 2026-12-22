@@ -39,6 +39,8 @@ class SirkelStrings {
   static const tandaDisimpan = 'Disimpan';
 
   // Detail Sirkel
+  // 9-J7: aksi pertama menu konteks (tekan-lama SirkelCard).
+  static const buka = 'Buka';
   static const simpan = 'Simpan';
   static const hapusSimpanan = 'Hapus dari simpanan';
   static const lainnya = 'Lainnya';

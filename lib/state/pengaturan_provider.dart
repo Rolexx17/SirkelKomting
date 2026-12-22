@@ -1,17 +1,36 @@
 import 'package:flutter/material.dart';
 
-/// Pengaturan aplikasi: mode tema, notifikasi, dan waktu pengingat sesi.
+/// 9-C7: gerak & animasi aplikasi.
+/// - [selaluTampil] (bawaan): animasi berjalan walau animasi sistem HP mati;
+/// - [ikutiSistem]: mengikuti pengaturan animasi HP;
+/// - [kurangi]: tanpa geser, pantul, dan perbesaran.
+enum ModeGerak { selaluTampil, ikutiSistem, kurangi }
+
+/// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, notifikasi,
+/// dan waktu pengingat sesi.
 class PengaturanProvider extends ChangeNotifier {
+  /// Dipanggil dengan nama publiknya: `PengaturanProvider(modeGerak: …)`.
+  PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil});
+
   static const pengingatMinimal = 5;
   static const pengingatMaksimal = 60;
   static const pengingatBawaan = 15;
 
   ThemeMode _modeTema = ThemeMode.light;
+  ModeGerak _modeGerak;
+  bool _kurangiTransparansi = false;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
   /// Terang / gelap / ikuti sistem; dipakai `MaterialApp.themeMode`.
   ThemeMode get modeTema => _modeTema;
+
+  /// Diterapkan ke seluruh aplikasi oleh `GerakAplikasi`.
+  ModeGerak get modeGerak => _modeGerak;
+
+  /// 9-C8: true = semua bahan kaca menjadi solid, tanpa blur (seperti "Reduce
+  /// Transparency" di iOS). Dibaca KacaBuram & LatarBuram.
+  bool get kurangiTransparansi => _kurangiTransparansi;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -20,6 +39,18 @@ class PengaturanProvider extends ChangeNotifier {
   void aturModeTema(ThemeMode mode) {
     if (mode == _modeTema) return;
     _modeTema = mode;
+    notifyListeners();
+  }
+
+  void aturModeGerak(ModeGerak mode) {
+    if (mode == _modeGerak) return;
+    _modeGerak = mode;
+    notifyListeners();
+  }
+
+  void aturKurangiTransparansi(bool kurangi) {
+    if (kurangi == _kurangiTransparansi) return;
+    _kurangiTransparansi = kurangi;
     notifyListeners();
   }
 

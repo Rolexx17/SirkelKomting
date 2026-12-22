@@ -9,7 +9,9 @@ import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/sesi_card.dart';
@@ -109,24 +111,32 @@ class _PanduanScreenState extends State<PanduanScreen> {
     final terakhir = _ke == _jumlah - 1;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(PengaturanStrings.judulPanduan)),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: PageView(
-          controller: _halaman,
-          onPageChanged: (ke) => setState(() => _ke = ke),
-          children: [
-            for (final (i, (judul, isi))
-                in PengaturanStrings.langkahPanduanIsi.indexed)
-              _HalamanPanduan(
-                gambar: _cuplikan(i),
-                judul: judul,
-                isi: isi,
-                onCoba: () => _coba(_tujuan[i]),
+      // 9-C7: judul besar gaya iOS; halaman langkah mengisi sisa layar pas,
+      // jadi tidak ada gulir vertikal di luar teks langkahnya.
+      body: CustomScrollView(
+        slivers: [
+          const SliverJudulBesar(judul: PengaturanStrings.judulPanduan),
+          SliverFillRemaining(
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: PageView(
+                controller: _halaman,
+                onPageChanged: (ke) => setState(() => _ke = ke),
+                children: [
+                  for (final (i, (judul, isi))
+                      in PengaturanStrings.langkahPanduanIsi.indexed)
+                    _HalamanPanduan(
+                      gambar: _cuplikan(i),
+                      judul: judul,
+                      isi: isi,
+                      onCoba: () => _coba(_tujuan[i]),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: BarAksiBawah(
         child: Column(
@@ -217,7 +227,10 @@ class _PanduanScreenState extends State<PanduanScreen> {
 
 /// Satu halaman panduan. Potret: gambar di atas, teks di bawah. Landscape
 /// (lebar > tinggi dan ≥ 600): gambar kiri, teks kanan.
-class _HalamanPanduan extends StatelessWidget {
+///
+/// 9-C7: gambar lalu teks masuk bertahap saat langkah pertama kali tampil.
+/// Halaman dijaga tetap hidup, jadi kembali ke langkah lama tidak mengulangnya.
+class _HalamanPanduan extends StatefulWidget {
   const _HalamanPanduan({
     required this.gambar,
     required this.judul,
@@ -230,6 +243,15 @@ class _HalamanPanduan extends StatelessWidget {
   final String isi;
   final VoidCallback onCoba;
 
+  @override
+  State<_HalamanPanduan> createState() => _HalamanPanduanState();
+}
+
+class _HalamanPanduanState extends State<_HalamanPanduan>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   static const _lebarMinLandscape = 600.0;
 
   /// Potret: tinggi maksimum area teks (judul + isi) terhadap tinggi halaman.
@@ -237,24 +259,28 @@ class _HalamanPanduan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    final teks = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
-        Text(judul, style: text.headlineMedium),
-        const SizedBox(height: AppSizes.s),
-        Text(
-          isi,
-          style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
+    final teks = ItemMasukBertahap(
+      indeks: 2,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
+          Text(widget.judul, style: text.headlineMedium),
+          const SizedBox(height: AppSizes.s),
+          Text(
+            widget.isi,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
     final tombol = OutlinedButton.icon(
-      onPressed: onCoba,
+      onPressed: widget.onCoba,
       icon: const Icon(Icons.arrow_forward),
       label: const Text(PengaturanStrings.cobaSekarang),
     );
@@ -264,7 +290,9 @@ class _HalamanPanduan extends StatelessWidget {
         final landscape =
             batas.maxWidth > batas.maxHeight &&
             batas.maxWidth >= _lebarMinLandscape;
-        final isiGambar = Center(child: gambar);
+        final isiGambar = Center(
+          child: ItemMasukBertahap(indeks: 0, child: widget.gambar),
+        );
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(

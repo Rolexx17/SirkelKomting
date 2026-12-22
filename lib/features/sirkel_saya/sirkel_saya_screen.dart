@@ -8,6 +8,9 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/sirkel_provider.dart';
@@ -80,19 +83,51 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     child: const Text(SirkelSayaStrings.cariSirkel),
   );
 
-  /// EmptyState tab Diikuti/Riwayat: ditengahkan dan bisa digulir agar aksi
-  /// tetap terjangkau di HP landscape 915×412 (Pixel 8).
-  Widget _kosong({
+  /// EmptyState tab Diikuti/Riwayat: ditengahkan di sisa layar dan ikut
+  /// tergulir, agar aksi tetap terjangkau di HP landscape 915×412 (Pixel 8).
+  List<Widget> _kosong({
     required IconData ikon,
     required String judul,
     required String pesan,
     required Widget aksi,
-  }) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSizes.pagePadding),
-      child: EmptyState(ikon: ikon, title: judul, message: pesan, action: aksi),
+  }) => [
+    SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.pagePadding),
+          child: EmptyState(
+            ikon: ikon,
+            title: judul,
+            message: pesan,
+            action: aksi,
+          ),
+        ),
+      ),
     ),
-  );
+  ];
+
+  /// 9-C7: daftar kartu sebuah tab. Kartu-kartu pertama masuk bertahap saat
+  /// tab dibuka; sisanya langsung agar menggulir tidak terasa lambat.
+  List<Widget> _daftarKartu({
+    required int jumlah,
+    required double jarak,
+    required IndexedWidgetBuilder bangun,
+  }) => [
+    SliverSafeArea(
+      top: false,
+      sliver: SliverPadding(
+        padding: const EdgeInsets.all(AppSizes.pagePadding),
+        sliver: SliverList.separated(
+          itemCount: jumlah,
+          separatorBuilder: (context, i) => SizedBox(height: jarak),
+          itemBuilder: (context, i) => i < AppMotion.maksBertahap
+              ? ItemMasukBertahap(indeks: i, child: bangun(context, i))
+              : bangun(context, i),
+        ),
+      ),
+    ),
+  ];
 
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
@@ -167,41 +202,40 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat).
+          // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
+          // besar tergulir, TabBar menempel di bar kaca.
           child: DefaultTabController(
             length: 3,
-            child: Scaffold(
-              appBar: AppBar(
-                title: const Text(SirkelSayaStrings.judul),
-                bottom: _TabTersegmen(
-                  tabBar: TabBar(
-                    tabs: [
-                      const Tab(
-                        height: _tinggiTab,
-                        text: SirkelSayaStrings.jadwal,
-                      ),
-                      Tab(
-                        height: _tinggiTab,
-                        text: SirkelSayaStrings.diikuti(diikuti.length),
-                      ),
-                      Tab(
-                        height: _tinggiTab,
-                        text: SirkelSayaStrings.riwayat(riwayat.length),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              body: SafeArea(
-                top: false,
-                child: TabBarView(
-                  children: [
-                    _tabJadwal(context, sesi, terdekat, sekarang),
-                    _tabDiikuti(diikuti),
-                    _tabRiwayat(context, riwayat, sekarang),
+            animationDuration: AppMotion.durasi(context, AppMotion.panjang),
+            child: HalamanTabJudulBesar(
+              judul: SirkelSayaStrings.judul,
+              tabBar: _TabTersegmen(
+                tabBar: TabBar(
+                  // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+                  indicator: IndikatorKaca.untuk(scheme),
+                  indicatorAnimation: TabIndicatorAnimation.elastic,
+                  onTap: getarTab,
+                  tabs: [
+                    const Tab(
+                      height: _tinggiTab,
+                      text: SirkelSayaStrings.jadwal,
+                    ),
+                    Tab(
+                      height: _tinggiTab,
+                      text: SirkelSayaStrings.diikuti(diikuti.length),
+                    ),
+                    Tab(
+                      height: _tinggiTab,
+                      text: SirkelSayaStrings.riwayat(riwayat.length),
+                    ),
                   ],
                 ),
               ),
+              tab: [
+                _tabJadwal(context, sesi, terdekat, sekarang),
+                _tabDiikuti(diikuti),
+                _tabRiwayat(context, riwayat, sekarang),
+              ],
             ),
           ),
         ),
@@ -261,7 +295,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     );
   }
 
-  Widget _tabJadwal(
+  List<Widget> _tabJadwal(
     BuildContext context,
     List<Sesi> sesi,
     Sesi? terdekat,
@@ -298,131 +332,137 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // 8-C3: jarak atas 0 (wadah tab pil sudah memberi jarak bawah) dan jarak
     // di bawah strip minggu 16 (dulu 20), mengimbangi tab setinggi 48 agar
     // tombol "Sesi berikutnya" tetap terlihat tanpa gulir di 360×800.
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
-      ),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                SirkelSayaStrings.rentangMinggu(
-                  formatTanggalBulan(hari.first),
-                  formatTanggalBulan(hari.last),
-                ),
-                style: text.titleSmall,
+    return _isiJadwal([
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              SirkelSayaStrings.rentangMinggu(
+                formatTanggalBulan(hari.first),
+                formatTanggalBulan(hari.last),
               ),
-            ),
-            IconButton(
-              tooltip: SirkelSayaStrings.mingguSebelumnya,
-              onPressed: mingguKe > 0
-                  ? () => _pindahMinggu(mingguKe - 1, terpilih)
-                  : null,
-              icon: const Icon(Icons.chevron_left),
-            ),
-            IconButton(
-              tooltip: SirkelSayaStrings.mingguBerikutnya,
-              onPressed: mingguKe < jumlah - 1
-                  ? () => _pindahMinggu(mingguKe + 1, terpilih)
-                  : null,
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSizes.xs),
-        // Umpan balik: strip minggu bergeser sesuai arah panah (maju → dari kanan).
-        ClipRect(
-          child: AnimatedSwitcher(
-            duration: AppMotion.durasi(context, AppMotion.panjang),
-            switchInCurve: AppMotion.kurva,
-            switchOutCurve: AppMotion.kurva,
-            transitionBuilder: (child, animasi) => _geserMasuk(
-              child,
-              animasi,
-              arah: _arahMinggu,
-              masuk: child.key == ValueKey(mingguKe),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(mingguKe),
-              child: _stripMinggu(context, hari, terpilih, sesi, sekarang),
+              style: text.titleSmall,
             ),
           ),
+          IconButton(
+            tooltip: SirkelSayaStrings.mingguSebelumnya,
+            onPressed: mingguKe > 0
+                ? () => _pindahMinggu(mingguKe - 1, terpilih)
+                : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          IconButton(
+            tooltip: SirkelSayaStrings.mingguBerikutnya,
+            onPressed: mingguKe < jumlah - 1
+                ? () => _pindahMinggu(mingguKe + 1, terpilih)
+                : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSizes.xs),
+      // Umpan balik: strip minggu bergeser sesuai arah panah (maju → dari kanan).
+      ClipRect(
+        child: AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.panjang),
+          switchInCurve: AppMotion.kurva,
+          switchOutCurve: AppMotion.kurva,
+          transitionBuilder: (child, animasi) => _geserMasuk(
+            child,
+            animasi,
+            arah: _arahMinggu,
+            masuk: child.key == ValueKey(mingguKe),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(mingguKe),
+            child: _stripMinggu(context, hari, terpilih, sesi, sekarang),
+          ),
         ),
-        const SizedBox(height: AppSizes.m),
-        // Umpan balik: judul tanggal + daftar sesi berganti dengan geser + fade
-        // sesuai arah (tanggal maju → masuk dari kanan).
-        ClipRect(
-          child: AnimatedSwitcher(
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            switchInCurve: AppMotion.kurva,
-            switchOutCurve: AppMotion.kurva,
-            layoutBuilder: (sekarangTampil, sebelumnya) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...sebelumnya, ?sekarangTampil],
-            ),
-            transitionBuilder: (child, animasi) => _geserMasuk(
-              child,
-              animasi,
-              arah: _arahTanggal,
-              masuk: child.key == ValueKey(terpilih),
-            ),
-            child: Column(
-              key: ValueKey(terpilih),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  formatTanggalPanjang(terpilih),
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: AppSizes.sm),
-                if (tampil.isNotEmpty)
-                  for (final (i, s) in tampil.indexed) ...[
-                    if (i > 0) const SizedBox(height: AppSizes.sm),
-                    _kartuSesi(s, sekarang, terdekat: identical(s, terdekat)),
-                  ]
-                else if (sesi.isEmpty)
-                  // 7-C4: belum ada sesi sama sekali → aksi "Cari sirkel".
-                  EmptyState(
-                    ikon: Icons.event_available_outlined,
-                    title: SirkelSayaStrings.jadwalKosongJudul,
-                    message: SirkelSayaStrings.jadwalKosongPesan,
-                    ringkas: true,
-                    action: _tombolCariSirkel(),
-                  )
-                else
-                  // Tombol "Sesi berikutnya" memakai slot action EmptyState (jarak seragam).
-                  // Versi ringkas agar tombol terlihat tanpa menggulir di 360×800.
-                  EmptyState(
-                    ikon: Icons.event_busy_outlined,
-                    title: SirkelSayaStrings.tidakAdaSesiJudul,
-                    message: SirkelSayaStrings.tidakAdaSesiPesan,
-                    ringkas: true,
-                    // 7-C4: tanggal sesudah sesi terakhir → "Cari sirkel".
-                    action: berikutnya == null
-                        ? _tombolCariSirkel()
-                        // 7.4b: aksi utama EmptyState = OutlinedButton.
-                        : OutlinedButton(
-                            onPressed: () => _lompatKe(berikutnya, terpilih),
-                            child: Text(
-                              SirkelSayaStrings.sesiBerikutnya(
-                                formatTanggal(berikutnya.waktu),
-                              ),
+      ),
+      const SizedBox(height: AppSizes.m),
+      // Umpan balik: judul tanggal + daftar sesi berganti dengan geser + fade
+      // sesuai arah (tanggal maju → masuk dari kanan).
+      ClipRect(
+        child: AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          switchInCurve: AppMotion.kurva,
+          switchOutCurve: AppMotion.kurva,
+          layoutBuilder: (sekarangTampil, sebelumnya) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...sebelumnya, ?sekarangTampil],
+          ),
+          transitionBuilder: (child, animasi) => _geserMasuk(
+            child,
+            animasi,
+            arah: _arahTanggal,
+            masuk: child.key == ValueKey(terpilih),
+          ),
+          child: Column(
+            key: ValueKey(terpilih),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                formatTanggalPanjang(terpilih),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: AppSizes.sm),
+              if (tampil.isNotEmpty)
+                for (final (i, s) in tampil.indexed) ...[
+                  if (i > 0) const SizedBox(height: AppSizes.sm),
+                  _kartuSesi(s, sekarang, terdekat: identical(s, terdekat)),
+                ]
+              else if (sesi.isEmpty)
+                // 7-C4: belum ada sesi sama sekali → aksi "Cari sirkel".
+                EmptyState(
+                  ikon: Icons.event_available_outlined,
+                  title: SirkelSayaStrings.jadwalKosongJudul,
+                  message: SirkelSayaStrings.jadwalKosongPesan,
+                  ringkas: true,
+                  action: _tombolCariSirkel(),
+                )
+              else
+                // Tombol "Sesi berikutnya" memakai slot action EmptyState (jarak seragam).
+                // Versi ringkas agar tombol terlihat tanpa menggulir di 360×800.
+                EmptyState(
+                  ikon: Icons.event_busy_outlined,
+                  title: SirkelSayaStrings.tidakAdaSesiJudul,
+                  message: SirkelSayaStrings.tidakAdaSesiPesan,
+                  ringkas: true,
+                  // 7-C4: tanggal sesudah sesi terakhir → "Cari sirkel".
+                  action: berikutnya == null
+                      ? _tombolCariSirkel()
+                      // 7.4b: aksi utama EmptyState = OutlinedButton.
+                      : OutlinedButton(
+                          onPressed: () => _lompatKe(berikutnya, terpilih),
+                          child: Text(
+                            SirkelSayaStrings.sesiBerikutnya(
+                              formatTanggal(berikutnya.waktu),
                             ),
                           ),
-                  ),
-              ],
-            ),
+                        ),
+                ),
+            ],
           ),
         ),
-      ],
-    );
+      ),
+    ]);
   }
+
+  /// Bungkus sliver isi tab Jadwal; bagian-bagiannya masuk bertahap sekali.
+  List<Widget> _isiJadwal(List<Widget> isi) => [
+    SliverSafeArea(
+      top: false,
+      sliver: SliverPadding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.pagePadding,
+          0,
+          AppSizes.pagePadding,
+          AppSizes.pagePadding,
+        ),
+        sliver: SliverToBoxAdapter(child: MasukBertahap(children: isi)),
+      ),
+    ),
+  ];
 
   /// Transisi geser + fade untuk AnimatedSwitcher. Anak baru ([masuk]) datang
   /// dari sisi [arah]; anak lama keluar ke sisi sebaliknya.
@@ -444,8 +484,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   static const _porsiGeser = 0.25;
 
-  /// Strip 7 hari. Pil berwarna primary di belakang angka bergeser halus ke
-  /// tanggal yang dipilih (AnimatedAlign), bukan melompat.
+  /// Strip 7 hari. Pil berwarna primary di belakang angka meluncur ke tanggal
+  /// yang dipilih ([PilKolom]), bukan melompat.
   Widget _stripMinggu(
     BuildContext context,
     List<DateTime> hari,
@@ -460,27 +500,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       children: [
         if (indeks >= 0)
           Positioned.fill(
-            // Umpan balik: pil penanda bergeser ke tanggal yang baru dipilih.
-            child: AnimatedAlign(
+            // Umpan balik: pil penanda meluncur ke tanggal yang baru dipilih
+            // sambil melebar ke arahnya (9-C8: sama dengan pil tab bawah).
+            child: PilKolom(
               key: SirkelSayaScreen.kunciPilTanggal,
-              alignment: Alignment(-1 + 2 * indeks / (hari.length - 1), 0),
-              duration: AppMotion.durasi(context, AppMotion.panjang),
-              curve: AppMotion.kurva,
-              child: FractionallySizedBox(
-                widthFactor: 1 / hari.length,
-                heightFactor: 1,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.xs / 2,
-                  ),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: scheme.primary,
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                ),
-              ),
+              jumlah: hari.length,
+              indeks: indeks,
+              warna: scheme.primary,
+              jarak: const EdgeInsets.symmetric(horizontal: AppSizes.xs / 2),
             ),
           ),
         // P6: Row berisi 7 sel hari yang lebarnya dibagi rata dengan Expanded.
@@ -591,7 +618,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
   // ---------------- Tab Diikuti ----------------
 
-  Widget _tabDiikuti(List<Sirkel> diikuti) {
+  List<Widget> _tabDiikuti(List<Sirkel> diikuti) {
     if (diikuti.isEmpty) {
       return _kosong(
         ikon: Icons.groups_outlined,
@@ -601,11 +628,10 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       );
     }
     final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSizes.pagePadding),
-      itemCount: diikuti.length,
-      separatorBuilder: (context, i) => const SizedBox(height: AppSizes.m),
-      itemBuilder: (context, i) {
+    return _daftarKartu(
+      jumlah: diikuti.length,
+      jarak: AppSizes.m,
+      bangun: (context, i) {
         final s = diikuti[i];
         final tag = SirkelCard.tagSampul('sirkel-saya', s.id);
         // Sampul terbang ke header Detail (tag konteks Sirkel Saya).
@@ -629,7 +655,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
   /// sudah diberikan. Sirkel yang dipandu sendiri tidak dinilai.
   /// 9-C3: sirkel dibatalkan ikut tampil berlabel Dibatalkan (SirkelCard),
   /// tanpa penilaian dan tanpa jam belajar; ketuk → Detail Sirkel.
-  Widget _tabRiwayat(
+  List<Widget> _tabRiwayat(
     BuildContext context,
     List<_ItemRiwayat> riwayat,
     DateTime sekarang,
@@ -661,11 +687,10 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       );
     }
     final sirkelProvider = Provider.of<SirkelProvider>(context, listen: false);
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSizes.pagePadding),
-      itemCount: riwayat.length,
-      separatorBuilder: (context, i) => const SizedBox(height: AppSizes.l),
-      itemBuilder: (context, i) {
+    return _daftarKartu(
+      jumlah: riwayat.length,
+      jarak: AppSizes.l,
+      bangun: (context, i) {
         final (:sesi, :dibatalkan) = riwayat[i];
         final sirkel = sirkelProvider.cari(sesi.sirkelId);
         if (sirkel == null) return const SizedBox.shrink();
@@ -743,7 +768,7 @@ class _NilaiDiberikan extends StatelessWidget {
 }
 
 /// 8-C3: TabBar di dalam wadah pil (surfaceContainerHigh) sehingga tampak
-/// seperti tombol tersegmen; indikator pil tab terpilih dari tema.
+/// seperti tombol tersegmen; indikatornya pil kaca (9-C8).
 class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
   const _TabTersegmen({required this.tabBar});
 

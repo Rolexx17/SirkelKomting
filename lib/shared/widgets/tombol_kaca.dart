@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_motion.dart';
+import '../../core/constants/app_sizes.dart';
+import 'kaca_buram.dart';
+
+/// 9-J8: tombol bulat berbahan kaca tipis (44, ikon 20) untuk kembali, tutup,
+/// dan aksi di bar atas yang melayang di atas gambar (Detail sirkel, Detail
+/// materi) atau di atas bacaan (Pembaca, Denah).
+///
+/// Bungkus tombol biasa (BackButton, IconButton, PopupMenuButton), sehingga
+/// tooltip, semantics, dan perilakunya tetap milik tombol itu.
+///
+/// [melayang] false = kacanya memudar, karena tombol sudah berada di atas bar
+/// kaca (header sudah menciut).
+class TombolKaca extends StatelessWidget {
+  const TombolKaca({
+    super.key,
+    this.melayang = true,
+    this.diAtasBar = false,
+    required this.child,
+  });
+
+  final bool melayang;
+
+  /// true = tombol selalu berada di atas bar kaca (Pembaca, Denah): cukup
+  /// lapisan & tepi cahaya, tanpa blur kedua (kaca tidak diburamkan dua kali).
+  final bool diAtasBar;
+  final Widget child;
+
+  static const ukuran = AppSizes.circleButton;
+  static const ukuranIkon = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SizedBox.square(
+        dimension: ukuran,
+        child: SorotSentuh(
+          aktif: melayang && !context.kurangiTransparansi,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedOpacity(
+                opacity: melayang ? 1 : 0,
+                duration: AppMotion.durasi(context, AppMotion.pendek),
+                curve: AppMotion.kurva,
+                child: KacaBuram.tipis(
+                  bentuk: const CircleBorder(),
+                  buram: !diAtasBar,
+                ),
+              ),
+              IconTheme.merge(
+                data: const IconThemeData(size: ukuranIkon),
+                child: IconButtonTheme(
+                  data: IconButtonThemeData(
+                    style: const ButtonStyle(
+                      iconSize: WidgetStatePropertyAll(ukuranIkon),
+                      padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                    ).merge(IconButtonTheme.of(context).style),
+                  ),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

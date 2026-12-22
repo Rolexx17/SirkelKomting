@@ -58,6 +58,11 @@ class MateriStrings {
   static const dihapusDariSimpanan = 'Materi dihapus dari simpanan';
   static const mulaiBaca = 'Mulai baca';
 
+  /// 9-E7: aksi menu tekan-lama MateriCard; simpan/hapus memakai
+  /// [tooltipSimpan] & [tooltipBatalSimpan].
+  static const buka = 'Buka';
+  static const lanjutBacaMenu = 'Lanjut baca';
+
   /// Status & tombol setelah materi selesai dibaca (7-E3).
   static const selesaiDibaca = 'Selesai dibaca';
   static const bacaLagi = 'Baca lagi';

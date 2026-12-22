@@ -93,6 +93,9 @@ class _DataPengguna {
   /// 9-E1: id lencana yang pernah didapat akun ini. Tetap tercatat walau
   /// syaratnya kemudian tidak terpenuhi lagi (dipakai 9-R2).
   Set<String> lencanaDidapat = {};
+
+  /// 9-R9: id lencana yang baru didapat dan belum pernah tampil di Profil.
+  Set<String> lencanaBelumDirayakan = {};
 }
 
 /// Data contoh seluruh aplikasi, disimpan di memori selama aplikasi berjalan
@@ -1439,6 +1442,14 @@ class DummyData {
 
   /// true bila lencana [id] pernah didapat pengguna aktif.
   static bool lencanaSudahDidapat(String id) => _d.lencanaDidapat.contains(id);
+
+  /// 9-R9: menandai lencana [id] untuk dirayakan saat pertama kali tampil.
+  static void tandaiLencanaBaru(String id) => _d.lencanaBelumDirayakan.add(id);
+
+  /// 9-R9: true tepat sekali untuk setiap lencana yang ditandai
+  /// [tandaiLencanaBaru]; panggilan berikutnya false.
+  static bool ambilLencanaBaru(String id) =>
+      _d.lencanaBelumDirayakan.remove(id);
 
   // ---------------- Manfaat mentor ----------------
   /// Jumlah sesi yang sudah dipandu. Mentor contoh memakai data riwayat ditambah

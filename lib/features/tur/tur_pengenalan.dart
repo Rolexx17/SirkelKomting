@@ -8,6 +8,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../state/auth_provider.dart';
@@ -491,8 +492,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
                 // tetap dianimasikan.
                 key: const ValueKey('sorotan'),
                 tween: RectTween(end: sorotan),
-                duration: AppMotion.durasi(context, AppMotion.sedang),
-                curve: AppMotion.kurva,
+                // 9-R8: melambat halus menuju elemen berikutnya.
+                duration: AppMotion.durasi(context, AppMotion.panjang),
+                curve: AppMotion.kurvaMelambat,
                 builder: (context, lubang, _) => _lapisan(context, lubang),
               ),
       ),
@@ -535,7 +537,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
               sorotan: lubang,
               aman: MediaQuery.paddingOf(context),
             ),
-            child: _kartu(),
+            child: _MasukPegas(key: ValueKey((_fase, _ke)), child: _kartu()),
           ),
         ),
       ],
@@ -570,22 +572,58 @@ class _TurPengenalanState extends State<_TurPengenalan>
   }
 }
 
-/// Bingkai kartu tur: latar surfaceContainerHigh bersudut 28 (8-R3, sama dengan
-/// kartu sorotan & dialog). Isinya bisa digulir bila layar sangat pendek (HP
-/// landscape).
+/// 9-R8: kartu tur muncul dengan pegas (membesar tipis melewati ukurannya lalu
+/// kembali) sambil memudar masuk, sekali setiap fase atau langkah berganti.
+class _MasukPegas extends StatelessWidget {
+  const _MasukPegas({super.key, required this.child});
+
+  final Widget child;
+
+  static const _skalaAwal = 0.94;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      builder: (context, t, child) => Opacity(
+        opacity: AppMotion.kurva.transform(t),
+        child: Transform.scale(
+          scale:
+              _skalaAwal + (1 - _skalaAwal) * AppMotion.kurvaPegas.transform(t),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Bingkai kartu tur: kaca tebal bersudut 28 (9-R9; sudutnya sama dengan
+/// kartu sorotan & dialog, 8-R3). Isinya bisa digulir bila layar sangat pendek
+/// (HP landscape).
 class _BingkaiKartu extends StatelessWidget {
   const _BingkaiKartu({required this.child});
 
   final Widget child;
 
+  /// Lebih pekat dari kaca lain: di belakangnya tirai gelap, dan tombol
+  /// Lewati/Kembali berwarna primary harus tetap ≥ 4,5:1.
+  static const _alfa = 0.90;
+
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSizes.l),
-        child: child,
+    return KacaBuram.tebal(
+      alfa: _alfa,
+      bentuk: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusSorotan)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSizes.l),
+          child: child,
+        ),
       ),
     );
   }

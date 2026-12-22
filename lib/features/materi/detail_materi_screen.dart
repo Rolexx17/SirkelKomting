@@ -3,23 +3,42 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
-import '../../core/constants/app_strings.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
+import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
+import 'simpan_materi.dart';
 import 'widgets/materi_tidak_ditemukan.dart';
+
+/// 9-E8: membuka Detail materi dari [kartu] (context sebuah [MateriCard]):
+/// kartunya membesar menjadi halaman, dan mengecil kembali saat ditutup (atau
+/// ditarik ke bawah). Dipakai Ruang materi & Simpanan lewat
+/// [MateriCard.onBuka].
+Future<void> bukaDetailMateri(BuildContext kartu) {
+  final asal = kartu.widget as MateriCard;
+  return bukaDenganZoom(
+    kartu,
+    asal: kartu,
+    nama: AppRoutes.detailMateri,
+    argumen: asal.materi.id,
+    pratinjau: asal.gambar,
+  );
+}
 
 /// Argumen route Detail Materi bila sampul kartu asal perlu terbang (Hero).
 /// Pemanggil lain cukup mengirim id (String).
@@ -46,46 +65,6 @@ class DetailMateriScreen extends StatefulWidget {
 }
 
 class _DetailMateriScreenState extends State<DetailMateriScreen> {
-  void _toggleSimpan(Materi materi) {
-    // Status simpan disimpan di MateriProvider, jadi tetap sama saat layar dibuka lagi.
-    final materiProvider = context.read<MateriProvider>();
-    // 9-E2: posisi di daftar Simpanan dicatat agar Urungkan memulihkan urutan.
-    final posisi = materiProvider.idTersimpan.indexOf(materi.id);
-    materiProvider.toggleSimpan(materi.id);
-    // 9-E2: pilihan kecil → getar ringan (simpan maupun hapus).
-    AppHaptik.ringan();
-    final tersimpan = materiProvider.disimpan(materi.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            tersimpan
-                ? MateriStrings.disimpan
-                : MateriStrings.dihapusDariSimpanan,
-          ),
-          // 9-E2 (U4): hapus dari simpanan bisa diurungkan (konstanta
-          // bersama dengan Detail Sirkel & Simpanan).
-          action: tersimpan
-              ? null
-              : SnackBarAction(
-                  label: AppStrings.urungkan,
-                  onPressed: () =>
-                      _urungkanHapus(materiProvider, materi.id, posisi),
-                ),
-        ),
-      );
-  }
-
-  /// 9-E2: mengembalikan [id] ke simpanan pada [posisi] semula (diabaikan bila
-  /// sudah disimpan lagi, misalnya Urungkan ditekan dua kali).
-  static void _urungkanHapus(MateriProvider provider, String id, int posisi) {
-    if (provider.disimpan(id)) return;
-    final ids = [...provider.idTersimpan];
-    final aman = posisi < 0 || posisi > ids.length ? ids.length : posisi;
-    provider.aturTersimpan(ids..insert(aman, id));
-  }
-
   /// Membuka Pembaca di [bagian] (dari Daftar isi) atau di bagian terakhir
   /// yang dibaca (tombol Mulai/Lanjut baca).
   void _buka(Materi materi, {int? bagian}) =>
@@ -119,21 +98,33 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
-    return Scaffold(
-      appBar: AppBar(
-        // Judul halaman konsisten dengan layar lain yang punya AppBar.
-        title: const Text(MateriStrings.judulDetail),
-        actions: [
-          IconButton(
-            tooltip: tersimpan
-                ? MateriStrings.tooltipBatalSimpan
-                : MateriStrings.tooltipSimpan,
-            // Pola gerak sama dengan bookmark Detail Sirkel.
-            icon: IkonSimpan(disimpan: tersimpan),
-            onPressed: () => _toggleSimpan(materi),
-          ),
-        ],
+    final aksi = [
+      _TombolBar(
+        child: IconButton(
+          tooltip: tersimpan
+              ? MateriStrings.tooltipBatalSimpan
+              : MateriStrings.tooltipSimpan,
+          // Pola gerak sama dengan bookmark Detail Sirkel.
+          icon: IkonSimpan(disimpan: tersimpan),
+          onPressed: () => toggleSimpanMateri(context, materi.id),
+        ),
       ),
+      const SizedBox(width: AppSizes.s),
+    ];
+
+    final halaman = Scaffold(
+      // 9-E7: isi tergulir di belakang bar aksi kaca.
+      extendBody: true,
+      // 9-E6: layar tegak memakai SliverAppBar dengan pratinjau yang melar
+      // (lihat _KepalaMateri); HP landscape tetap AppBar biasa karena
+      // pratinjaunya diam di kiri.
+      appBar: landscapeHp
+          ? AppBar(
+              // Judul halaman konsisten dengan layar lain yang punya AppBar.
+              title: const Text(MateriStrings.judulDetail),
+              actions: aksi,
+            )
+          : null,
       body: landscapeHp
           ? _TataLetakLandscape(
               materi: materi,
@@ -143,6 +134,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
           : _TataLetakTegak(
               materi: materi,
               heroTag: heroTag,
+              aksi: aksi,
               onBukaBagian: (i) => _buka(materi, bagian: i),
             ),
       bottomNavigationBar: _BarBawah(
@@ -160,50 +152,187 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
             : () => _buka(materi),
       ),
     );
+    // 9-E8: tombol kaca, bar judul, dan bar aksi berbagi satu pemburaman.
+    return GrupKaca(child: halaman);
   }
 }
 
-/// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah.
+/// 9-E8: tombol di bar Detail materi: kaca bulat selama pratinjau terlihat,
+/// lalu kacanya memudar saat bar sendiri sudah menjadi kaca (isi tergulir di
+/// belakangnya). Di HP landscape bar-nya polos, jadi tanpa kaca.
+class _TombolBar extends StatelessWidget {
+  const _TombolBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    return TombolKaca(
+      melayang: bar != null && !(bar.isScrolledUnder ?? false),
+      child: child,
+    );
+  }
+}
+
+/// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah,
+/// di bawah kepala pratinjau yang melar (9-E6).
 class _TataLetakTegak extends StatelessWidget {
   const _TataLetakTegak({
     required this.materi,
     required this.heroTag,
+    required this.aksi,
     required this.onBukaBagian,
   });
 
   final Materi materi;
   final Object heroTag;
+  final List<Widget> aksi;
   final ValueChanged<int> onBukaBagian;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
-              AppSizes.s,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Pratinjau(
-                  materi: materi,
-                  tinggi: _Pratinjau.tinggiNormal,
-                  heroTag: heroTag,
+    final scheme = Theme.of(context).colorScheme;
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          stretch: true,
+          // Judul di tengah bar kaca, sama dengan bar ringkas SliverJudulBesar.
+          centerTitle: true,
+          leading: ModalRoute.of(context)?.canPop ?? false
+              ? const _TombolBar(child: BackButton())
+              : null,
+          title: Text(
+            MateriStrings.judulDetail,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          actions: aksi,
+          // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
+          // mengikuti surface; latar sebenarnya digambar KacaBuram.
+          backgroundColor: scheme.surface.withValues(alpha: 0),
+          expandedHeight:
+              kToolbarHeight +
+              _KepalaMateri.jarakAtas +
+              _Pratinjau.tinggiNormal,
+          flexibleSpace: _KepalaMateri(materi: materi, heroTag: heroTag),
+        ),
+        // Ruang bawah = tinggi bar aksi kaca (padding MediaQuery body).
+        SliverSafeArea(
+          top: false,
+          sliver: SliverToBoxAdapter(
+            // P7: konten dibatasi 560 px dan ditengahkan di layar lebar.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSizes.maxContentWidth,
                 ),
-                const SizedBox(height: AppSizes.xl),
-                _Info(materi: materi, onBukaBagian: onBukaBagian),
-              ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSizes.pagePadding,
+                    AppSizes.xl,
+                    AppSizes.pagePadding,
+                    AppSizes.pagePadding,
+                  ),
+                  child: _Info(materi: materi, onBukaBagian: onBukaBagian),
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      ],
+    );
+  }
+}
+
+/// 9-E6: ruang di bawah bar Detail materi berisi pratinjau sampul.
+/// - Ditarik melewati atas: pratinjau melar mengikuti jari.
+/// - Digulir: pratinjau bergerak setengah kecepatan isi (parallax), masuk ke
+///   balik bar, dan memudar; bar menjadi [KacaBuram] bergaris rambut begitu
+///   isi berada di belakangnya.
+/// - 9-E8: di belakang semuanya, sampul yang sama diburamkan besar
+///   ([LatarBuram]) sampai ke balik status bar, dan memudar bersama pratinjau.
+/// Dasar: Apple HIG Motion — gerak mengikuti guliran & kedalaman lewat bahan.
+class _KepalaMateri extends StatelessWidget {
+  const _KepalaMateri({required this.materi, required this.heroTag});
+
+  final Materi materi;
+  final Object heroTag;
+
+  static const jarakAtas = AppSizes.s;
+
+  /// Porsi guliran yang diikuti pratinjau (1 = secepat isi).
+  static const _parallax = 0.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final ukuran = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+    return LayoutBuilder(
+      builder: (context, batas) {
+        const penuh = jarakAtas + _Pratinjau.tinggiNormal;
+        // Tinggi ruang di bawah bar: < penuh saat digulir, > penuh saat ditarik.
+        final ruang = math.max(0.0, batas.maxHeight - ukuran.minExtent);
+        final tergulir = math.max(0.0, penuh - ruang);
+        final tarikan = math.max(0.0, ruang - penuh);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: math.max(0, 1 - tergulir / penuh),
+                child: LatarBuram(path: materi.cover),
+              ),
+            ),
+            Positioned.fill(
+              child: KacaBuram(
+                aktif: ukuran.isScrolledUnder ?? false,
+                warnaDiam: Theme.of(context).colorScheme.surface
+                    .withValues(alpha: 0),
+                garisBawah: true,
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ruang,
+              child: ClipRect(
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: jarakAtas - tergulir * _parallax,
+                      height: _Pratinjau.tinggiNormal + tarikan,
+                      child: Opacity(
+                        opacity: 1 - tergulir / penuh,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizes.maxContentWidth,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSizes.pagePadding,
+                              ),
+                              child: _Pratinjau(
+                                materi: materi,
+                                tinggi: _Pratinjau.tinggiNormal + tarikan,
+                                heroTag: heroTag,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -224,6 +353,8 @@ class _TataLetakLandscape extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 9-E7: tinggi bar aksi kaca yang menutupi bagian bawah body.
+    final bar = MediaQuery.paddingOf(context).bottom;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
@@ -240,7 +371,7 @@ class _TataLetakLandscape extends StatelessWidget {
             // P7: LayoutBuilder membaca sisa tinggi agar pratinjau tidak melebihi layar.
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final tinggi = (constraints.maxHeight - AppSizes.m)
+                final tinggi = (constraints.maxHeight - bar - AppSizes.m)
                     .clamp(_tinggiMin, _Pratinjau.tinggiNormal)
                     .toDouble();
                 return Align(
@@ -258,7 +389,7 @@ class _TataLetakLandscape extends StatelessWidget {
           Expanded(
             flex: 3,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: AppSizes.pagePadding),
+              padding: EdgeInsets.only(bottom: AppSizes.pagePadding + bar),
               child: _Info(materi: materi, onBukaBagian: onBukaBagian),
             ),
           ),
@@ -281,71 +412,124 @@ class _Info extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final materiProvider = context.watch<MateriProvider>();
     final dibuka = materiProvider.pernahDibuka(materi.id);
     final terakhir = materiProvider.bagianTerakhir(materi.id);
     final selesai = materiProvider.selesaiDibaca(materi.id);
 
-    final warna = context.warna;
     final jumlah = materi.jumlahBagian;
     // Bagian yang sudah dilewati, sama dengan dasar rasioBaca (bagian
     // terakhir ÷ jumlah bagian; selesai = semua).
     final dilewati = selesai ? jumlah : (dibuka ? terakhir : 0);
 
-    // 8-E2: isi Detail masuk bertahap saat pertama tampil.
-    return MasukBertahap(
+    // 8-E2: isi Detail masuk bertahap saat pertama tampil. 9-E7: setiap baris
+    // daftar isi punya gilirannya sendiri, jadi urutannya ditulis eksplisit.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    materi.mataKuliah.toUpperCase(),
-                    style: text.labelSmall?.copyWith(color: scheme.primary),
-                  ),
-                  const SizedBox(height: AppSizes.xs),
-                  Text(
-                    materi.judul,
-                    style: text.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSizes.m),
-            // Dasar: goal-gradient + show, don't tell — cincin "N/M bagian"
-            // menunjukkan seberapa jauh materi ini sudah dibaca.
-            CincinProgres(
-              nilai: materiProvider.rasioBaca(materi.id),
-              ukuran: _ukuranCincin,
-              tebal: _tebalCincin,
-              warna: selesai ? warna.aksen : scheme.primary,
-              semanticsLabel: MateriStrings.semantikBagianDibaca(
-                dilewati,
-                jumlah,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    MateriStrings.bagianDibaca(dilewati, jumlah),
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(MateriStrings.bagianKecil, style: text.labelSmall),
-                ],
-              ),
-            ),
-          ],
+        ItemMasukBertahap(
+          indeks: 0,
+          child: _judul(context, materiProvider, dilewati, selesai: selesai),
         ),
         const SizedBox(height: AppSizes.s),
+        ItemMasukBertahap(
+          indeks: 1,
+          child: _keterangan(context, materiProvider, selesai: selesai),
+        ),
+        const SizedBox(height: AppSizes.xl),
+        ItemMasukBertahap(
+          indeks: 2,
+          child: Text(MateriStrings.daftarIsi, style: text.titleMedium),
+        ),
+        const SizedBox(height: AppSizes.xs),
+        for (final (i, bagian) in materi.bagian.indexed)
+          ItemMasukBertahap(
+            indeks: i + 3,
+            child: _BarisDaftarIsi(
+              nomor: i + 1,
+              judul: bagian.judul,
+              rentang: materi.rentangHalaman(i),
+              // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
+              // materi yang selesai dibaca: semua bagian bercentang.
+              sudahDibaca: selesai || (dibuka && i < terakhir),
+              terakhirDibaca: !selesai && dibuka && i == terakhir,
+              onTap: () => onBukaBagian(i),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Mata kuliah + judul di kiri, cincin progres di kanan.
+  Widget _judul(
+    BuildContext context,
+    MateriProvider materiProvider,
+    int dilewati, {
+    required bool selesai,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final warna = context.warna;
+    final jumlah = materi.jumlahBagian;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                materi.mataKuliah.toUpperCase(),
+                style: text.labelSmall?.copyWith(color: scheme.primary),
+              ),
+              const SizedBox(height: AppSizes.xs),
+              Text(
+                materi.judul,
+                style: text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSizes.m),
+        // Dasar: goal-gradient + show, don't tell — cincin "N/M bagian"
+        // menunjukkan seberapa jauh materi ini sudah dibaca.
+        CincinProgres(
+          nilai: materiProvider.rasioBaca(materi.id),
+          ukuran: _ukuranCincin,
+          tebal: _tebalCincin,
+          warna: selesai ? warna.aksen : scheme.primary,
+          semanticsLabel: MateriStrings.semantikBagianDibaca(dilewati, jumlah),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                MateriStrings.bagianDibaca(dilewati, jumlah),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(MateriStrings.bagianKecil, style: text.labelSmall),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Satu baris info, lalu pil "Selesai dibaca" bila materi sudah tuntas.
+  Widget _keterangan(
+    BuildContext context,
+    MateriProvider materiProvider, {
+    required bool selesai,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final warna = context.warna;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         // Teks biasa (bukan chip) agar tidak tampak seperti tombol.
         Text(
           MateriStrings.infoMateri(
@@ -378,25 +562,6 @@ class _Info extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSizes.xl),
-        Text(MateriStrings.daftarIsi, style: text.titleMedium),
-        const SizedBox(height: AppSizes.xs),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, bagian) in materi.bagian.indexed)
-              _BarisDaftarIsi(
-                nomor: i + 1,
-                judul: bagian.judul,
-                rentang: materi.rentangHalaman(i),
-                // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
-                // materi yang selesai dibaca: semua bagian bercentang.
-                sudahDibaca: selesai || (dibuka && i < terakhir),
-                terakhirDibaca: !selesai && dibuka && i == terakhir,
-                onTap: () => onBukaBagian(i),
-              ),
-          ],
-        ),
       ],
     );
   }

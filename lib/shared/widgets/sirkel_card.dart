@@ -5,6 +5,8 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../features/sirkel/ajak_teman.dart';
+import '../../features/sirkel/simpan_sirkel.dart';
 import '../../features/sirkel/sirkel_strings.dart';
 import '../../features/sirkel/sirkel_waktu.dart';
 import '../../state/sirkel_provider.dart';
@@ -13,29 +15,41 @@ import 'cover_image.dart';
 import 'ikon_simpan.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
+import 'menu_konteks.dart';
 import 'mode_badge.dart';
+import 'ukuran_halus.dart';
 import 'user_avatar.dart';
 
 /// Kartu ringkasan satu sirkel. Dipakai di Beranda, Jelajah, Sirkel Saya, dan Simpanan.
 ///
 /// 8-J2 (clean-playful): sampul berpil (kiri atas mode + lokasi singkat,
 /// kanan atas status/sisa kursi kritis + penanda simpan), badan dengan eyebrow
-/// mata kuliah, judul ExtraBold maks 2 baris, mentor, baris jadwal + wajah
-/// anggota, lalu bar keterisian tipis.
+/// mata kuliah, judul ExtraBold maks 2 baris, dan mentor.
+/// 9-J7 (V3): jadwal punya baris sendiri sehingga jamnya tidak pernah
+/// terpotong; di bawahnya wajah anggota, bar keterisian, dan sisa kursi dalam
+/// satu baris. [menuKonteks] menambah menu tekan-lama ala iOS.
 class SirkelCard extends StatelessWidget {
   const SirkelCard({
     super.key,
     required this.sirkel,
     this.onTap,
+    this.onBuka,
     this.compact = false,
     this.heroTag,
     this.penandaSampul,
     this.labelJadwal,
     this.labelPeran,
+    this.pudarIsi = false,
+    this.menuKonteks = false,
   });
 
   final Sirkel sirkel;
   final VoidCallback? onTap;
+
+  /// 9-J8: seperti [onTap], tetapi menerima context kartu ini, sehingga
+  /// halaman tujuan bisa membesar dari letak kartu (`bukaDetailSirkel`).
+  /// Diabaikan bila [onTap] terisi.
+  final ValueChanged<BuildContext>? onBuka;
 
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
@@ -55,10 +69,25 @@ class SirkelCard extends StatelessWidget {
   /// null = tanpa label.
   final String? labelPeran;
 
+  /// 9-E6: true = mata kuliah, judul, dan jadwal berganti dengan pudar silang
+  /// (pratinjau Buat Sirkel, yang isinya berubah saat mengetik).
+  /// Di daftar biasa false: isi kartu tidak berubah selagi tampil.
+  final bool pudarIsi;
+
+  /// 9-J7: true = tekan-lama membuka menu Buka, Simpan/Hapus dari simpanan,
+  /// dan Ajak teman (Jelajah, Beranda, Simpanan). Hanya bila [onTap] atau
+  /// [onBuka] terisi.
+  final bool menuKonteks;
+
   /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
   /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
   static String tagSampul(String konteks, String sirkelId) =>
       'sampul-$konteks-$sirkelId';
+
+  /// 9-J8: gambar kartu ini saja (tanpa onTap, Hero, dan menu), dipakai menu
+  /// konteks dan gerak zoom ke Detail sirkel.
+  SirkelCard get gambar =>
+      SirkelCard(sirkel: sirkel, compact: compact, labelPeran: labelPeran);
 
   /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
@@ -69,9 +98,13 @@ class SirkelCard extends StatelessWidget {
   /// Tinggi bar keterisian.
   static const _tinggiBar = 6.0;
 
-  /// Porsi lebar maksimum kelompok [anggota + sisa kursi] di baris jadwal, agar
-  /// teks tanggal di kirinya tetap terbaca di kartu sempit (grid 3 kolom, 320 px).
-  static const _porsiKanan = 0.6;
+  /// Porsi lebar maksimum teks sisa kursi di baris keterisian; teksnya
+  /// mengecil bila lebih panjang, sehingga bar selalu punya ruang.
+  static const _porsiSisa = 0.6;
+
+  /// 9-J7: di bawah lebar isi ini (× skala teks) wajah anggota disembunyikan
+  /// lebih dulu, agar bar dan sisa kursi tetap terbaca di kartu sempit.
+  static const _lebarTanpaAvatar = 190.0;
 
   /// Rasio keterisian 0–1 (anggota ÷ kuota) untuk bar tipis.
   static double rasioKeterisian(Sirkel sirkel) => sirkel.kuota <= 0
@@ -100,6 +133,38 @@ class SirkelCard extends StatelessWidget {
     );
     final tag = heroTag;
     return tag == null ? gambar : Hero(tag: tag, child: gambar);
+  }
+
+  /// Teks kartu; berganti dengan pudar silang bila [pudarIsi]. Tinggi baris
+  /// menyesuaikan halus saat judul bertambah satu baris.
+  Widget _teksIsi(
+    BuildContext context,
+    String isi, {
+    required int maksBaris,
+    TextStyle? gaya,
+  }) {
+    final lama = AppMotion.durasi(context, AppMotion.pendek);
+    final teks = Text(
+      isi,
+      key: pudarIsi ? ValueKey(isi) : null,
+      maxLines: maksBaris,
+      overflow: TextOverflow.ellipsis,
+      style: gaya,
+    );
+    // Animasi mati: teks langsung berganti, tanpa pembungkus apa pun.
+    if (!pudarIsi || lama == Duration.zero) return teks;
+    return UkuranHalus(
+      duration: AppMotion.pendek,
+      alignment: Alignment.topLeft,
+      child: AnimatedSwitcher(
+        duration: lama,
+        layoutBuilder: (sekarang, sebelumnya) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...sebelumnya, ?sekarang],
+        ),
+        child: teks,
+      ),
+    );
   }
 
   /// Lebar baris pil di bawah nilai ini: lokasi di pil mode disembunyikan.
@@ -171,6 +236,121 @@ class SirkelCard extends StatelessWidget {
     );
   }
 
+  /// 9-J7: baris jadwal selebar kartu. Boleh dua baris di kartu sangat sempit
+  /// atau huruf besar, tidak pernah dipotong.
+  Widget _barisJadwal(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.calendar_today_outlined,
+          size: AppSizes.iconS,
+          color: scheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSizes.xs),
+        Expanded(
+          child: _teksIsi(
+            context,
+            labelJadwal ?? formatTanggalJamSingkat(sirkel.waktuMulai),
+            maksBaris: 2,
+            gaya: Theme.of(context).textTheme.labelMedium,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 9-J7: wajah anggota (maks 3 + "+N"), bar keterisian, dan sisa kursi.
+  /// Dasar: show, don't tell — siapa yang sudah ikut dan seberapa penuh
+  /// sirkelnya terbaca dari satu baris gambar.
+  Widget _barisKeterisian(
+    BuildContext context, {
+    required bool kritis,
+    required bool tampilSisa,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final skala =
+        MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
+    final tampil = sirkel.anggota.take(_maksAvatar).toList();
+    // P7: LayoutBuilder membaca lebar kartu untuk memutuskan isi baris.
+    return LayoutBuilder(
+      builder: (context, batas) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.avatarS),
+        child: Row(
+          children: [
+            if (tampil.isNotEmpty &&
+                batas.maxWidth >= _lebarTanpaAvatar * skala) ...[
+              AvatarStack(
+                images: [for (final a in tampil) a.avatar],
+                // 9-C3: inisial untuk peserta tanpa foto.
+                nama: [for (final a in tampil) a.nama],
+                size: AppSizes.avatarS,
+                extra: sirkel.anggota.length - tampil.length,
+              ),
+              const SizedBox(width: AppSizes.s),
+            ],
+            // Bar tipis anggota ÷ kuota, merah bila kritis.
+            Expanded(
+              child: LinearProgressIndicator(
+                value: rasioKeterisian(sirkel),
+                minHeight: _tinggiBar,
+                borderRadius: BorderRadius.circular(_tinggiBar / 2),
+                color: kritis ? scheme.error : scheme.primary,
+                backgroundColor: scheme.surfaceContainerHighest,
+                semanticsLabel: SirkelStrings.semantikKeterisian(
+                  sirkel.anggota.length,
+                  sirkel.kuota,
+                ),
+              ),
+            ),
+            if (tampilSisa) ...[
+              const SizedBox(width: AppSizes.s),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: batas.maxWidth * _porsiSisa,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    SirkelStrings.sisaKursi(sirkel.sisaKursi),
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 9-J7: aksi menu konteks; sama dengan yang ada di Detail Sirkel.
+  List<AksiKonteks> _aksiKonteks(
+    BuildContext context, {
+    required bool disimpan,
+    required VoidCallback buka,
+  }) => [
+    AksiKonteks(
+      label: SirkelStrings.buka,
+      ikon: Icons.open_in_full,
+      onPilih: buka,
+    ),
+    AksiKonteks(
+      label: disimpan ? SirkelStrings.hapusSimpanan : SirkelStrings.simpan,
+      ikon: disimpan ? Icons.bookmark_remove_outlined : Icons.bookmark_border,
+      onPilih: () => toggleSimpanSirkel(context, sirkel.id),
+    ),
+    // Tautan hanya berguna untuk sirkel yang masih bisa diikuti.
+    if (!sirkel.dibatalkan && !sirkel.sudahSelesai(DateTime.now()))
+      AksiKonteks(
+        label: SirkelStrings.ajakTeman,
+        ikon: Icons.share_outlined,
+        onPilih: () => salinTautanSirkel(context, sirkel.id),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -220,19 +400,19 @@ class SirkelCard extends StatelessWidget {
     final disimpan = context.select<SirkelProvider, bool>(
       (p) => p.disimpan(sirkel.id),
     );
-    final fotoAnggota = sirkel.anggota
-        .take(_maksAvatar)
-        .map((a) => a.avatar)
-        .toList();
+
+    final dariKartu = onBuka;
+    final ketuk =
+        onTap ?? (dariKartu == null ? null : () => dariKartu(context));
 
     // InkWell di dalam Card: efek ripple tergambar di permukaan Card dan ikut
     // terpotong sudut 24 karena Card memakai clipBehavior antiAlias (tema).
     // KetukMengecil (Listener) hanya menambah efek tekan, tidak merebut onTap.
-    return KetukMengecil(
-      enabled: onTap != null,
+    final kartu = KetukMengecil(
+      enabled: ketuk != null,
       child: Card(
         child: InkWell(
-          onTap: onTap,
+          onTap: ketuk,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -275,18 +455,18 @@ class SirkelCard extends StatelessWidget {
                     // Eyebrow mata kuliah (labelSmall kapital, primary).
                     // 9-J5 (V3): dua baris bila tinggi kartu mengikuti isi;
                     // satu baris di grid ([compact]) yang tingginya tetap.
-                    Text(
+                    _teksIsi(
+                      context,
                       sirkel.mataKuliah.toUpperCase(),
-                      maxLines: compact ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelSmall?.copyWith(color: scheme.primary),
+                      maksBaris: compact ? 1 : 2,
+                      gaya: text.labelSmall?.copyWith(color: scheme.primary),
                     ),
                     const SizedBox(height: AppSizes.xs),
-                    Text(
+                    _teksIsi(
+                      context,
                       sirkel.judul,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(
+                      maksBaris: 2,
+                      gaya: text.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -316,82 +496,12 @@ class SirkelCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: AppSizes.s),
-                    // P7: LayoutBuilder membaca lebar kartu. Kelompok anggota +
-                    // sisa kursi dibatasi 60% lebar dan mengecil (FittedBox)
-                    // bila kurang, sehingga baris ini tidak overflow.
-                    LayoutBuilder(
-                      builder: (context, constraints) => Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: AppSizes.iconS,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: AppSizes.xs),
-                          Expanded(
-                            child: Text(
-                              labelJadwal ??
-                                  formatTanggalJamSingkat(sirkel.waktuMulai),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelMedium,
-                            ),
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: constraints.maxWidth * _porsiKanan,
-                              minHeight: AppSizes.avatarS,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Maksimal 3 foto + "+N", jadi jumlah foto
-                                  // tidak terbaca sebagai jumlah kursi.
-                                  AvatarStack(
-                                    images: fotoAnggota,
-                                    // 9-C3: inisial untuk peserta tanpa foto.
-                                    nama: [
-                                      for (final a in sirkel.anggota.take(
-                                        _maksAvatar,
-                                      ))
-                                        a.nama,
-                                    ],
-                                    size: AppSizes.avatarS,
-                                    extra:
-                                        sirkel.anggota.length -
-                                        fotoAnggota.length,
-                                  ),
-                                  if (sisaDiBaris) ...[
-                                    const SizedBox(width: AppSizes.s),
-                                    Text(
-                                      SirkelStrings.sisaKursi(sirkel.sisaKursi),
-                                      style: text.labelMedium,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _barisJadwal(context),
                     const SizedBox(height: AppSizes.sm),
-                    // Dasar: show, don't tell — keterisian kursi digambar
-                    // sebagai bar tipis (anggota ÷ kuota), merah bila kritis.
-                    LinearProgressIndicator(
-                      value: rasioKeterisian(sirkel),
-                      minHeight: _tinggiBar,
-                      borderRadius: BorderRadius.circular(_tinggiBar / 2),
-                      color: kritis ? scheme.error : scheme.primary,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      semanticsLabel: SirkelStrings.semantikKeterisian(
-                        sirkel.anggota.length,
-                        sirkel.kuota,
-                      ),
+                    _barisKeterisian(
+                      context,
+                      kritis: kritis,
+                      tampilSisa: sisaDiBaris,
                     ),
                   ],
                 ),
@@ -400,6 +510,12 @@ class SirkelCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!menuKonteks || ketuk == null) return kartu;
+    return MenuKonteks(
+      aksi: _aksiKonteks(context, disimpan: disimpan, buka: ketuk),
+      pratinjau: gambar,
+      child: kartu,
     );
   }
 }

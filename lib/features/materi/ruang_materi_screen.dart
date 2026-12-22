@@ -6,12 +6,13 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
-import '../../data/models/materi.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../state/materi_provider.dart';
+import '../sirkel/sirkel_layout.dart';
 import '../tur/tur_kunci.dart';
 import 'detail_materi_screen.dart';
 import 'materi_strings.dart';
@@ -29,7 +30,7 @@ class RuangMateriScreen extends StatefulWidget {
 class _RuangMateriScreenState extends State<RuangMateriScreen>
     with WidgetsBindingObserver {
   /// Naik setiap kali filter diganti; dipakai sebagai key kartu agar grid baru
-  /// masuk dengan fade (0 = belum diganti, tanpa animasi).
+  /// masuk bertahap (0 = belum diganti, tanpa animasi).
   int _versiGrid = 0;
 
   /// Isi kolom DropdownMenu mata kuliah; dikosongkan saat "Semua" atau
@@ -81,7 +82,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   }
 
   /// Filter diganti dari luar layar ini (Ruang Materi tetap terbangun di
-  /// IndexedStack): isi DropdownMenu diganti dan grid masuk dengan fade.
+  /// IndexedStack): isi DropdownMenu diganti dan grid masuk bertahap.
   /// Dipanggil listener provider, jadi tidak pernah terjadi saat build.
   void _ikutiFilter() {
     final filter = _materi.filterMataKuliah;
@@ -124,9 +125,10 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _sejajarkanDropdown());
   }
 
-  /// 7.1b a: saat kolom dropdown difokuskan dan keyboard tampil, halaman
-  /// digulir agar kolom berada di sisi atas area yang terlihat, sehingga ruang
-  /// di bawahnya cukup untuk menu.
+  /// 7.1b a: saat kolom dropdown difokuskan dan keyboard tampil, kolom berada
+  /// di sisi atas area yang terlihat, sehingga ruang di bawahnya cukup untuk
+  /// menu. 9-E7: kolom kini menempel di bar judul, jadi yang digulir habis
+  /// adalah judul besar di atasnya.
   Future<void> _sejajarkanDropdown() async {
     final konteks = _kunciDropdown.currentContext;
     if (!mounted ||
@@ -136,14 +138,29 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         _tinggiKeyboard <= 0) {
       return;
     }
+    final posisi = Scrollable.maybeOf(konteks)?.position;
+    final bar = konteks
+        .getInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    if (posisi != null && bar != null) {
+      final tujuan = math.min(
+        bar.maxExtent - bar.minExtent,
+        posisi.maxScrollExtent,
+      );
+      if (posisi.pixels < tujuan) await _gulirKe(posisi, tujuan);
+    }
+    if (mounted) _perbaruiTinggiMenu();
+  }
+
+  Future<void> _gulirKe(ScrollPosition posisi, double tujuan) async {
+    final durasi = AppMotion.durasi(context, AppMotion.sedang);
     final menuTerbuka = _menuDropdown.isOpen;
     _sedangMenyejajarkan = true;
-    await Scrollable.ensureVisible(
-      konteks,
-      alignment: 0,
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
-    );
+    if (durasi == Duration.zero) {
+      // animateTo tidak menerima durasi 0.
+      posisi.jumpTo(tujuan);
+    } else {
+      await posisi.animateTo(tujuan, duration: durasi, curve: AppMotion.kurva);
+    }
     _sedangMenyejajarkan = false;
     if (!mounted) return;
     // MenuAnchor menutup menu saat halaman di belakangnya bergulir, jadi
@@ -151,7 +168,6 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     if (menuTerbuka && !_menuDropdown.isOpen && _fokusDropdown.hasFocus) {
       _menuDropdown.open();
     }
-    _perbaruiTinggiMenu();
   }
 
   /// 7.1b b: tinggi menu saat keyboard tampil dihitung dari ruang nyata
@@ -194,7 +210,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   static double _tinggiEntri(BuildContext context) =>
       _tinggiEntriMenu + Theme.of(context).visualDensity.baseSizeAdjustment.dy;
 
-  /// Filter global diganti, lalu grid baru masuk dengan fade. null = "Semua".
+  /// Filter global diganti, lalu grid baru masuk bertahap. null = "Semua".
   void _pilih(String? mk) {
     _filterTampil = mk;
     context.read<MateriProvider>().aturFilter(mk);
@@ -211,27 +227,36 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     setState(() => _versiGrid++);
   }
 
-  Future<void> _bukaDetail(Materi materi) async {
-    // Id + tag Hero dikirim; Detail Materi mengambil datanya sendiri dari MateriProvider.
-    await Navigator.pushNamed(
-      context,
-      AppRoutes.detailMateri,
-      arguments: DetailMateriArgumen(
-        materi.id,
-        heroTag: MateriCard.tagSampul('ruang', materi.id),
+  @override
+  Widget build(BuildContext context) {
+    // Dipantau di sini; isinya dibaca dari _materi di _daftar (builder itu
+    // berjalan saat layout).
+    context.watch<MateriProvider>();
+
+    // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah MediaQuery),
+    // agar kartu terakhir bisa digulir ke atas bar.
+    final ruangBawah =
+        AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom;
+
+    return SafeArea(
+      // Tepi atas diurus SliverJudulBesar (bar kacanya sampai ke balik status
+      // bar), tepi bawah oleh ruangBawah.
+      top: false,
+      bottom: false,
+      // LayoutBuilder: lebar isi menentukan susunan (dan tinggi) filter yang
+      // menempel di bar judul.
+      child: LayoutBuilder(
+        builder: (context, batas) =>
+            _daftar(context, batas.maxWidth, ruangBawah),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final materiProvider = context.watch<MateriProvider>();
-
-    // Pilihan dropdown hanya mata kuliah yang punya materi, urut abjad.
-    final mataKuliah = materiProvider.daftarMataKuliah;
-
+  /// P6: CustomScrollView agar judul dan grid tergulir bersama, sedangkan
+  /// filter tetap menempel di bar kaca (9-E7).
+  Widget _daftar(BuildContext context, double lebar, double ruangBawah) {
     // Filter: "Semua" menampilkan semuanya, chip lain hanya mata kuliah yang sama.
-    final hasil = materiProvider.terfilter;
+    final hasil = _materi.terfilter;
 
     // P7: kolom grid 2 (< 600), 3 (600–839), 4 (≥ 840).
     final kolom = Responsive.columns(
@@ -246,174 +271,202 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     // (9-E4b: satu sumber di MateriCard.tinggiKartu).
     final tinggiSel = MateriCard.tinggiKartu(context);
 
-    return SafeArea(
-      bottom: false,
-      // P6: CustomScrollView agar judul, chip, dan grid tergulir bersama
-      // (aman di landscape 800×360).
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
-              AppSizes.m,
+    // HP landscape terlalu pendek untuk bar tiga baris: bar ringkas ditiadakan
+    // dan filter selalu satu baris (pola sama dengan Jelajah).
+    final landscape = landscapeHp(context);
+    final lebarIsi = lebar - AppSizes.pagePadding * 2;
+    final satuBaris =
+        landscape || Responsive.fromWidth(lebarIsi) != WindowSize.compact;
+
+    return CustomScrollView(
+      slivers: [
+        SliverJudulBesar(
+          judul: MateriStrings.judul,
+          subjudul: MateriStrings.subjudul,
+          halamanTab: true,
+          tinggiBar: landscape ? 0 : kToolbarHeight,
+          lebarIsi: double.infinity,
+          bawah: PreferredSize(
+            preferredSize: Size.fromHeight(
+              // Tanpa bar ringkas: ruang untuk label kolom di garis tepinya.
+              (landscape ? AppSizes.s : 0) +
+                  _tinggiFilter(context, satuBaris: satuBaris) +
+                  AppSizes.s,
             ),
-            // 8-E2: isi pertama tampil bertahap (judul → filter → kartu awal).
-            sliver: SliverToBoxAdapter(
-              child: ItemMasukBertahap(indeks: 0, child: _buildHeader(context)),
+            child: _buildFilter(
+              context,
+              // Pilihan dropdown hanya mata kuliah yang punya materi, urut abjad.
+              _materi.daftarMataKuliah,
+              atas: landscape ? AppSizes.s : 0,
+              lebar: lebarIsi,
+              satuBaris: satuBaris,
             ),
           ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSizes.s)),
+        if (hasil.isEmpty)
           SliverToBoxAdapter(
-            child: ItemMasukBertahap(
-              indeks: 1,
-              child: _buildFilter(mataKuliah),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+                ruangBawah,
+              ),
+              child: EmptyState(
+                ikon: Icons.menu_book_outlined,
+                title: MateriStrings.kosongJudul,
+                message: _materi.hanyaKrs
+                    ? MateriStrings.kosongKrsPesan
+                    : MateriStrings.kosongPesan,
+                // 7: keadaan kosong selalu punya aksi lanjutan.
+                action: OutlinedButton(
+                  onPressed: () => _pilih(null),
+                  child: const Text(MateriStrings.lihatSemuaMateri),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppSizes.pagePadding,
+              0,
+              AppSizes.pagePadding,
+              ruangBawah,
+            ),
+            // P6: GridView (versi sliver) dengan jumlah kolom dari Responsive.
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: kolom,
+                mainAxisSpacing: AppSizes.m,
+                crossAxisSpacing: AppSizes.m,
+                mainAxisExtent: tinggiSel,
+              ),
+              delegate: SliverChildBuilderDelegate((context, i) {
+                final Widget kartu = MasukHalus(
+                  // Key berganti setiap filter berubah → kartu masuk ulang
+                  // dengan pudar + geser kecil bertahap (sama dengan Jelajah).
+                  key: ValueKey((_versiGrid, hasil[i].id)),
+                  aktif: _versiGrid > 0,
+                  urutan: i,
+                  child: MateriCard(
+                    materi: hasil[i],
+                    menuKonteks: true,
+                    // 9-E8: kartu membesar menjadi Detail materi.
+                    onBuka: bukaDetailMateri,
+                  ),
+                );
+                // Kartu-kartu awal ikut masuk bertahap saat tab pertama
+                // tampil; kartu berikutnya langsung.
+                return _versiGrid == 0 && i < AppMotion.maksBertahap
+                    ? ItemMasukBertahap(indeks: i + 1, child: kartu)
+                    : kartu;
+              }, childCount: hasil.length),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: AppSizes.m)),
-          if (hasil.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.pagePadding),
-                child: EmptyState(
-                  ikon: Icons.menu_book_outlined,
-                  title: MateriStrings.kosongJudul,
-                  message: materiProvider.hanyaKrs
-                      ? MateriStrings.kosongKrsPesan
-                      : MateriStrings.kosongPesan,
-                  // 7: keadaan kosong selalu punya aksi lanjutan.
-                  action: OutlinedButton(
-                    onPressed: () => _pilih(null),
-                    child: const Text(MateriStrings.lihatSemuaMateri),
-                  ),
-                ),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
-                0,
-                AppSizes.pagePadding,
-                AppSizes.pagePadding,
-              ),
-              // P6: GridView (versi sliver) dengan jumlah kolom dari Responsive.
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: kolom,
-                  mainAxisSpacing: AppSizes.m,
-                  crossAxisSpacing: AppSizes.m,
-                  mainAxisExtent: tinggiSel,
-                ),
-                delegate: SliverChildBuilderDelegate((context, i) {
-                  final kartu = MateriCard(
-                    materi: hasil[i],
-                    heroTag: MateriCard.tagSampul('ruang', hasil[i].id),
-                    onTap: () => _bukaDetail(hasil[i]),
-                  );
-                  if (_versiGrid == 0) {
-                    // Kartu-kartu awal ikut masuk bertahap saat tab pertama
-                    // tampil; kartu berikutnya langsung.
-                    return i < AppMotion.maksBertahap
-                        ? ItemMasukBertahap(indeks: i + 2, child: kartu)
-                        : kartu;
-                  }
-                  // Umpan balik: grid berganti dengan fade singkat saat chip
-                  // mata kuliah diganti (key baru → kartu masuk ulang).
-                  return TweenAnimationBuilder<double>(
-                    key: ValueKey((_versiGrid, hasil[i].id)),
-                    tween: Tween(begin: 0, end: 1),
-                    duration: AppMotion.durasi(context, AppMotion.sedang),
-                    curve: AppMotion.kurva,
-                    builder: (context, t, child) =>
-                        Opacity(opacity: t, child: child),
-                    child: kartu,
-                  );
-                }, childCount: hasil.length),
-              ),
+      ],
+    );
+  }
+
+  /// Tinggi satu baris chip dan kolom dropdown, mengikuti skala teks pengguna
+  /// (tinggi bagian yang menempel harus diketahui sebelum layout).
+  static double _tinggiChip(BuildContext context) => math.max(
+    AppSizes.buttonHeight,
+    MediaQuery.textScalerOf(context).scale(_tinggiTeksChip) + AppSizes.s * 2,
+  );
+  static double _tinggiKolom(BuildContext context) => math.max(
+    AppSizes.searchBarHeight,
+    MediaQuery.textScalerOf(context).scale(_tinggiTeksKolom) + AppSizes.m * 2,
+  );
+  static const _tinggiTeksChip = 20.0;
+  static const _tinggiTeksKolom = 24.0;
+
+  static double _tinggiFilter(BuildContext context, {required bool satuBaris}) {
+    final chip = _tinggiChip(context);
+    final kolom = _tinggiKolom(context);
+    return satuBaris ? math.max(chip, kolom) : chip + AppSizes.s + kolom;
+  }
+
+  /// Chip "Semua" dan "KRS saya" + DropdownMenu mata kuliah (7-E3), menempel
+  /// di bawah bar ringkas (9-E7). Layar sempit: chip satu baris, dropdown
+  /// selebar konten di bawahnya; layar lebar: semuanya satu baris. Hanya satu
+  /// filter yang aktif.
+  Widget _buildFilter(
+    BuildContext context,
+    List<String> mataKuliah, {
+    required double atas,
+    required double lebar,
+    required bool satuBaris,
+  }) {
+    final chip = SizedBox(
+      height: _tinggiChip(context),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 9-E5: ChoiceChip (M3) karena hanya satu yang bisa dipilih.
+          PegasTerpilih(
+            terpilih: _materi.tanpaFilter,
+            child: ChoiceChip(
+              label: const Text(MateriStrings.semua),
+              selected: _materi.tanpaFilter,
+              onSelected: (_) => _pilih(null),
             ),
+          ),
+          const SizedBox(width: AppSizes.s),
+          PegasTerpilih(
+            terpilih: _materi.hanyaKrs,
+            child: ChoiceChip(
+              // 9-R1: disorot tur pengenalan (langkah "KRS saya").
+              key: TurKunci.materiKrs,
+              label: const Text(MateriStrings.krsSaya),
+              selected: _materi.hanyaKrs,
+              // Mengetuk lagi saat aktif mengembalikan ke "Semua".
+              onSelected: _pilihKrs,
+            ),
+          ),
         ],
       ),
     );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          MateriStrings.judul,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: AppSizes.xs),
-        Text(
-          MateriStrings.subjudul,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
-    );
-  }
-
-  /// Chip "Semua" dan "KRS saya" + DropdownMenu mata kuliah (7-E3). Layar
-  /// sempit: chip satu baris, dropdown selebar konten di bawahnya; layar lebar:
-  /// semuanya satu baris. Hanya satu filter yang aktif.
-  Widget _buildFilter(List<String> mataKuliah) {
-    final materiProvider = context.watch<MateriProvider>();
-    final chip = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // 9-E5: ChoiceChip (M3) karena hanya satu yang bisa dipilih.
-        ChoiceChip(
-          label: const Text(MateriStrings.semua),
-          selected: materiProvider.tanpaFilter,
-          onSelected: (_) => _pilih(null),
-        ),
-        const SizedBox(width: AppSizes.s),
-        ChoiceChip(
-          // 9-R1: disorot tur pengenalan (langkah "KRS saya").
-          key: TurKunci.materiKrs,
-          label: const Text(MateriStrings.krsSaya),
-          selected: materiProvider.hanyaKrs,
-          // Mengetuk lagi saat aktif mengembalikan ke "Semua".
-          onSelected: _pilihKrs,
-        ),
-      ],
+    Widget kolom(double lebarKolom) => SizedBox(
+      height: _tinggiKolom(context),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: _dropdown(mataKuliah, lebar: lebarKolom),
+      ),
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (Responsive.fromWidth(constraints.maxWidth) ==
-              WindowSize.compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                chip,
-                const SizedBox(height: AppSizes.sm),
-                _dropdown(mataKuliah, lebar: constraints.maxWidth),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              chip,
-              const SizedBox(width: AppSizes.m),
-              // Flexible: dropdown memakai sisa lebar, paling lebar 320.
-              Flexible(
-                child: LayoutBuilder(
-                  builder: (context, sisa) => _dropdown(
-                    mataKuliah,
-                    lebar: math.min(_lebarDropdown, sisa.maxWidth),
-                  ),
-                ),
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        atas,
+        AppSizes.pagePadding,
+        AppSizes.s,
+      ),
+      // Satu Flex untuk kedua susunan: chip berkunci tur (GlobalKey) tidak
+      // berpindah induk saat layar diputar.
+      child: Flex(
+        direction: satuBaris ? Axis.horizontal : Axis.vertical,
+        crossAxisAlignment: satuBaris
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          chip,
+          SizedBox(
+            width: satuBaris ? AppSizes.m : null,
+            height: satuBaris ? null : AppSizes.s,
+          ),
+          if (satuBaris)
+            // Flexible: dropdown memakai sisa lebar, paling lebar 320.
+            Flexible(
+              child: LayoutBuilder(
+                builder: (context, sisa) =>
+                    kolom(math.min(_lebarDropdown, sisa.maxWidth)),
               ),
-            ],
-          );
-        },
+            )
+          else
+            kolom(lebar),
+        ],
       ),
     );
   }

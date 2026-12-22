@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -17,6 +18,12 @@ import '../notifikasi_strings.dart';
 /// sekali lewat `MaterialApp.builder` di atas Navigator. Menampilkan
 /// [NotifikasiProvider.kabarAktif] selama [lamaTampil] lalu antrean maju.
 ///
+/// 9-C8 (gaya "Dynamic Island"): kabar datang sebagai kapsul gelap kecil di
+/// tengah atas yang memekar menjadi kartu, lalu menyusut kembali menjadi
+/// kapsul dan hilang.
+///
+/// Dasar: Apple HIG Motion — kontinuitas: kabar tumbuh dari satu titik dan
+/// kembali ke titik yang sama, jadi mata tahu dari mana ia datang.
 /// Dasar: show don't tell — kabar asinkron (mentor disetujui, pengingat,
 /// tambahan terverifikasi) langsung terlihat tanpa harus membuka lonceng;
 /// tanpa dark pattern — tidak menghalangi layar dan bisa digeser ke atas.
@@ -64,11 +71,6 @@ class _BannerKabarState extends State<BannerKabar>
     with SingleTickerProviderStateMixin {
   late final NotifikasiProvider _notifikasi;
   late final AnimationController _gerak = AnimationController(vsync: this);
-  late final CurvedAnimation _kurva = CurvedAnimation(
-    parent: _gerak,
-    curve: AppMotion.kurvaPegas,
-    reverseCurve: AppMotion.kurva,
-  );
 
   /// Kabar yang sedang tampil (bisa masih di tengah animasi keluar).
   Notifikasi? _kabar;
@@ -98,12 +100,11 @@ class _BannerKabarState extends State<BannerKabar>
     // Timer dibatalkan agar tidak menggantung (juga di test).
     _timer?.cancel();
     _notifikasi.removeListener(_cekKabar);
-    _kurva.dispose();
     _gerak.dispose();
     super.dispose();
   }
 
-  Duration get _lamaGerak => AppMotion.durasi(context, AppMotion.sedang);
+  Duration get _lamaGerak => AppMotion.durasi(context, AppMotion.pulau);
 
   /// Dipanggil setiap NotifikasiProvider berubah: kabar aktif baru → tampil.
   void _cekKabar() {
@@ -131,13 +132,13 @@ class _BannerKabarState extends State<BannerKabar>
     // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
     // dobel dengan getar gabung (peak–end rule).
     if (kabar.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
-    // Animasi mati → durasi 0: muncul tanpa geser, tetap tampil 4 detik.
+    // Animasi mati → durasi 0: langsung berupa kartu, tetap tampil 4 detik.
     _gerak.duration = _lamaGerak;
     _gerak.forward(from: 0);
     _timer = Timer(BannerKabar.lamaTampil, _tutup);
   }
 
-  /// Keluar (geser ke atas + pudar), lalu antrean maju.
+  /// Menyusut menjadi kapsul lalu hilang, kemudian antrean maju.
   Future<void> _tutup() async {
     _timer?.cancel();
     _timer = null;
@@ -192,24 +193,18 @@ class _BannerKabarState extends State<BannerKabar>
                     constraints: const BoxConstraints(
                       maxWidth: BannerKabar.lebarMaks,
                     ),
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, -1),
-                        end: Offset.zero,
-                      ).animate(_kurva),
-                      child: FadeTransition(
-                        opacity: _gerak,
-                        child: Transform.translate(
-                          offset: Offset(0, _geser.clamp(-_geserMaks, 0.0)),
-                          child: GestureDetector(
-                            onVerticalDragUpdate: (d) =>
-                                setState(() => _geser += d.delta.dy),
-                            onVerticalDragEnd: _geserAkhir,
-                            child: _KartuKabar(
-                              key: BannerKabar.kunciKartu,
-                              kabar: kabar,
-                              onTap: () => _ketuk(kabar),
-                            ),
+                    child: Transform.translate(
+                      offset: Offset(0, _geser.clamp(-_geserMaks, 0.0)),
+                      child: GestureDetector(
+                        onVerticalDragUpdate: (d) =>
+                            setState(() => _geser += d.delta.dy),
+                        onVerticalDragEnd: _geserAkhir,
+                        child: PulauKabar(
+                          key: BannerKabar.kunciKartu,
+                          gerak: _gerak,
+                          child: _KartuKabar(
+                            kabar: kabar,
+                            onTap: () => _ketuk(kabar),
                           ),
                         ),
                       ),
@@ -224,15 +219,72 @@ class _BannerKabarState extends State<BannerKabar>
   }
 }
 
+/// 9-C8: kapsul gelap yang memekar menjadi kartu sesuai [gerak] (0–1):
+/// kapsul muncul (0 – [_akhirMuncul]), lalu lebar, tinggi, dan sudutnya
+/// bertumbuh ke ukuran [child] dengan pegas, dan isinya memudar masuk.
+/// Dimainkan mundur saat menutup.
+///
+/// Warnanya inverseSurface di kedua tema, sehingga selalu berlawanan dengan
+/// layar di belakangnya; teksnya onInverseSurface.
+class PulauKabar extends StatelessWidget {
+  const PulauKabar({super.key, required this.gerak, required this.child});
+
+  final Animation<double> gerak;
+  final Widget child;
+
+  /// Ukuran kapsul terhadap ukuran kartunya.
+  static const _porsiLebar = 0.30;
+  static const _porsiTinggi = 0.42;
+
+  static const _akhirMuncul = 0.2;
+  static const _muncul = Interval(0, _akhirMuncul, curve: AppMotion.kurva);
+  static const _mekar = Interval(_akhirMuncul, 1, curve: AppMotion.kurvaPegas);
+  static const _pudarIsi = Interval(0.45, 0.85, curve: AppMotion.kurva);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: gerak,
+      builder: (context, isi) {
+        final t = gerak.value;
+        final muncul = _muncul.transform(t);
+        final mekar = _mekar.transform(t);
+        double porsi(double awal) => math.max(0, awal + (1 - awal) * mekar);
+        return Opacity(
+          opacity: muncul,
+          child: Transform.scale(
+            scale: 0.6 + 0.4 * muncul,
+            child: ClipRRect(
+              // Kapsul (sudut sangat besar) → kartu bersudut 28.
+              borderRadius: BorderRadius.circular(AppSizes.radiusXL),
+              child: ColoredBox(
+                color: scheme.inverseSurface,
+                child: Align(
+                  widthFactor: porsi(_porsiLebar),
+                  heightFactor: porsi(_porsiTinggi),
+                  child: Opacity(opacity: _pudarIsi.transform(t), child: isi),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 /// Isi banner: ikon kategori dalam lingkaran tonal, teks kabar (maks 2 baris,
 /// penanda ** ditebalkan seperti di layar Notifikasi), dan "Baru saja".
 class _KartuKabar extends StatelessWidget {
-  const _KartuKabar({super.key, required this.kabar, required this.onTap});
+  const _KartuKabar({required this.kabar, required this.onTap});
 
   final Notifikasi kabar;
   final VoidCallback onTap;
 
   static const _ukuranIkon = 40.0;
+  static const _opasitasWaktu = 0.8;
 
   @override
   Widget build(BuildContext context) {
@@ -249,14 +301,9 @@ class _KartuKabar extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       // Sistem desain: tanpa bayangan; banner dipisahkan dari isi layar oleh
-      // latar surfaceContainerHigh dan garis tepi tipis outlineVariant.
+      // warna gelapnya (PulauKabar), yang juga memotong sudutnya.
       child: Material(
-        color: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusM),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
@@ -276,7 +323,7 @@ class _KartuKabar extends StatelessWidget {
                         Text.rich(
                           TextSpan(
                             style: text.bodyMedium?.copyWith(
-                              color: scheme.onSurface,
+                              color: scheme.onInverseSurface,
                             ),
                             children: NotifikasiScreen.uraiTebal(
                               kabar.teks,
@@ -290,7 +337,9 @@ class _KartuKabar extends StatelessWidget {
                         Text(
                           NotifikasiStrings.baruSaja,
                           style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                            color: scheme.onInverseSurface.withValues(
+                              alpha: _opasitasWaktu,
+                            ),
                           ),
                         ),
                       ],

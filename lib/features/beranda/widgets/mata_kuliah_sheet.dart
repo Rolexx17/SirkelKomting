@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/auth_provider.dart';
 import '../../jelajah/aksi_mata_kuliah.dart';
 import '../beranda_strings.dart';
@@ -44,12 +45,8 @@ Future<PilihanMataKuliah?> showMataKuliahSheet(
   required int jumlahSirkel,
   required int jumlahMateri,
 }) {
-  return showModalBottomSheet<PilihanMataKuliah>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  return showSheetIsi<PilihanMataKuliah>(
+    context,
     builder: (_) => _MataKuliahSheet(
       mataKuliah: mataKuliah,
       jumlahSirkel: jumlahSirkel,

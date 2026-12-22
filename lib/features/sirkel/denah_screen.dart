@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/info_row.dart';
+import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/sirkel_provider.dart';
 import 'denah_data.dart';
 import 'denah_painter.dart';
@@ -32,11 +39,20 @@ Future<void> bukaDenah(BuildContext context, Sirkel sirkel) {
 
 /// Layar Denah lokasi: denah Gedung Utama per lantai (TabBar), ruang tujuan
 /// disorot dengan pin, titik "Kamu di sini", rute putus-putus, dan kartu info.
+///
+/// 9-J7: tampilan imersif. Denah memenuhi layar sampai ke balik bar judul
+/// (KacaBuram), jadi memakai AppBar ringkas, bukan judul besar (pengecualian
+/// bernama di test aturan kode). Pin tujuan jatuh memantul sekali saat dibuka.
+/// 9-J8: kartu info berupa kaca di atas denah; saat denah diperbesar atau
+/// digeser, gambarnya terlihat samar di balik kartu.
 class DenahScreen extends StatelessWidget {
   const DenahScreen({super.key, this.argumen});
 
   /// Opsional; bila null, dibaca dari `ModalRoute.settings.arguments`.
   final DenahArgumen? argumen;
+
+  /// Key kartu info ruang tujuan (dipakai test).
+  static const kunciInfo = ValueKey('denah-info');
 
   /// Lebar kartu info di samping denah saat landscape.
   static const _lebarInfo = 340.0;
@@ -64,10 +80,28 @@ class DenahScreen extends StatelessWidget {
     return DefaultTabController(
       length: lantai.length,
       initialIndex: (tujuan?.lantai ?? 1) - 1,
+      // 9-J7: lantai bergeser searah tab yang diketuk (langsung bila gerak
+      // dikurangi).
+      animationDuration: AppMotion.durasi(context, AppMotion.panjang),
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
+          // Alfa 0: latar sebenarnya digambar KacaBuram.
+          backgroundColor: Theme.of(context).colorScheme.surface
+              .withValues(alpha: 0),
+          flexibleSpace: const KacaBuram(
+            garisBawah: true,
+            child: SizedBox.expand(),
+          ),
+          leading: ModalRoute.of(context)?.canPop ?? false
+              ? const TombolKaca(diAtasBar: true, child: BackButton())
+              : null,
           title: Text(lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi),
           bottom: TabBar(
+            // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya & Simpanan.
+            indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+            indicatorAnimation: TabIndicatorAnimation.elastic,
+            onTap: getarTab,
             tabs: [
               for (final l in lantai) Tab(text: SirkelStrings.lantai(l.nomor)),
             ],
@@ -80,24 +114,35 @@ class DenahScreen extends StatelessWidget {
               // Geser antar-lantai lewat tab saja, agar seret di denah dipakai
               // InteractiveViewer untuk menggeser/zoom.
               final denah = TabBarView(
+                // Denah yang diperbesar boleh lewat di balik kartu info
+                // (kartunya digambar setelah denah).
+                clipBehavior: Clip.none,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   for (final l in lantai)
                     _DenahLantai(lantai: l, tujuan: tujuan),
                 ],
               );
-              final info = SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSizes.m),
-                child: _KartuInfo(
-                  lokasi: lokasi,
-                  tujuan: tujuan,
-                  sirkel: sirkel,
-                ),
-              );
               // P7: landscape → denah kiri, info kanan; potret → denah atas,
               // info bawah.
               final landscape =
                   MediaQuery.orientationOf(context) == Orientation.landscape;
+              // Body berada di balik bar judul: di landscape kartu info
+              // diturunkan setinggi bar (padding atas dari Scaffold).
+              final tinggiBar = MediaQuery.paddingOf(context).top;
+              final info = SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSizes.m)
+                    .copyWith(top: AppSizes.m + (landscape ? tinggiBar : 0)),
+                child: ItemMasukBertahap(
+                  indeks: 1,
+                  child: _KartuInfo(
+                    key: kunciInfo,
+                    lokasi: lokasi,
+                    tujuan: tujuan,
+                    sirkel: sirkel,
+                  ),
+                ),
+              );
               if (landscape) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,23 +179,106 @@ class DenahScreen extends StatelessWidget {
 }
 
 /// Denah satu lantai yang bisa di-zoom & digeser (InteractiveViewer).
-class _DenahLantai extends StatelessWidget {
+///
+/// 9-J7: di lantai tujuan, pin jatuh dengan pegas setelah halaman selesai
+/// masuk, memantul, lalu diam; getar ringan sekali saat mendarat. Lantai
+/// tujuan dijaga tetap hidup (keep-alive) sehingga pin tidak jatuh lagi saat
+/// kembali dari lantai lain. Langsung mendarat bila gerak dikurangi.
+/// Dasar: Von Restorff — gerak singkat menarik mata ke ruang yang dicari.
+class _DenahLantai extends StatefulWidget {
   const _DenahLantai({required this.lantai, required this.tujuan});
 
   final LantaiDenah lantai;
   final TujuanDenah? tujuan;
 
+  @override
+  State<_DenahLantai> createState() => _DenahLantaiState();
+}
+
+class _DenahLantaiState extends State<_DenahLantai>
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   static const _zoomMaks = 4.0;
+
+  // unbounded: pegas boleh melewati 0 (dipantulkan ke atas oleh painter).
+  late final AnimationController _jatuh = AnimationController.unbounded(
+    vsync: this,
+  );
+  Animation<double>? _masukHalaman;
+  bool _dimulai = false;
+  bool _mendarat = false;
+
+  bool get _lantaiTujuan => widget.tujuan?.lantai == widget.lantai.nomor;
+
+  @override
+  bool get wantKeepAlive => _lantaiTujuan;
+
+  @override
+  void initState() {
+    super.initState();
+    _jatuh.addListener(_cekMendarat);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_dimulai || !_lantaiTujuan) return;
+    _dimulai = true;
+    if (AppMotion.durasi(context, AppMotion.panjang) == Duration.zero) return;
+    _jatuh.value = AppMotion.tinggiJatuhPin;
+    final masuk = ModalRoute.of(context)?.animation;
+    if (masuk == null || masuk.isCompleted) {
+      _jatuhkan();
+    } else {
+      _masukHalaman = masuk..addStatusListener(_saatHalamanMasuk);
+    }
+  }
+
+  void _saatHalamanMasuk(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _masukHalaman?.removeStatusListener(_saatHalamanMasuk);
+    _masukHalaman = null;
+    _jatuhkan();
+  }
+
+  void _jatuhkan() => _jatuh.animateWith(
+    SpringSimulation(
+      AppMotion.pegasJatuh,
+      AppMotion.tinggiJatuhPin,
+      0,
+      0,
+      snapToEnd: true,
+    ),
+  );
+
+  void _cekMendarat() {
+    if (_mendarat || _jatuh.value > 0) return;
+    _mendarat = true;
+    AppHaptik.ringan();
+  }
+
+  @override
+  void dispose() {
+    _masukHalaman?.removeStatusListener(_saatHalamanMasuk);
+    _jatuh.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
-    final ruangDiSini = tujuan?.lantai == lantai.nomor ? tujuan?.ruang : null;
-    return Padding(
-      padding: const EdgeInsets.all(AppSizes.m),
-      child: InteractiveViewer(
-        maxScale: _zoomMaks,
-        boundaryMargin: const EdgeInsets.all(AppSizes.xxl),
+    final lantai = widget.lantai;
+    final tujuan = widget.tujuan;
+    final ruangDiSini = _lantaiTujuan ? tujuan?.ruang : null;
+    return InteractiveViewer(
+      clipBehavior: Clip.none,
+      maxScale: _zoomMaks,
+      boundaryMargin: const EdgeInsets.all(AppSizes.xxl),
+      child: Padding(
+        // Posisi awal denah di bawah bar judul; saat digeser atau diperbesar
+        // denah lewat di balik kacanya.
+        padding: const EdgeInsets.all(AppSizes.m)
+            .copyWith(top: AppSizes.m + MediaQuery.paddingOf(context).top),
         child: Center(
           child: AspectRatio(
             aspectRatio: DenahData.lebar / DenahData.tinggi,
@@ -164,6 +292,7 @@ class _DenahLantai extends StatelessWidget {
                   gayaTeks: theme.textTheme.labelSmall ?? const TextStyle(),
                   warnaPin: context.warna.aksen,
                   warnaTitikPin: context.warna.onAksen,
+                  jatuhPin: _jatuh,
                 ),
               ),
             ),
@@ -177,6 +306,7 @@ class _DenahLantai extends StatelessWidget {
 /// Kartu info: nama ruang, gedung & lantai, petunjuk singkat, jadwal sesi.
 class _KartuInfo extends StatelessWidget {
   const _KartuInfo({
+    super.key,
     required this.lokasi,
     required this.tujuan,
     required this.sirkel,
@@ -186,12 +316,17 @@ class _KartuInfo extends StatelessWidget {
   final TujuanDenah? tujuan;
   final Sirkel? sirkel;
 
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusM)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final t = tujuan;
     final s = sirkel;
-    return Card(
+    return KacaBuram.tebal(
+      bentuk: _bentuk,
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/models/sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/user_avatar.dart';
 import 'sirkel_strings.dart';
 
@@ -10,13 +12,8 @@ import 'sirkel_strings.dart';
 /// tidak termasuk anggota maupun hitungan kuota (mentor tampil di kartu mentor
 /// Detail Sirkel). Dipanggil dari tombol "Lihat" di Detail Sirkel.
 Future<void> showAnggotaSheet(BuildContext context, Sirkel sirkel) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    // P7: lebar sheet maksimum 640 di layar lebar, sama dengan sheet Filter.
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  return showSheetIsi<void>(
+    context,
     builder: (_) => _AnggotaSheet(sirkel: sirkel),
   );
 }
@@ -63,13 +60,17 @@ class _AnggotaSheet extends StatelessWidget {
                     ),
                   )
                 else
-                  for (final a in sirkel.anggota)
-                    _BarisOrang(
-                      avatar: a.avatar,
-                      nama: a.nama,
-                      keterangan: SirkelStrings.prodiAngkatan(
-                        a.prodi,
-                        a.angkatan,
+                  // 9-J7: wajah anggota masuk bertahap.
+                  for (final (i, a) in sirkel.anggota.indexed)
+                    ItemMasukBertahap(
+                      indeks: i,
+                      child: _BarisOrang(
+                        avatar: a.avatar,
+                        nama: a.nama,
+                        keterangan: SirkelStrings.prodiAngkatan(
+                          a.prodi,
+                          a.angkatan,
+                        ),
                       ),
                     ),
               ],

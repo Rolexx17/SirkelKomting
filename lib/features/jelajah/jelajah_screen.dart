@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,15 +11,21 @@ import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
+import '../../shared/widgets/tarik_segarkan.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
+import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
 import '../sirkel/detail_sirkel_screen.dart';
+import '../sirkel/sirkel_layout.dart';
 import '../sirkel/sirkel_strings.dart';
 import '../tur/tur_kunci.dart';
 import 'aksi_mata_kuliah.dart';
@@ -121,6 +129,10 @@ List<String> perbaruiRiwayat(
 
 /// Tab Jelajah: pencarian, chip filter cepat, filter lengkap, dan daftar/grid
 /// sirkel yang belum selesai (dibaca dari SirkelProvider).
+///
+/// 9-J7: judul besar ala iOS; kolom cari dan baris chip menempel di bawah bar
+/// ringkas saat digulir, sehingga pencarian & saringan selalu terjangkau.
+/// Tarik ke bawah untuk menyegarkan.
 class JelajahScreen extends StatefulWidget {
   const JelajahScreen({
     super.key,
@@ -146,6 +158,9 @@ class JelajahScreen extends StatefulWidget {
 
 class _JelajahScreenState extends State<JelajahScreen> {
   final _cari = TextEditingController();
+
+  /// 9-J7: selama kolom cari difokuskan, tombol "Batal" tampil di sampingnya.
+  final _fokusCari = FocusNode();
   FilterSirkel _filter = const FilterSirkel();
 
   /// 9-J5: true = FAB berteks "Buat sirkel" (daftar di posisi paling atas);
@@ -185,6 +200,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
   void initState() {
     super.initState();
     _cari.text = widget.kataKunciAwal;
+    _fokusCari.addListener(_saatFokusBerubah);
     final mataKuliah = widget.mataKuliahAwal;
     if (mataKuliah != null) {
       _filter = FilterSirkel(mataKuliah: {mataKuliah});
@@ -194,8 +210,25 @@ class _JelajahScreenState extends State<JelajahScreen> {
   @override
   void dispose() {
     _cari.dispose();
+    _fokusCari.dispose();
     _fabBerteks.dispose();
     super.dispose();
+  }
+
+  void _saatFokusBerubah() {
+    if (mounted) setState(() {});
+  }
+
+  /// "Batal": kata kunci dikosongkan dan keyboard ditutup (pola iOS).
+  void _batalCari() {
+    if (_cari.text.isNotEmpty) _ubahHasil(_cari.clear);
+    _fokusCari.unfocus();
+  }
+
+  /// 9-J7: tarik-untuk-segarkan → data sirkel & notifikasi dibaca ulang.
+  void _segarkan() {
+    context.read<SirkelProvider>().segarkan();
+    context.read<NotifikasiProvider>().segarkan();
   }
 
   // Sumber untuk sheet Filter: sudah tersaring kata kunci, sehingga angka
@@ -215,11 +248,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
     );
     // null = sheet ditutup tanpa menekan "Tampilkan", filter tidak berubah.
     if (hasil != null && mounted) _ubahHasil(() => _filter = hasil);
-  }
-
-  // Perubahan data setelah kembali (gabung/keluar) sudah diterima lewat SirkelProvider.
-  void _buka(String route, {Object? arguments}) {
-    Navigator.of(context).pushNamed(route, arguments: arguments);
   }
 
   /// FAB Buat Sirkel: form hanya terbuka untuk mentor (diperiksa bukaBuatSirkel).
@@ -349,55 +377,99 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
     // 8.2b: ruang bawah untuk FAB (mentor). Body memakai SafeArea
     // bottom: false, sedangkan FAB diletakkan Scaffold di atas padding sistem
-    // bawah (nav bar), jadi padding itu ikut ditambahkan. Di dalam MainShell
-    // padding ini 0 karena sudah dipakai NavigationBar.
-    final ruangFab = AppSizes.fabSpace + MediaQuery.paddingOf(context).bottom;
+    // bawah (nav bar), jadi padding itu ikut ditambahkan. 9-C6: di dalam
+    // MainShell padding ini = tinggi bar navigasi kaca, karena isi tab
+    // tergulir di belakangnya.
+    final paddingBawah = MediaQuery.paddingOf(context).bottom;
+    final ruangFab = AppSizes.fabSpace + paddingBawah;
+    final ruangBawah = mentor ? ruangFab : AppSizes.pagePadding + paddingBawah;
+
+    // 9-C6: Scaffold menaruh FAB di atas viewPadding sistem, tetapi tidak tahu
+    // tinggi bar kaca milik Scaffold MainShell. Selisihnya ditambahkan agar
+    // FAB tetap di atas bar (0 bila Jelajah dibuka tanpa MainShell).
+    final angkatFab = math.max(
+      0.0,
+      paddingBawah - MediaQuery.viewPaddingOf(context).bottom,
+    );
+
+    // 9-J7: HP landscape terlalu pendek untuk bar tiga baris, jadi hanya kolom
+    // cari yang menempel; bar ringkas ditiadakan dan chip ikut tergulir.
+    final chipMenempel = !landscapeHp(context);
+    final tinggiChip = _tinggiChip(context);
+    const tinggiCari = AppSizes.searchBarHeight + AppSizes.s;
 
     return Scaffold(
       // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
       // (ponsel, landscape, tablet, desktop), hanya untuk mentor. NavigationRail
       // tidak lagi punya tombol Buat sirkel.
       floatingActionButton: mentor
-          ? ValueListenableBuilder<bool>(
-              valueListenable: _fabBerteks,
-              builder: (context, berteks, _) =>
-                  _FabBuatSirkel(berteks: berteks, onPressed: _bukaBuatSirkel),
+          ? Padding(
+              padding: EdgeInsets.only(bottom: angkatFab),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _fabBerteks,
+                builder: (context, berteks, _) => _FabBuatSirkel(
+                  berteks: berteks,
+                  onPressed: _bukaBuatSirkel,
+                ),
+              ),
             )
           : null,
       body: SafeArea(
+        // Tepi atas diurus SliverJudulBesar (bar kacanya sampai ke balik
+        // status bar), tepi bawah oleh ruangBawah.
+        top: false,
         bottom: false,
-        // P6: CustomScrollView agar header, chip, dan grid ikut tergulir bersama
+        // P6: CustomScrollView agar judul, chip, dan grid ikut tergulir bersama
         // (aman di landscape 800×360).
         child: NotificationListener<Notification>(
           onNotification: _pantauGulir,
           child: CustomScrollView(
+            // Menggulir hasil menutup keyboard, seperti di iOS.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSizes.pagePadding,
-                  AppSizes.pagePadding,
-                  AppSizes.pagePadding,
-                  AppSizes.m,
-                ),
-                // 8-J2: isi pertama tampil bertahap (header → chip → jumlah →
-                // kartu awal).
-                sliver: SliverToBoxAdapter(
-                  child: ItemMasukBertahap(
-                    indeks: 0,
-                    child: _buildHeader(context),
+              SliverJudulBesar(
+                judul: JelajahStrings.judul,
+                subjudul: JelajahStrings.subjudul,
+                halamanTab: true,
+                bisaDisegarkan: true,
+                // 9-J8: kaca tipis; kolom cari & chip di atasnya punya latar
+                // sendiri, jadi teksnya tetap terbaca.
+                varianKaca: VarianKaca.tipis,
+                tinggiBar: chipMenempel ? kToolbarHeight : 0,
+                lebarIsi: double.infinity,
+                bawah: PreferredSize(
+                  preferredSize: Size.fromHeight(
+                    tinggiCari + (chipMenempel ? tinggiChip : 0),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: tinggiCari, child: _barisCari(context)),
+                      if (chipMenempel)
+                        SizedBox(
+                          height: tinggiChip,
+                          child: _buildChips(context),
+                        ),
+                    ],
                   ),
                 ),
               ),
+              SliverTarikSegarkan(onSegarkan: _segarkan),
+              // 8-J2: isi pertama tampil bertahap (chip → jumlah → kartu awal).
+              if (!chipMenempel)
+                SliverToBoxAdapter(
+                  child: ItemMasukBertahap(
+                    indeks: 0,
+                    child: SizedBox(
+                      height: tinggiChip,
+                      child: _buildChips(context),
+                    ),
+                  ),
+                ),
               // Riwayat hanya tampil saat kolom pencarian kosong.
               if (_cari.text.trim().isEmpty &&
                   sirkelProvider.riwayatPencarian.isNotEmpty)
                 SliverToBoxAdapter(child: _buildRiwayat(context)),
-              SliverToBoxAdapter(
-                child: ItemMasukBertahap(
-                  indeks: 1,
-                  child: _buildChips(context),
-                ),
-              ),
               SliverToBoxAdapter(
                 child: ItemMasukBertahap(
                   indeks: 2,
@@ -413,7 +485,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                       AppSizes.pagePadding,
                       AppSizes.pagePadding,
                       AppSizes.pagePadding,
-                      mentor ? ruangFab : AppSizes.pagePadding,
+                      ruangBawah,
                     ),
                     child: _kosong(
                       mendatang,
@@ -437,35 +509,30 @@ class _JelajahScreenState extends State<JelajahScreen> {
                     AppSizes.pagePadding,
                     0,
                     AppSizes.pagePadding,
-                    // Ruang untuk FAB agar kartu terakhir tidak tertutup.
-                    mentor ? ruangFab : AppSizes.pagePadding,
+                    // Ruang untuk FAB & bar kaca agar kartu terakhir tidak
+                    // tertutup.
+                    ruangBawah,
                   ),
                   sliver: SliverDaftarKartu(
                     kolom: kolom,
                     tinggiSel: tinggiKartu,
                     jumlah: hasil.length,
                     bangun: (context, i) {
-                      final tag = SirkelCard.tagSampul('jelajah', hasil[i].id);
-                      final Widget kartu = _MasukHalus(
+                      final Widget kartu = MasukHalus(
                         // Key berganti setiap hasil berubah → kartu masuk ulang.
                         key: ValueKey((_versiHasil, hasil[i].id)),
                         aktif: _versiHasil > 0,
+                        urutan: i,
                         child: SirkelCard(
                           sirkel: hasil[i],
                           compact: compactCard,
-                          heroTag: tag,
-                          // Id + tag Hero dikirim sebagai argumen route; Detail
-                          // mengambil datanya sendiri.
-                          onTap: () {
+                          menuKonteks: true,
+                          // 9-J8: kartu membesar menjadi Detail sirkel (id
+                          // dikirim sebagai argumen route).
+                          onBuka: (kartu) {
                             // Kata kunci yang berhasil menemukan sirkel ikut dicatat.
                             _catatPencarian();
-                            _buka(
-                              AppRoutes.detailSirkel,
-                              arguments: DetailSirkelArgumen(
-                                hasil[i].id,
-                                heroTag: tag,
-                              ),
-                            );
+                            bukaDetailSirkel(kartu);
                           },
                         ),
                       );
@@ -492,27 +559,23 @@ class _JelajahScreenState extends State<JelajahScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final judul = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          JelajahStrings.judul,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        Text(
-          JelajahStrings.subjudul,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
-    );
+  /// Tinggi baris chip = target sentuh 48, atau lebih bila huruf pengguna
+  /// besar (label 20 × skala + padding chip 8 + 8). Dihitung karena tinggi bar
+  /// yang menempel harus diketahui sebelum layout.
+  double _tinggiChip(BuildContext context) => math.max(
+    AppSizes.buttonHeight,
+    MediaQuery.textScalerOf(context).scale(_tinggiLabelChip) + AppSizes.s * 2,
+  );
+
+  static const _tinggiLabelChip = 20.0;
+
+  /// Kolom cari, tombol "Batal" (hanya saat mencari), dan tombol filter.
+  Widget _barisCari(BuildContext context) {
     // GlobalKey kolom cari & tombol filter dipakai tur pengenalan.
     final cari = SearchBar(
       key: TurKunci.cariJelajah,
       controller: _cari,
+      focusNode: _fokusCari,
       hintText: JelajahStrings.cariHint,
       // 9-J5 (V3): sedikit lebih rapat dari tema agar hint utuh di 360.
       padding: const WidgetStatePropertyAll(
@@ -539,31 +602,40 @@ class _JelajahScreenState extends State<JelajahScreen> {
         onPressed: _bukaFilter,
       ),
     );
-    final barisCari = Row(
-      children: [
-        Expanded(child: cari),
-        const SizedBox(width: AppSizes.s),
-        filter,
-      ],
+    // 9-J7: "Batal" bergeser masuk dan mempersempit kolom cari (pola iOS).
+    // Tingginya tetap, jadi hanya lebarnya yang beranimasi.
+    final batal = UkuranHalus(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        height: AppSizes.buttonHeight,
+        child: _fokusCari.hasFocus
+            ? TextButton(
+                onPressed: _batalCari,
+                child: const Text(JelajahStrings.batalCari, maxLines: 1),
+              )
+            : null,
+      ),
     );
 
-    // P7: di layar lebar judul dan baris cari sejajar (mockup 16_tablet).
-    if (!context.isCompact) {
-      return Row(
-        children: [
-          Expanded(child: judul),
-          const SizedBox(width: AppSizes.l),
-          Expanded(child: barisCari),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        judul,
-        const SizedBox(height: AppSizes.m),
-        barisCari,
-      ],
+    return Align(
+      alignment: Alignment.topLeft,
+      // P7: di layar lebar kolom cari tidak melebar penuh.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppSizes.maxContentWidth + AppSizes.pagePadding * 2,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+          child: Row(
+            children: [
+              Expanded(child: cari),
+              batal,
+              const SizedBox(width: AppSizes.s),
+              filter,
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -575,9 +647,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
-        0,
+        AppSizes.s,
         AppSizes.pagePadding,
-        AppSizes.m,
+        AppSizes.xs,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -776,11 +848,14 @@ class _JelajahScreenState extends State<JelajahScreen> {
           // 9-J3: KRS saya sebelum Online/Offline, sama seperti Ruang materi.
           // Dasar: otonomi (SDT) — saringan yang paling sering dipakai cukup
           // satu ketukan.
-          FilterChip(
-            avatar: const Icon(Icons.school_outlined),
-            label: const Text(JelajahStrings.chipKrs),
-            selected: _filter.hanyaKrs,
-            onSelected: _pilihKrs,
+          PegasTerpilih(
+            terpilih: _filter.hanyaKrs,
+            child: FilterChip(
+              avatar: const Icon(Icons.school_outlined),
+              label: const Text(JelajahStrings.chipKrs),
+              selected: _filter.hanyaKrs,
+              onSelected: _pilihKrs,
+            ),
           ),
           // 9-J5: Mode dan Waktu masing-masing satu nilai (menu bertombol
           // radio); nilainya sama dengan sheet Filter.
@@ -824,6 +899,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
 /// mengecil halus menjadi bulat berisi "+" saat digulir agar tidak menutupi
 /// kartu. Lebarnya mengikuti label yang beranimasi (0 ms bila animasi mati),
 /// jadi tidak memakai `isExtended` yang berganti seketika.
+///
+/// 9-J8: berbahan kaca bertint primary; kartu di belakangnya terlihat samar,
+/// sedangkan ikon & teksnya onPrimary (kontras ≥ 4,5:1, diuji).
 class _FabBuatSirkel extends StatelessWidget {
   const _FabBuatSirkel({required this.berteks, required this.onPressed});
 
@@ -832,9 +910,13 @@ class _FabBuatSirkel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
+    final scheme = Theme.of(context).colorScheme;
+    final tombol = FloatingActionButton.extended(
       onPressed: onPressed,
       tooltip: JelajahStrings.buatSirkel,
+      // Alfa 0: latar sebenarnya digambar KacaBuram.
+      backgroundColor: scheme.primary.withValues(alpha: 0),
+      foregroundColor: scheme.onPrimary,
       // Tanpa label: ikon 24 + padding 16 + 16 = 56 → lingkaran.
       extendedPadding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
       extendedIconLabelSpacing: 0,
@@ -843,9 +925,7 @@ class _FabBuatSirkel extends StatelessWidget {
         // Saat bulat, namanya tetap terbaca pembaca layar.
         semanticLabel: berteks ? null : JelajahStrings.buatSirkel,
       ),
-      label: AnimatedSize(
-        duration: AppMotion.durasi(context, AppMotion.sedang),
-        curve: AppMotion.kurva,
+      label: UkuranHalus(
         alignment: Alignment.centerLeft,
         child: berteks
             ? const Padding(
@@ -855,27 +935,11 @@ class _FabBuatSirkel extends StatelessWidget {
             : const SizedBox.shrink(),
       ),
     );
-  }
-}
-
-/// Kartu hasil masuk dengan fade singkat saat daftar berganti karena pilihan
-/// pengguna. [aktif] false (Jelajah baru dibuka) = tampil langsung.
-class _MasukHalus extends StatelessWidget {
-  const _MasukHalus({super.key, required this.aktif, required this.child});
-
-  final bool aktif;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!aktif) return child;
-    // Umpan balik: hasil baru memudar masuk saat kata kunci/filter/urutan berubah.
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
-      builder: (context, t, child) => Opacity(opacity: t, child: child),
-      child: child,
+    return KacaBuram.tipis(
+      warna: scheme.primary,
+      alfa: KacaBuram.alfaTint(scheme.brightness),
+      sorotSentuh: true,
+      child: tombol,
     );
   }
 }

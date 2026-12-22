@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/dialog_sirkel.dart';
 import '../../state/auth_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
@@ -34,8 +35,8 @@ Future<void> bukaUbahSirkel(BuildContext context, String sirkelId) =>
 
 /// Dialog untuk peserta: jelaskan syaratnya, lalu buka form pengajuan mentor.
 Future<void> _tawarkanPengajuan(BuildContext context) async {
-  final ajukan = await showDialog<bool>(
-    context: context,
+  final ajukan = await tampilkanDialog<bool>(
+    context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       // 8-E3: ikon dalam lingkaran aksenContainer (ajakan jadi mentor).
@@ -67,8 +68,8 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
 
 /// Dialog untuk pengguna yang pengajuan mentornya masih ditinjau.
 Future<void> _infoDitinjau(BuildContext context) {
-  return showDialog<void>(
-    context: context,
+  return tampilkanDialog<void>(
+    context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       // 8-E3: ikon dalam lingkaran primaryContainer (status ditinjau).

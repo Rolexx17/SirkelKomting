@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
+import 'kaca_buram.dart';
 import 'ketuk_mengecil.dart';
 
 /// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
@@ -59,7 +60,7 @@ class UbinStat extends StatelessWidget {
     final ket = keterangan;
     final tambahan = child;
 
-    final isi = Padding(
+    final teksUbin = Padding(
       padding: const EdgeInsets.all(AppSizes.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,6 +105,15 @@ class UbinStat extends StatelessWidget {
 
     final bentuk = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppSizes.radiusM),
+    );
+    // 9-R9: tepi cahaya kaca. Latarnya tetap pekat: tidak ada gambar di
+    // baliknya, dan warna ubin dipilih berkontras ≥ 4,5 dengan teksnya.
+    final isi = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        teksUbin,
+        Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
+      ],
     );
     final ketuk = onTap;
     if (ketuk == null) {

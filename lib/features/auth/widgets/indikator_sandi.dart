@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/ukuran_halus.dart';
 import '../auth_strings.dart';
 import '../auth_validator.dart';
 
@@ -23,9 +24,7 @@ class IndikatorSandi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Umpan balik: indikator muncul/hilang dengan tinggi yang berubah halus.
-    return AnimatedSize(
-      duration: AppMotion.durasi(context, AppMotion.sedang),
-      curve: AppMotion.kurva,
+    return UkuranHalus(
       alignment: Alignment.topCenter,
       child: sandi.isEmpty
           ? const SizedBox(width: double.infinity)

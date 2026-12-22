@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'kaca_buram.dart';
 
 // 7.5: ATURAN SHEET & DIALOG (berlaku untuk semua layar)
 // - Setiap bottom sheet: isScrollControlled + useSafeArea + showDragHandle +
@@ -9,28 +11,124 @@ import '../../core/constants/app_sizes.dart';
 //   HP landscape (Pixel 8 ±915×412 dengan status bar & nav bar) isi terpotong.
 // - Sheet berisi kolom teks → [showSheetForm] + [SheetFormBody] (aman keyboard).
 // - Sheet pilihan/info tanpa kolom teks → [showSheetPilihan].
+// - 9-J7: sheet yang mengatur gulirnya sendiri (tombol tetap di bawah,
+//   DraggableScrollableSheet, daftar berjudul tetap) → [showSheetIsi].
+// - Ketiganya lewat satu pintu [_bukaSheet]; showModalBottomSheet hanya di
+//   file ini (dijaga test aturan kode).
+// - 9-J8: semua sheet berlatar kaca (KacaBuram varian lembar): halaman di
+//   belakangnya terlihat buram. Pegangannya digambar di sini ([PeganganSheet])
+//   agar kacanya sampai ke tepi atas sheet.
 // - Setiap AlertDialog memakai `scrollable: true` agar teks panjang atau
 //   ukuran huruf besar tidak overflow di HP landscape.
 // - Uji render memakai ukuran & padding sistem HP nyata: 360×800 dan 915×412
 //   dengan padding atas/bawah 24, ditambah 768×1024 dan 1280×800.
 
-/// Membuka bottom sheet berisi form yang aman keyboard: boleh setinggi layar
-/// (isScrollControlled), di bawah status bar (useSafeArea), ada drag handle,
-/// dan lebarnya dibatasi [AppSizes.sheetMaxWidth] di layar lebar.
-/// Isi sheet sebaiknya dibungkus [SheetFormBody].
-Future<T?> showSheetForm<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-}) {
+/// Aturan bersama semua bottom sheet: boleh setinggi layar
+/// (isScrollControlled), di bawah status bar (useSafeArea), ada pegangan
+/// untuk digeser, lebar maks [AppSizes.sheetMaxWidth], bahan kaca, dan gerak
+/// masuk/keluar yang sama.
+Future<T?> _bukaSheet<T>(BuildContext context, WidgetBuilder builder) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    // Pegangan digambar [_LembarKaca], di atas kacanya.
+    showDragHandle: false,
+    // Alfa 0: latar sebenarnya digambar KacaBuram.
+    backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0),
+    clipBehavior: Clip.antiAlias,
+    // Tirai lebih tipis dari bawaan (54%): halaman di balik kaca tetap
+    // terlihat, dan kacanya sendiri sudah memisahkan sheet dari halaman.
+    barrierColor: Theme.of(context).colorScheme.scrim
+        .withValues(alpha: alfaTirai),
     constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: builder,
+    // 9-J6: masuk melambat ala iOS, keluar lebih cepat.
+    sheetAnimationStyle: AppMotion.gayaSheet(context),
+    builder: (sheetContext) => _LembarKaca(child: Builder(builder: builder)),
   );
 }
+
+/// 9-J8: kepekatan tirai di belakang sheet & dialog kaca.
+const alfaTirai = 0.32;
+
+/// 9-J8: isi sheet di atas kaca: pegangan di atas, lalu [child]. Susunan &
+/// jaraknya sama dengan drag handle bawaan (48 px).
+class _LembarKaca extends StatelessWidget {
+  const _LembarKaca({required this.child});
+
+  final Widget child;
+
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(
+      top: Radius.circular(AppSizes.radiusXL),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return KacaBuram.tebal(
+      varian: VarianKaca.lembar,
+      bentuk: _bentuk,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          const PeganganSheet(),
+          Padding(
+            padding: const EdgeInsets.only(top: PeganganSheet.tinggi),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 9-J8: pegangan di atas sheet. Pembaca layar mengenalinya sebagai tombol
+/// tutup, sama dengan drag handle bawaan Flutter.
+class PeganganSheet extends StatelessWidget {
+  const PeganganSheet({super.key});
+
+  static const tinggi = kMinInteractiveDimension;
+  static const _ukuran = Size(36, 5);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      onTap: () => Navigator.of(context).maybePop(),
+      child: SizedBox.square(
+        dimension: tinggi,
+        child: Center(
+          child: Container(
+            width: _ukuran.width,
+            height: _ukuran.height,
+            decoration: ShapeDecoration(
+              color: Theme.of(context).colorScheme.outline,
+              shape: const StadiumBorder(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Membuka bottom sheet berisi form yang aman keyboard (aturan [_bukaSheet]).
+/// Isi sheet sebaiknya dibungkus [SheetFormBody].
+Future<T?> showSheetForm<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => _bukaSheet<T>(context, builder);
+
+/// 9-J7: membuka bottom sheet yang isinya mengatur gulir & SafeArea sendiri,
+/// misalnya Filter (tombol tetap di bawah), Anggota (judul tetap di atas), dan
+/// Profil mentor (DraggableScrollableSheet). Aturan [_bukaSheet] tetap sama.
+Future<T?> showSheetIsi<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => _bukaSheet<T>(context, builder);
 
 /// Pembangun isi sheet; [padat] true bila tinggi di atas keyboard sempit
 /// (misalnya HP landscape dengan keyboard terbuka), sehingga teks sekunder
@@ -89,13 +187,9 @@ Future<T?> showSheetPilihan<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
-    builder: (sheetContext) => SafeArea(
+  return _bukaSheet<T>(
+    context,
+    (sheetContext) => SafeArea(
       top: false,
       child: SingleChildScrollView(child: Builder(builder: builder)),
     ),

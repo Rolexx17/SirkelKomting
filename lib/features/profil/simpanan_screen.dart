@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
-import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../state/materi_provider.dart';
@@ -53,11 +56,6 @@ class SimpananScreen extends StatefulWidget {
 }
 
 class _SimpananScreenState extends State<SimpananScreen> {
-  // Item yang batal disimpan di Detail langsung hilang dari sini lewat provider.
-  void _buka(String route, Object argumen) {
-    Navigator.of(context).pushNamed(route, arguments: argumen);
-  }
-
   List<String> _idTersimpan({required bool sirkel}) => sirkel
       ? context.read<SirkelProvider>().idTersimpan
       : context.read<MateriProvider>().idTersimpan;
@@ -124,63 +122,69 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(ProfilStrings.simpananJudul),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
-              Tab(text: ProfilStrings.tabMateri(materi.length)),
-            ],
-          ),
+      animationDuration: AppMotion.durasi(context, AppMotion.panjang),
+      // 9-R8: judul besar tergulir, TabBar menempel di bar kaca.
+      child: HalamanTabJudulBesar(
+        judul: ProfilStrings.simpananJudul,
+        // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
+        // (geser kartu ke kiri untuk menghapus).
+        bisaDigeser: false,
+        tabBar: TabBar(
+          // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+          indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+          indicatorAnimation: TabIndicatorAnimation.elastic,
+          onTap: getarTab,
+          tabs: [
+            Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
+            Tab(text: ProfilStrings.tabMateri(materi.length)),
+          ],
         ),
-        body: SafeArea(
-          top: false,
-          // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
-          // (geser kartu ke kiri untuk menghapus).
-          child: TabBarView(
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _isiTab(
-                context,
-                kosong: sirkel.isEmpty,
-                kosongIkon: Icons.bookmark_add_outlined,
-                kosongJudul: ProfilStrings.sirkelKosongJudul,
-                kosongPesan: ProfilStrings.sirkelKosongPesan,
-                kosongAksi: ProfilStrings.jelajahiSirkel,
-                onKosongAksi: () => MainShell.kembaliKeShell(
-                  context,
-                  (shell) => shell.bukaJelajah(),
-                  tabCadangan: MainShell.tabJelajah,
-                ),
-                grid: () => _gridSirkel(context, sirkel),
-              ),
-              _isiTab(
-                context,
-                kosong: materi.isEmpty,
-                kosongIkon: Icons.menu_book_outlined,
-                kosongJudul: ProfilStrings.materiKosongJudul,
-                kosongPesan: ProfilStrings.materiKosongPesan,
-                kosongAksi: ProfilStrings.lihatMateri,
-                onKosongAksi: () => MainShell.kembaliKeShell(
-                  context,
-                  (shell) => shell.bukaMateri(),
-                  tabCadangan: MainShell.tabMateri,
-                ),
-                grid: () => _gridMateri(context, materi),
-              ),
-            ],
+        tab: [
+          _isiTab(
+            context,
+            kosong: sirkel.isEmpty,
+            kosongIkon: Icons.bookmark_add_outlined,
+            kosongJudul: ProfilStrings.sirkelKosongJudul,
+            kosongPesan: ProfilStrings.sirkelKosongPesan,
+            kosongAksi: ProfilStrings.jelajahiSirkel,
+            onKosongAksi: () => MainShell.kembaliKeShell(
+              context,
+              (shell) => shell.bukaJelajah(),
+              tabCadangan: MainShell.tabJelajah,
+            ),
+            grid: () => _gridSirkel(context, sirkel),
           ),
-        ),
+          _isiTab(
+            context,
+            kosong: materi.isEmpty,
+            kosongIkon: Icons.menu_book_outlined,
+            kosongJudul: ProfilStrings.materiKosongJudul,
+            kosongPesan: ProfilStrings.materiKosongPesan,
+            kosongAksi: ProfilStrings.lihatMateri,
+            onKosongAksi: () => MainShell.kembaliKeShell(
+              context,
+              (shell) => shell.bukaMateri(),
+              tabCadangan: MainShell.tabMateri,
+            ),
+            grid: () => _gridMateri(context, materi),
+          ),
+        ],
       ),
     );
   }
 
-  /// Isi satu tab: petunjuk geser + grid, atau EmptyState bila kosong.
-  /// P6: CustomScrollView agar petunjuk dan grid tergulir bersama (aman di HP
-  /// landscape yang tingginya ±430). 7-R4: EmptyState selalu punya aksi
-  /// lanjutan ([kosongAksi]) yang kembali ke tab terkait di MainShell.
-  Widget _isiTab(
+  /// 9-R8: kartu ke-[i] masuk bertahap saat tab dibuka (kartu di bawahnya
+  /// langsung, agar menggulir tidak terasa lambat). Diberi key id kartu supaya
+  /// menghapus satu kartu tidak memutar ulang gerak masuk kartu lain.
+  Widget _masuk(int i, String id, Widget kartu) => i < AppMotion.maksBertahap
+      ? ItemMasukBertahap(key: ValueKey('masuk-$id'), indeks: i, child: kartu)
+      : kartu;
+
+  /// Sliver isi satu tab: petunjuk geser + grid, atau EmptyState bila kosong
+  /// (tergulir bersama judul, aman di HP landscape yang tingginya ±430).
+  /// 7-R4: EmptyState selalu punya aksi lanjutan ([kosongAksi]) yang kembali
+  /// ke tab terkait di MainShell.
+  List<Widget> _isiTab(
     BuildContext context, {
     required bool kosong,
     required IconData kosongIkon,
@@ -191,48 +195,47 @@ class _SimpananScreenState extends State<SimpananScreen> {
     required Widget Function() grid,
   }) {
     if (kosong) {
-      return CustomScrollView(
-        slivers: [
-          // hasScrollBody false: EmptyState mengisi sisa layar dan ditengahkan.
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSizes.pagePadding),
-              // 8-R3: teks kosong yang santai + ikon sesuai tab.
-              child: EmptyState(
-                ikon: kosongIkon,
-                title: kosongJudul,
-                message: kosongPesan,
-                action: OutlinedButton(
-                  onPressed: onKosongAksi,
-                  child: Text(kosongAksi),
-                ),
+      return [
+        // hasScrollBody false: EmptyState mengisi sisa layar dan ditengahkan.
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.pagePadding),
+            // 8-R3: teks kosong yang santai + ikon sesuai tab.
+            child: EmptyState(
+              ikon: kosongIkon,
+              title: kosongJudul,
+              message: kosongPesan,
+              action: OutlinedButton(
+                onPressed: onKosongAksi,
+                child: Text(kosongAksi),
               ),
             ),
           ),
-        ],
-      );
+        ),
+      ];
     }
     final scheme = Theme.of(context).colorScheme;
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSizes.pagePadding,
-            AppSizes.m,
-            AppSizes.pagePadding,
-            AppSizes.m,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Text(
-              ProfilStrings.petunjukGeser,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.pagePadding,
+          AppSizes.m,
+          AppSizes.pagePadding,
+          AppSizes.m,
+        ),
+        sliver: SliverToBoxAdapter(
+          child: Text(
+            ProfilStrings.petunjukGeser,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
-        SliverPadding(
+      ),
+      SliverSafeArea(
+        top: false,
+        sliver: SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             AppSizes.pagePadding,
             0,
@@ -241,8 +244,8 @@ class _SimpananScreenState extends State<SimpananScreen> {
           ),
           sliver: grid(),
         ),
-      ],
-    );
+      ),
+    ];
   }
 
   /// Skala huruf pengguna; tinggi sel grid dikali angka ini agar kartu tidak terpotong.
@@ -269,22 +272,20 @@ class _SimpananScreenState extends State<SimpananScreen> {
       kolom: kolom,
       tinggiSel: tinggiSel,
       jumlah: daftar.length,
-      bangun: (context, i) => _bisaDigeser(
-        SirkelCard(
-          sirkel: daftar[i],
-          compact: compact,
-          // Sampul terbang ke header Detail (tag konteks Simpanan).
-          heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
-          onTap: () => _buka(
-            AppRoutes.detailSirkel,
-            DetailSirkelArgumen(
-              daftar[i].id,
-              heroTag: SirkelCard.tagSampul('simpanan', daftar[i].id),
-            ),
-          ),
-        ),
+      bangun: (context, i) => _masuk(
+        i,
         daftar[i].id,
-        sirkel: true,
+        _bisaDigeser(
+          SirkelCard(
+            sirkel: daftar[i],
+            compact: compact,
+            menuKonteks: true,
+            // 9-J8: kartu membesar menjadi Detail sirkel.
+            onBuka: bukaDetailSirkel,
+          ),
+          daftar[i].id,
+          sirkel: true,
+        ),
       ),
     );
   }
@@ -308,21 +309,19 @@ class _SimpananScreenState extends State<SimpananScreen> {
         mainAxisExtent: tinggiSel,
       ),
       delegate: SliverChildBuilderDelegate(
-        (context, i) => _bisaDigeser(
-          MateriCard(
-            materi: daftar[i],
-            // Sampul terbang ke pratinjau Detail Materi (tag konteks Simpanan).
-            heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
-            onTap: () => _buka(
-              AppRoutes.detailMateri,
-              DetailMateriArgumen(
-                daftar[i].id,
-                heroTag: MateriCard.tagSampul('simpanan', daftar[i].id),
-              ),
-            ),
-          ),
+        (context, i) => _masuk(
+          i,
           daftar[i].id,
-          sirkel: false,
+          _bisaDigeser(
+            MateriCard(
+              materi: daftar[i],
+              menuKonteks: true,
+              // 9-E8: kartu membesar menjadi Detail materi.
+              onBuka: bukaDetailMateri,
+            ),
+            daftar[i].id,
+            sirkel: false,
+          ),
         ),
         childCount: daftar.length,
       ),

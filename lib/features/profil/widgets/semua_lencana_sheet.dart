@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/app_user.dart';
 import '../../../routes/app_routes.dart';
+import '../../../shared/widgets/angka_berjalan.dart';
+import '../../../shared/widgets/masuk_bertahap.dart';
+import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/auth_provider.dart';
 import '../../shell/main_shell.dart';
 import '../lencana_progres.dart';
@@ -68,12 +71,8 @@ Future<void> jalankanAksiLencana(BuildContext context, String id) async {
 
 /// Membuka bottom sheet berisi semua lencana beserta syarat dan progresnya.
 Future<void> showSemuaLencanaSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  return showSheetIsi<void>(
+    context,
     builder: (_) => const _SemuaLencanaSheet(),
   );
 }
@@ -87,14 +86,10 @@ Future<void> showDetailLencanaSheet(
   required Color latar,
   required Color warnaIkon,
 }) async {
-  final aksi = await showModalBottomSheet<String>(
-    context: context,
-    // 7-R5: tinggi mengikuti isi (tidak dibatasi 9/16 layar); isi sudah
-    // SingleChildScrollView sehingga utuh di HP landscape 915×412.
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
+  // 7-R5: tinggi mengikuti isi (tidak dibatasi 9/16 layar); isi sudah
+  // SingleChildScrollView sehingga utuh di HP landscape 915×412.
+  final aksi = await showSheetIsi<String>(
+    context,
     builder: (_) =>
         _DetailLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
   );
@@ -126,15 +121,22 @@ class _SemuaLencanaSheet extends StatelessWidget {
         children: [
           Text(ProfilStrings.semuaLencanaJudul, style: text.titleLarge),
           const SizedBox(height: AppSizes.xs),
-          Text(
-            ProfilStrings.lencanaTerkumpul(jumlahDidapat, daftar.length),
+          // 9-R7: jumlah lencana berhitung naik saat sheet dibuka.
+          AngkaBerjalan(
+            jumlahDidapat,
+            format: (n) =>
+                ProfilStrings.lencanaTerkumpul(n.toInt(), daftar.length),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSizes.m),
           // P6: daftar lencana memakai Column di dalam scroll (jumlahnya sedikit).
           for (final (i, progres) in daftar.indexed) ...[
             if (i > 0) const SizedBox(height: AppSizes.m),
-            _BarisLencana(progres: progres, indeksWarna: i),
+            // 9-R8: baris lencana masuk bertahap.
+            ItemMasukBertahap(
+              indeks: i,
+              child: _BarisLencana(progres: progres, indeksWarna: i),
+            ),
           ],
         ],
       ),

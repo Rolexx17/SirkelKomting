@@ -50,6 +50,10 @@ class UserAvatar extends StatelessWidget {
   /// Perbandingan ukuran huruf inisial / ikon terhadap diameter avatar.
   static const _rasioIsi = 0.42;
 
+  /// 9-C7: jarak inisial dari tepi lingkaran terhadap diameternya (persegi di
+  /// dalam lingkaran bersisi ±0,71 diameter).
+  static const _rasioTepiInisial = 0.14;
+
   /// Maksimal dua huruf kapital dari kata pertama dan kedua:
   /// "Budi Santoso" → "BS", "nadia" → "N", "  " → "".
   static String inisial(String nama) {
@@ -118,12 +122,22 @@ class UserAvatar extends StatelessWidget {
       foregroundColor: warnaTeksInisial ?? scheme.onPrimaryContainer,
       child: huruf.isEmpty
           ? Icon(Icons.person, size: ukuranIsi * 1.4)
-          : Text(
-              huruf,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: ukuranIsi,
-                fontWeight: FontWeight.w600,
+          // 9-C7: huruf mengecil bila skala teks pengguna membuatnya lebih
+          // lebar dari lingkaran ("BS", "KN" tidak terpotong). Ruang dibatasi
+          // ke persegi di dalam lingkaran.
+          : Padding(
+              padding: EdgeInsets.all(diameter * _rasioTepiInisial),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  huruf,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: ukuranIsi,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
     );

@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
+import '../../../data/dummy/dummy_data.dart';
 import '../../../shared/widgets/cincin_progres.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/konfeti.dart';
 import '../lencana_progres.dart';
 import '../profil_strings.dart';
 
@@ -141,7 +145,7 @@ class KotakLencana extends StatelessWidget {
     final warna = context.warna;
     final text = Theme.of(context).textTheme;
     if (progres.didapat) {
-      return Container(
+      final lencana = Container(
         width: ukuran,
         height: ukuran,
         decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
@@ -152,6 +156,7 @@ class KotakLencana extends StatelessWidget {
           size: ukuran * _porsiIkon,
         ),
       );
+      return PerayaanLencana(id: progres.id, child: lencana);
     }
     final tebal = ukuran * _porsiTebal;
     return CincinProgres(
@@ -184,6 +189,113 @@ class KotakLencana extends StatelessWidget {
                 size: ukuran * _porsiIkon,
               ),
       ),
+    );
+  }
+}
+
+/// 9-R9: perayaan lencana yang baru didapat, sekali untuk setiap lencana,
+/// saat [child] (lencana [id]) pertama kali benar-benar terlihat: cincin aksen
+/// berputar sambil terisi mengelilinginya, disertai konfeti kecil, lalu
+/// keduanya hilang. Tanpa gerak bila gerak dikurangi.
+///
+/// Dasar: peak–end rule — momen berhasil dirayakan singkat di tempat
+/// lencananya berada, dan tidak pernah diulang.
+class PerayaanLencana extends StatefulWidget {
+  const PerayaanLencana({super.key, required this.id, required this.child});
+
+  final String id;
+  final Widget child;
+
+  @override
+  State<PerayaanLencana> createState() => _PerayaanLencanaState();
+}
+
+class _PerayaanLencanaState extends State<PerayaanLencana>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol;
+
+  static const _tebal = 4.0;
+  static const _jumlahKeping = 12;
+
+  /// Cincin mulai memudar setelah bagian ini dari durasinya.
+  static const _awalPudar = 0.75;
+
+  @override
+  void initState() {
+    super.initState();
+    _kontrol = AnimationController(
+      vsync: this,
+      duration: AppMotion.lencanaBaru,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _periksa();
+  }
+
+  @override
+  void didUpdateWidget(PerayaanLencana oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _periksa();
+  }
+
+  /// Profil tetap terpasang di IndexedStack saat tab lain tampil, dan bisa
+  /// tertutup halaman lain: perayaan menunggu sampai lencananya terlihat.
+  void _periksa() {
+    final terlihat =
+        Visibility.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    if (!terlihat || !DummyData.ambilLencanaBaru(widget.id)) return;
+    if (AppMotion.durasi(context, AppMotion.lencanaBaru) == Duration.zero) {
+      return;
+    }
+    _kontrol.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final aksen = context.warna.aksen;
+    return AnimatedBuilder(
+      animation: _kontrol,
+      builder: (context, lencana) {
+        final jalan = _kontrol.isAnimating;
+        final t = _kontrol.value;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            lencana!,
+            if (jalan) ...[
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: t < _awalPudar ? 1 : (1 - t) / (1 - _awalPudar),
+                    child: Transform.rotate(
+                      angle: 2 * math.pi * AppMotion.kurva.transform(t),
+                      child: CustomPaint(
+                        painter: PelukisCincin(
+                          nilai: AppMotion.kurva.transform(t),
+                          tebal: _tebal,
+                          warna: aksen,
+                          warnaLatar: aksen.withValues(alpha: 0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Positioned.fill(child: Konfeti(jumlah: _jumlahKeping)),
+            ],
+          ],
+        );
+      },
+      child: widget.child,
     );
   }
 }

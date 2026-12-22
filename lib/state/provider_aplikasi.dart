@@ -20,6 +20,7 @@ class ProviderAplikasi extends StatelessWidget {
     super.key,
     required this.child,
     this.sudahMasuk = false,
+    this.modeGerak = ModeGerak.selaluTampil,
   });
 
   final Widget child;
@@ -27,11 +28,17 @@ class ProviderAplikasi extends StatelessWidget {
   /// true = langsung dalam keadaan masuk (dipakai test). Aplikasi mulai false.
   final bool sudahMasuk;
 
+  /// 9-C7: mode gerak awal; test keadaan "animasi mati" memakai
+  /// [ModeGerak.ikutiSistem] atau [ModeGerak.kurangi].
+  final ModeGerak modeGerak;
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => PengaturanProvider()),
+        ChangeNotifierProvider(
+          create: (_) => PengaturanProvider(modeGerak: modeGerak),
+        ),
         // lazy: false → langsung dibuat dan mendengarkan Pengaturan, sehingga
         // pengingat sesi mengikuti Pengaturan walau Notifikasi belum dibuka.
         ChangeNotifierProxyProvider<PengaturanProvider, NotifikasiProvider>(

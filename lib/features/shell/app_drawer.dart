@@ -5,8 +5,11 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/logo_sirkel.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -22,11 +25,19 @@ import 'shell_strings.dart';
 ///
 /// 8-C3: kepala berisi logo + avatar + nama ExtraBold; destinasi berbentuk pil
 /// (indikator dari tema); grup dipisah garis tipis. Isi & tujuan item tetap.
+/// 9-C8: berlatar kaca; layar di belakangnya terlihat buram.
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.shell});
 
   /// Dipakai untuk navigasi setelah drawer ditutup dan untuk memutar tur.
   final MainShellState shell;
+
+  /// Sudut kanan membulat, sama dengan Drawer Material 3.
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.horizontal(
+      right: Radius.circular(AppSizes.radiusXL),
+    ),
+  );
 
   static const _sirkelSaya = 0,
       _simpanan = 1,
@@ -63,51 +74,44 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // 9-C7: destinasi masuk bertahap setiap Drawer dibuka (isi Drawer dibuat
+    // baru saat dibuka). NavigationDrawer menghitung destinasi dari tipenya,
+    // jadi efek masuknya berada di dalam TujuanDrawer.
+    const tujuan = [
+      (ikon: Icons.groups_outlined, label: ShellStrings.sirkelSaya),
+      (ikon: Icons.bookmarks_outlined, label: ShellStrings.simpanan),
+      (ikon: Icons.settings_outlined, label: ShellStrings.pengaturan),
+      (ikon: Icons.tour_outlined, label: ShellStrings.panduan),
+      (ikon: Icons.help_outline, label: ShellStrings.bantuan),
+      (ikon: Icons.info_outline, label: ShellStrings.tentang),
+    ];
 
-    return NavigationDrawer(
+    final drawer = NavigationDrawer(
+      // Alfa 0: latar sebenarnya digambar KacaBuram.
+      backgroundColor: scheme.surface.withValues(alpha: 0),
+      elevation: 0,
       selectedIndex: null,
       onDestinationSelected: (i) => _pilih(context, i),
       // 8-C3: indikator destinasi pil (StadiumBorder), sama dengan tab bawah.
       indicatorShape: const StadiumBorder(),
       children: [
-        const _KepalaDrawer(),
+        const ItemMasukBertahap(indeks: 0, child: _KepalaDrawer()),
         Divider(
           indent: AppSizes.xl,
           endIndent: AppSizes.xl,
           color: scheme.surfaceContainerHigh,
         ),
         const SizedBox(height: AppSizes.s),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.groups_outlined),
-          label: Text(ShellStrings.sirkelSaya),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.bookmarks_outlined),
-          label: Text(ShellStrings.simpanan),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.settings_outlined),
-          label: Text(ShellStrings.pengaturan),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.tour_outlined),
-          label: Text(ShellStrings.panduan),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.help_outline),
-          label: Text(ShellStrings.bantuan),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.info_outline),
-          label: Text(ShellStrings.tentang),
-        ),
+        for (final (i, t) in tujuan.indexed)
+          TujuanDrawer(urutan: i + 1, icon: Icon(t.ikon), label: Text(t.label)),
         Divider(
           indent: AppSizes.xl,
           endIndent: AppSizes.xl,
           color: scheme.surfaceContainerHigh,
         ),
         // Aksi yang mengakhiri sesi berwarna error, sama dengan menu Profil.
-        NavigationDrawerDestination(
+        TujuanDrawer(
+          urutan: tujuan.length + 1,
           icon: Icon(Icons.logout, color: scheme.error),
           label: Text(
             ShellStrings.keluar,
@@ -116,6 +120,11 @@ class AppDrawer extends StatelessWidget {
         ),
         const SizedBox(height: AppSizes.m),
       ],
+    );
+    return KacaBuram.tebal(
+      varian: VarianKaca.lembar,
+      bentuk: _bentuk,
+      child: drawer,
     );
   }
 }
@@ -171,6 +180,27 @@ Future<void> showPilihanPanduanSheet(
   } else {
     await Navigator.of(context).pushNamed(AppRoutes.panduan);
   }
+}
+
+/// 9-J6: destinasi Drawer dengan efek tekan (mengecil sekilas). InkWell
+/// bawaan NavigationDrawer mengunci warna tekannya transparan, jadi tanpa
+/// riak destinasi tidak memberi tanda ditekan. 9-C7: masuk bertahap menurut
+/// [urutan].
+class TujuanDrawer extends NavigationDrawerDestination {
+  const TujuanDrawer({
+    super.key,
+    this.urutan = 0,
+    required super.icon,
+    required super.label,
+  });
+
+  final int urutan;
+
+  @override
+  Widget build(BuildContext context) => ItemMasukBertahap(
+    indeks: urutan,
+    child: KetukMengecil(child: super.build(context)),
+  );
 }
 
 /// Kepala drawer: logo kecil + nama aplikasi, lalu avatar, nama ExtraBold,

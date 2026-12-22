@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -32,7 +33,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   // Nilai khusus Splash dari spesifikasi 01 (Bagian 10 brief).
   static const _durasi = Duration(seconds: 2);
 
@@ -42,11 +44,24 @@ class _SplashScreenState extends State<SplashScreen> {
   /// 9-R6: sisi kotak merah "4" (ikut skala teks).
   static const _ukuranKotakSdg = 20.0;
 
+  /// 9-R9: logo membesar melewati layar sejauh ini sambil memudar, seolah
+  /// layar berikutnya berada di balik logo.
+  static const _skalaKeluar = 7.0;
+
+  /// Halaman berikutnya muncul setelah logo mulai membesar, dari sedikit lebih
+  /// kecil ke ukuran penuh.
+  static const _masukHalaman = Interval(0.2, 1, curve: AppMotion.kurvaMelambat);
+  static const _skalaHalaman = 0.92;
+
   Timer? _timer;
+
+  /// 0 = diam, 1 = logo sudah melewati layar.
+  late final AnimationController _keluar;
 
   @override
   void initState() {
     super.initState();
+    _keluar = AnimationController(vsync: this, duration: AppMotion.sukses);
     // P1 (lifecycle): Timer dibuat sekali saat layar pertama kali dibangun.
     _timer = Timer(_durasi, _keOnboarding);
   }
@@ -54,13 +69,36 @@ class _SplashScreenState extends State<SplashScreen> {
   void _keOnboarding() {
     // Cek mounted: saat Timer selesai, layar bisa saja sudah ditutup (misalnya hot restart).
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+    final lama = AppMotion.durasi(context, AppMotion.sukses);
+    if (lama != Duration.zero) _keluar.forward();
+    // 9-R8: halaman pertama muncul dengan pudar mulus dari latar Splash (bukan
+    // bergeser seperti halaman lain, karena Splash tidak bisa dikembalikan).
+    // 9-R9: + zoom, melanjutkan gerak logo yang membuka layar.
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        settings: const RouteSettings(name: AppRoutes.onboarding),
+        transitionDuration: lama,
+        pageBuilder: (context, _, _) =>
+            AppRoutes.routes[AppRoutes.onboarding]!(context),
+        transitionsBuilder: (context, animasi, _, child) {
+          final kurva = animasi.drive(CurveTween(curve: _masukHalaman));
+          return FadeTransition(
+            opacity: kurva,
+            child: ScaleTransition(
+              scale: kurva.drive(Tween(begin: _skalaHalaman, end: 1)),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
   void dispose() {
     // Timer dibatalkan agar tidak memanggil navigasi dari layar yang sudah dibuang.
     _timer?.cancel();
+    _keluar.dispose();
     super.dispose();
   }
 
@@ -79,6 +117,8 @@ class _SplashScreenState extends State<SplashScreen> {
                 // Scroll hanya sebagai pengaman di landscape pendek (915×412).
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSizes.pagePadding),
+                  // Logo yang membesar (9-R9) boleh melewati area gulirnya.
+                  clipBehavior: Clip.none,
                   // 8-R3: isi Splash muncul bertahap (logo → nama → tagline).
                   child: MasukBertahap(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -86,10 +126,23 @@ class _SplashScreenState extends State<SplashScreen> {
                       // Dasar: identitas dari logo — cincin 3 ruas digambar
                       // dari kode dan tergambar berurutan sekali (< 1 detik),
                       // sehingga logo ikut warna tema di atas latar primary.
-                      LogoSirkel(
-                        ukuran: _ukuranLogo,
-                        animasi: true,
-                        warnaRuas: LogoSirkel.warnaDiAtasPrimary(context),
+                      AnimatedBuilder(
+                        animation: _keluar,
+                        builder: (context, logo) {
+                          final t = Curves.easeInCubic.transform(_keluar.value);
+                          return Opacity(
+                            opacity: 1 - _keluar.value,
+                            child: Transform.scale(
+                              scale: 1 + (_skalaKeluar - 1) * t,
+                              child: logo,
+                            ),
+                          );
+                        },
+                        child: LogoSirkel(
+                          ukuran: _ukuranLogo,
+                          animasi: true,
+                          warnaRuas: LogoSirkel.warnaDiAtasPrimary(context),
+                        ),
                       ),
                       const SizedBox(height: AppSizes.l),
                       Text(
