@@ -50,6 +50,7 @@ import 'package:sirkel_mobile/features/shell/info_singkat.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
+import 'package:sirkel_mobile/features/sirkel/widgets/lingkaran_kursi.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
@@ -1793,12 +1794,9 @@ void main() {
       expect(find.text('KALKULUS I'), findsOneWidget);
       expect(find.text(m1.judul), findsOneWidget);
       // Iterasi 6: materi dari aplikasi, jadi tanpa nama pengunggah; diganti
-      // info materi (6-E4). 9-E2: format · waktu baca ("menit", bukan "mnt").
+      // info materi (6-E4). 9-E12: hanya waktu baca, format ada di Detail.
       expect(find.text('Raka Pratama'), findsNothing);
-      expect(
-        find.text(MateriStrings.infoKartu('PDF', m1.menitBaca)),
-        findsOneWidget,
-      );
+      expect(find.text(MateriStrings.infoKartu(m1.menitBaca)), findsOneWidget);
       // Overline berada di atas judul.
       expect(
         tester.getTopLeft(find.text('KALKULUS I')).dy,
@@ -4165,6 +4163,17 @@ void main() {
         cincin.semanticsLabel,
         MateriStrings.semantikBagianDibaca(1, m1.jumlahBagian),
       );
+      // 9-E12: di dalam cincin hanya angkanya; "bagian" tepat di bawahnya.
+      final kata = find.text(MateriStrings.bagianKecil);
+      expect(kata, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(CincinProgres), matching: kata),
+        findsNothing,
+      );
+      expect(
+        tester.getRect(kata).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(CincinProgres)).bottom),
+      );
       // Bagian 1 sudah dilewati (centang), bagian 2 terakhir dibaca.
       expect(find.byIcon(Icons.check), findsOneWidget);
       expect(find.text(MateriStrings.terakhirDibaca), findsOneWidget);
@@ -4883,8 +4892,8 @@ void main() {
       expect(MateriStrings.kembaliKeRuangMateri, 'Kembali ke Ruang materi');
       expect(MateriStrings.kembaliKeRuangMateri, endsWith(MateriStrings.judul));
       expect(MateriStrings.subjudul, isNot(endsWith('.')));
-      expect(MateriStrings.infoKartu('PDF', 9), 'PDF · 9 menit');
-      expect(MateriStrings.infoKartu('PDF', 9), isNot(contains('mnt')));
+      expect(MateriStrings.infoKartu(9), '9 menit');
+      expect(MateriStrings.infoKartuSelesai(12), '12 halaman');
     });
 
     testWidgets('Detail Materi: hapus dari simpanan → SnackBar + Urungkan '
@@ -5685,7 +5694,7 @@ void main() {
           final info = find.descendant(
             of: kartu(selesai.id),
             matching: find.text(
-              MateriStrings.infoKartuSelesai(selesai.format, selesai.halaman),
+              MateriStrings.infoKartuSelesai(selesai.halaman),
             ),
           );
           expect(info, findsOneWidget, reason: alasan);
@@ -5726,9 +5735,7 @@ void main() {
           // "menit" (baku) dan kini juga satu baris tanpa elipsis.
           final infoBelum = find.descendant(
             of: kartu(belum.id),
-            matching: find.text(
-              MateriStrings.infoKartu(belum.format, belum.menitBaca),
-            ),
+            matching: find.text(MateriStrings.infoKartu(belum.menitBaca)),
           );
           expect(infoBelum, findsOneWidget, reason: alasan);
           expect(
@@ -7262,9 +7269,157 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-E12): teks di dalam cincin & kartu materi', () {
+    /// Jarak terkecil dari keempat sudut [isi] ke lingkaran [lingkaran].
+    double sisaE12(Rect isi, Rect lingkaran, {double tebal = 0}) {
+      final jari = lingkaran.width / 2 - tebal;
+      var sisa = double.infinity;
+      for (final sudut in [
+        isi.topLeft,
+        isi.topRight,
+        isi.bottomLeft,
+        isi.bottomRight,
+      ]) {
+        sisa = math.min(sisa, jari - (sudut - lingkaran.center).distance);
+      }
+      return sisa;
+    }
+
+    testWidgets('CincinProgres: isi sebesar apa pun tidak menyentuh cincin; '
+        'isi kecil tidak diperbesar', (tester) async {
+      for (final (ukuran, tebal) in const [
+        (64.0, 5.0),
+        (72.0, 6.0),
+        (40.0, 3.0),
+      ]) {
+        for (final teks in const ['0/4', '12/12', '128 menit']) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: Center(
+                child: CincinProgres(
+                  nilai: 0.5,
+                  ukuran: ukuran,
+                  tebal: tebal,
+                  semanticsLabel: 'cincin uji',
+                  child: Text(teks, style: const TextStyle(fontSize: 24)),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            sisaE12(
+              tester.getRect(find.text(teks)),
+              tester.getRect(find.byType(CincinProgres)),
+              tebal: tebal,
+            ),
+            greaterThan(0),
+            reason: '$teks, $ukuran',
+          );
+        }
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const Center(
+            child: CincinProgres(
+              nilai: 0.5,
+              ukuran: 96,
+              tebal: 8,
+              semanticsLabel: 'cincin uji',
+              child: Icon(Icons.check, size: 24),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byIcon(Icons.check)).size,
+        const Size.square(24),
+      );
+    });
+
+    testWidgets('LingkaranKursi: "2/6 kursi terisi" berjarak ≥ 6 px dari tepi '
+        'lingkarannya di skala 1,0 & 1,3', (tester) async {
+      final s1 = DummyData.cariSirkel('s1')!;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final skala in const [1.0, 1.3]) {
+        tester.platformDispatcher.textScaleFactorTestValue = skala;
+        for (final ukuran in const [120.0, 200.0]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: Center(
+                child: LingkaranKursi(
+                  kuota: s1.kuota,
+                  anggota: s1.anggota,
+                  ukuran: ukuran,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final angka = find.text(
+            SirkelStrings.kursiTerisiAngka(s1.anggota.length, s1.kuota),
+          );
+          final lingkaran = tester.getRect(
+            find
+                .ancestor(
+                  of: angka,
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is Container &&
+                        w.decoration is BoxDecoration &&
+                        (w.decoration! as BoxDecoration).shape ==
+                            BoxShape.circle,
+                  ),
+                )
+                .first,
+          );
+          for (final teks in [angka, find.text(SirkelStrings.kursiTerisi)]) {
+            expect(
+              sisaE12(tester.getRect(teks), lingkaran),
+              greaterThanOrEqualTo(6 - 0.01),
+              reason: 'skala $skala, ukuran $ukuran, $teks',
+            );
+          }
+        }
+      }
+    });
+  });
+
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
   // aplikasi; font berlaku untuk test sesudahnya dalam isolate yang sama).
   group('Iterasi 9 (9-E4): font besar', () {
+    // 9-E12: "PPT · 4 me…" di HP berhuruf besar.
+    testWidgets('MateriCard: info (waktu baca / jumlah halaman) selalu utuh '
+        'satu baris', (tester) async {
+      await _ujiFontBesarE(
+        tester,
+        'Info MateriCard',
+        () => const Scaffold(body: RuangMateriScreen()),
+        sebelum: () =>
+            DummyData.tandaiMateriSelesai(DummyData.semuaMateri.first.id),
+        siapkan: (tester) async {
+          final info = RegExp(r'^\d+ (menit|halaman)$');
+          final teks = find.descendant(
+            of: find.byType(MateriCard),
+            matching: find.byWidgetPredicate(
+              (w) => w is Text && info.hasMatch(w.data ?? ''),
+            ),
+          );
+          expect(teks, findsWidgets);
+          for (final e in teks.evaluate()) {
+            final paragraf = tester.renderObject<RenderParagraph>(
+              find.byWidget(e.widget),
+            );
+            expect(paragraf.didExceedMaxLines, isFalse, reason: '${e.widget}');
+          }
+        },
+      );
+    });
+
     testWidgets('Ruang materi: chip Semua/KRS saya, DropdownMenu, MateriCard', (
       tester,
     ) async {

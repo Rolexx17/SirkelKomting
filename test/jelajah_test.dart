@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui show ImageFilter;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart' show CupertinoContextMenuAction;
@@ -31,9 +32,11 @@ import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
 import 'package:sirkel_mobile/features/jelajah/menu_pilihan.dart';
+import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
+import 'package:sirkel_mobile/features/shell/kapsul_info.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/ajak_teman.dart';
 import 'package:sirkel_mobile/features/sirkel/denah_data.dart';
@@ -61,12 +64,14 @@ import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/info_row.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
+import 'package:sirkel_mobile/shared/widgets/kaca_cair.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/masuk_bertahap.dart';
+import 'package:sirkel_mobile/shared/widgets/menu_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
 import 'package:sirkel_mobile/shared/widgets/reaksi_gulir.dart';
@@ -4265,6 +4270,13 @@ void main() {
         RegExp(r'\bSnackBarAction\('),
         'lib/shared/widgets/snack_bar_urungkan.dart',
       ),
+      // 9-J11: filter shader hanya jalan di Impeller; syaratnya dijaga di satu
+      // berkas.
+      (
+        'ImageFilter.shader(',
+        RegExp(r'\bImageFilter\.shader\('),
+        'lib/shared/widgets/kaca_cair.dart',
+      ),
     ]) {
       test('$nama hanya di $berkas', () {
         final langgar = cari(pola, dilewati: (path) => path == berkas);
@@ -4272,6 +4284,32 @@ void main() {
         expect(bacaLib()[berkas]!.any(pola.hasMatch), isTrue);
       });
     }
+
+    // 9-J12: bentuk menu hanya dari app_theme; menu_kaca membuat latar
+    // bawaannya tembus pandang di belakang kacanya.
+    test('gaya & bentuk menu tidak ditulis langsung di layar', () {
+      const kaca = 'lib/shared/widgets/menu_kaca.dart';
+      final langgar = cari(
+        RegExp(
+          r'\b(MenuStyle|PopupMenuThemeData|MenuThemeData|'
+          r'DropdownMenuThemeData)\(',
+        ),
+        dilewati: (path) => diTema(path) || path == kaca,
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      // Widget menu di layar tidak memakai bentuk selain bentukMenu.
+      bacaLib().forEach((path, baris) {
+        if (diTema(path)) return;
+        final isi = baris.join('\n');
+        for (final m in RegExp(r'PopupMenuButton<\w+>\(').allMatches(isi)) {
+          expect(
+            isi.substring(m.start, m.start + 900),
+            contains('shape: AppTheme.bentukMenu'),
+            reason: path,
+          );
+        }
+      });
+    });
 
     // 9-J7: setiap layar memakai SliverJudulBesar atau header melar.
     // Pengecualian bernama: layar imersif, dan Detail materi di HP landscape
@@ -6813,7 +6851,7 @@ void main() {
             teksWarna,
             minimum: 3,
           );
-          // Tebal: bar judul, bar aksi, spanduk kabar, konfirmasi, kartu tur.
+          // Tebal: bar judul, bar aksi, pesan maskot, kartu tur.
           periksa(
             'tebal',
             dasar,
@@ -7620,6 +7658,234 @@ void main() {
         await tester.pumpAndSettle();
         periksaTombolMembal('Detail $id');
       }
+    });
+  });
+
+  group('Iterasi 9 (9-J12): menu membulat & seragam', () {
+    Future<void> pasangJ12(
+      WidgetTester tester,
+      Widget layar,
+      ThemeMode mode,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: layar,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Bentuk, latar, dan garis tepi panel dropdown yang sedang terbuka.
+    void periksaPanelJ12(WidgetTester tester, String alasan) {
+      final butir = find.byType(MenuItemButton).last;
+      final panel = tester.widget<Material>(
+        find.ancestor(of: butir, matching: find.byType(Material)).first,
+      );
+      final scheme = Theme.of(tester.element(butir)).colorScheme;
+      expect(panel.elevation, 0, reason: alasan);
+      expect(panel.color, scheme.surfaceContainerHigh, reason: alasan);
+      expect(
+        panel.shape,
+        AppTheme.bentukMenu.copyWith(
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        reason: alasan,
+      );
+      expect(panel.clipBehavior, isNot(Clip.none), reason: alasan);
+    }
+
+    test('tema: satu bentuk menu (radius 24, tanpa bayangan) untuk popup, '
+        'menu, dan dropdown, terang & gelap', () {
+      expect(
+        AppTheme.bentukMenu.borderRadius,
+        const BorderRadius.all(Radius.circular(24)),
+      );
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final garis = BorderSide(color: tema.colorScheme.outlineVariant);
+        final latar = tema.colorScheme.surfaceContainerHigh;
+        final popup = tema.popupMenuTheme;
+        expect(popup.elevation, 0);
+        expect(popup.color, latar);
+        expect(popup.shape, AppTheme.bentukMenu.copyWith(side: garis));
+        expect(popup.menuPadding, AppTheme.jarakMenu);
+        for (final gaya in [
+          tema.menuTheme.style!,
+          tema.dropdownMenuTheme.menuStyle!,
+        ]) {
+          expect(gaya.elevation!.resolve({}), 0);
+          expect(gaya.backgroundColor!.resolve({}), latar);
+          expect(gaya.shape!.resolve({}), AppTheme.bentukMenu);
+          expect(gaya.side!.resolve({}), garis);
+          expect(gaya.padding!.resolve({}), AppTheme.jarakMenu);
+        }
+      }
+    });
+
+    testWidgets('menu titik tiga Detail sirkel & menu Jelajah: kaca yang sama '
+        'bersudut 24, setiap baris ≥ 48', (tester) async {
+      for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+        for (final (layar, buka, baris) in [
+          (
+            const DetailSirkelScreen(sirkelId: 's4'),
+            find.byTooltip(SirkelStrings.lainnya),
+            find.byType(PopupMenuItem<void>),
+          ),
+          (
+            const Scaffold(body: JelajahScreen()),
+            find.byType(MenuPilihan).first,
+            find.byType(RadioMenuButton<int>),
+          ),
+        ]) {
+          final alasan = '$layar, ${mode.name}';
+          await pasangJ12(tester, layar, mode);
+          await tester.tap(buka);
+          await tester.pumpAndSettle();
+          final panel = find.byType(PanelMenuKaca);
+          expect(panel, findsOneWidget, reason: alasan);
+          final kaca = tester.widget<KacaBuram>(
+            find.descendant(of: panel, matching: find.byType(KacaBuram)),
+          );
+          expect(kaca.bentuk, AppTheme.bentukMenu, reason: alasan);
+          expect(kaca.varian, VarianKaca.lembar, reason: alasan);
+          expect(kaca.kekuatan, 1, reason: alasan);
+          // Material di sekeliling kacanya tidak berbayangan.
+          final induk = tester.widget<Material>(
+            find.ancestor(of: panel, matching: find.byType(Material)).first,
+          );
+          expect(induk.elevation, 0, reason: alasan);
+          expect(baris, findsWidgets, reason: alasan);
+          for (final e in baris.evaluate()) {
+            expect(e.size!.height, greaterThanOrEqualTo(48), reason: alasan);
+          }
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('dropdown Ruang materi & Buat sirkel: panel bersudut 24 tanpa '
+        'bayangan, berjarak 4 dari kolomnya', (tester) async {
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+        for (final layar in const <Widget>[
+          Scaffold(body: RuangMateriScreen()),
+          BuatSirkelScreen(),
+        ]) {
+          final alasan = '$layar, ${mode.name}';
+          await pasangJ12(tester, layar, mode);
+          // Ruang materi: dropdown-nya sudah terlihat di puncak halaman.
+          final dropdown = find.byType(DropdownMenu<String>).first;
+          expect(
+            tester.widget<DropdownMenu<String>>(dropdown).alignmentOffset,
+            const Offset(0, AppSizes.xs),
+            reason: alasan,
+          );
+          if (layar is BuatSirkelScreen) {
+            await tester.ensureVisible(dropdown);
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(
+            find
+                .descendant(of: dropdown, matching: find.byType(TextField))
+                .first,
+          );
+          await tester.pumpAndSettle();
+          periksaPanelJ12(tester, alasan);
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('Iterasi 9 (9-J11): kaca cair', () {
+    test('bawaan: diizinkan, tanpa pewarnaan periksa; shadernya terdaftar di '
+        'pubspec', () {
+      expect(KacaCair.diizinkan, isTrue);
+      expect(KacaCair.periksa, isFalse);
+      expect(File(KacaCair.aset).existsSync(), isTrue);
+      expect(
+        File('pubspec.yaml').readAsStringSync(),
+        contains('- ${KacaCair.aset}'),
+      );
+    });
+
+    test('shader: uniform pertama vec2 & sampler (diisi mesin), dan penjaga '
+        'arah y OpenGL ES', () {
+      final kode = File(KacaCair.aset).readAsStringSync();
+      final uniform = RegExp(
+        r'^uniform (\w+) (\w+);',
+        multiLine: true,
+      ).allMatches(kode).map((m) => m[1]).toList();
+      expect(uniform, [
+        'vec2',
+        'vec4',
+        'vec2',
+        'float',
+        'float',
+        'float',
+        'float',
+        'sampler2D',
+      ]);
+      expect(
+        kode,
+        contains(
+          '#if defined(IMPELLER_TARGET_OPENGLES) && '
+          '!defined(IMPELLER_OPENGLES_UNFLIPPED_DEPRECATED)',
+        ),
+      );
+    });
+
+    testWidgets('tidak didukung atau belum siap → kaca biasa tanpa galat, dan '
+        'hanya dipakai kapsul tab, info singkat, dan FAB', (tester) async {
+      // Mesin gambar test (Skia) tidak mendukung filter shader.
+      if (!ui.ImageFilter.isShaderFilterSupported) {
+        await tester.runAsync(KacaCair.muat);
+        expect(KacaCair.siap.value, isFalse);
+      }
+      expect(KacaCair.aktif, isFalse);
+
+      DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+      await pasang(tester, const MainShell(initialIndex: MainShell.tabJelajah));
+      await tester.pumpAndSettle();
+      final cair = find.byWidgetPredicate((w) => w is KacaBuram && w.cair);
+      expect(cair, findsNWidgets(3));
+      for (final isi in [
+        find.byType(NavigationBar),
+        find.byKey(KapsulInfo.kunciKaca),
+        find.byType(FloatingActionButton),
+      ]) {
+        final kaca = isi.evaluate().single.widget is KacaBuram
+            ? isi
+            : find.ancestor(of: isi, matching: cair);
+        expect(kaca, findsOneWidget);
+        expect(tester.widget<KacaBuram>(kaca).cair, isTrue);
+        expect(
+          find.descendant(of: kaca, matching: find.byType(BackdropFilter)),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+
+      // Drawer mematikan pembelokannya, dan menyala lagi setelah ditutup.
+      final rangka = tester.state<ScaffoldState>(find.byType(Scaffold).first)
+        ..openDrawer();
+      await tester.pumpAndSettle();
+      expect(KacaCair.terhalang.value, isTrue);
+      rangka.closeDrawer();
+      await tester.pumpAndSettle();
+      expect(KacaCair.terhalang.value, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 

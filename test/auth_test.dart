@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
+import 'package:sirkel_mobile/core/constants/app_sizes.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
@@ -78,6 +79,7 @@ import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/logo_sirkel.dart';
+import 'package:sirkel_mobile/shared/widgets/maskot_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
 import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/pil_meleleh.dart';
@@ -3561,7 +3563,7 @@ void main() {
 
     // 9-R6: pil SDG 4 tembus pandang dengan kotak merah "4" (dulu pil merah).
     testWidgets('Splash: LogoSirkel beranimasi, pil SDG 4 berkotak merah, '
-        'timer 2 detik ke Onboarding tetap', (tester) async {
+        'pindah ke Onboarding setelah AppMotion.splash', (tester) async {
       await tester.pumpWidget(
         pasangDenganProvider(
           MaterialApp(
@@ -3601,8 +3603,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Timer tidak berubah: belum pindah sebelum 2 detik.
-      await tester.pump(const Duration(milliseconds: 1900));
+      // 9-R13: 2 → 3,6 detik; belum pindah sesaat sebelumnya.
+      expect(AppMotion.splash, const Duration(milliseconds: 3600));
+      await tester.pump(const Duration(milliseconds: 3500));
       expect(find.byType(OnboardingScreen), findsNothing);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
@@ -5986,9 +5989,9 @@ void main() {
     testWidgets('Splash → Onboarding: pudar (kedua layar tampil sesaat), bukan '
         'berpindah seketika', (tester) async {
       await pasang(tester, const SplashScreen());
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(AppMotion.splash);
       await tester.pump();
-      await tester.pump(AppMotion.sukses ~/ 3);
+      await tester.pump(AppMotion.terbang ~/ 3);
       expect(find.byType(SplashScreen), findsOneWidget);
       expect(find.byType(OnboardingScreen), findsOneWidget);
       await tester.pumpAndSettle();
@@ -6124,43 +6127,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Splash: logo membesar membuka layar berikut; mode Kurangi → '
-        'langsung berpindah', (tester) async {
-      /// Skala logo & halaman Onboarding yang sedang tampil.
-      double skalaLogo() => tester
-          .widget<Transform>(
-            find
-                .ancestor(
-                  of: find.byType(LogoSirkel),
-                  matching: find.byType(Transform),
-                )
-                .first,
-          )
-          .transform
-          .entry(0, 0);
-      double skalaHalaman() => tester
-          .widget<ScaleTransition>(
-            find
-                .ancestor(
-                  of: find.byType(OnboardingScreen),
-                  matching: find.byType(ScaleTransition),
-                )
-                .first,
-          )
-          .scale
-          .value;
-
+    // 9-R14: menggantikan logo yang membesar (9-R9); logonya kini terbang ke
+    // maskot (diuji bersama BannerKabar di shell_test).
+    testWidgets('Splash tanpa lapisan maskot: Onboarding memudar masuk tanpa '
+        'membesar; mode Kurangi → langsung berpindah', (tester) async {
       await pasang(tester, const SplashScreen());
-      await tester.pump(const Duration(milliseconds: 1900));
-      expect(skalaLogo(), 1);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(AppMotion.splash);
       await tester.pump();
-      await tester.pump(AppMotion.sukses ~/ 2);
-      expect(skalaLogo(), greaterThan(1));
-      expect(skalaHalaman(), lessThan(1));
+      await tester.pump(AppMotion.terbang ~/ 2);
+      final halaman = find.byType(OnboardingScreen);
+      final pudar = tester.widget<FadeTransition>(
+        find.ancestor(of: halaman, matching: find.byType(FadeTransition)).first,
+      );
+      expect(pudar.opacity.value, inExclusiveRange(0, 1));
+      // Tidak ada yang menerima logonya, jadi ia tetap di Splash.
+      expect(find.byKey(SplashScreen.kunciLogo), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byType(SplashScreen), findsNothing);
-      expect(skalaHalaman(), 1);
+      expect(halaman, findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(
@@ -6176,10 +6160,15 @@ void main() {
           sudahMasuk: false,
         ),
       );
-      await tester.pump(const Duration(milliseconds: 1900));
-      expect(skalaLogo(), 1);
+      // Keadaan akhirnya langsung tampil: maskot senang & ketiga temannya.
+      expect(
+        tester.widget<MaskotSirkel>(find.byType(MaskotSirkel)).raut,
+        RautMaskot.senang,
+      );
+      expect(find.byType(CircleAvatar), findsNWidgets(3));
+      await tester.pump(const Duration(milliseconds: 1400));
       expect(find.byType(OnboardingScreen), findsNothing);
-      // Melewati timer 2 detik: Splash langsung digantikan, tanpa transisi.
+      // Melewati 1,5 detik: Splash langsung digantikan, tanpa transisi.
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
       expect(find.byType(SplashScreen), findsNothing);
@@ -6753,9 +6742,288 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-R13 & 9-R14): Onboarding rata kiri, cerita Splash, '
+      'maskot', () {
+    /// Splash yang baru dipasang; jam ceritanya mulai pada frame ini.
+    Future<void> pasangSplashR14(WidgetTester tester) async {
+      await pasang(tester, const SplashScreen());
+      await tester.pump();
+    }
+
+    PelukisMaskot pelukisR14(WidgetTester tester) =>
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.byType(MaskotSirkel),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as PelukisMaskot;
+
+    Future<void> pasangMaskotR14(
+      WidgetTester tester, {
+      RautMaskot raut = RautMaskot.diam,
+      double ukuran = 44,
+      bool hidup = false,
+      bool kurangi = false,
+      bool pembacaLayar = false,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(800, 600),
+            disableAnimations: kurangi,
+            accessibleNavigation: pembacaLayar,
+          ),
+          child: Scaffold(
+            body: Center(
+              child: SizedBox.square(
+                dimension: ukuran,
+                child: MaskotSirkel(raut: raut, hidup: hidup),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('Onboarding potret: ilustrasi, judul, deskripsi, dan titik '
+        'indikator sejajar di pagePadding; tombol selebar layar', (
+      tester,
+    ) async {
+      await pasang(tester, const OnboardingScreen());
+      await tester.pumpAndSettle();
+      for (final (judul, deskripsi) in const [
+        (OnboardingStrings.judul1, OnboardingStrings.deskripsi1),
+        (OnboardingStrings.judul2, OnboardingStrings.deskripsi2),
+        (OnboardingStrings.judul3, OnboardingStrings.deskripsi3),
+      ]) {
+        for (final (nama, bagian) in [
+          ('ilustrasi', find.byType(BingkaiIlustrasi)),
+          (judul, find.text(judul)),
+          (deskripsi, find.text(deskripsi)),
+        ]) {
+          expect(
+            tester.getRect(bagian).left,
+            closeTo(AppSizes.pagePadding, 0.01),
+            reason: '$judul: $nama',
+          );
+        }
+        // Titik pertama; ruang di kiri titik (4) berada di luar pagePadding.
+        expect(
+          tester.getRect(find.byType(PageIndicator)).left + AppSizes.xs,
+          closeTo(AppSizes.pagePadding, 0.01),
+        );
+        final tombol = tester.getRect(find.byType(FilledButton));
+        expect(tombol.left, closeTo(AppSizes.pagePadding, 0.01));
+        expect(tombol.right, closeTo(360 - AppSizes.pagePadding, 0.01));
+        if (judul != OnboardingStrings.judul3) {
+          await tester.tap(find.text(OnboardingStrings.lanjut));
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+
+    testWidgets('cerita Splash: logo → maskot → tiga teman duduk di celah '
+        'cincin; yang ketiga dilirik, lalu maskotnya senang', (tester) async {
+      await pasangSplashR14(tester);
+      expect(find.byType(LogoSirkel), findsOneWidget);
+      expect(find.byType(MaskotSirkel), findsNothing);
+      expect(find.byType(CircleAvatar), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(find.byType(LogoSirkel), findsNothing);
+      expect(pelukisR14(tester).wujud, inExclusiveRange(0, 1));
+
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(pelukisR14(tester).wujud, 1);
+      expect(find.byType(CircleAvatar), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byType(CircleAvatar), findsNWidgets(3));
+      final menoleh = tester.widget<MaskotSirkel>(find.byType(MaskotSirkel));
+      expect(menoleh.raut, RautMaskot.diam);
+      expect(menoleh.lirik, const Offset(0, -1));
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        tester.widget<MaskotSirkel>(find.byType(MaskotSirkel)).raut,
+        RautMaskot.senang,
+      );
+      // Ketiganya tepat di tengah celah cincin (150°, 30°, dan atas).
+      final pusat = tester.getCenter(find.byKey(SplashScreen.kunciLogo));
+      final sudut = [
+        for (var i = 0; i < 3; i++)
+          (tester.getCenter(find.byType(CircleAvatar).at(i)) - pusat)
+                  .direction *
+              180 /
+              math.pi,
+      ];
+      expect(sudut[0], closeTo(150, 1));
+      expect(sudut[1], closeTo(30, 1));
+      expect(sudut[2], closeTo(-90, 1));
+      expect(SplashScreen.opasitasPojok, lessThanOrEqualTo(0.08));
+      expect(find.byType(OnboardingScreen), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+    });
+
+    testWidgets('Splash dilewati dengan satu ketukan di mana saja; ketukan '
+        'beruntun tidak berpindah dua kali', (tester) async {
+      await pasangSplashR14(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tapAt(const Offset(20, 780));
+      await tester.tapAt(const Offset(180, 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      // Timer Splash ikut dibatalkan.
+      await tester.pump(AppMotion.splash);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('BentukRaut: berpindah halus di antara dua raut; lirikan ≤ 2 px pada '
+        'ukuran 44', () {
+      final diam = BentukRaut.untuk(RautMaskot.diam);
+      final senang = BentukRaut.untuk(RautMaskot.senang);
+      expect(BentukRaut.antara(diam, senang, 0), diam);
+      expect(BentukRaut.antara(diam, senang, 1), senang);
+      final tengah = BentukRaut.antara(diam, senang, 0.5);
+      expect(tengah.senyum, inExclusiveRange(diam.senyum, senang.senyum));
+      expect(tengah.lengkung, 0.5);
+      expect(BentukRaut.untuk(RautMaskot.tidur).pejam, 1);
+      expect(
+        MaskotSirkel.ukuran * PelukisMaskot.rasioLirik,
+        lessThanOrEqualTo(2),
+      );
+      expect(PelukisMaskot.rasioTebal, lessThan(PelukisLogoSirkel.rasioTebal));
+    });
+
+    testWidgets('setiap raut tergambar di 40, 44, dan 120 px; senang memutar '
+        'cincin sekali lalu diam', (tester) async {
+      for (final ukuran in const [40.0, 44.0, 120.0]) {
+        for (final raut in RautMaskot.values) {
+          await pasangMaskotR14(tester, raut: raut, ukuran: ukuran);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getSize(find.byType(MaskotSirkel)),
+            Size.square(ukuran),
+          );
+          expect(tester.takeException(), isNull, reason: '$raut, $ukuran');
+        }
+      }
+      await pasangMaskotR14(tester);
+      await tester.pumpAndSettle();
+      expect(pelukisR14(tester).putar, 0);
+      await pasangMaskotR14(tester, raut: RautMaskot.senang);
+      await tester.pump();
+      await tester.pump(AppMotion.sukses ~/ 4);
+      expect(pelukisR14(tester).putar, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(pelukisR14(tester).putar, 0);
+      expect(pelukisR14(tester).raut, BentukRaut.untuk(RautMaskot.senang));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('hidup saat diam: berkedip sekali-sekali, tidur setelah 20 '
+        'detik tanpa frame, dan bangun saat disentuh', (tester) async {
+      nyalakanGerakDiam();
+      await pasangMaskotR14(tester, hidup: true);
+      await tester.pumpAndSettle();
+      final keadaan = tester.state<MaskotSirkelState>(
+        find.byType(MaskotSirkel),
+      );
+      expect(keadaan.rautKini, RautMaskot.diam);
+
+      await tester.pump(AppMotion.jedaKedip.first);
+      await tester.pump(AppMotion.kedip ~/ 2);
+      expect(pelukisR14(tester).raut.pejam, greaterThan(0.5));
+      await tester.pumpAndSettle();
+      expect(pelukisR14(tester).raut.pejam, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await tester.pump(AppMotion.batasDiam);
+      expect(keadaan.rautKini, RautMaskot.tidur);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 10));
+        expect(tester.binding.hasScheduledFrame, isFalse, reason: '$i');
+      }
+
+      await tester.tapAt(const Offset(700, 300));
+      await tester.pumpAndSettle();
+      expect(keadaan.rautKini, RautMaskot.diam);
+      // Melirik ke arah sentuhannya.
+      expect(pelukisR14(tester).lirik.dx, closeTo(1, 0.01));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('tidak hidup saat test, mode Kurangi, atau pembaca layar: '
+        'tanpa kedip dan tanpa tidur', (tester) async {
+      Future<void> periksa(String alasan) async {
+        await tester.pumpAndSettle();
+        await tester.pump(AppMotion.batasDiam * 2);
+        expect(
+          tester.state<MaskotSirkelState>(find.byType(MaskotSirkel)).rautKini,
+          RautMaskot.diam,
+          reason: alasan,
+        );
+        expect(tester.hasRunningAnimations, isFalse, reason: alasan);
+      }
+
+      expect(GerakDiam.diizinkan, isFalse);
+      await pasangMaskotR14(tester, hidup: true);
+      await periksa('test');
+      nyalakanGerakDiam();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasangMaskotR14(tester, hidup: true, kurangi: true);
+      await periksa('Kurangi');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasangMaskotR14(tester, hidup: true, pembacaLayar: true);
+      await periksa('pembaca layar');
+    });
+  });
+
   // 9-R4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-R4): font besar', () {
+    // 9-R13: diukur dengan font aplikasi, karena font test jauh lebih lebar.
+    testWidgets('Onboarding 360, skala 1,0: deskripsi paling banyak 3 baris', (
+      tester,
+    ) async {
+      await _muatFontAplikasiR(tester);
+      await _ujiRender(
+        tester,
+        () => const OnboardingScreen(),
+        daftarUkuran: const [Size(360, 800)],
+        siapkan: (tester) async {
+          for (final (i, deskripsi) in const [
+            OnboardingStrings.deskripsi1,
+            OnboardingStrings.deskripsi2,
+            OnboardingStrings.deskripsi3,
+          ].indexed) {
+            if (i > 0) {
+              await tester.tap(find.text(OnboardingStrings.lanjut));
+              await tester.pumpAndSettle();
+            }
+            final teks = find.text(deskripsi);
+            final gaya = tester.widget<Text>(teks).style!;
+            final baris = gaya.fontSize! * gaya.height!;
+            expect(
+              tester.getSize(teks).height,
+              lessThanOrEqualTo(baris * 3 + 1),
+              reason: deskripsi,
+            );
+          }
+        },
+      );
+    });
+
     testWidgets('Masuk & Daftar', (tester) async {
       await _ujiFontBesarR(tester, 'Masuk', () => const MasukScreen());
       await _ujiFontBesarR(
@@ -6978,10 +7246,15 @@ void main() {
         siapkan: (tester) async {
           final teks = find.text(AppStrings.sdgLabel);
           expect(_terpotongR96(tester, teks), isFalse);
-          // Paling banyak dua baris (labelLarge 20 × 1,3).
+          // 9-R13: satu baris (labelLarge 20 × 1,3), dan tidak dikecilkan
+          // FittedBox: lebarnya di layar sama dengan lebar teksnya.
           expect(
             tester.getSize(teks).height,
-            lessThanOrEqualTo(2 * 20 * _skalaFontBesarR + 1),
+            lessThanOrEqualTo(20 * _skalaFontBesarR + 1),
+          );
+          expect(
+            tester.getRect(teks).width,
+            closeTo(tester.getSize(teks).width, 0.5),
           );
         },
       );
