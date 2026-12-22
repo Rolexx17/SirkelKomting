@@ -507,25 +507,38 @@ class _Info extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSizes.m),
-        // Dasar: goal-gradient + show, don't tell — cincin "N/M bagian"
-        // menunjukkan seberapa jauh materi ini sudah dibaca.
-        CincinProgres(
-          nilai: materiProvider.rasioBaca(materi.id),
-          ukuran: _ukuranCincin,
-          tebal: _tebalCincin,
-          warna: selesai ? warna.aksen : scheme.primary,
-          membal: true,
-          semanticsLabel: MateriStrings.semantikBagianDibaca(dilewati, jumlah),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
+        // Dasar: goal-gradient + show, don't tell — cincin "N/M" menunjukkan
+        // seberapa jauh materi ini sudah dibaca. 9-E12: kata "bagian" di bawah
+        // cincin, agar angkanya tidak berdesakan dengan busurnya.
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CincinProgres(
+              nilai: materiProvider.rasioBaca(materi.id),
+              ukuran: _ukuranCincin,
+              tebal: _tebalCincin,
+              warna: selesai ? warna.aksen : scheme.primary,
+              membal: true,
+              semanticsLabel: MateriStrings.semantikBagianDibaca(
+                dilewati,
+                jumlah,
+              ),
+              child: Text(
                 MateriStrings.bagianDibaca(dilewati, jumlah),
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
-              Text(MateriStrings.bagianKecil, style: text.labelSmall),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSizes.xs),
+            // Sudah disebut di label cincinnya.
+            ExcludeSemantics(
+              child: Text(
+                MateriStrings.bagianKecil,
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -760,7 +773,8 @@ class _Kertas extends StatelessWidget {
         children: [
           Text(
             judul,
-            maxLines: 1,
+            // 9-E12: judul panjang turun ke baris kedua, bukan terpotong.
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: text.titleSmall,
           ),

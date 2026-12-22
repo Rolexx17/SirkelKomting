@@ -8,7 +8,6 @@ import '../../../data/models/sirkel.dart';
 import '../../../data/util/waktu_data.dart';
 import '../../../shared/widgets/avatar_stack.dart';
 import '../../../shared/widgets/cincin_progres.dart';
-import '../../../shared/widgets/gerak_diam.dart';
 import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/sesi_card.dart';
 import '../../../state/auth_provider.dart';
@@ -179,12 +178,9 @@ class HariIniCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSizes.sm),
-              // 9-C9: cincin bernapas pelan saat layar diam: penanda waktu
-              // yang sedang berjalan.
-              GerakDiam(
-                ragam: RagamDiam.napas,
-                child: _CincinHitungMundur(sesi: sesi, sekarang: sekarang),
-              ),
+              // 9-R14: tanpa GerakDiam napas lagi. Beranda paling banyak dua
+              // gerak diam: latar kepala yang hanyut dan maskot.
+              _CincinHitungMundur(sesi: sesi, sekarang: sekarang),
             ],
           ),
           const SizedBox(height: AppSizes.m),
@@ -302,10 +298,8 @@ class _CincinHitungMundur extends StatelessWidget {
       warna: warna.aksen,
       warnaLatar: teks.withValues(alpha: HariIniCard._opasitasLatarCincin),
       semanticsLabel: semantik,
-      child: Padding(
-        padding: const EdgeInsets.all(HariIniCard._tebalCincin + AppSizes.xs),
-        child: FittedBox(fit: BoxFit.scaleDown, child: isi),
-      ),
+      // 9-E12: CincinProgres menjaga jarak & ukuran isinya.
+      child: isi,
     );
   }
 }

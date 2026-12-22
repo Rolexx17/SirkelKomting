@@ -86,6 +86,7 @@ class UserAvatar extends StatelessWidget {
       warnaLatar: c.warnaLatar,
       warnaSegmen: c.warnaSegmen,
       segmen: c.segmen,
+      isiPenuh: true,
       child: _avatar(context, size - (c.tebal + c.jarak) * 2),
     );
   }

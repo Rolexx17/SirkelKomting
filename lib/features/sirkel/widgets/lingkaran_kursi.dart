@@ -56,6 +56,9 @@ class LingkaranKursi extends StatefulWidget {
   /// lingkaran tengah + angka.
   static const maksKursi = 12;
 
+  /// 9-E12: jarak terkecil teks tengah dari tepi lingkarannya.
+  static const jarakTeks = 6.0;
+
   /// Diameter satu kursi untuk [jumlah] kursi pada lingkaran [ukuran]: sebesar
   /// mungkin tanpa saling menempel (jarak antar-pusat = 2R·sin(π/n)), paling
   /// besar 24% diameter.
@@ -151,33 +154,40 @@ class _LingkaranKursiState extends State<LingkaranKursi>
     final tengah = n == 0 ? u * 0.6 : math.max(u - d * 2 - AppSizes.s * 2, 0.0);
     final durasiGanti = AppMotion.durasi(context, AppMotion.panjang);
 
+    // 9-E12: teksnya diperbesar sampai mengisi bidang 4 : 3 yang keempat
+    // sudutnya tepat [LingkaranKursi.jarakTeks] dari tepi lingkaran.
+    final bidang = math.max(0.0, tengah - LingkaranKursi.jarakTeks * 2);
     final lingkaranTengah = Container(
       width: tengah,
       height: tengah,
-      padding: EdgeInsets.all(tengah * 0.14),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
         shape: BoxShape.circle,
       ),
-      child: FittedBox(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              SirkelStrings.kursiTerisiAngka(terisi, widget.kuota),
-              style: text.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (widget.tampilLabel)
+      child: SizedBox(
+        width: bidang * 0.8,
+        height: bidang * 0.6,
+        child: FittedBox(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(
-                SirkelStrings.kursiTerisi,
-                style: text.labelSmall?.copyWith(
+                SirkelStrings.kursiTerisiAngka(terisi, widget.kuota),
+                style: text.headlineSmall?.copyWith(
                   color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-          ],
+              if (widget.tampilLabel)
+                Text(
+                  SirkelStrings.kursiTerisi,
+                  style: text.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -192,25 +192,20 @@ class KotakLencana extends StatelessWidget {
         progres.nilaiTampil,
         progres.target,
       ),
-      child: Padding(
-        padding: EdgeInsets.all(tebal),
-        child: angka
-            ? FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  ProfilStrings.progres(progres.nilaiTampil, progres.target),
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              )
-            : Icon(
-                progres.lencana.ikon,
-                color: scheme.onSurfaceVariant,
-                size: ukuran * _porsiIkon,
+      // 9-E12: CincinProgres menjaga jarak & ukuran isinya.
+      child: angka
+          ? Text(
+              ProfilStrings.progres(progres.nilaiTampil, progres.target),
+              style: text.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
               ),
-      ),
+            )
+          : Icon(
+              progres.lencana.ikon,
+              color: scheme.onSurfaceVariant,
+              size: ukuran * _porsiIkon,
+            ),
     );
   }
 }

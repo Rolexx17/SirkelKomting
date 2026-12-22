@@ -30,24 +30,22 @@ class MateriStrings {
       '${semester == null ? '' : 'Semester $semester · '}'
       '$format · $halaman halaman · $menit menit baca';
 
-  /// Info singkat di MateriCard, contoh: "PDF · 9 menit".
+  /// Info singkat di MateriCard, contoh: "9 menit".
   ///
-  /// 9-E2 (T11): "mnt" → "menit" (baku). "PDF · 12 hlm · 9 menit" tidak muat
-  /// satu baris di kartu 2 kolom (lebar teks ±100 px di 360), jadi kartu yang
-  /// belum selesai menampilkan format + waktu baca; jumlah halaman tetap ada
-  /// di Detail Materi (pola sama dengan [infoKartuSelesai]).
-  static String infoKartu(String format, int menit) => '$format · $menit menit';
+  /// 9-E12: "PPT · 9 menit" masih terpotong di kartu 2 kolom bila huruf HP
+  /// sedikit diperbesar, jadi hanya waktu bacanya; format & jumlah halaman ada
+  /// di Detail materi ([infoMateri]).
+  static String infoKartu(int menit) => '$menit menit';
 
-  /// Info MateriCard untuk materi yang sudah selesai dibaca (tanpa waktu
-  /// baca), contoh: "PDF · 12 hlm".
-  static String infoKartuSelesai(String format, int halaman) =>
-      '$format · $halaman hlm';
+  /// Info MateriCard untuk materi yang sudah selesai dibaca (waktu baca tidak
+  /// relevan lagi), contoh: "12 halaman".
+  static String infoKartuSelesai(int halaman) => '$halaman halaman';
   static const tersimpan = 'Tersimpan';
 
   /// 8-E2: label pembaca layar bar progres baca di MateriCard.
   static String semantikProgresBaca(int persen) => 'Sudah dibaca $persen%';
 
-  /// 8-E2: cincin "N/M bagian" di Detail Materi.
+  /// 8-E2: cincin "N/M" di Detail materi; 9-E12: [bagianKecil] di bawahnya.
   static String bagianDibaca(int n, int m) => '$n/$m';
   static const bagianKecil = 'bagian';
   static String semantikBagianDibaca(int n, int m) =>

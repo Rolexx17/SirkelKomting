@@ -16,7 +16,8 @@ import 'menu_konteks.dart';
 import 'reaksi_gulir.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
-/// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
+/// SirkelCard: sampul → MATA KULIAH → judul → waktu baca (atau jumlah halaman
+/// bila sudah selesai).
 /// Materi disediakan aplikasi, jadi tidak ada nama pengunggah.
 ///
 /// 8-E2: sudut 24 dari tema, label "Selesai dibaca" berlatar aksenContainer,
@@ -62,10 +63,11 @@ class MateriCard extends StatelessWidget {
 
   static const tinggiSampul = 92.0;
 
-  /// Perkiraan tinggi bagian teks (padding + overline 2 baris + judul 2 baris +
+  /// Perkiraan tinggi bagian teks (padding + overline 2 baris + judul 3 baris +
   /// baris info). Dipakai grid untuk menghitung tinggi sel agar kartu tidak
   /// terpotong. 9-E5 (V3): 124 → 140, nama mata kuliah boleh dua baris.
-  static const tinggiIsi = 140.0;
+  /// 9-E12: 140 → 162, judul boleh tiga baris (satu baris = 22).
+  static const tinggiIsi = 162.0;
 
   /// 9-E4b (A1): tinggi kartu = sampul + bagian teks dikali skala teks
   /// pengguna. Satu sumber untuk semua wadah bertinggi tetap (sel grid Ruang
@@ -231,7 +233,7 @@ class MateriCard extends StatelessWidget {
                     const SizedBox(height: AppSizes.xs),
                     Text(
                       materi.judul,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: text.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
@@ -251,14 +253,8 @@ class MateriCard extends StatelessWidget {
                           child: Text(
                             // Materi selesai: waktu baca tidak relevan lagi.
                             selesai
-                                ? MateriStrings.infoKartuSelesai(
-                                    materi.format,
-                                    materi.halaman,
-                                  )
-                                : MateriStrings.infoKartu(
-                                    materi.format,
-                                    materi.menitBaca,
-                                  ),
+                                ? MateriStrings.infoKartuSelesai(materi.halaman)
+                                : MateriStrings.infoKartu(materi.menitBaca),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.bodyMedium?.copyWith(
