@@ -4902,6 +4902,21 @@ void main() {
       expect(find.byTooltip(MateriStrings.tooltipBatalSimpan), findsOneWidget);
     });
 
+    testWidgets('9-E10: SnackBar Urungkan materi hilang sendiri setelah 4 '
+        'detik; tanpa diurungkan materi tetap terhapus', (tester) async {
+      DummyData.aturMateriDisimpan(['m1', 'm2']);
+      await pasangDetailMateri(tester, 'm2');
+      await tester.tap(find.byTooltip(MateriStrings.tooltipBatalSimpan));
+      await tester.pumpAndSettle();
+      expect(find.text(MateriStrings.dihapusDariSimpanan), findsOneWidget);
+      expect(find.text(AppStrings.urungkan), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(DummyData.idMateriDisimpan, ['m1']);
+    });
+
     testWidgets('Detail Materi: simpan → pulau aksi tanpa Urungkan + getar '
         'ringan', (tester) async {
       DummyData.aturMateriDisimpan([]);
@@ -6044,6 +6059,38 @@ void main() {
       await tester.tap(find.text(MateriStrings.selesai));
       await tester.pumpAndSettle();
       expect(find.byType(MateriTuntasSheet), findsOneWidget);
+    });
+
+    testWidgets('9-R11: bar kaca Pembaca menyingkir dengan bergeser, tanpa '
+        'lapisan opasitas', (tester) async {
+      final (materi, bagian) = bagianTerpanjangE96();
+      await pasangE96(
+        tester,
+        PembacaMateriScreen(materi: materi, bagianAwal: bagian),
+      );
+      final awal = barE96(tester);
+      await tester.drag(find.byType(PageView), const Offset(0, -200));
+      var diTengahJalan = 0;
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final bawah = barE96(tester).bawah;
+        if (bawah.top <= awal.bawah.top || bawah.top >= 640) continue;
+        diTengahJalan++;
+        for (final jenis in const [AppBar, BarAksiBawah]) {
+          final pudar = tester.widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(jenis),
+              matching: find.byType(Opacity),
+            ),
+          );
+          for (final o in pudar) {
+            expect(o.opacity, 1, reason: '$jenis');
+          }
+        }
+      }
+      expect(diTengahJalan, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(barE96(tester).bawah.top, greaterThanOrEqualTo(640));
     });
 
     testWidgets('Pembaca: animasi dimatikan atau pembaca layar aktif → bar '

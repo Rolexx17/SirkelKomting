@@ -1214,6 +1214,22 @@ void main() {
         expect(find.text('Tree & Graph'), findsOneWidget);
       },
     );
+
+    testWidgets('9-E10: SnackBar Urungkan di Simpanan hilang sendiri setelah 4 '
+        'detik', (tester) async {
+      DummyData.toggleSimpanSirkel('s1');
+      DummyData.toggleSimpanSirkel('s2');
+      await pasang(tester, const SimpananScreen());
+      await tester.drag(find.text('Tree & Graph'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text(ProfilStrings.sirkelDihapus), findsOneWidget);
+      expect(find.text(ProfilStrings.urungkan), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(DummyData.idSirkelDisimpan, ['s1']);
+    });
   });
   group('Iterasi 5 (5-R1–5-R4): akun & profil', () {
     test('AuthValidator.nim: wajib, 9 angka, aktif, dan belum terdaftar', () {
@@ -5362,6 +5378,105 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    // 9-R11: dulu blurnya baru muncul tiba-tiba setelah pudar dialog selesai.
+    testWidgets('dialog: blur & tirai latar naik bertahap di luar lapisan '
+        'opasitas, dan turun bertahap saat ditutup', (tester) async {
+      await pasangR97(tester);
+      final latar = find.byWidgetPredicate(
+        (w) => w is KacaBuram && w.nada != null,
+      );
+      double kekuatan() => tester.widget<KacaBuram>(latar).kekuatan;
+      void tanpaOpasitas(String saat) {
+        // Mencakup semua kaca yang sedang memburamkan, bukan hanya latarnya.
+        for (final e in find.byType(BackdropFilter).evaluate()) {
+          e.visitAncestorElements((induk) {
+            final w = induk.widget;
+            expect(w is Opacity && w.opacity < 1, isFalse, reason: saat);
+            expect(
+              w is FadeTransition && w.opacity.value < 1,
+              isFalse,
+              reason: saat,
+            );
+            return true;
+          });
+        }
+      }
+
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        builder: dialogR97,
+      );
+      await tester.pump();
+      expect(kekuatan(), 0);
+      expect(find.byType(BackdropFilter), findsNothing);
+      var sebelumnya = 0.0;
+      for (final bagian in const ['1/4', '1/2', '3/4']) {
+        await tester.pump(AppMotion.dialog ~/ 4);
+        expect(find.byType(BackdropFilter), findsOneWidget, reason: bagian);
+        expect(kekuatan(), greaterThan(sebelumnya), reason: bagian);
+        expect(kekuatan(), lessThan(1), reason: bagian);
+        sebelumnya = kekuatan();
+        tanpaOpasitas(bagian);
+      }
+      await tester.pumpAndSettle();
+      expect(kekuatan(), 1);
+
+      await tester.tap(find.text('Ya'));
+      await tester.pump();
+      sebelumnya = 1.01;
+      for (final bagian in const ['1/4', '1/2', '3/4']) {
+        await tester.pump(AppMotion.dialog ~/ 4);
+        expect(kekuatan(), lessThan(sebelumnya), reason: 'tutup $bagian');
+        sebelumnya = kekuatan();
+        tanpaOpasitas('tutup $bagian');
+      }
+      await tester.pumpAndSettle();
+      expect(latar, findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('dialog: mode Kurangi → blur langsung penuh; Kurangi '
+        'transparansi → tanpa blur, tirai biasa', (tester) async {
+      await pasangR97(tester, animasiMati: true);
+      final latar = find.byWidgetPredicate(
+        (w) => w is KacaBuram && w.nada != null,
+      );
+
+      /// Kepekatan tirai bawaan di belakang dialog.
+      double tirai() =>
+          tester
+              .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+              .last
+              .color
+              ?.a ??
+          0;
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        builder: dialogR97,
+      );
+      await tester.pump();
+      expect(tester.widget<KacaBuram>(latar).kekuatan, 1);
+      expect(tirai(), 0);
+      await tester.tap(find.text('Ya'));
+      await tester.pumpAndSettle();
+      expect(latar, findsNothing);
+
+      tester
+          .element(find.text('asal'))
+          .read<PengaturanProvider>()
+          .aturKurangiTransparansi(true);
+      await tester.pumpAndSettle();
+      tampilkanDialog<bool>(
+        tester.element(find.text('asal')),
+        builder: dialogR97,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(latar, findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(tirai(), closeTo(0.32, 0.01));
     });
 
     testWidgets('dialog Keluar akun memakai gerak bersama; Batal → tetap '
