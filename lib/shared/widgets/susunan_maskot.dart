@@ -283,6 +283,8 @@ class KapsulPesan extends StatelessWidget {
         return KacaBuram.tebal(
           warna: Theme.of(context).colorScheme.surfaceContainer,
           bentuk: _bentuk,
+          // 9-J13: teks di atasnya hanya onSurface.
+          cair: true,
           kekuatan: _hadir.transform(t),
           child: _Mekar(
             lebar: lebar,

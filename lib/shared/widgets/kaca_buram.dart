@@ -12,11 +12,14 @@ import '../../state/pengaturan_provider.dart';
 import 'kaca_cair.dart';
 
 /// 9-J8: ketebalan bahan kaca.
-/// - [tipis]: kapsul navigasi, tombol bulat, dan FAB; paling bening. Isinya
-///   hanya ikon & label onSurface/onSurfaceVariant (lihat [NadaKaca]).
+/// - [tipis]: panel kecil & tombol di atas gambar; paling bening. Isinya hanya
+///   ikon & label onSurface/onSurfaceVariant (lihat [NadaKaca]).
 /// - [tebal]: bar judul, bar aksi, dan pesan maskot.
 /// - [lembar]: sheet, menu, dan Drawer; paling pekat karena berisi teks
 ///   panjang dan tombol berwarna primary/error.
+///
+/// 9-J13: kaca cair ([KacaBuram.cair]) memakai satu nada & kepekatan sendiri,
+/// apa pun variannya.
 enum VarianKaca { tipis, tebal, lembar }
 
 /// 9-J10: nada warna isi di balik kaca. Dipasang sebagai matriks warna SETELAH
@@ -60,6 +63,21 @@ class NadaKaca {
   /// Halaman di belakang dialog (tema terang): hampir rata, karena kartu
   /// dialognya sendiri tembus pandang di atasnya.
   static const dialogTerang = NadaKaca(rentang: 0.12, angkat: 0.88);
+
+  /// 9-J13: kaca cair. Rentangnya lebih lebar daripada kaca tipis dan hampir
+  /// tanpa lapisan warna ([KacaBuram.alfaCair]), jadi kontras gambar di
+  /// baliknya jauh lebih banyak tersisa. Hanya onSurface yang ≥ 4,5:1 di
+  /// atasnya; onSurfaceVariant, primary, dan error TIDAK.
+  static const cairTerang = NadaKaca(
+    rentang: 0.49,
+    angkat: 0.51,
+    kejenuhan: 0.95,
+  );
+  static const cairGelap = NadaKaca(rentang: 0.36, kejenuhan: 0.80);
+
+  /// Nada kaca cair pada tema [kecerahan].
+  static NadaKaca untukCair(Brightness kecerahan) =>
+      kecerahan == Brightness.dark ? cairGelap : cairTerang;
 
   /// Nada untuk kaca [varian] pada tema [kecerahan].
   static NadaKaca untuk(VarianKaca varian, Brightness kecerahan) =>
@@ -181,6 +199,7 @@ class KacaBuram extends StatelessWidget {
        nada = null,
        buram = true,
        cair = false,
+       bayangan = false,
        sorotSentuh = false;
 
   /// Kaca tipis: tombol, chip, dan panel kecil di atas gambar.
@@ -192,6 +211,7 @@ class KacaBuram extends StatelessWidget {
     ShapeBorder this.bentuk = const StadiumBorder(),
     this.buram = true,
     this.cair = false,
+    this.bayangan = true,
     this.sorotSentuh = false,
     this.kekuatan = 1,
   }) : varian = VarianKaca.tipis,
@@ -210,10 +230,11 @@ class KacaBuram extends StatelessWidget {
     ShapeBorder this.bentuk = bentukLembar,
     this.varian = VarianKaca.tebal,
     this.buram = true,
+    this.cair = false,
+    this.bayangan = true,
     this.sorotSentuh = false,
     this.kekuatan = 1,
   }) : aktif = true,
-       cair = false,
        nada = null,
        warnaDiam = null,
        garisAtas = false,
@@ -235,6 +256,7 @@ class KacaBuram extends StatelessWidget {
        bentuk = null,
        buram = true,
        cair = false,
+       bayangan = false,
        sorotSentuh = false,
        garisAtas = false,
        garisBawah = false;
@@ -259,9 +281,14 @@ class KacaBuram extends StatelessWidget {
   /// yang sudah diburamkan (LatarBuram): hasilnya sama, tanpa biaya blur.
   final bool buram;
 
-  /// 9-J11: true = tepinya membelokkan gambar di belakangnya bila didukung
-  /// ([KacaCair]). Hanya untuk kapsul tab, info singkat, dan FAB.
+  /// 9-J11: true = kaca cair ([KacaCair]): gambar di baliknya terlihat jelas
+  /// dan tertekuk di tepinya. 9-J13: untuk kapsul tab, info singkat, FAB, tombol
+  /// bulat, menu, dan pesan maskot; teks & ikonnya hanya onSurface.
   final bool cair;
+
+  /// 9-J13: kaca cair berbayangan lembut satu lapis ([PelukisBayanganKaca]).
+  /// false untuk menu, yang dipotong tepat di tepinya.
+  final bool bayangan;
 
   /// true = cahaya lembut muncul di titik jari saat ditekan.
   final bool sorotSentuh;
@@ -298,7 +325,11 @@ class KacaBuram extends StatelessWidget {
   /// terlihat di baliknya, jadi lebih pekat agar kartunya tetap tampak.
   static const alfaPolos = 0.72;
 
-  /// Kaca bertint primary dengan isi onPrimary (FAB, tombol Lanjut). Tetap
+  /// 9-J13: kaca cair hampir tanpa lapisan warna; keterbacaannya dari
+  /// [NadaKaca.untukCair].
+  static const alfaCair = 0.04;
+
+  /// Kaca bertint primary dengan isi onPrimary (tombol Lanjut). Tetap
   /// pekat: warnanya sendiri yang membuat teks onPrimary terbaca.
   static const alfaTintTerang = 0.88;
   static const alfaTintGelap = 0.80;
@@ -319,13 +350,23 @@ class KacaBuram extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final solid = context.kurangiTransparansi;
     final dasar = warna ?? scheme.surface;
-    final kepekatan = alfa ?? (buram ? alfaVarian(varian) : alfaPolos);
+    final kepekatan =
+        alfa ??
+        (!buram
+            ? alfaPolos
+            : cair
+            ? alfaCair
+            : alfaVarian(varian));
     final hadir = kekuatan.clamp(0.0, 1.0);
     Color sekuat(Color warna) =>
         hadir == 1 ? warna : warna.withValues(alpha: warna.a * hadir);
     // Lebar 0 = garis rambut: satu piksel fisik di layar mana pun.
     final garis = BorderSide(color: sekuat(scheme.outlineVariant), width: 0);
     final tepi = bentuk;
+    // 9-J13: kaca cair yang sedang tampil menggambar tepinya sendiri.
+    final cairTampil = cair && tepi != null && buram && !solid && hadir > 0;
+    final (terang, _) = TepiCahaya.warna(scheme, cair: cairTampil);
+    final barKilau = aktif && buram && !solid && (garisAtas || garisBawah);
 
     Widget latar = AnimatedContainer(
       // Selama [kekuatan] dianimasikan dari luar, warnanya mengikuti langsung.
@@ -349,19 +390,34 @@ class KacaBuram extends StatelessWidget {
       ),
     );
     if (buram && !solid && hadir > 0) {
-      final nadanya = nada ?? NadaKaca.untuk(varian, scheme.brightness);
+      final nadanya =
+          nada ??
+          (cairTampil
+              ? NadaKaca.untukCair(scheme.brightness)
+              : NadaKaca.untuk(varian, scheme.brightness));
       final biasa = BackdropFilter.grouped(
         enabled: aktif,
-        filter: nadanya.saringan(kekuatanBlur, kekuatan: hadir),
+        filter: nadanya.saringan(
+          cairTampil ? KacaCair.sigmaCadangan : kekuatanBlur,
+          kekuatan: hadir,
+        ),
         child: latar,
       );
-      latar = !cair || tepi == null
+      latar = tepi == null || !cairTampil
           ? biasa
           : _LatarCair(
               bentuk: tepi,
               nada: nadanya,
+              terang: terang,
               hadir: hadir,
-              biasa: biasa,
+              // Cadangan tanpa shader: tepinya digambar pelukis yang sama.
+              biasa: Stack(
+                fit: StackFit.expand,
+                children: [
+                  biasa,
+                  TepiCahaya(bentuk: tepi, kekuatan: hadir, cair: true),
+                ],
+              ),
               child: latar,
             );
     }
@@ -372,32 +428,114 @@ class KacaBuram extends StatelessWidget {
       children: [
         Positioned.fill(child: latar),
         ?child,
-        if (tepi != null)
+        if (tepi != null && !cairTampil)
           Positioned.fill(
             child: TepiCahaya(bentuk: tepi, kekuatan: hadir),
           ),
+        // 9-J13: bar selebar layar: kilau yang sama di sisi yang terlihat.
+        if (tepi == null && barKilau)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: PelukisKilauBar(
+                  atas: garisAtas,
+                  bawah: garisBawah,
+                  terang: sekuat(terang),
+                  gelap: sekuat(scheme.scrim),
+                ),
+              ),
+            ),
+          ),
       ],
     );
-    if (sorotSentuh) isi = SorotSentuh(aktif: !solid, child: isi);
-    return tepi == null
-        ? ClipRect(child: isi)
-        : ClipPath(
-            clipper: ShapeBorderClipper(
-              shape: tepi,
-              textDirection: Directionality.maybeOf(context),
-            ),
-            child: isi,
-          );
+    // 9-J13: kaca cair menjawab tekanan jari dengan geserannya, kecuali
+    // induknya sudah memantau jari (TombolKaca).
+    if (sorotSentuh || (cair && _LingkupTekan.maybeOf(context) == null)) {
+      isi = SorotSentuh(aktif: !solid, cahaya: sorotSentuh, child: isi);
+    }
+    if (tepi == null) return ClipRect(child: isi);
+    final arah = Directionality.maybeOf(context);
+    final kaca = ClipPath(
+      clipper: ShapeBorderClipper(shape: tepi, textDirection: arah),
+      child: isi,
+    );
+    if (!cair) return kaca;
+    return CustomPaint(
+      painter: cairTampil && bayangan
+          ? PelukisBayanganKaca(
+              bentuk: tepi,
+              warna: scheme.scrim.withValues(
+                alpha: PelukisBayanganKaca.kepekatan(scheme.brightness) * hadir,
+              ),
+              arah: arah,
+            )
+          : null,
+      child: kaca,
+    );
   }
 }
 
-/// 9-J11: latar kaca cair bila [KacaCair.aktif]; selain itu [biasa].
-/// Pembelokannya mati selama halaman masuk/keluar atau Drawer terbuka, karena
-/// letak kacanya saat itu berubah di setiap frame.
-class _LatarCair extends StatelessWidget {
+/// 9-J13: bayangan lembut SATU lapis di luar kaca cair, satu-satunya bayangan di
+/// aplikasi. Di balik kacanya sendiri tidak digambar, karena kaca itu bening.
+///
+/// Dasar: kaca yang hampir tanpa warna kehilangan batasnya di atas latar polos;
+/// bayangan tipis mengembalikan kesan mengambang tanpa menambah garis.
+class PelukisBayanganKaca extends CustomPainter {
+  const PelukisBayanganKaca({
+    required this.bentuk,
+    required this.warna,
+    this.arah,
+  });
+
+  final ShapeBorder bentuk;
+  final Color warna;
+  final TextDirection? arah;
+
+  static const buram = 7.0;
+  static const turun = 3.0;
+  static const alfaTerang = 0.12;
+  static const alfaGelap = 0.25;
+
+  static double kepekatan(Brightness kecerahan) =>
+      kecerahan == Brightness.dark ? alfaGelap : alfaTerang;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final kotak = Offset.zero & size;
+    final jalur = bentuk.getOuterPath(kotak, textDirection: arah);
+    canvas
+      ..save()
+      ..clipPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(kotak.inflate(buram * 3 + turun))
+          ..addPath(jalur, Offset.zero),
+      )
+      ..drawPath(
+        jalur.shift(const Offset(0, turun)),
+        Paint()
+          ..color = warna
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, buram),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(PelukisBayanganKaca lama) =>
+      lama.bentuk != bentuk || lama.warna != warna || lama.arah != arah;
+}
+
+/// 9-J11: latar kaca cair bila [KacaCair.aktif] dan jatahnya masih ada
+/// (9-J13: [KacaCair.maksBersamaan]); selain itu [biasa]. Selama halaman
+/// masuk/keluar/ditarik atau Drawer terbuka juga [biasa]: letak kacanya saat itu
+/// berubah di setiap frame tanpa digambar ulang, sedangkan shadernya bergantung
+/// pada letak itu.
+class _LatarCair extends StatefulWidget {
   const _LatarCair({
     required this.bentuk,
     required this.nada,
+    required this.terang,
     required this.hadir,
     required this.biasa,
     required this.child,
@@ -405,36 +543,70 @@ class _LatarCair extends StatelessWidget {
 
   final ShapeBorder bentuk;
   final NadaKaca nada;
+  final Color terang;
   final double hadir;
   final Widget biasa;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  State<_LatarCair> createState() => _LatarCairState();
+}
+
+class _LatarCairState extends State<_LatarCair> {
+  Animation<double>? _masuk;
+  Animation<double>? _keluar;
+  Animation<double>? _tekan;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     final rute = ModalRoute.of(context);
-    final masuk = rute?.animation;
-    final keluar = rute?.secondaryAnimation;
+    _masuk = rute?.animation;
+    _keluar = rute?.secondaryAnimation;
+    _tekan = _LingkupTekan.maybeOf(context);
+    // Tab yang tidak terlihat (Visibility) dan halaman yang tertutup penuh
+    // halaman lain (TickerMode mati) tidak memakai jatah.
+    if (Visibility.of(context) && TickerMode.valuesOf(context).enabled) {
+      KacaCair.minta(this);
+    } else {
+      KacaCair.lepas(this);
+    }
+  }
+
+  @override
+  void dispose() {
+    KacaCair.lepas(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([
         KacaCair.siap,
+        KacaCair.perubahanJatah,
         KacaCair.terhalang,
-        masuk,
-        keluar,
+        _masuk,
+        _keluar,
+        _tekan,
       ]),
       builder: (context, _) {
-        if (!KacaCair.aktif) return biasa;
         final tenang =
             !KacaCair.terhalang.value &&
-            (masuk?.isCompleted ?? true) &&
-            (keluar?.isDismissed ?? true);
+            (_masuk?.isCompleted ?? true) &&
+            (_keluar?.isDismissed ?? true);
+        if (!tenang || !KacaCair.aktif || !KacaCair.punyaJatah(this)) {
+          return widget.biasa;
+        }
         return _FilterCair(
-          bentuk: bentuk,
-          nada: nada,
-          hadir: hadir,
-          belok: tenang ? 1 : 0,
+          bentuk: widget.bentuk,
+          nada: widget.nada,
+          terang: widget.terang,
+          hadir: widget.hadir,
+          belok: 1 + KacaCair.tambahTekan * (_tekan?.value ?? 0),
           layar: MediaQuery.sizeOf(context),
           rasio: MediaQuery.devicePixelRatioOf(context),
-          child: child,
+          child: widget.child,
         );
       },
     );
@@ -445,6 +617,7 @@ class _FilterCair extends SingleChildRenderObjectWidget {
   const _FilterCair({
     required this.bentuk,
     required this.nada,
+    required this.terang,
     required this.hadir,
     required this.belok,
     required this.layar,
@@ -454,6 +627,7 @@ class _FilterCair extends SingleChildRenderObjectWidget {
 
   final ShapeBorder bentuk;
   final NadaKaca nada;
+  final Color terang;
   final double hadir;
   final double belok;
   final Size layar;
@@ -488,6 +662,7 @@ class _RenderFilterCair extends RenderProxyBox {
     _atur = baru;
     if (lama.bentuk != baru.bentuk ||
         lama.nada != baru.nada ||
+        lama.terang != baru.terang ||
         lama.hadir != baru.hadir ||
         lama.belok != baru.belok ||
         lama.layar != baru.layar ||
@@ -511,11 +686,11 @@ class _RenderFilterCair extends RenderProxyBox {
     );
   }
 
-  double get _radius => switch (_atur.bentuk) {
-    RoundedRectangleBorder(:final borderRadius) =>
-      borderRadius.resolve(TextDirection.ltr).topLeft.x,
-    _ => size.shortestSide / 2,
-  };
+  /// Sudut sisi kiri & kanan (pesan maskot hanya membulat di kiri).
+  (double, double) get _radius {
+    final sudut = sudutKaca(_atur.bentuk, size);
+    return (sudut.topLeft.x, sudut.topRight.x);
+  }
 
   void _pantau() {
     if (_memantau) return;
@@ -523,7 +698,7 @@ class _RenderFilterCair extends RenderProxyBox {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _memantau = false;
       if (!attached || !hasSize) return;
-      if (_atur.belok > 0 && _baca() != _kotak) markNeedsPaint();
+      if (_baca() != _kotak) markNeedsPaint();
       _pantau();
     });
   }
@@ -537,15 +712,16 @@ class _RenderFilterCair extends RenderProxyBox {
       layer = null;
       return;
     }
-    // Tanpa pembelokan letaknya tidak dipakai, jadi filternya tidak perlu
-    // dibuat ulang selama halaman bergeser.
-    if (_atur.belok > 0) _kotak = _baca();
+    _kotak = _baca();
+    final (radiusKiri, radiusKanan) = _radius;
     final layar = _atur.layar * _atur.rasio;
     final kunci = (
       _kotak,
       layar,
-      _radius,
+      radiusKiri,
+      radiusKanan,
       _atur.nada,
+      _atur.terang,
       _atur.hadir,
       _atur.belok,
       KacaCair.periksa,
@@ -556,8 +732,10 @@ class _RenderFilterCair extends RenderProxyBox {
         kotak: _kotak,
         layar: Size(layar.width.roundToDouble(), layar.height.roundToDouble()),
         rasio: _atur.rasio,
-        radius: _radius,
+        radiusKiri: radiusKiri,
+        radiusKanan: radiusKanan,
         nada: _atur.nada,
+        terang: _atur.terang,
         hadir: _atur.hadir,
         belok: _atur.belok,
       );
@@ -591,21 +769,47 @@ class _GrupKacaState extends State<GrupKaca> {
       BackdropGroup(backdropKey: _kunci, child: widget.child);
 }
 
+/// Sudut setiap pojok kaca [bentuk] seukuran [ukuran], sudah dibatasi setengah
+/// sisi terpendeknya. Selain persegi membulat dianggap kapsul/lingkaran.
+BorderRadius sudutKaca(ShapeBorder bentuk, Size ukuran, {TextDirection? arah}) {
+  final maks = ukuran.shortestSide / 2;
+  if (bentuk is! RoundedRectangleBorder) {
+    return BorderRadius.all(Radius.circular(maks));
+  }
+  final sudut = bentuk.borderRadius.resolve(arah ?? TextDirection.ltr);
+  Radius batasi(Radius r) => Radius.circular(math.min(r.x, maks));
+  return BorderRadius.only(
+    topLeft: batasi(sudut.topLeft),
+    topRight: batasi(sudut.topRight),
+    bottomRight: batasi(sudut.bottomRight),
+    bottomLeft: batasi(sudut.bottomLeft),
+  );
+}
+
 /// 9-J8: garis tepi kaca: terang di kiri atas, redup di kanan bawah, seolah
-/// cahaya datang dari atas. 9-J10: lebih tegas, dengan pantulan di kanan bawah
-/// dan kilau tipis di dalam tepi atas (lihat [PelukisTepiCahaya]). Tidak
-/// menerima sentuhan dan tidak menambah ukuran.
+/// cahaya datang dari atas. 9-J13: terangnya mengikuti arah setiap bagian tepi
+/// ([CahayaKaca]), ditambah kilau di sisi dalamnya. Tidak menerima sentuhan dan
+/// tidak menambah ukuran.
 class TepiCahaya extends StatelessWidget {
-  const TepiCahaya({super.key, required this.bentuk, this.kekuatan = 1});
+  const TepiCahaya({
+    super.key,
+    required this.bentuk,
+    this.kekuatan = 1,
+    this.cair = false,
+  });
 
   final ShapeBorder bentuk;
 
   /// 9-R11: kepekatan garis (0–1), mengikuti [KacaBuram.kekuatan].
   final double kekuatan;
 
+  /// true = tepi kaca cair (cadangan shadernya); lihat [warna].
+  final bool cair;
+
   @override
   Widget build(BuildContext context) {
-    final (terang, redup) = warna(Theme.of(context).colorScheme);
+    final scheme = Theme.of(context).colorScheme;
+    final (terang, redup) = warna(scheme, cair: cair);
     Color sekuat(Color warna) =>
         kekuatan == 1 ? warna : warna.withValues(alpha: warna.a * kekuatan);
     return IgnorePointer(
@@ -614,78 +818,154 @@ class TepiCahaya extends StatelessWidget {
           bentuk: bentuk,
           terang: sekuat(terang),
           redup: sekuat(redup),
+          gelap: sekuat(scheme.scrim),
           arah: Directionality.maybeOf(context),
         ),
       ),
     );
   }
 
-  /// Warna ujung terang & redup garis tepi untuk [scheme].
-  static (Color terang, Color redup) warna(ColorScheme scheme) =>
-      scheme.brightness == Brightness.dark
-      ? (
-          scheme.onSurface.withValues(alpha: 0.56),
-          scheme.onSurface.withValues(alpha: 0.10),
-        )
-      : (
-          scheme.surfaceContainerLowest,
-          scheme.outlineVariant.withValues(alpha: 0.80),
-        );
+  /// Warna garis tepi yang menghadap cahaya & yang tidak, untuk [scheme].
+  ///
+  /// [cair]: yang tidak menghadap cahaya tinggal [CahayaKaca.sisa], karena
+  /// batasnya sudah ditegaskan bayangan. Kaca biasa tidak berbayangan, jadi di
+  /// tema terang sisi itu tetap garis tipis abu-abu.
+  static (Color terang, Color redup) warna(
+    ColorScheme scheme, {
+    bool cair = false,
+  }) {
+    final gelap = scheme.brightness == Brightness.dark;
+    final terang = gelap
+        ? scheme.onSurface.withValues(alpha: 0.56)
+        : scheme.surfaceContainerLowest;
+    return (
+      terang,
+      gelap || cair
+          ? terang.withValues(alpha: terang.a * CahayaKaca.sisa)
+          : scheme.outlineVariant.withValues(alpha: 0.80),
+    );
+  }
 }
 
-/// Pelukis [TepiCahaya]: garis terang di kiri atas yang meredup, pantulan
-/// tipis di kanan bawah, dan kilau di sisi dalam tepi atas. Publik agar
-/// warnanya bisa diperiksa di test.
+/// Pelukis [TepiCahaya]: garis setebal 1 px yang paling terang di kiri atas,
+/// kilau ±5 px di dalam sisi yang menghadap & membelakangi cahaya, dan gelap
+/// tipis di dalam tepi kanan bawah. Publik agar warnanya bisa diperiksa di
+/// test.
 class PelukisTepiCahaya extends CustomPainter {
   const PelukisTepiCahaya({
     required this.bentuk,
     required this.terang,
     required this.redup,
+    required this.gelap,
     this.arah,
   });
 
   final ShapeBorder bentuk;
   final Color terang;
   final Color redup;
+
+  /// Warna gelap di dalam tepi kanan bawah; kepekatannya dari [CahayaKaca].
+  final Color gelap;
   final TextDirection? arah;
 
   static const tebal = 1.0;
 
-  /// Kepekatan pantulan kanan bawah & kilau dalam terhadap [terang].
-  static const _pantulan = 0.45;
-  static const _kilau = 0.40;
+  /// Banyak contoh arah di setiap pojok yang membulat.
+  static const _contohPojok = 6;
 
-  /// Kilau berada sejauh ini di dalam tepi, dan habis setelah [_tinggiKilau].
-  static const _jarakKilau = 1.5;
-  static const _tinggiKilau = 14.0;
+  /// Warna garis di tepi yang mengarah ke [normal].
+  Color garisPada(Offset normal) {
+    final (:depan, :balik) = CahayaKaca.hadap(normal);
+    if (depan > 0) return Color.lerp(redup, terang, depan)!;
+    final pantulan = terang.withValues(
+      alpha: terang.a * (CahayaKaca.sisa + CahayaKaca.pantulan),
+    );
+    return Color.lerp(redup, pantulan, balik)!;
+  }
+
+  /// Warna kilau & gelap sejauh [dalam] px dari tepi yang mengarah ke [normal].
+  Color dalamPada(Offset normal, double dalam) {
+    final (kilau: k, gelap: g) = CahayaKaca.diDalam(normal, dalam);
+    final atas = terang.withValues(alpha: terang.a * k);
+    if (g == 0) return atas;
+    return Color.alphaBlend(atas, gelap.withValues(alpha: gelap.a * g));
+  }
+
+  /// Kuas yang warnanya bergantung pada arah tepi: sebuah sapuan melingkar dari
+  /// titik tengah [kotak]. Setiap titik tepi punya satu sudut dari sana, dan
+  /// arah tepinya di sudut itu diketahui, jadi hasilnya tepat untuk kapsul,
+  /// lingkaran, dan persegi membulat.
+  Paint _kuas(
+    Rect kotak,
+    BorderRadius sudut,
+    Color Function(Offset normal) warnaPada,
+  ) {
+    final a = kotak.width / 2;
+    final b = kotak.height / 2;
+    final warna = <Color>[warnaPada(const Offset(1, 0))];
+    final henti = <double>[0];
+    // Searah jarum jam dari kanan: pojok kanan bawah, kiri bawah, kiri atas,
+    // kanan atas. Di antara dua pojok arahnya tetap.
+    final pojok = [
+      (sudut.bottomRight.x, 1.0, 1.0),
+      (sudut.bottomLeft.x, -1.0, 1.0),
+      (sudut.topLeft.x, -1.0, -1.0),
+      (sudut.topRight.x, 1.0, -1.0),
+    ];
+    for (final (i, (r, sx, sy)) in pojok.indexed) {
+      for (var j = 0; j <= _contohPojok; j++) {
+        final miring = (i + j / _contohPojok) * math.pi / 2;
+        final normal = Offset(math.cos(miring), math.sin(miring));
+        final titik = Offset(
+          sx * (a - r) + r * normal.dx,
+          sy * (b - r) + r * normal.dy,
+        );
+        var putar = math.atan2(titik.dy, titik.dx) / (2 * math.pi);
+        // Pojok pertama berada di 0–¼ putaran, tiga lainnya setelahnya.
+        if (putar < 0) putar += 1;
+        // Pembulatan: tidak pernah mundur, dan pojok terakhir berakhir di 1.
+        if (i == 3 && putar < 0.5) putar = 1;
+        warna.add(warnaPada(normal));
+        henti.add(math.max(henti.last, putar.clamp(0.0, 1.0)));
+      }
+    }
+    warna.add(warna.first);
+    henti.add(1);
+    return Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = tebal
+      ..shader = ui.Gradient.sweep(kotak.center, warna, henti);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide <= tebal) return;
-    final kotak = (Offset.zero & size).deflate(tebal / 2);
-    Color sebagian(double porsi) => terang.withValues(alpha: terang.a * porsi);
-    final garis = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = tebal
-      ..shader = ui.Gradient.linear(
-        kotak.topLeft,
-        kotak.bottomRight,
-        [terang, redup, redup, sebagian(_pantulan)],
-        const [0, 0.45, 0.75, 1],
-      );
-    canvas.drawPath(bentuk.getOuterPath(kotak, textDirection: arah), garis);
+    void garis(double dalam, Color Function(Offset normal) warnaPada) {
+      final kotak = (Offset.zero & size).deflate(dalam);
+      if (kotak.shortestSide <= tebal * 2) return;
+      final sudut = _sudutDi(size, dalam);
+      canvas.drawRRect(sudut.toRRect(kotak), _kuas(kotak, sudut, warnaPada));
+    }
 
-    final dalam = kotak.deflate(_jarakKilau);
-    if (dalam.shortestSide <= tebal * 2) return;
-    final kilau = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = tebal
-      ..shader = ui.Gradient.linear(
-        dalam.topCenter,
-        dalam.topCenter + Offset(0, math.min(_tinggiKilau, dalam.height / 2)),
-        [sebagian(_kilau), sebagian(0)],
-      );
-    canvas.drawPath(bentuk.getOuterPath(dalam, textDirection: arah), kilau);
+    // Kilau: garis-garis 1 px yang makin redup ke arah dalam.
+    for (var i = 1; i < CahayaKaca.lebarKilau; i++) {
+      final dalam = i + tebal / 2;
+      garis(dalam, (normal) => dalamPada(normal, dalam));
+    }
+    garis(tebal / 2, garisPada);
+  }
+
+  /// Sudut [bentuk] seukuran [luar] setelah disusutkan [dalam] px, sehingga
+  /// garisnya sejajar dengan tepi luarnya.
+  BorderRadius _sudutDi(Size luar, double dalam) {
+    final sudut = sudutKaca(bentuk, luar, arah: arah);
+    Radius susut(Radius r) => Radius.circular(math.max(0, r.x - dalam));
+    return BorderRadius.only(
+      topLeft: susut(sudut.topLeft),
+      topRight: susut(sudut.topRight),
+      bottomRight: susut(sudut.bottomRight),
+      bottomLeft: susut(sudut.bottomLeft),
+    );
   }
 
   @override
@@ -693,7 +973,51 @@ class PelukisTepiCahaya extends CustomPainter {
       lama.bentuk != bentuk ||
       lama.terang != terang ||
       lama.redup != redup ||
+      lama.gelap != gelap ||
       lama.arah != arah;
+}
+
+/// 9-J13: kilau [CahayaKaca] untuk bar kaca selebar layar, hanya di tepi yang
+/// terlihat: tepi [atas] bar aksi menghadap cahaya, tepi [bawah] bar judul
+/// membelakanginya. Garis rambutnya sendiri tetap dari [KacaBuram].
+class PelukisKilauBar extends CustomPainter {
+  const PelukisKilauBar({
+    required this.atas,
+    required this.bawah,
+    required this.terang,
+    required this.gelap,
+  });
+
+  final bool atas;
+  final bool bawah;
+  final Color terang;
+  final Color gelap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pelukis = PelukisTepiCahaya(
+      bentuk: const RoundedRectangleBorder(),
+      terang: terang,
+      redup: terang,
+      gelap: gelap,
+    );
+    for (var i = 1; i < CahayaKaca.lebarKilau; i++) {
+      final dalam = i + 0.5;
+      void baris(Offset normal, double y) => canvas.drawRect(
+        Rect.fromLTWH(0, y, size.width, 1),
+        Paint()..color = pelukis.dalamPada(normal, dalam),
+      );
+      if (atas) baris(const Offset(0, -1), i.toDouble());
+      if (bawah) baris(const Offset(0, 1), size.height - i - 1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PelukisKilauBar lama) =>
+      lama.atas != atas ||
+      lama.bawah != bawah ||
+      lama.terang != terang ||
+      lama.gelap != gelap;
 }
 
 /// 9-R9: bentuk kartu bertepi cahaya untuk widget Material yang menggambar
@@ -703,10 +1027,13 @@ class BentukKaca extends RoundedRectangleBorder {
     super.borderRadius,
     required this.terang,
     required this.redup,
+    required this.gelap,
   });
 
+  /// Lihat [PelukisTepiCahaya].
   final Color terang;
   final Color redup;
+  final Color gelap;
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
@@ -716,6 +1043,7 @@ class BentukKaca extends RoundedRectangleBorder {
       bentuk: RoundedRectangleBorder(borderRadius: borderRadius),
       terang: terang,
       redup: redup,
+      gelap: gelap,
       arah: textDirection,
     ).paint(canvas, rect.size);
     canvas.restore();
@@ -727,6 +1055,7 @@ class BentukKaca extends RoundedRectangleBorder {
         borderRadius: borderRadius ?? this.borderRadius,
         terang: terang,
         redup: redup,
+        gelap: gelap,
       );
 
   @override
@@ -734,19 +1063,30 @@ class BentukKaca extends RoundedRectangleBorder {
       other is BentukKaca &&
       other.borderRadius == borderRadius &&
       other.terang == terang &&
-      other.redup == redup;
+      other.redup == redup &&
+      other.gelap == gelap;
 
   @override
-  int get hashCode => Object.hash(borderRadius, terang, redup);
+  int get hashCode => Object.hash(borderRadius, terang, redup, gelap);
 }
 
 /// 9-J8: cahaya lembut di titik jari saat [child] ditekan, memudar dalam
-/// [AppMotion.sorot]. Memakai Listener sehingga tidak merebut ketukan. Diam
-/// bila [aktif] false atau gerak dikurangi.
+/// [AppMotion.sorot]. 9-J13: kaca cair di dalam [child] juga makin membelok
+/// selama ditekan, lalu membal kembali saat dilepas ([_LingkupTekan]). Memakai
+/// Listener sehingga tidak merebut ketukan. Diam bila [aktif] false atau gerak
+/// dikurangi.
 class SorotSentuh extends StatefulWidget {
-  const SorotSentuh({super.key, this.aktif = true, required this.child});
+  const SorotSentuh({
+    super.key,
+    this.aktif = true,
+    this.cahaya = true,
+    required this.child,
+  });
 
   final bool aktif;
+
+  /// false = tanpa cahaya di titik jari, hanya geseran kaca cairnya.
+  final bool cahaya;
   final Widget child;
 
   @override
@@ -754,22 +1094,51 @@ class SorotSentuh extends StatefulWidget {
 }
 
 class _SorotSentuhState extends State<SorotSentuh>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _kontrol = AnimationController(
     vsync: this,
     duration: AppMotion.sorot,
   );
+
+  /// 0 = tidak ditekan, 1 = ditekan; unbounded karena pantulannya melewati 0.
+  late final AnimationController _tekan = AnimationController.unbounded(
+    vsync: this,
+  );
   Offset _titik = Offset.zero;
 
-  void _tekan(PointerDownEvent detail) {
-    if (!widget.aktif) return;
-    if (AppMotion.durasi(context, AppMotion.sorot) == Duration.zero) return;
-    _titik = detail.localPosition;
-    _kontrol.forward(from: 0);
+  /// Pantulan geseran kaca saat dilepas, terhadap tambahan tekannya.
+  static const _pantul = 0.35;
+
+  bool get _bergerak =>
+      widget.aktif &&
+      AppMotion.durasi(context, AppMotion.sorot) != Duration.zero;
+
+  void _turun(PointerDownEvent detail) {
+    if (!_bergerak) return;
+    if (widget.cahaya) {
+      _titik = detail.localPosition;
+      _kontrol.forward(from: 0);
+    }
+    // Cadangan tanpa shader tidak membelok, jadi tidak ada yang digerakkan.
+    if (KacaCair.aktif) {
+      _tekan.animateTo(1, duration: AppMotion.tekan, curve: AppMotion.kurva);
+    }
+  }
+
+  void _lepas(PointerEvent _) {
+    if (_tekan.value == 0 && !_tekan.isAnimating) return;
+    if (!_bergerak) {
+      _tekan.value = 0;
+      return;
+    }
+    _tekan.animateWith(
+      AppMotion.membal(awal: _tekan.value, akhir: 0, puncak: -_pantul),
+    );
   }
 
   @override
   void dispose() {
+    _tekan.dispose();
     _kontrol.dispose();
     super.dispose();
   }
@@ -778,7 +1147,9 @@ class _SorotSentuhState extends State<SorotSentuh>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Listener(
-      onPointerDown: _tekan,
+      onPointerDown: _turun,
+      onPointerUp: _lepas,
+      onPointerCancel: _lepas,
       child: AnimatedBuilder(
         animation: _kontrol,
         builder: (context, child) => CustomPaint(
@@ -793,10 +1164,24 @@ class _SorotSentuhState extends State<SorotSentuh>
           ),
           child: child,
         ),
-        child: widget.child,
+        child: _LingkupTekan(tekan: _tekan, child: widget.child),
       ),
     );
   }
+}
+
+/// 9-J13: seberapa kuat kaca ditekan (0–1, memantul saat dilepas), dari
+/// [SorotSentuh] ke kaca cair di dalamnya.
+class _LingkupTekan extends InheritedWidget {
+  const _LingkupTekan({required this.tekan, required super.child});
+
+  final Animation<double> tekan;
+
+  static Animation<double>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LingkupTekan>()?.tekan;
+
+  @override
+  bool updateShouldNotify(_LingkupTekan lama) => lama.tekan != tekan;
 }
 
 /// Pelukis [SorotSentuh] pada [kemajuan] 0–1 (0 dan 1 = tidak menggambar).

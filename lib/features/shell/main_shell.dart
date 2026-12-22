@@ -733,7 +733,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
             KapsulInfo.ruangLingkaran * KapsulInfo.menyempit(t) * hadirInfo;
         return Padding(
           padding: EdgeInsets.fromLTRB(kiri, tinggiPenuh - tinggi, kanan, 0),
-          // 9-J10: bahan paling bening; isinya hanya ikon & label.
+          // 9-J13: kaca cair; ikon & label di luar pil hanya onSurface.
           child: KacaBuram.tipis(
             warna: scheme.surfaceContainer,
             bentuk: _bentukKapsul,
@@ -775,7 +775,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                             ),
                             WidgetState.any: label(
                               const {},
-                              scheme.onSurfaceVariant,
+                              scheme.onSurface,
                               pudar,
                             ),
                           },

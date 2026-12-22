@@ -164,6 +164,7 @@ class _TemaDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                   terang: terang,
                   redup: redup,
+                  gelap: scheme.scrim,
                 ),
               ),
         filledButtonTheme: FilledButtonThemeData(

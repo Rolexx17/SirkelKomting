@@ -166,7 +166,8 @@ class AppTheme {
         // dua tema yang sama dianggap berbeda dan animasi tema berjalan.
         iconTheme: WidgetStateProperty<IconThemeData?>.fromMap({
           WidgetState.selected: IconThemeData(color: scheme.onPrimary),
-          WidgetState.any: IconThemeData(color: scheme.onSurfaceVariant),
+          // 9-J13: di atas kaca cair hanya onSurface yang cukup kontras.
+          WidgetState.any: IconThemeData(color: scheme.onSurface),
         }),
         labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap({
           WidgetState.selected: tt.labelMedium?.copyWith(

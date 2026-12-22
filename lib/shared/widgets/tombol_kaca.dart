@@ -5,7 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import 'kaca_buram.dart';
 import 'ketuk_mengecil.dart';
 
-/// 9-J8: tombol bulat berbahan kaca tipis (44, ikon 20) untuk kembali, tutup,
+/// 9-J8: tombol bulat berbahan kaca (44, ikon 20; 9-J13: kaca cair) untuk kembali, tutup,
 /// dan aksi di bar atas yang melayang di atas gambar (Detail sirkel, Detail
 /// materi) atau di atas bacaan (Pembaca, Denah).
 ///
@@ -15,7 +15,7 @@ import 'ketuk_mengecil.dart';
 ///
 /// [melayang] false = kacanya menghilang, karena tombol sudah berada di atas
 /// bar kaca (header sudah menciut). 9-R11: lewat [KacaBuram.kekuatan], bukan
-/// opasitas, sehingga blurnya ikut berkurang bertahap.
+/// opasitas, sehingga blurnya ikut berkurang bertahap. Ikonnya hanya onSurface.
 class TombolKaca extends StatelessWidget {
   const TombolKaca({
     super.key,
@@ -53,6 +53,7 @@ class TombolKaca extends StatelessWidget {
                   builder: (context, kekuatan, _) => KacaBuram.tipis(
                     bentuk: const CircleBorder(),
                     buram: !diAtasBar,
+                    cair: !diAtasBar,
                     kekuatan: kekuatan,
                   ),
                 ),
@@ -60,9 +61,12 @@ class TombolKaca extends StatelessWidget {
                   data: const IconThemeData(size: ukuranIkon),
                   child: IconButtonTheme(
                     data: IconButtonThemeData(
-                      style: const ButtonStyle(
-                        iconSize: WidgetStatePropertyAll(ukuranIkon),
-                        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                      style: ButtonStyle(
+                        iconSize: const WidgetStatePropertyAll(ukuranIkon),
+                        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                        foregroundColor: WidgetStatePropertyAll(
+                          Theme.of(context).colorScheme.onSurface,
+                        ),
                       ).merge(IconButtonTheme.of(context).style),
                     ),
                     child: child,

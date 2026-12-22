@@ -43,7 +43,10 @@ class MenuPilihan extends StatelessWidget {
                   value: i,
                   groupValue: terpilih,
                   onChanged: (_) => onPilih(i),
-                  child: Text(label),
+                  child: Text(
+                    label,
+                    style: i == terpilih ? PanelMenuKaca.tebal : null,
+                  ),
                 ),
               ),
           ],

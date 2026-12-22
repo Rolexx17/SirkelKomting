@@ -932,8 +932,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
 /// kartu. Lebarnya mengikuti label yang beranimasi (0 ms bila animasi mati),
 /// jadi tidak memakai `isExtended` yang berganti seketika.
 ///
-/// 9-J8: berbahan kaca bertint primary; kartu di belakangnya terlihat samar,
-/// sedangkan ikon & teksnya onPrimary (kontras ≥ 4,5:1, diuji).
+/// 9-J8: berbahan kaca. 9-J13: kaca cair tanpa warna primary, agar kartu di
+/// belakangnya terlihat dan tertekuk di tepinya; ikon & teksnya onSurface
+/// (kontras ≥ 4,5:1, diuji) dan hurufnya tebal.
 /// 9-J9: membal saat diketuk; [onPressed] menerima context tombol ini agar
 /// halaman Buat sirkel membesar dari kotaknya.
 class _FabBuatSirkel extends StatelessWidget {
@@ -949,8 +950,8 @@ class _FabBuatSirkel extends StatelessWidget {
       onPressed: () => onPressed(context),
       tooltip: JelajahStrings.buatSirkel,
       // Alfa 0: latar sebenarnya digambar KacaBuram.
-      backgroundColor: scheme.primary.withValues(alpha: 0),
-      foregroundColor: scheme.onPrimary,
+      backgroundColor: scheme.surfaceContainer.withValues(alpha: 0),
+      foregroundColor: scheme.onSurface,
       // Tanpa label: ikon 24 + padding 16 + 16 = 56 → lingkaran.
       extendedPadding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
       extendedIconLabelSpacing: 0,
@@ -972,8 +973,7 @@ class _FabBuatSirkel extends StatelessWidget {
     return KetukMengecil(
       ukuran: UkuranKetuk.tombol,
       child: KacaBuram.tipis(
-        warna: scheme.primary,
-        alfa: KacaBuram.alfaTint(scheme.brightness),
+        warna: scheme.surfaceContainer,
         cair: true,
         sorotSentuh: true,
         child: tombol,
@@ -990,8 +990,8 @@ class _GambarFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ColoredBox(
-      color: scheme.primary,
-      child: Center(child: Icon(Icons.add, color: scheme.onPrimary)),
+      color: scheme.surfaceContainerHigh,
+      child: Center(child: Icon(Icons.add, color: scheme.onSurface)),
     );
   }
 }

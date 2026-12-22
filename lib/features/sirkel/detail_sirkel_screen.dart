@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
@@ -7,6 +8,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
+import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sirkel.dart';
@@ -548,8 +550,8 @@ Future<bool?> _konfirmasiKeluar(BuildContext context, Sirkel sirkel) {
 /// FlexibleSpaceBar), lalu menciut menjadi AppBar biasa.
 /// 9-J7: sampul melar saat ditarik melewati atas; setelah menciut, latarnya
 /// [KacaBuram] bergaris rambut dan isi terlihat samar di belakangnya.
-/// 9-J8: di belakang sampul ada sampul yang sama, diburamkan besar memenuhi
-/// header ([LatarBuram]), dan aksinya berupa [TombolKaca] yang melayang.
+/// 9-J8: aksinya berupa [TombolKaca] yang melayang. 9-J13: di HP sampulnya
+/// memenuhi header sampai ke balik status bar (lihat [_SampulDetail]).
 /// Judul sirkel muncul halus di AppBar hanya saat [ciut]. Aksi: kembali
 /// (bawaan), Ajak teman (9-J3), Simpan, dan menu Lainnya (peserta: Laporkan
 /// sirkel; mentor sebelum mulai: Ubah/Batalkan sirkel), semuanya bertooltip.
@@ -580,6 +582,13 @@ class _AppBarSampul extends StatelessWidget {
   final VoidCallback? onUbah;
   final VoidCallback? onBatalkan;
 
+  /// Ikon status bar gelap di atas sampul (semua sampul berwarna muda), juga di
+  /// tema gelap.
+  static const _ikonDiSampul = SystemUiOverlayStyle(
+    statusBarBrightness: Brightness.light,
+    statusBarIconBrightness: Brightness.dark,
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -593,6 +602,7 @@ class _AppBarSampul extends StatelessWidget {
     return SliverAppBar(
       pinned: true,
       stretch: true,
+      systemOverlayStyle: context.isCompact && !ciut ? _ikonDiSampul : null,
       // Alfa 0: latar sebenarnya digambar KacaBuram.
       backgroundColor: scheme.surface.withValues(alpha: 0),
       expandedHeight: tinggi,
@@ -632,7 +642,9 @@ class _AppBarSampul extends StatelessWidget {
             icon: IkonSimpan(
               disimpan: disimpan,
               ukuran: TombolKaca.ukuranIkon,
-              warna: disimpan ? scheme.primary : scheme.onSurface,
+              // 9-J13: di atas kaca cair hanya onSurface; tersimpan terbaca
+              // dari ikonnya yang terisi.
+              warna: scheme.onSurface,
             ),
           ),
         ),
@@ -667,13 +679,16 @@ class _AppBarSampul extends StatelessWidget {
                     if (batalkan != null)
                       PopupMenuItem<void>(
                         onTap: batalkan,
-                        // Aksi merusak berwarna error (ikon & teks).
-                        child: ListTile(
+                        // 9-J13: aksi merusak ditandai huruf tebal (merah
+                        // tidak cukup kontras di atas kaca cair); dialog
+                        // konfirmasinya tetap berwarna error.
+                        child: const ListTile(
                           contentPadding: EdgeInsets.zero,
-                          iconColor: scheme.error,
-                          textColor: scheme.error,
-                          leading: const Icon(Icons.event_busy_outlined),
-                          title: const Text(SirkelStrings.batalkanSirkel),
+                          leading: Icon(Icons.event_busy_outlined),
+                          title: Text(
+                            SirkelStrings.batalkanSirkel,
+                            style: PanelMenuKaca.tebal,
+                          ),
                         ),
                       ),
                     if (laporkan != null)
@@ -737,9 +752,14 @@ class _TepiLembar extends StatelessWidget {
   }
 }
 
-/// 9-J8: isi header Detail: sampul diburamkan memenuhi header sampai ke balik
-/// status bar, dan sampul aslinya berupa kartu bersudut 24 di atasnya (maks
-/// 560 px di layar lebar).
+/// Isi header Detail. 9-J13: di HP sampulnya penuh dari tepi ke tepi sampai ke
+/// balik status bar, seperti sampul di kartu yang membesar menjadi halaman ini.
+///
+/// 9-J8: di layar lebar (≥ 600 px) sampul yang diburamkan memenuhi header, dan
+/// sampul aslinya berupa kartu bersudut 24 di atasnya (maks 560 px).
+///
+/// Dasar: Apple HIG — gambar utama memenuhi lebar layar HP; bingkai di dalam
+/// bingkai membuatnya terlihat lebih kecil daripada di kartunya.
 class _SampulDetail extends StatelessWidget {
   const _SampulDetail({required this.path});
 
@@ -752,6 +772,14 @@ class _SampulDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.isCompact) {
+      return CoverImage(
+        path: path,
+        width: double.infinity,
+        height: double.infinity,
+        radius: 0,
+      );
+    }
     final gelap = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       fit: StackFit.expand,
@@ -993,7 +1021,9 @@ class _Konten extends StatelessWidget {
           // Dasar: show, don't tell — kursi kosong yang digambar putus-putus
           // menunjukkan tempat pengguna di sirkel ini.
           Text(
-            SirkelStrings.ajakanKursi,
+            sirkel.kuota > LingkaranKursi.maksKursi
+                ? SirkelStrings.ajakanKursiBanyak
+                : SirkelStrings.ajakanKursi,
             textAlign: TextAlign.center,
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),

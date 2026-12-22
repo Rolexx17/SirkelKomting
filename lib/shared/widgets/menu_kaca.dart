@@ -9,6 +9,10 @@ import 'sembunyikan_maskot.dart';
 /// (MenuAnchor) dan menu titik tiga Detail sirkel (PopupMenuButton, lewat
 /// [IsiMenuKaca]). Bentuk & jaraknya dari [AppTheme]; maskot menyingkir selama
 /// menu ini terbuka.
+///
+/// 9-J13: kacanya cair, jadi semua teks, ikon, dan tombol radionya onSurface
+/// (hanya itu yang ≥ 4,5:1); yang penting ditandai dengan huruf tebal
+/// ([tebal]). Tanpa bayangan, karena panel menu dipotong tepat di tepinya.
 class PanelMenuKaca extends StatelessWidget {
   const PanelMenuKaca({super.key, this.kekuatan = 1, required this.children});
 
@@ -24,22 +28,44 @@ class PanelMenuKaca extends StatelessWidget {
     padding: WidgetStatePropertyAll(EdgeInsets.zero),
   );
 
+  /// Gaya baris yang ditonjolkan: pilihan aktif & aksi yang merusak.
+  static const tebal = TextStyle(fontWeight: FontWeight.w800);
+
   @override
-  Widget build(BuildContext context) => SembunyikanMaskot(
-    child: KacaBuram.tebal(
-      varian: VarianKaca.lembar,
-      bentuk: AppTheme.bentukMenu,
-      kekuatan: kekuatan,
-      child: Padding(
-        padding: AppTheme.jarakMenu,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final warna = tema.colorScheme.onSurface;
+    final semua = WidgetStatePropertyAll(warna);
+    return SembunyikanMaskot(
+      child: KacaBuram.tebal(
+        varian: VarianKaca.lembar,
+        bentuk: AppTheme.bentukMenu,
+        cair: true,
+        bayangan: false,
+        kekuatan: kekuatan,
+        child: Theme(
+          data: tema.copyWith(
+            radioTheme: RadioThemeData(fillColor: semua),
+            menuButtonTheme: MenuButtonThemeData(
+              style: ButtonStyle(foregroundColor: semua, iconColor: semua),
+            ),
+            listTileTheme: tema.listTileTheme.copyWith(
+              iconColor: warna,
+              textColor: warna,
+            ),
+          ),
+          child: Padding(
+            padding: AppTheme.jarakMenu,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 9-J12: seluruh isi PopupMenuButton dalam satu [PanelMenuKaca]. [children]
