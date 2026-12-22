@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../beranda_strings.dart';
 
 /// 9-C2 (U1): pengisi slot kartu sorotan Beranda saat belum ada sesi
@@ -65,14 +66,16 @@ class AjakanSesiCard extends StatelessWidget {
                 const SizedBox(height: AppSizes.m),
                 // Warna dibalik (onSorotan) agar kontras, sama dengan tombol
                 // aksi sesi di HariIniCard.
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: warna.onSorotan,
-                    foregroundColor: warna.sorotan,
+                KetukMengecil(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: warna.onSorotan,
+                      foregroundColor: warna.sorotan,
+                    ),
+                    onPressed: onCariSirkel,
+                    icon: const Icon(Icons.search),
+                    label: const Text(BerandaStrings.cariSirkel),
                   ),
-                  onPressed: onCariSirkel,
-                  icon: const Icon(Icons.search),
-                  label: const Text(BerandaStrings.cariSirkel),
                 ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'gerak_diam.dart';
 import 'ilustrasi_kursi.dart';
 import 'kaca_buram.dart';
 import 'masuk_bertahap.dart';
@@ -23,6 +24,7 @@ class EmptyState extends StatelessWidget {
     this.action,
     this.ringkas = false,
     this.ikon = Icons.add,
+    this.mengapung = true,
   });
 
   final String title;
@@ -39,6 +41,10 @@ class EmptyState extends StatelessWidget {
   /// Ikon di tengah ilustrasi (mis. sesuai konteks Jelajah di 8.2).
   final IconData ikon;
 
+  /// 9-E9: false = ilustrasinya diam setelah masuk, untuk layar yang sudah
+  /// punya dua gerak diam lain (Beranda).
+  final bool mengapung;
+
   static const _ukuranIlustrasi = 120.0;
   static const _ukuranIlustrasiRingkas = 48.0;
 
@@ -53,39 +59,40 @@ class EmptyState extends StatelessWidget {
     // aksi di area sempit (Sirkel Saya 360×800) tetap terlihat tanpa menggulir.
     final gayaJudul = ringkas ? text.titleMedium : text.headlineSmall;
 
+    final ilustrasi = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurva,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(
+          scale: skalaAwal + (1 - skalaAwal) * t,
+          child: child,
+        ),
+      ),
+      // 9-E8: ilustrasi berdiri di atas lingkaran kaca tipis. Tanpa blur
+      // (latarnya polos); versi ringkas tanpa lingkaran agar aksinya
+      // tetap terlihat tanpa menggulir.
+      child: ringkas
+          ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
+          : KacaBuram.tipis(
+              bentuk: const CircleBorder(),
+              warna: scheme.surfaceContainerHigh,
+              buram: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.m),
+                child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),
+              ),
+            ),
+    );
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: AppMotion.durasi(context, AppMotion.panjang),
-            curve: AppMotion.kurva,
-            builder: (context, t, child) => Opacity(
-              opacity: t,
-              child: Transform.scale(
-                scale: skalaAwal + (1 - skalaAwal) * t,
-                child: child,
-              ),
-            ),
-            // 9-E8: ilustrasi berdiri di atas lingkaran kaca tipis. Tanpa blur
-            // (latarnya polos); versi ringkas tanpa lingkaran agar aksinya
-            // tetap terlihat tanpa menggulir.
-            child: ringkas
-                ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
-                : KacaBuram.tipis(
-                    bentuk: const CircleBorder(),
-                    warna: scheme.surfaceContainerHigh,
-                    buram: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSizes.m),
-                      child: IlustrasiKursi(
-                        ukuran: _ukuranIlustrasi,
-                        ikon: ikon,
-                      ),
-                    ),
-                  ),
-          ),
+          // 9-E9: setelah masuk, ilustrasi mengapung pelan selama layar diam.
+          mengapung
+              ? GerakDiam(ragam: RagamDiam.apung, child: ilustrasi)
+              : ilustrasi,
           SizedBox(height: ringkas ? AppSizes.s : AppSizes.m),
           ItemMasukBertahap(
             indeks: 1,
@@ -106,7 +113,8 @@ class EmptyState extends StatelessWidget {
           ),
           if (action != null) ...[
             SizedBox(height: ringkas ? AppSizes.xs : AppSizes.s),
-            ItemMasukBertahap(indeks: 3, child: action!),
+            // 9-E9: tombol aksi membesar masuk dengan satu pantulan.
+            ItemMasukBertahap(indeks: 3, berskala: true, child: action!),
           ],
         ],
       ),

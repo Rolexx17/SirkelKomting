@@ -1,18 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
-import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/akun.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../../shared/widgets/spinner_tombol.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/teks_galat.dart';
+import '../../shared/widgets/tombol_proses.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
 import 'auth_validator.dart';
@@ -38,6 +37,8 @@ class _MasukScreenState extends State<MasukScreen> {
   // 9-R7: kolom yang ditolak bergoyang singkat (lihat [KolomBergoyang]).
   final _goyangEmail = GlobalKey<KolomBergoyangState>();
   final _goyangSandi = GlobalKey<KolomBergoyangState>();
+
+  final _tombol = GlobalKey<TombolProsesState>();
 
   // Pengenal ketukan khusus untuk kata "Daftar" di RichText.
   late final TapGestureRecognizer _ketukDaftar;
@@ -80,6 +81,9 @@ class _MasukScreenState extends State<MasukScreen> {
     if (!mounted) return;
     switch (hasil) {
       case HasilMasuk.berhasil:
+        // 9-R10: centang di tombol, lalu pindah.
+        await _tombol.currentState?.sukses();
+        if (!mounted) return;
         // Riwayat dihapus agar tombol kembali di Beranda tidak membuka Masuk lagi.
         Navigator.of(context)
             .pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
@@ -184,18 +188,22 @@ class _MasukScreenState extends State<MasukScreen> {
                 const SizedBox(height: AppSizes.s),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _lupaSandi,
-                    child: const Text(AuthStrings.lupaSandi),
+                  child: KetukMengecil(
+                    child: TextButton(
+                      onPressed: _lupaSandi,
+                      child: const Text(AuthStrings.lupaSandi),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSizes.m),
-                FilledButton(
-                  onPressed: memproses ? null : _masuk,
-                  child: IsiTombolProses(
-                    memproses: memproses,
-                    label: AuthStrings.masuk,
-                  ),
+                // 9-R10: menyusut menjadi lingkaran selama proses, lalu
+                // centang. Isian salah tidak mengubah bentuknya (_masuk
+                // memeriksa form lebih dulu).
+                TombolProses(
+                  key: _tombol,
+                  label: AuthStrings.masuk,
+                  memproses: memproses,
+                  onPressed: _masuk,
                 ),
               ],
             ),
@@ -229,62 +237,6 @@ class _MasukScreenState extends State<MasukScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 9-R7: membuat [child] bergoyang mendatar singkat ([AppMotion.ayunanGoyang]
-/// ayunan yang mengecil) saat [KolomBergoyangState.goyang] dipanggil, lalu
-/// kembali tepat ke posisinya. Tanpa goyang bila animasi dimatikan.
-///
-/// Dasar: Apple HIG — isyarat "ditolak" yang langsung dikenali (seperti sandi
-/// salah di layar kunci), melengkapi pesan galat, bukan menggantikannya.
-class KolomBergoyang extends StatefulWidget {
-  const KolomBergoyang({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  State<KolomBergoyang> createState() => KolomBergoyangState();
-}
-
-class KolomBergoyangState extends State<KolomBergoyang>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _kontrol = AnimationController(vsync: this);
-
-  /// Simpangan terjauh ke kiri/kanan (piksel).
-  static const _simpangan = 10.0;
-
-  void goyang() {
-    final lama = AppMotion.durasi(context, AppMotion.goyang);
-    if (lama == Duration.zero) return;
-    _kontrol
-      ..duration = lama
-      ..forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _kontrol.dispose();
-    super.dispose();
-  }
-
-  /// Gelombang sinus yang meluruh; 0 di awal dan di akhir.
-  static double _geser(double t) => t == 0 || t == 1
-      ? 0
-      : _simpangan *
-            (1 - t) *
-            math.sin(2 * math.pi * AppMotion.ayunanGoyang * t);
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _kontrol,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(_geser(_kontrol.value), 0),
-        child: child,
-      ),
-      child: widget.child,
     );
   }
 }

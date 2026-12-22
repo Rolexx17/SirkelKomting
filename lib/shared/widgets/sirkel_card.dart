@@ -17,6 +17,7 @@ import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'menu_konteks.dart';
 import 'mode_badge.dart';
+import 'reaksi_gulir.dart';
 import 'ukuran_halus.dart';
 import 'user_avatar.dart';
 
@@ -35,12 +36,12 @@ class SirkelCard extends StatelessWidget {
     this.onTap,
     this.onBuka,
     this.compact = false,
-    this.heroTag,
     this.penandaSampul,
     this.labelJadwal,
     this.labelPeran,
     this.pudarIsi = false,
     this.menuKonteks = false,
+    this.parallax = false,
   });
 
   final Sirkel sirkel;
@@ -53,9 +54,6 @@ class SirkelCard extends StatelessWidget {
 
   /// true = sampul lebih pendek (96 px), dipakai di grid layar lebar.
   final bool compact;
-
-  /// Tag Hero sampul (lihat [tagSampul]); null = tanpa Hero (misalnya pratinjau).
-  final Object? heroTag;
 
   /// Teks di sampul netral bila `sirkel.cover` masih kosong (pratinjau Buat
   /// Sirkel sebelum sampul/mata kuliah dipilih).
@@ -79,15 +77,18 @@ class SirkelCard extends StatelessWidget {
   /// [onBuka] terisi.
   final bool menuKonteks;
 
-  /// Tag Hero unik per konteks layar, supaya sirkel yang sama di dua bagian
-  /// (misalnya Beranda dan Jelajah dalam satu shell) tidak bentrok.
-  static String tagSampul(String konteks, String sirkelId) =>
-      'sampul-$konteks-$sirkelId';
+  /// 9-J9: true = sampul bergeser tipis di dalam bingkainya saat daftar
+  /// digulir ([ParallaxSampul]); dipakai di dalam ReaksiGulir.
+  final bool parallax;
 
-  /// 9-J8: gambar kartu ini saja (tanpa onTap, Hero, dan menu), dipakai menu
+  /// 9-J8: gambar kartu ini saja (tanpa onTap dan menu), dipakai menu
   /// konteks dan gerak zoom ke Detail sirkel.
-  SirkelCard get gambar =>
-      SirkelCard(sirkel: sirkel, compact: compact, labelPeran: labelPeran);
+  SirkelCard get gambar => SirkelCard(
+    sirkel: sirkel,
+    compact: compact,
+    labelPeran: labelPeran,
+    parallax: parallax,
+  );
 
   /// Banyak avatar anggota yang ditampilkan; sisanya ditulis "+N".
   static const _maksAvatar = 3;
@@ -112,7 +113,7 @@ class SirkelCard extends StatelessWidget {
       : (sirkel.anggota.length / sirkel.kuota).clamp(0.0, 1.0);
 
   /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
-  /// Sirkel). Bila [SirkelCard.heroTag] ada, sampul terbang ke header Detail.
+  /// Sirkel).
   Widget _sampul(BuildContext context) {
     final tinggi = compact ? AppSizes.coverCardCompact : AppSizes.coverCard;
     final gambar = AnimatedSwitcher(
@@ -131,8 +132,7 @@ class SirkelCard extends StatelessWidget {
               radius: 0,
             ),
     );
-    final tag = heroTag;
-    return tag == null ? gambar : Hero(tag: tag, child: gambar);
+    return parallax ? ParallaxSampul(child: gambar) : gambar;
   }
 
   /// Teks kartu; berganti dengan pudar silang bila [pudarIsi]. Tinggi baris
@@ -410,6 +410,7 @@ class SirkelCard extends StatelessWidget {
     // KetukMengecil (Listener) hanya menambah efek tekan, tidak merebut onTap.
     final kartu = KetukMengecil(
       enabled: ketuk != null,
+      lepasSaatDitahan: menuKonteks,
       child: Card(
         child: InkWell(
           onTap: ketuk,

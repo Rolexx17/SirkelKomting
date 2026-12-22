@@ -6,6 +6,9 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/pegas_terpilih.dart';
+import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/sirkel_provider.dart';
@@ -91,7 +94,7 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
     );
     // 9-C2: penilaian terkirim = momen puncak kecil → getar sekali.
     AppHaptik.berhasil();
-    final messenger = ScaffoldMessenger.of(context);
+    final pulau = PulauAksi.dari(context);
     final navigator = Navigator.of(context);
     _terkirim = true;
     // 9-C7: bintang terpilih memantul sekali sebelum sheet turun (dilewati
@@ -105,11 +108,7 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
     }
     // Sheet bisa saja sudah ditutup pengguna selama jeda.
     if (mounted) navigator.pop(true);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(SirkelSayaStrings.terimaKasihPenilaian)),
-      );
+    pulau.tampilkan(SirkelSayaStrings.terimaKasihPenilaian);
   }
 
   @override
@@ -135,44 +134,49 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
           // Umpan balik: jumlah bintang terisi dianimasikan dari nilai lama ke
           // nilai baru, sehingga bintang terisi (atau kosong) berurutan.
           TweenAnimationBuilder<double>(
-            tween: Tween(end: _bintang.toDouble()),
+            tween: Tween(begin: 0, end: _bintang.toDouble()),
             // 8-C4: durasi dari AppMotion (±70 ms per bintang untuk 5 bintang).
             duration: AppMotion.durasi(context, AppMotion.panjang),
             builder: (context, terisi, _) => Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= _jumlahBintang; i++)
-                  IconButton(
-                    iconSize: _ukuranBintang,
-                    tooltip: SirkelSayaStrings.labelBintang(i),
-                    onPressed: () {
-                      // 9-C2: pilihan kecil → getar ringan.
-                      AppHaptik.ringan();
-                      setState(() {
-                        _bintang = i;
-                        _denyut = i;
-                      });
-                    },
-                    // Umpan balik: bintang yang diketuk membesar sesaat
-                    // (kurva pegas, 8-C3).
-                    icon: AnimatedScale(
-                      scale: _denyut == i || (_memantul && i <= _bintang)
-                          ? _skalaDenyut
-                          : 1,
-                      duration: AppMotion.durasi(context, AppMotion.panjang),
-                      curve: AppMotion.kurvaPegas,
-                      onEnd: () {
-                        if (_denyut == i && mounted) {
-                          setState(() => _denyut = null);
-                        }
+                  // 9-C9: setiap bintang membal saat gilirannya terisi.
+                  PegasTerpilih(
+                    terpilih: i <= terisi.round(),
+                    ukuran: UkuranKetuk.ikon,
+                    child: IconButton(
+                      iconSize: _ukuranBintang,
+                      tooltip: SirkelSayaStrings.labelBintang(i),
+                      onPressed: () {
+                        // 9-C2: pilihan kecil → getar ringan.
+                        AppHaptik.ringan();
+                        setState(() {
+                          _bintang = i;
+                          _denyut = i;
+                        });
                       },
-                      child: Icon(
-                        i <= terisi.round()
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        color: i <= terisi.round()
-                            ? scheme.tertiary
-                            : scheme.outline,
+                      // Umpan balik: bintang yang diketuk membesar sesaat
+                      // (kurva pegas, 8-C3).
+                      icon: AnimatedScale(
+                        scale: _denyut == i || (_memantul && i <= _bintang)
+                            ? _skalaDenyut
+                            : 1,
+                        duration: AppMotion.durasi(context, AppMotion.panjang),
+                        curve: AppMotion.kurvaPegas,
+                        onEnd: () {
+                          if (_denyut == i && mounted) {
+                            setState(() => _denyut = null);
+                          }
+                        },
+                        child: Icon(
+                          i <= terisi.round()
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          color: i <= terisi.round()
+                              ? scheme.tertiary
+                              : scheme.outline,
+                        ),
                       ),
                     ),
                   ),
@@ -216,9 +220,11 @@ class _PenilaianSheetState extends State<_PenilaianSheet> {
             maxLines: 4,
           ),
           const SizedBox(height: AppSizes.m),
-          FilledButton(
-            onPressed: _kirim,
-            child: const Text(SirkelSayaStrings.kirim),
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: _kirim,
+              child: const Text(SirkelSayaStrings.kirim),
+            ),
           ),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'gerak_diam.dart';
 import 'kaca_buram.dart';
 
 /// 9-J8: gambar nyata (sampul mata kuliah, avatar, ilustrasi) yang diburamkan
@@ -121,11 +122,15 @@ class LatarKepala extends StatefulWidget {
     super.key,
     required this.path,
     required this.tinggi,
+    this.hanyut = false,
     required this.child,
   });
 
   final String path;
   final double tinggi;
+
+  /// 9-C9: true = latarnya hanyut sangat pelan saat halaman diam ([GerakDiam]).
+  final bool hanyut;
   final Widget child;
 
   @override
@@ -135,10 +140,15 @@ class LatarKepala extends StatefulWidget {
 class _LatarKepalaState extends State<LatarKepala> {
   final _tergulir = ValueNotifier<double>(0);
 
+  /// true dari guliran mulai sampai berhenti (gerak diam dijeda).
+  final _digulir = ValueNotifier<bool>(false);
+
   /// Hanya gulir utama halaman (kedalaman 0), bukan carousel di dalamnya.
   bool _pantauGulir(ScrollNotification n) {
     if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
       _tergulir.value = n.metrics.pixels.clamp(0.0, widget.tinggi);
+      if (n is ScrollStartNotification) _digulir.value = true;
+      if (n is ScrollEndNotification) _digulir.value = false;
     }
     return false;
   }
@@ -146,11 +156,13 @@ class _LatarKepalaState extends State<LatarKepala> {
   @override
   void dispose() {
     _tergulir.dispose();
+    _digulir.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final latar = LatarBuram(path: widget.path, tepiHalus: true);
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -165,7 +177,13 @@ class _LatarKepalaState extends State<LatarKepala> {
               // Hanya digeser: hasil blur tidak dihitung ulang.
               builder: (context, geser, latar) =>
                   Transform.translate(offset: Offset(0, -geser), child: latar),
-              child: LatarBuram(path: widget.path, tepiHalus: true),
+              child: widget.hanyut
+                  ? GerakDiam(
+                      ragam: RagamDiam.hanyut,
+                      digulir: _digulir,
+                      child: latar,
+                    )
+                  : latar,
             ),
           ),
         ),
@@ -190,6 +208,7 @@ class PanelKacaGambar extends StatelessWidget {
     this.warna,
     this.alfa,
     this.bentuk = bentukKartu,
+    this.hanyut = false,
   });
 
   final String path;
@@ -198,33 +217,37 @@ class PanelKacaGambar extends StatelessWidget {
   final double? alfa;
   final ShapeBorder bentuk;
 
+  /// 9-R10: true = gambarnya hanyut sangat pelan saat layar diam ([GerakDiam]).
+  final bool hanyut;
+
   static const bentukKartu = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusM)),
   );
 
   @override
   Widget build(BuildContext context) {
+    // Umpan balik: gambar latar berganti dengan pudar silang (sampul baru
+    // dipilih di Buat sirkel).
+    final latar = AnimatedSwitcher(
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      layoutBuilder: (sekarang, sebelumnya) =>
+          Stack(fit: StackFit.expand, children: [...sebelumnya, ?sekarang]),
+      child: LatarBuram(
+        key: ValueKey(path),
+        path: path,
+        warna: warna,
+        alfa: alfa,
+      ),
+    );
     return ClipPath(
       clipper: ShapeBorderClipper(shape: bentuk),
       child: Stack(
         fit: StackFit.passthrough,
         children: [
           Positioned.fill(
-            // Umpan balik: gambar latar berganti dengan pudar silang (sampul
-            // baru dipilih di Buat sirkel).
-            child: AnimatedSwitcher(
-              duration: AppMotion.durasi(context, AppMotion.sedang),
-              layoutBuilder: (sekarang, sebelumnya) => Stack(
-                fit: StackFit.expand,
-                children: [...sebelumnya, ?sekarang],
-              ),
-              child: LatarBuram(
-                key: ValueKey(path),
-                path: path,
-                warna: warna,
-                alfa: alfa,
-              ),
-            ),
+            child: hanyut
+                ? GerakDiam(ragam: RagamDiam.hanyut, child: latar)
+                : latar,
           ),
           // Lapisan tekan ListTile/InkWell di dalam panel tergambar di sini,
           // di atas gambar.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../sirkel_saya/jadwal_util.dart';
 import '../../sirkel_saya/sirkel_saya_strings.dart';
 
@@ -67,11 +68,13 @@ class AjakanPenilaianCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= _jumlahBintang; i++)
-                  IconButton(
-                    tooltip: SirkelSayaStrings.labelBintang(i),
-                    color: warnaTeks,
-                    onPressed: () => onPilihBintang(i),
-                    icon: const Icon(Icons.star_outline_rounded),
+                  KetukMengecil(
+                    child: IconButton(
+                      tooltip: SirkelSayaStrings.labelBintang(i),
+                      color: warnaTeks,
+                      onPressed: () => onPilihBintang(i),
+                      icon: const Icon(Icons.star_outline_rounded),
+                    ),
                   ),
               ],
             ),

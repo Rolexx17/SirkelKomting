@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 
 /// Isi layar yang muncul bertahap saat pertama tampil (8-J1): setiap anak
-/// memudar masuk sambil bergeser 12 px dari bawah, berjeda
-/// [AppMotion.jedaBertahap] per indeks. Anak ke-[AppMotion.maksBertahap] dan
-/// seterusnya tanpa jeda tambahan.
+/// memudar masuk sambil naik 20 px dan mendarat dengan satu pantulan (9-J9),
+/// berjeda [AppMotion.jedaBertahap] per indeks. Anak ke-[AppMotion.maksBertahap]
+/// dan seterusnya tanpa jeda tambahan.
 ///
 /// Animasi hanya berjalan sekali (rebuild tidak mengulangnya), berhenti
 /// sendiri, dan langsung selesai bila animasi dimatikan. Untuk daftar lazy
@@ -76,13 +76,13 @@ class ItemMasukBertahap extends StatefulWidget {
 
   final int indeks;
 
-  /// 9-J8: true = juga membesar tipis ([AppMotion.skalaMasuk] → 1), untuk
-  /// kartu di atas latar gambar (Beranda).
+  /// 9-J8: true = juga membesar ([AppMotion.skalaMasuk] → 1), untuk kartu di
+  /// atas latar gambar (Beranda).
   final bool berskala;
   final Widget child;
 
-  /// Jarak geser awal (px) dari bawah.
-  static const geser = 12.0;
+  /// Jarak geser awal (px) dari bawah. 9-J9: 12 → 20.
+  static const geser = 20.0;
 
   @override
   State<ItemMasukBertahap> createState() => _ItemMasukBertahapState();
@@ -91,8 +91,11 @@ class ItemMasukBertahap extends StatefulWidget {
 class _ItemMasukBertahapState extends State<ItemMasukBertahap>
     with SingleTickerProviderStateMixin {
   late final AnimationController _kontrol = AnimationController(vsync: this);
-  late Animation<double> _nilai = _kontrol;
-  CurvedAnimation? _kurva;
+
+  /// Opasitas memakai kurva biasa; geser & skala memakai pegas (melewati 1).
+  late Animation<double> _pudar = _kontrol;
+  late Animation<double> _gerak = _kontrol;
+  final _kurva = <CurvedAnimation>[];
   bool _dimulai = false;
 
   @override
@@ -102,8 +105,7 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
     // bukan di initState. _dimulai menjaga animasi hanya berjalan sekali.
     if (_dimulai) return;
     _dimulai = true;
-    final durasi = AppMotion.durasi(context, AppMotion.sedang);
-    if (durasi == Duration.zero) {
+    if (AppMotion.durasi(context, AppMotion.lamaMembal) == Duration.zero) {
       _kontrol.value = 1;
       return;
     }
@@ -112,22 +114,28 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
     // menggantung.
     final urutan = math.min(widget.indeks, AppMotion.maksBertahap);
     final jeda = AppMotion.jedaBertahap * urutan;
-    final total = jeda + durasi;
+    final total = jeda + AppMotion.lamaMembal;
     _kontrol.duration = total;
-    _nilai = _kurva = CurvedAnimation(
-      parent: _kontrol,
-      curve: Interval(
-        jeda.inMicroseconds / total.inMicroseconds,
-        1,
-        curve: AppMotion.kurva,
-      ),
-    );
+    double porsi(Duration d) => d.inMicroseconds / total.inMicroseconds;
+    CurvedAnimation kurva(double akhir, Curve bentuk) {
+      final hasil = CurvedAnimation(
+        parent: _kontrol,
+        curve: Interval(porsi(jeda), akhir, curve: bentuk),
+      );
+      _kurva.add(hasil);
+      return hasil;
+    }
+
+    _pudar = kurva(porsi(jeda + AppMotion.sedang), AppMotion.kurva);
+    _gerak = kurva(1, AppMotion.kurvaMembal);
     _kontrol.forward();
   }
 
   @override
   void dispose() {
-    _kurva?.dispose();
+    for (final k in _kurva) {
+      k.dispose();
+    }
     _kontrol.dispose();
     super.dispose();
   }
@@ -135,16 +143,16 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: _nilai,
+      opacity: _pudar,
       child: AnimatedBuilder(
-        animation: _nilai,
+        animation: _gerak,
         builder: (context, child) => Transform.translate(
-          offset: Offset(0, ItemMasukBertahap.geser * (1 - _nilai.value)),
+          offset: Offset(0, ItemMasukBertahap.geser * (1 - _gerak.value)),
           child: widget.berskala
               ? Transform.scale(
                   scale:
                       AppMotion.skalaMasuk +
-                      (1 - AppMotion.skalaMasuk) * _nilai.value,
+                      (1 - AppMotion.skalaMasuk) * _gerak.value,
                   child: child,
                 )
               : child,
@@ -155,11 +163,61 @@ class _ItemMasukBertahapState extends State<ItemMasukBertahap>
   }
 }
 
-/// 9-J7: kartu hasil (Jelajah, Ruang materi) yang masuk dengan pudar + geser
-/// kecil dari bawah (9-J8: + membesar 0,98 → 1) saat daftar berganti karena
-/// pilihan pengguna. Beri key baru
-/// setiap hasil berganti. Kartu-kartu teratas masuk bertahap menurut [urutan];
-/// kartu di bawahnya tanpa jeda agar menggulir tidak terasa lambat.
+/// 9-J9: isi bottom sheet (dan halaman pendek) yang disusun sebagai satu
+/// [Column]: setiap anaknya masuk bertahap seperti [MasukBertahap], dengan
+/// susunan Column yang sama persis. Jarak kosong (SizedBox tanpa isi) tidak
+/// dihitung sebagai urutan. Bila [isi] bukan Column, atau berisi
+/// Flexible/Expanded/Spacer, seluruhnya masuk sebagai satu bagian.
+///
+/// Setiap anak dikenali dari jenis & urutannya, bukan dari letaknya. Jadi bila
+/// ada anak yang muncul atau hilang (galat, kalimat penjelasan), kolom teks di
+/// bawahnya tidak dibuat ulang dan tidak kehilangan fokus atau keyboard.
+Widget bertahapkan(Widget isi) {
+  if (isi is MasukBertahap || isi is ItemMasukBertahap) return isi;
+  if (isi is! Column || isi.children.any((a) => a is Flexible || a is Spacer)) {
+    return ItemMasukBertahap(indeks: 0, child: isi);
+  }
+  return Column(
+    key: isi.key,
+    mainAxisAlignment: isi.mainAxisAlignment,
+    mainAxisSize: isi.mainAxisSize,
+    crossAxisAlignment: isi.crossAxisAlignment,
+    spacing: isi.spacing,
+    children: bertahapkanAnak(isi.children),
+  );
+}
+
+/// Anak-anak yang masuk bertahap dengan aturan [bertahapkan], untuk susunan
+/// selain Column (ListView di DraggableScrollableSheet Profil mentor).
+List<Widget> bertahapkanAnak(List<Widget> anakAsli) {
+  var urutan = 0;
+  final keBerapa = <Type, int>{};
+  final anakAnak = <Widget>[];
+  for (final anak in anakAsli) {
+    if (anak is ItemMasukBertahap || anak is MasukBertahap) {
+      anakAnak.add(anak);
+      continue;
+    }
+    final jenis = anak.runtimeType;
+    final ke = keBerapa.update(jenis, (n) => n + 1, ifAbsent: () => 0);
+    final jarak = anak is SizedBox && anak.child == null;
+    anakAnak.add(
+      ItemMasukBertahap(
+        key: ValueKey(anak.key ?? (jenis, ke)),
+        indeks: urutan,
+        child: anak,
+      ),
+    );
+    if (!jarak) urutan++;
+  }
+  return anakAnak;
+}
+
+/// 9-J7: kartu hasil (Jelajah, Ruang materi) yang masuk dengan pudar + naik
+/// dari bawah + membesar (9-J9: dengan satu pantulan) saat daftar berganti
+/// karena pilihan pengguna. Beri key baru setiap hasil berganti. Kartu-kartu
+/// teratas masuk bertahap menurut [urutan]; kartu di bawahnya tanpa jeda agar
+/// menggulir tidak terasa lambat.
 /// [aktif] false (layar baru dibuka) = tampil langsung.
 class MasukHalus extends StatelessWidget {
   const MasukHalus({
@@ -180,25 +238,30 @@ class MasukHalus extends StatelessWidget {
     final jeda = urutan < AppMotion.maksBertahap
         ? AppMotion.jedaBertahap * urutan
         : Duration.zero;
-    final total = AppMotion.sedang + jeda;
+    final total = AppMotion.lamaMembal + jeda;
+    double porsi(Duration d) => d.inMicroseconds / total.inMicroseconds;
+    final pudar = Interval(
+      porsi(jeda),
+      porsi(jeda + AppMotion.sedang),
+      curve: AppMotion.kurva,
+    );
+    final gerak = Interval(porsi(jeda), 1, curve: AppMotion.kurvaMembal);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: AppMotion.durasi(context, total),
-      curve: Interval(
-        jeda.inMicroseconds / total.inMicroseconds,
-        1,
-        curve: AppMotion.kurva,
-      ),
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, AppMotion.geserIsi * (1 - t)),
-          child: Transform.scale(
-            scale: AppMotion.skalaMasuk + (1 - AppMotion.skalaMasuk) * t,
-            child: child,
+      builder: (context, t, child) {
+        final g = gerak.transform(t);
+        return Opacity(
+          opacity: pudar.transform(t),
+          child: Transform.translate(
+            offset: Offset(0, AppMotion.geserIsi * (1 - g)),
+            child: Transform.scale(
+              scale: AppMotion.skalaMasuk + (1 - AppMotion.skalaMasuk) * g,
+              child: child,
+            ),
           ),
-        ),
-      ),
+        );
+      },
       child: child,
     );
   }

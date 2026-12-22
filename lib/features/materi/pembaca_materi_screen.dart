@@ -9,6 +9,7 @@ import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
@@ -188,8 +189,10 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     }
     _halamanController.animateToPage(
       i,
-      duration: durasi,
-      curve: AppMotion.kurva,
+      // 9-E9: bergeser dengan pegas halus. Isi bacaannya sendiri tidak pernah
+      // bergerak selama dibaca (tanpa GerakDiam di Pembaca).
+      duration: AppMotion.durasi(context, AppMotion.panjang),
+      curve: AppMotion.kurvaPegasHalus,
     );
   }
 
@@ -382,24 +385,28 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
             ),
           ),
           // Bilah progres bacaan di bawah AppBar.
-          // Umpan balik: bilah terisi halus ke bagian baru saat pindah bagian.
+          // Umpan balik: bilah terisi ke bagian baru saat pindah bagian dan
+          // mendarat dengan pantulan kecil (9-E9), tanpa melewati ujungnya.
           bilah: TweenAnimationBuilder<double>(
             tween: Tween(end: (_bagian + 1) / _jumlah),
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            curve: AppMotion.kurva,
+            duration: AppMotion.durasi(context, AppMotion.lamaMembal),
+            curve: AppMotion.kurvaMembal,
             // 9-E8: ujung bilah bercahaya lembut (diam, tidak berkedip).
-            builder: (context, progres, _) => CustomPaint(
-              foregroundPainter: _PelukisUjungBilah(
-                progres: progres,
-                warna: scheme.primary,
-              ),
-              child: LinearProgressIndicator(
-                value: progres,
-                minHeight: _tinggiBilah,
-                color: scheme.primary,
-                backgroundColor: scheme.surfaceContainerHighest,
-              ),
-            ),
+            builder: (context, nilai, _) {
+              final progres = nilai.clamp(0.0, 1.0);
+              return CustomPaint(
+                foregroundPainter: _PelukisUjungBilah(
+                  progres: progres,
+                  warna: scheme.primary,
+                ),
+                child: LinearProgressIndicator(
+                  value: progres,
+                  minHeight: _tinggiBilah,
+                  color: scheme.primary,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -465,44 +472,50 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      // Tombol nonaktif (null) di bagian pertama.
-                      onPressed: _bagian > 0
-                          ? () => _keBagian(_bagian - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text(MateriStrings.sebelumnya),
+                    child: KetukMengecil(
+                      child: OutlinedButton.icon(
+                        // Tombol nonaktif (null) di bagian pertama.
+                        onPressed: _bagian > 0
+                            ? () => _keBagian(_bagian - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                        label: const Text(MateriStrings.sebelumnya),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSizes.m),
                   Expanded(
-                    child: FilledButton(
-                      // Di bagian terakhir tombol menjadi "Selesai": menandai
-                      // materi selesai dibaca lalu menutup pembaca.
-                      onPressed: _bagianTerakhir
-                          ? _selesai
-                          : () => _keBagian(_bagian + 1),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            // "Berikutnya" ↔ "Selesai" berganti halus.
-                            child: _GantiSearah(
-                              arah: _arah,
-                              child: Text(
-                                _bagianTerakhir
-                                    ? MateriStrings.selesai
-                                    : MateriStrings.berikutnya,
-                                key: ValueKey(_bagianTerakhir),
-                                overflow: TextOverflow.ellipsis,
+                    child: KetukMengecil(
+                      child: FilledButton(
+                        // Di bagian terakhir tombol menjadi "Selesai": menandai
+                        // materi selesai dibaca lalu menutup pembaca.
+                        onPressed: _bagianTerakhir
+                            ? _selesai
+                            : () => _keBagian(_bagian + 1),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              // "Berikutnya" ↔ "Selesai" berganti halus.
+                              child: _GantiSearah(
+                                arah: _arah,
+                                child: Text(
+                                  _bagianTerakhir
+                                      ? MateriStrings.selesai
+                                      : MateriStrings.berikutnya,
+                                  key: ValueKey(_bagianTerakhir),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: AppSizes.s),
-                          Icon(
-                            _bagianTerakhir ? Icons.check : Icons.chevron_right,
-                          ),
-                        ],
+                            const SizedBox(width: AppSizes.s),
+                            Icon(
+                              _bagianTerakhir
+                                  ? Icons.check
+                                  : Icons.chevron_right,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -700,6 +713,7 @@ class _Thumbnail extends StatelessWidget {
 
   static const _radius = AppSizes.radiusInput;
   static const _tebalBingkai = 2.0;
+  static const _skalaDiam = 0.94;
 
   @override
   Widget build(BuildContext context) {
@@ -711,44 +725,51 @@ class _Thumbnail extends StatelessWidget {
 
     // 8-E2: thumbnail aktif berbingkai primary (bingkai di dalam sudut 16
     // carousel). Padding dikurangi tebal bingkai agar tinggi isi tetap 56.
-    return Container(
-      decoration: BoxDecoration(
-        color: aktif ? scheme.primaryContainer : scheme.surface,
-        borderRadius: const BorderRadius.all(Radius.circular(_radius)),
-        border: Border.all(
-          color: aktif ? scheme.primary : scheme.surface,
-          width: _tebalBingkai,
+    // 9-E9: thumbnail aktif membesar ke ukuran penuhnya dengan satu pantulan;
+    // yang lain sedikit lebih kecil.
+    return AnimatedScale(
+      scale: aktif ? 1 : _skalaDiam,
+      duration: AppMotion.durasi(context, AppMotion.lamaMembal),
+      curve: AppMotion.kurvaMembal,
+      child: Container(
+        decoration: BoxDecoration(
+          color: aktif ? scheme.primaryContainer : scheme.surface,
+          borderRadius: const BorderRadius.all(Radius.circular(_radius)),
+          border: Border.all(
+            color: aktif ? scheme.primary : scheme.surface,
+            width: _tebalBingkai,
+          ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.sm - _tebalBingkai,
-          vertical: AppSizes.s - _tebalBingkai,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 7.4b: label satu baris. Item tepi CarouselView menyempit saat
-            // digeser; tanpa batas ini "Bagian N" terlipat beberapa baris dan
-            // melebihi tinggi isi thumbnail (80 − 2×4 − 2×8 = 56 px pada skala
-            // teks 1; ikut skala sejak 9-E4). Judul Flexible mengisi sisa
-            // tinggi (maks 2 baris).
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelMedium?.copyWith(color: warnaTeks),
-            ),
-            Flexible(
-              child: Text(
-                judul,
-                maxLines: 2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSizes.sm - _tebalBingkai,
+            vertical: AppSizes.s - _tebalBingkai,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 7.4b: label satu baris. Item tepi CarouselView menyempit saat
+              // digeser; tanpa batas ini "Bagian N" terlipat beberapa baris dan
+              // melebihi tinggi isi thumbnail (80 − 2×4 − 2×8 = 56 px pada skala
+              // teks 1; ikut skala sejak 9-E4). Judul Flexible mengisi sisa
+              // tinggi (maks 2 baris).
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(color: warnaTeks),
+                style: text.labelMedium?.copyWith(color: warnaTeks),
               ),
-            ),
-          ],
+              Flexible(
+                child: Text(
+                  judul,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(color: warnaTeks),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

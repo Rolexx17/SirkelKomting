@@ -12,8 +12,9 @@ import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
-import '../../shared/widgets/spinner_tombol.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/teks_galat.dart';
+import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import 'auth_strings.dart';
@@ -38,6 +39,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
   final _emailController = TextEditingController();
   final _sandiController = TextEditingController();
 
+  final _tombol = GlobalKey<TombolProsesState>();
   bool _setuju = false;
 
   /// 9-R6 (V1): true setelah "Buat akun" pernah ditekan; galat centang tampil
@@ -120,6 +122,9 @@ class _DaftarScreenState extends State<DaftarScreen> {
         return;
     }
 
+    // 9-R10: centang di tombol, lalu pindah.
+    await _tombol.currentState?.sukses();
+    if (!mounted) return;
     // Messenger diambil sebelum pindah halaman; SnackBar tetap tampil di MainShell.
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context)
@@ -149,10 +154,12 @@ class _DaftarScreenState extends State<DaftarScreen> {
                 // berada di panel kanan saat tampilan dua panel di layar lebar.
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    tooltip: AuthStrings.kembali,
-                    onPressed: () => Navigator.of(context).maybePop(),
+                  child: KetukMengecil(
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: AuthStrings.kembali,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSizes.s),
@@ -269,12 +276,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton(
-              onPressed: memproses ? null : _buatAkun,
-              child: IsiTombolProses(
-                memproses: memproses,
-                label: AuthStrings.buatAkun,
-              ),
+            TombolProses(
+              key: _tombol,
+              label: AuthStrings.buatAkun,
+              memproses: memproses,
+              onPressed: _buatAkun,
             ),
             const SizedBox(height: AppSizes.s),
             Text(

@@ -26,6 +26,11 @@ class AppStrings {
   /// kosong), dan detail lencana. Satu konstanta agar teksnya seragam.
   static const cariSirkel = 'Cari sirkel';
 
+  /// 9-J9: keadaan TombolProses untuk pembaca layar (label tombolnya sedang
+  /// diganti indikator atau centang).
+  static String tombolMemproses(String label) => '$label, sedang diproses';
+  static String tombolBerhasil(String label) => '$label, berhasil';
+
   // 7.5b: semester berjalan pengguna. Semester 1–8 → "Semester N"; semester
   // 9–14 (melewati kurikulum S1) → "Tingkat akhir". Semester mata kuliah atau
   // materi tidak memakai helper ini.

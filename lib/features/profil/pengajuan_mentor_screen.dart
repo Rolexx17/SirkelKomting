@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
@@ -20,8 +21,8 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
-import '../../shared/widgets/momen_sukses.dart';
 import '../../shared/widgets/teks_galat.dart';
+import '../../shared/widgets/tombol_proses.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
 
@@ -118,6 +119,10 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
 
   /// 9-R8: true setelah pengajuan terkirim, selama momen sukses tampil.
   bool _terkirim = false;
+
+  /// 9-R10: true selama data diperiksa (dialog proses terbuka).
+  bool _memeriksa = false;
+  final _tombol = GlobalKey<TombolProsesState>();
 
   // ---- Tahap 1 (state lokal: setState) ----
   final Set<int> _hari = {};
@@ -291,6 +296,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         namaTranskrip: ProfilStrings.namaTranskrip(nim),
       ),
     );
+    setState(() => _memeriksa = true);
     final lolos = await tampilkanDialog<bool>(
       context,
       barrierDismissible: false,
@@ -299,8 +305,14 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         hasil: auth.memenuhiSyaratUmumMentor,
       ),
     );
-    if (lolos == null || !mounted) return;
-    setState(() => _tahap = lolos ? _Tahap.pilih : _Tahap.tidakMemenuhi);
+    if (!mounted) return;
+    setState(() {
+      _memeriksa = false;
+      if (lolos != null) {
+        _tahap = lolos ? _Tahap.pilih : _Tahap.tidakMemenuhi;
+      }
+    });
+    if (lolos == null) return;
     // 9-R8: tahap baru dibaca dari atas (judul besar terbuka lagi).
     if (_gulir.hasClients) _gulir.jumpTo(0);
   }
@@ -336,7 +348,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     );
   }
 
-  /// 9-R8: pengajuan terkirim → centang tergambar sekali + getar berhasil
+  /// 9-R8: pengajuan terkirim → centang di tombolnya (9-R10) + getar berhasil
   /// (dilewati bila gerak dikurangi), lalu halaman ditutup dan SnackBar tampil
   /// di layar asal. Messenger diambil sebelum halaman ditutup.
   Future<void> _tutupSetelahAjukan(bool berhasil, String pesan) async {
@@ -344,7 +356,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     final navigator = Navigator.of(context);
     if (berhasil) {
       _terkirim = true;
-      await tampilkanMomenSukses(context, pesan);
+      AppHaptik.berhasil();
+      await _tombol.currentState?.sukses();
       if (!mounted) return;
     }
     navigator.pop(berhasil);
@@ -370,14 +383,18 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         title: Text(ProfilStrings.lepasJudul(mk)),
         content: const Text(ProfilStrings.lepasIsi),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text(ProfilStrings.batal),
+          KetukMengecil(
+            child: TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(ProfilStrings.batal),
+            ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: scheme.error),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(ProfilStrings.lepas),
+          KetukMengecil(
+            child: TextButton(
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(ProfilStrings.lepas),
+            ),
           ),
         ],
       ),
@@ -402,9 +419,11 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       title: Text(ProfilStrings.tidakBisaLepasJudul(mk)),
       content: const Text(ProfilStrings.tidakBisaLepasIsi),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text(ProfilStrings.mengerti),
+        KetukMengecil(
+          child: TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(ProfilStrings.mengerti),
+          ),
         ),
       ],
     ),
@@ -447,36 +466,34 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       _ when _kelola => (
         ProfilStrings.kelolaMataKuliah,
         _tahapKelola(context, terverifikasi, menunggu, syarat),
-        FilledButton(
-          // Nonaktif hanya bila tidak ada mata kuliah yang bisa ditambahkan.
-          onPressed: lolos.isEmpty ? null : () => _cobaAjukan(lolos),
-          child: _labelAjukan(context),
-        ),
+        // Nonaktif hanya bila tidak ada mata kuliah yang bisa ditambahkan.
+        _tombolAjukan(context, lolos),
       ),
       _Tahap.data => (
         ProfilStrings.pengajuanJudul,
         _tahapData(context, akademik),
-        FilledButton(
+        TombolProses(
+          key: _tombol,
+          label: ProfilStrings.kirimData,
+          memproses: _memeriksa,
           onPressed: _kirimData,
-          child: const Text(ProfilStrings.kirimData),
         ),
       ),
       _Tahap.tidakMemenuhi => (
         ProfilStrings.hasilJudul,
         _tahapTidakMemenuhi(context, akademik),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text(ProfilStrings.kembali),
+        KetukMengecil(
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(ProfilStrings.kembali),
+          ),
         ),
       ),
       _Tahap.pilih => (
         ProfilStrings.pilihJudul,
         _tahapPilih(context, terverifikasi, syarat),
-        FilledButton(
-          // Nonaktif hanya bila tidak ada mata kuliah yang bisa dipilih.
-          onPressed: lolos.isEmpty ? null : () => _cobaAjukan(lolos),
-          child: _labelAjukan(context),
-        ),
+        // Nonaktif hanya bila tidak ada mata kuliah yang bisa dipilih.
+        _tombolAjukan(context, lolos),
       ),
     };
 
@@ -558,6 +575,19 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   /// Jarak geser tahap terhadap lebar isinya.
   static const _porsiGeserTahap = 0.3;
 
+  String get _teksAjukan => _dipilih.isEmpty
+      ? ProfilStrings.ajukan
+      : ProfilStrings.ajukanJumlah(_dipilih.length);
+
+  /// 9-R10: "Ajukan" menyusut lalu bercentang setelah terkirim.
+  Widget _tombolAjukan(BuildContext context, List<String> lolos) =>
+      TombolProses(
+        key: _tombol,
+        label: _teksAjukan,
+        isi: _labelAjukan(context),
+        onPressed: lolos.isEmpty ? null : () => _cobaAjukan(lolos),
+      );
+
   /// Umpan balik: label "Ajukan N mata kuliah" berganti (geser + fade).
   Widget _labelAjukan(BuildContext context) {
     return AnimatedSwitcher(
@@ -572,12 +602,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           child: child,
         ),
       ),
-      child: Text(
-        _dipilih.isEmpty
-            ? ProfilStrings.ajukan
-            : ProfilStrings.ajukanJumlah(_dipilih.length),
-        key: ValueKey(_dipilih.length),
-      ),
+      child: Text(_teksAjukan, key: ValueKey(_dipilih.length)),
     );
   }
 
@@ -641,16 +666,18 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                   runSpacing: AppSizes.s,
                   children: [
                     for (final (i, label) in ProfilStrings.namaHari.indexed)
-                      FilterChip(
-                        label: Text(label),
-                        selected: _hari.contains(DateTime.monday + i),
-                        onSelected: (pilih) => setState(() {
-                          if (pilih) {
-                            _hari.add(DateTime.monday + i);
-                          } else {
-                            _hari.remove(DateTime.monday + i);
-                          }
-                        }),
+                      KetukMengecil(
+                        child: FilterChip(
+                          label: Text(label),
+                          selected: _hari.contains(DateTime.monday + i),
+                          onSelected: (pilih) => setState(() {
+                            if (pilih) {
+                              _hari.add(DateTime.monday + i);
+                            } else {
+                              _hari.remove(DateTime.monday + i);
+                            }
+                          }),
+                        ),
                       ),
                   ],
                 ),
@@ -799,19 +826,23 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                   style: text.bodyMedium,
                 ),
               ),
-              TextButton(
-                onPressed: _unggahTranskrip,
-                child: const Text(ProfilStrings.ganti),
+              KetukMengecil(
+                child: TextButton(
+                  onPressed: _unggahTranskrip,
+                  child: const Text(ProfilStrings.ganti),
+                ),
               ),
             ],
           );
         }
         return Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _unggahTranskrip,
-            icon: const Icon(Icons.upload_file),
-            label: const Text(ProfilStrings.unggahTranskrip),
+          child: KetukMengecil(
+            child: OutlinedButton.icon(
+              onPressed: _unggahTranskrip,
+              icon: const Icon(Icons.upload_file),
+              label: const Text(ProfilStrings.unggahTranskrip),
+            ),
           ),
         );
       },
@@ -921,18 +952,20 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
               const SizedBox(height: AppSizes.s),
               // Sudah terverifikasi: tercentang dan tidak bisa dipilih lagi.
               for (final mk in terverifikasi)
-                CheckboxListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.s,
-                  ),
-                  checkboxShape: const CircleBorder(),
-                  value: true,
-                  onChanged: null,
-                  title: Text(mk),
-                  // Label status bersama: Terverifikasi (ikon verified).
-                  subtitle: const Align(
-                    alignment: Alignment.centerLeft,
-                    child: LabelStatus(JenisStatus.terverifikasi),
+                KetukMengecil(
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.s,
+                    ),
+                    checkboxShape: const CircleBorder(),
+                    value: true,
+                    onChanged: null,
+                    title: Text(mk),
+                    // Label status bersama: Terverifikasi (ikon verified).
+                    subtitle: const Align(
+                      alignment: Alignment.centerLeft,
+                      child: LabelStatus(JenisStatus.terverifikasi),
+                    ),
                   ),
                 ),
               // P11: CheckboxListTile untuk mata kuliah yang lolos (A/A-).
@@ -1003,20 +1036,22 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       // Material transparan agar efek ketuk tetap terlihat di atas latar.
       child: Material(
         type: MaterialType.transparency,
-        child: CheckboxListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
-          // 8-R3: centang bulat (sama dengan daftar syarat).
-          checkboxShape: const CircleBorder(),
-          value: _dipilih.contains(mk),
-          title: Text(mk),
-          subtitle: Text(s.alasan),
-          onChanged: (pilih) => setState(() {
-            if (pilih ?? false) {
-              _dipilih.add(mk);
-            } else {
-              _dipilih.remove(mk);
-            }
-          }),
+        child: KetukMengecil(
+          child: CheckboxListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
+            // 8-R3: centang bulat (sama dengan daftar syarat).
+            checkboxShape: const CircleBorder(),
+            value: _dipilih.contains(mk),
+            title: Text(mk),
+            subtitle: Text(s.alasan),
+            onChanged: (pilih) => setState(() {
+              if (pilih ?? false) {
+                _dipilih.add(mk);
+              } else {
+                _dipilih.remove(mk);
+              }
+            }),
+          ),
         ),
       ),
     );
@@ -1181,10 +1216,14 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                     alignment: Alignment.centerLeft,
                     child: LabelStatus(JenisStatus.terverifikasi),
                   ),
-                  trailing: TextButton(
-                    style: TextButton.styleFrom(foregroundColor: scheme.error),
-                    onPressed: () => _lepas(mk),
-                    child: const Text(ProfilStrings.lepas),
+                  trailing: KetukMengecil(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.error,
+                      ),
+                      onPressed: () => _lepas(mk),
+                      child: const Text(ProfilStrings.lepas),
+                    ),
                   ),
                 ),
               for (final mk in menunggu)
@@ -1377,16 +1416,30 @@ class _IndikatorTahap extends StatelessWidget {
           for (var i = 1; i <= _total; i++) ...[
             if (i > 1) const SizedBox(width: AppSizes.xs),
             Expanded(
-              // Umpan balik: ruas tahap 2 terisi halus saat lanjut ke tahap 2.
-              child: AnimatedContainer(
-                duration: AppMotion.durasi(context, AppMotion.sedang),
+              // Umpan balik: ruas tahap yang baru dicapai mengisi dari kiri
+              // (9-R10); ruas sebelumnya sudah penuh.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: i < ke ? 1 : 0, end: i <= ke ? 1 : 0),
+                duration: AppMotion.durasi(context, AppMotion.lamaMembal),
                 curve: AppMotion.kurva,
-                height: _tinggiRuas,
-                decoration: ShapeDecoration(
-                  color: i <= ke
-                      ? scheme.primary
-                      : scheme.surfaceContainerHighest,
-                  shape: const StadiumBorder(),
+                builder: (context, isi, terisi) => Container(
+                  height: _tinggiRuas,
+                  alignment: Alignment.centerLeft,
+                  decoration: ShapeDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: isi,
+                    heightFactor: 1,
+                    child: terisi,
+                  ),
+                ),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.primary,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
               ),
             ),

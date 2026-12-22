@@ -18,8 +18,11 @@ import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -214,11 +217,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
     if (hasil == null || !mounted) return;
     setState(() => _mataKuliah = hasil);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(BerandaStrings.aturTersimpan)),
-      );
+    PulauAksi.dari(context).tampilkan(BerandaStrings.aturTersimpan);
   }
 
   @override
@@ -347,6 +346,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
           return LatarKepala(
             path: _gambarLatar(context, sirkelSesi),
             tinggi: MediaQuery.paddingOf(context).top + _tinggiLatar,
+            // 9-C9: latar hanyut sangat pelan saat Beranda diam.
+            hanyut: true,
             child: halaman,
           );
         },
@@ -481,10 +482,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
       // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
       leading: context.isCompact
           ? Builder(
-              builder: (context) => IconButton(
-                tooltip: ShellStrings.menu,
-                icon: const Icon(Icons.menu),
-                onPressed: () => Scaffold.of(context).openDrawer(),
+              builder: (context) => KetukMengecil(
+                child: IconButton(
+                  tooltip: ShellStrings.menu,
+                  icon: const Icon(Icons.menu),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
               ),
             )
           : null,
@@ -525,29 +528,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
     // dibaca berubah (bukan seluruh header/Beranda).
     return Selector<NotifikasiProvider, int>(
       selector: (_, n) => n.jumlahBelumDibaca,
-      builder: (context, belumDibaca, _) => IconButton(
-        tooltip: BerandaStrings.tooltipNotifikasi,
-        onPressed: _bukaNotifikasi,
-        // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.surfaceContainerHigh,
-          fixedSize: const Size.square(AppSizes.circleButton),
-        ),
-        // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
-        // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
-        icon: TweenAnimationBuilder<double>(
-          tween: Tween(end: belumDibaca > 0 ? 1 : 0),
-          duration: AppMotion.durasi(context, AppMotion.sedang),
-          curve: AppMotion.kurva,
-          builder: (context, t, ikon) => Badge(
-            isLabelVisible: t > 0,
-            smallSize: _ukuranTitikBadge * t,
-            child: ikon,
+      builder: (context, belumDibaca, _) => KetukMengecil(
+        child: IconButton(
+          tooltip: BerandaStrings.tooltipNotifikasi,
+          onPressed: _bukaNotifikasi,
+          // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
+          style: IconButton.styleFrom(
+            backgroundColor: scheme.surfaceContainerHigh,
+            fixedSize: const Size.square(AppSizes.circleButton),
           ),
-          // 9-C8: berayun sekali saat ada kabar baru.
-          child: LoncengBerayun(
-            jumlah: belumDibaca,
-            child: const Icon(Icons.notifications_outlined),
+          // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
+          // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
+          icon: TweenAnimationBuilder<double>(
+            tween: Tween(end: belumDibaca > 0 ? 1 : 0),
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            curve: AppMotion.kurva,
+            builder: (context, t, ikon) => Badge(
+              isLabelVisible: t > 0,
+              smallSize: _ukuranTitikBadge * t,
+              child: ikon,
+            ),
+            // 9-C8: berayun sekali saat ada kabar baru.
+            child: LoncengBerayun(
+              jumlah: belumDibaca,
+              child: const Icon(Icons.notifications_outlined),
+            ),
           ),
         ),
       ),
@@ -924,21 +929,26 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 style: text.bodyMedium?.copyWith(color: warna.onAksenContainer),
               ),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: warna.onAksenContainer,
+            KetukMengecil(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: warna.onAksenContainer,
+                ),
+                onPressed: () {
+                  context.read<AuthProvider>().tutupKartuPanduan();
+                  _buka(AppRoutes.panduan);
+                },
+                child: const Text(BerandaStrings.lihatPanduan),
               ),
-              onPressed: () {
-                context.read<AuthProvider>().tutupKartuPanduan();
-                _buka(AppRoutes.panduan);
-              },
-              child: const Text(BerandaStrings.lihatPanduan),
             ),
-            IconButton(
-              tooltip: BerandaStrings.tutupPanduan,
-              color: warna.onAksenContainer,
-              icon: const Icon(Icons.close),
-              onPressed: () => context.read<AuthProvider>().tutupKartuPanduan(),
+            KetukMengecil(
+              child: IconButton(
+                tooltip: BerandaStrings.tutupPanduan,
+                color: warna.onAksenContainer,
+                icon: const Icon(Icons.close),
+                onPressed: () =>
+                    context.read<AuthProvider>().tutupKartuPanduan(),
+              ),
             ),
           ],
         ),
@@ -1017,9 +1027,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
             title: BerandaStrings.rekomendasiKosongJudul,
             message: BerandaStrings.rekomendasiKosongPesan,
             ringkas: true,
-            action: OutlinedButton(
-              onPressed: () => MainShell.maybeOf(context)?.bukaJelajah(),
-              child: const Text(BerandaStrings.lihatSemuaSirkel),
+            // Latar kepala & cincin sesi sudah bergerak: paling banyak dua.
+            mengapung: false,
+            action: KetukMengecil(
+              child: OutlinedButton(
+                onPressed: () => MainShell.maybeOf(context)?.bukaJelajah(),
+                child: const Text(BerandaStrings.lihatSemuaSirkel),
+              ),
             ),
           ),
         // P6 + P7: kartu disusun per baris berisi [kolom] kartu (Row + Expanded),
@@ -1034,12 +1048,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   if (j > i) const SizedBox(width: AppSizes.m),
                   Expanded(
                     child: j < daftar.length
-                        ? SirkelCard(
-                            sirkel: daftar[j],
-                            compact: kolom > 1,
-                            menuKonteks: true,
-                            // 9-J8: kartu membesar menjadi Detail sirkel.
-                            onBuka: bukaDetailSirkel,
+                        // 9-J9: kartu bereaksi di tepi layar.
+                        ? ReaksiGulir(
+                            child: SirkelCard(
+                              sirkel: daftar[j],
+                              compact: kolom > 1,
+                              menuKonteks: true,
+                              parallax: true,
+                              // 9-J8: kartu membesar menjadi Detail sirkel.
+                              onBuka: bukaDetailSirkel,
+                            ),
                           )
                         : const SizedBox.shrink(),
                   ),

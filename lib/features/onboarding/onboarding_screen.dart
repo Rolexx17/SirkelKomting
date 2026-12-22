@@ -5,7 +5,9 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/page_indicator.dart';
+import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/spinner_tombol.dart';
 import 'onboarding_page.dart';
 import 'onboarding_strings.dart';
@@ -90,9 +92,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.centerRight,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
-                child: TextButton(
-                  onPressed: _keMasuk,
-                  child: const Text(OnboardingStrings.lewati),
+                child: KetukMengecil(
+                  child: TextButton(
+                    onPressed: _keMasuk,
+                    child: const Text(OnboardingStrings.lewati),
+                  ),
                 ),
               ),
             ),
@@ -137,22 +141,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         width: double.infinity,
                         // 9-R9: kapsul kaca bertint primary. Tanpa blur: tidak
                         // ada gambar di baliknya.
-                        child: KacaBuram.tipis(
-                          warna: scheme.primary,
-                          alfa: KacaBuram.alfaTint(scheme.brightness),
-                          buram: false,
-                          sorotSentuh: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                            ),
-                            onPressed: _lanjut,
-                            // 9-R8: "Lanjut" → "Mulai sekarang" berganti halus.
-                            child: IsiTombolProses(
-                              memproses: false,
-                              label: _slideTerakhir
-                                  ? OnboardingStrings.mulaiSekarang
-                                  : OnboardingStrings.lanjut,
+                        // 9-R10: kapsulnya membal saat ditekan, dan sekali lagi
+                        // saat berganti menjadi "Mulai sekarang".
+                        child: PegasTerpilih(
+                          terpilih: _slideTerakhir,
+                          child: KacaBuram.tipis(
+                            warna: scheme.primary,
+                            alfa: KacaBuram.alfaTint(scheme.brightness),
+                            buram: false,
+                            sorotSentuh: true,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                              ),
+                              onPressed: _lanjut,
+                              // 9-R8: "Lanjut" → "Mulai sekarang" berganti
+                              // halus.
+                              child: IsiTombolProses(
+                                memproses: false,
+                                label: _slideTerakhir
+                                    ? OnboardingStrings.mulaiSekarang
+                                    : OnboardingStrings.lanjut,
+                              ),
                             ),
                           ),
                         ),

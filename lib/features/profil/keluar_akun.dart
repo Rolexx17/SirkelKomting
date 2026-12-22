@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/auth_provider.dart';
 import 'profil_strings.dart';
 
@@ -15,6 +16,8 @@ Future<bool> konfirmasiKeluarAkun(BuildContext context) async {
   final scheme = Theme.of(context).colorScheme;
   final ya = await tampilkanDialog<bool>(
     context,
+    // 9-R10: konfirmasi keluar tetap lugas & cepat, tanpa pantulan.
+    lugas: true,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       // 8-R3: ikon dalam lingkaran errorContainer (aksi mengakhiri sesi).
@@ -30,15 +33,19 @@ Future<bool> konfirmasiKeluarAkun(BuildContext context) async {
       title: const Text(ProfilStrings.keluarJudul),
       content: const Text(ProfilStrings.keluarIsi),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text(ProfilStrings.batal),
+        KetukMengecil(
+          child: TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(ProfilStrings.batal),
+          ),
         ),
         // Aksi yang mengakhiri sesi diberi warna error (M3).
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: scheme.error),
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text(ProfilStrings.keluar),
+        KetukMengecil(
+          child: TextButton(
+            style: TextButton.styleFrom(foregroundColor: scheme.error),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(ProfilStrings.keluar),
+          ),
         ),
       ],
     ),

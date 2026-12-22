@@ -13,6 +13,7 @@ import 'ikon_simpan.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'menu_konteks.dart';
+import 'reaksi_gulir.dart';
 
 /// Kartu satu materi untuk grid Ruang Materi dan Simpanan. Hierarki sama dengan
 /// SirkelCard: sampul → MATA KULIAH → judul → format · halaman · waktu baca.
@@ -29,6 +30,7 @@ class MateriCard extends StatelessWidget {
     this.onBuka,
     this.heroTag,
     this.menuKonteks = false,
+    this.parallax = false,
   });
 
   final Materi materi;
@@ -47,13 +49,16 @@ class MateriCard extends StatelessWidget {
   /// [onTap] atau [onBuka] terisi.
   final bool menuKonteks;
 
+  /// 9-J9: true = sampul bergeser tipis saat daftar digulir ([ParallaxSampul]).
+  final bool parallax;
+
   /// Tag Hero unik per konteks layar (Ruang Materi, Simpanan).
   static String tagSampul(String konteks, String materiId) =>
       'materi-$konteks-$materiId';
 
   /// 9-E8: gambar kartu ini saja (tanpa onTap, Hero, dan menu), dipakai menu
   /// konteks dan gerak zoom ke Detail materi.
-  MateriCard get gambar => MateriCard(materi: materi);
+  MateriCard get gambar => MateriCard(materi: materi, parallax: parallax);
 
   static const tinggiSampul = 92.0;
 
@@ -88,7 +93,8 @@ class MateriCard extends StatelessWidget {
       radius: 0,
     );
     final tag = heroTag;
-    return tag == null ? gambar : Hero(tag: tag, child: gambar);
+    final isi = parallax ? ParallaxSampul(child: gambar) : gambar;
+    return tag == null ? isi : Hero(tag: tag, child: isi);
   }
 
   @override
@@ -119,6 +125,7 @@ class MateriCard extends StatelessWidget {
     // KetukMengecil (Listener) hanya menambah efek tekan.
     final kartu = KetukMengecil(
       enabled: ketuk != null,
+      lepasSaatDitahan: menuKonteks,
       child: Card(
         child: InkWell(
           onTap: ketuk,

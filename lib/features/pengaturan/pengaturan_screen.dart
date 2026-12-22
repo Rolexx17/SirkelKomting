@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
+import 'widgets/lingkaran_tema.dart';
 
 /// Layar Pengaturan: tema (Radio), gerak & animasi (Radio, 9-C7) + kurangi
 /// transparansi (Switch, 9-C8), dan pengingat sesi (Switch + Slider).
@@ -48,28 +50,38 @@ class PengaturanScreen extends StatelessWidget {
                 child: RadioGroup<ThemeMode>(
                   groupValue: pengaturan.modeTema,
                   onChanged: (mode) {
-                    if (mode != null) {
-                      context.read<PengaturanProvider>().aturModeTema(mode);
-                    }
+                    if (mode == null) return;
+                    final pengaturan = context.read<PengaturanProvider>();
+                    // 9-C9: tema baru membesar dari titik yang disentuh.
+                    LingkaranTema.ganti(
+                      context,
+                      () => pengaturan.aturModeTema(mode),
+                    );
                   },
                   child: Column(
                     children: [
-                      const RadioListTile<ThemeMode>(
-                        value: ThemeMode.light,
-                        secondary: Icon(Icons.light_mode_outlined),
-                        title: Text(PengaturanStrings.terang),
+                      const KetukMengecil(
+                        child: RadioListTile<ThemeMode>(
+                          value: ThemeMode.light,
+                          secondary: Icon(Icons.light_mode_outlined),
+                          title: Text(PengaturanStrings.terang),
+                        ),
                       ),
                       pemisah,
-                      const RadioListTile<ThemeMode>(
-                        value: ThemeMode.dark,
-                        secondary: Icon(Icons.dark_mode_outlined),
-                        title: Text(PengaturanStrings.gelap),
+                      const KetukMengecil(
+                        child: RadioListTile<ThemeMode>(
+                          value: ThemeMode.dark,
+                          secondary: Icon(Icons.dark_mode_outlined),
+                          title: Text(PengaturanStrings.gelap),
+                        ),
                       ),
                       pemisah,
-                      const RadioListTile<ThemeMode>(
-                        value: ThemeMode.system,
-                        secondary: Icon(Icons.brightness_auto_outlined),
-                        title: Text(PengaturanStrings.ikutiSistem),
+                      const KetukMengecil(
+                        child: RadioListTile<ThemeMode>(
+                          value: ThemeMode.system,
+                          secondary: Icon(Icons.brightness_auto_outlined),
+                          title: Text(PengaturanStrings.ikutiSistem),
+                        ),
                       ),
                     ],
                   ),
@@ -88,40 +100,48 @@ class PengaturanScreen extends StatelessWidget {
                   },
                   child: Column(
                     children: [
-                      const RadioListTile<ModeGerak>(
-                        value: ModeGerak.selaluTampil,
-                        secondary: Icon(Icons.animation),
-                        title: Text(PengaturanStrings.gerakSelalu),
-                        subtitle: Text(PengaturanStrings.gerakSelaluSub),
+                      const KetukMengecil(
+                        child: RadioListTile<ModeGerak>(
+                          value: ModeGerak.selaluTampil,
+                          secondary: Icon(Icons.animation),
+                          title: Text(PengaturanStrings.gerakSelalu),
+                          subtitle: Text(PengaturanStrings.gerakSelaluSub),
+                        ),
                       ),
                       pemisah,
-                      const RadioListTile<ModeGerak>(
-                        value: ModeGerak.ikutiSistem,
-                        secondary: Icon(Icons.settings_suggest_outlined),
-                        title: Text(PengaturanStrings.gerakSistem),
-                        subtitle: Text(PengaturanStrings.gerakSistemSub),
+                      const KetukMengecil(
+                        child: RadioListTile<ModeGerak>(
+                          value: ModeGerak.ikutiSistem,
+                          secondary: Icon(Icons.settings_suggest_outlined),
+                          title: Text(PengaturanStrings.gerakSistem),
+                          subtitle: Text(PengaturanStrings.gerakSistemSub),
+                        ),
                       ),
                       pemisah,
-                      const RadioListTile<ModeGerak>(
-                        value: ModeGerak.kurangi,
-                        secondary: Icon(Icons.motion_photos_off_outlined),
-                        title: Text(PengaturanStrings.gerakKurangi),
-                        subtitle: Text(PengaturanStrings.gerakKurangiSub),
+                      const KetukMengecil(
+                        child: RadioListTile<ModeGerak>(
+                          value: ModeGerak.kurangi,
+                          secondary: Icon(Icons.motion_photos_off_outlined),
+                          title: Text(PengaturanStrings.gerakKurangi),
+                          subtitle: Text(PengaturanStrings.gerakKurangiSub),
+                        ),
                       ),
                       pemisah,
                       // P11: Switch bahan kaca (aksesibilitas).
-                      SwitchListTile(
-                        secondary: const Icon(Icons.blur_off),
-                        title: const Text(
-                          PengaturanStrings.kurangiTransparansi,
+                      KetukMengecil(
+                        child: SwitchListTile(
+                          secondary: const Icon(Icons.blur_off),
+                          title: const Text(
+                            PengaturanStrings.kurangiTransparansi,
+                          ),
+                          subtitle: const Text(
+                            PengaturanStrings.kurangiTransparansiSub,
+                          ),
+                          value: pengaturan.kurangiTransparansi,
+                          onChanged: (v) => context
+                              .read<PengaturanProvider>()
+                              .aturKurangiTransparansi(v),
                         ),
-                        subtitle: const Text(
-                          PengaturanStrings.kurangiTransparansiSub,
-                        ),
-                        value: pengaturan.kurangiTransparansi,
-                        onChanged: (v) => context
-                            .read<PengaturanProvider>()
-                            .aturKurangiTransparansi(v),
                       ),
                     ],
                   ),
@@ -134,16 +154,20 @@ class PengaturanScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // P11: Switch pengingat sesi.
-                    SwitchListTile(
-                      secondary: const Icon(
-                        Icons.notifications_active_outlined,
+                    KetukMengecil(
+                      child: SwitchListTile(
+                        secondary: const Icon(
+                          Icons.notifications_active_outlined,
+                        ),
+                        title: const Text(PengaturanStrings.pengingatSesi),
+                        subtitle: const Text(
+                          PengaturanStrings.pengingatSesiSub,
+                        ),
+                        value: aktif,
+                        onChanged: (v) => context
+                            .read<PengaturanProvider>()
+                            .aturNotifikasiAktif(v),
                       ),
-                      title: const Text(PengaturanStrings.pengingatSesi),
-                      subtitle: const Text(PengaturanStrings.pengingatSesiSub),
-                      value: aktif,
-                      onChanged: (v) => context
-                          .read<PengaturanProvider>()
-                          .aturNotifikasiAktif(v),
                     ),
                     pemisah,
                     Padding(

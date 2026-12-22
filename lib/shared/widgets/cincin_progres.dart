@@ -29,6 +29,7 @@ class CincinProgres extends StatelessWidget {
     this.warnaLatar,
     this.warnaSegmen,
     this.segmen,
+    this.membal = false,
     this.child,
   });
 
@@ -57,6 +58,10 @@ class CincinProgres extends StatelessWidget {
   /// Jumlah ruas; null atau ≤ 1 = cincin utuh.
   final int? segmen;
 
+  /// 9-R10: true = busurnya mendarat dengan satu pantulan tipis (lencana,
+  /// materi tuntas).
+  final bool membal;
+
   /// Isi di tengah cincin.
   final Widget? child;
 
@@ -76,10 +81,11 @@ class CincinProgres extends StatelessWidget {
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: target),
           duration: AppMotion.durasi(context, AppMotion.cincin),
-          curve: AppMotion.kurva,
+          curve: membal ? AppMotion.kurvaMembalTipis : AppMotion.kurva,
           builder: (context, isi, tengah) => CustomPaint(
             painter: PelukisCincin(
-              nilai: isi,
+              // Pantulan tidak pernah melewati cincin penuh.
+              nilai: isi.clamp(0.0, 1.0),
               tebal: tebal,
               warna: warna ?? scheme.primary,
               warnaLatar: warnaLatar ?? scheme.surfaceContainerHighest,

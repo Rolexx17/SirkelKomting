@@ -158,17 +158,21 @@ Future<void> showPilihanPanduanSheet(
               style: Theme.of(sheetContext).textTheme.titleMedium,
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.touch_app_outlined),
-            title: const Text(ShellStrings.turInteraktif),
-            subtitle: const Text(ShellStrings.turInteraktifSub),
-            onTap: () => Navigator.of(sheetContext).pop(true),
+          KetukMengecil(
+            child: ListTile(
+              leading: const Icon(Icons.touch_app_outlined),
+              title: const Text(ShellStrings.turInteraktif),
+              subtitle: const Text(ShellStrings.turInteraktifSub),
+              onTap: () => Navigator.of(sheetContext).pop(true),
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.auto_stories_outlined),
-            title: const Text(ShellStrings.panduanBergambar),
-            subtitle: const Text(ShellStrings.panduanBergambarSub),
-            onTap: () => Navigator.of(sheetContext).pop(false),
+          KetukMengecil(
+            child: ListTile(
+              leading: const Icon(Icons.auto_stories_outlined),
+              title: const Text(ShellStrings.panduanBergambar),
+              subtitle: const Text(ShellStrings.panduanBergambarSub),
+              onTap: () => Navigator.of(sheetContext).pop(false),
+            ),
           ),
         ],
       ),

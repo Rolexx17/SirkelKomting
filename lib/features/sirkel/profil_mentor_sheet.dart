@@ -6,7 +6,9 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
 import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/sheet_form.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -70,7 +72,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
           AppSizes.pagePadding,
           AppSizes.pagePadding,
         ),
-        children: [
+        children: bertahapkanAnak([
           // Dasar: identitas dari logo + show, don't tell — cincin hanya untuk
           // progres nyata: rating ÷ 5. Belum ada ulasan → tanpa cincin (bukan
           // cincin kosong yang terkesan buruk).
@@ -222,7 +224,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 ),
               ),
             ),
-        ],
+        ]),
       ),
     );
   }
@@ -255,9 +257,11 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
             ),
           ),
         if (sisa > 0)
-          ActionChip(
-            label: Text(SirkelStrings.chipLainnya(sisa)),
-            onPressed: () => setState(() => _semuaMataKuliah = true),
+          KetukMengecil(
+            child: ActionChip(
+              label: Text(SirkelStrings.chipLainnya(sisa)),
+              onPressed: () => setState(() => _semuaMataKuliah = true),
+            ),
           ),
       ],
     );

@@ -321,15 +321,17 @@ class TombolAksiSesi extends StatelessWidget {
         ? (SirkelSayaStrings.masukSesi, Icons.videocam)
         : (SirkelSayaStrings.detailSesi, Icons.info_outline);
 
-    return FilledButton.tonalIcon(
-      style: style,
-      onPressed: online ? onBukaSesi : () => bukaDenah(context, sirkel),
-      icon: Icon(ikon),
-      // Umpan balik: label berganti halus (misalnya "Detail sesi" →
-      // "Masuk sesi") saat status sesi berubah.
-      label: AnimatedSwitcher(
-        duration: AppMotion.durasi(context, AppMotion.sedang),
-        child: Text(label, key: ValueKey(label)),
+    return KetukMengecil(
+      child: FilledButton.tonalIcon(
+        style: style,
+        onPressed: online ? onBukaSesi : () => bukaDenah(context, sirkel),
+        icon: Icon(ikon),
+        // Umpan balik: label berganti halus (misalnya "Detail sesi" →
+        // "Masuk sesi") saat status sesi berubah.
+        label: AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          child: Text(label, key: ValueKey(label)),
+        ),
       ),
     );
   }

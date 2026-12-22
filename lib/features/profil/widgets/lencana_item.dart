@@ -8,6 +8,7 @@ import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/dummy/dummy_data.dart';
 import '../../../shared/widgets/cincin_progres.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/kolom_bergoyang.dart';
 import '../../../shared/widgets/konfeti.dart';
 import '../lencana_progres.dart';
 import '../profil_strings.dart';
@@ -15,7 +16,7 @@ import '../profil_strings.dart';
 /// Satu lencana di Profil: lingkaran berwarna berisi ikon, dengan nama di
 /// bawahnya. 8-R2: lencana yang belum didapat tampil sebagai cincin progres
 /// ungu (lembut) berisi angka "nilai/target" (goal-gradient).
-class LencanaItem extends StatelessWidget {
+class LencanaItem extends StatefulWidget {
   const LencanaItem({
     super.key,
     required this.progres,
@@ -68,17 +69,33 @@ class LencanaItem extends StatelessWidget {
   }
 
   @override
+  State<LencanaItem> createState() => _LencanaItemState();
+}
+
+class _LencanaItemState extends State<LencanaItem> {
+  /// 9-R10: lencana yang belum didapat bergoyang kecil saat diketuk ("belum"),
+  /// bersamaan dengan sheet detailnya terbuka.
+  final _goyang = GlobalKey<KolomBergoyangState>();
+
+  void _ketuk() {
+    if (!widget.progres.didapat) _goyang.currentState?.goyang();
+    widget.onTap?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final progres = widget.progres;
     final didapat = progres.didapat;
 
     // 8-R4: lencana bisa diketuk (membuka detail) → efek tekan seperti kartu
     // lain. KetukMengecil memakai Listener, jadi onTap InkWell tetap jalan.
     return KetukMengecil(
-      enabled: onTap != null,
+      ukuran: UkuranKetuk.tombol,
+      enabled: widget.onTap != null,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap == null ? null : _ketuk,
         borderRadius: const BorderRadius.all(Radius.circular(AppSizes.radiusM)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
@@ -86,12 +103,16 @@ class LencanaItem extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Belum didapat → cincin progres berisi "nilai/target".
-              KotakLencana(
-                progres: progres,
-                latar: latar,
-                warnaIkon: warnaIkon,
-                ukuran: ukuranKotak,
-                angka: true,
+              KolomBergoyang(
+                key: _goyang,
+                simpangan: KolomBergoyang.simpanganKecil,
+                child: KotakLencana(
+                  progres: progres,
+                  latar: widget.latar,
+                  warnaIkon: widget.warnaIkon,
+                  ukuran: widget.ukuranKotak,
+                  angka: true,
+                ),
               ),
               const SizedBox(height: AppSizes.s),
               Text(
@@ -165,6 +186,7 @@ class KotakLencana extends StatelessWidget {
       tebal: tebal,
       warna: warna.lembut,
       warnaLatar: warna.lembutContainer,
+      membal: true,
       semanticsLabel: ProfilStrings.semantikProgresLencana(
         progres.lencana.nama,
         progres.nilaiTampil,

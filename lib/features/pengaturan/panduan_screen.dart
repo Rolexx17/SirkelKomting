@@ -10,6 +10,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
@@ -157,21 +158,25 @@ class _PanduanScreenState extends State<PanduanScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
-                  child: TextButton(
-                    onPressed: _ke == 0 ? null : () => _keHalaman(_ke - 1),
-                    child: const Text(PengaturanStrings.sebelumnya),
+                  child: KetukMengecil(
+                    child: TextButton(
+                      onPressed: _ke == 0 ? null : () => _keHalaman(_ke - 1),
+                      child: const Text(PengaturanStrings.sebelumnya),
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSizes.s),
                 Flexible(
-                  child: FilledButton(
-                    onPressed: terakhir
-                        ? () => Navigator.of(context).pop()
-                        : () => _keHalaman(_ke + 1),
-                    child: Text(
-                      terakhir
-                          ? PengaturanStrings.selesai
-                          : PengaturanStrings.berikutnya,
+                  child: KetukMengecil(
+                    child: FilledButton(
+                      onPressed: terakhir
+                          ? () => Navigator.of(context).pop()
+                          : () => _keHalaman(_ke + 1),
+                      child: Text(
+                        terakhir
+                            ? PengaturanStrings.selesai
+                            : PengaturanStrings.berikutnya,
+                      ),
                     ),
                   ),
                 ),
@@ -279,10 +284,12 @@ class _HalamanPanduanState extends State<_HalamanPanduan>
         ],
       ),
     );
-    final tombol = OutlinedButton.icon(
-      onPressed: widget.onCoba,
-      icon: const Icon(Icons.arrow_forward),
-      label: const Text(PengaturanStrings.cobaSekarang),
+    final tombol = KetukMengecil(
+      child: OutlinedButton.icon(
+        onPressed: widget.onCoba,
+        icon: const Icon(Icons.arrow_forward),
+        label: const Text(PengaturanStrings.cobaSekarang),
+      ),
     );
 
     return LayoutBuilder(

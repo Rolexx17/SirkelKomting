@@ -2,20 +2,26 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
-import '../../core/constants/app_sizes.dart';
-import 'dialog_sirkel.dart';
 
 /// 9-R8: centang yang tergambar sekali: lingkaran memantul masuk, lalu garis
 /// centangnya ditarik dari kiri ke kanan. Langsung utuh bila gerak dikurangi.
+/// 9-J9: dipakai di dalam TombolProses (dulu di dialog tersendiri).
 ///
 /// Dasar: peak–end rule — tanda berhasil yang jelas dan singkat di akhir
 /// sebuah proses.
 class CentangTergambar extends StatelessWidget {
-  const CentangTergambar({super.key, this.ukuran = 72, this.saatSelesai});
+  const CentangTergambar({
+    super.key,
+    this.ukuran = 72,
+    this.lama = AppMotion.sukses,
+    this.saatSelesai,
+  });
 
   final double ukuran;
+
+  /// Lama menggambar, dari AppMotion.
+  final Duration lama;
 
   /// Dipanggil sekali setelah centang selesai tergambar.
   final VoidCallback? saatSelesai;
@@ -25,7 +31,7 @@ class CentangTergambar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.durasi(context, AppMotion.sukses),
+      duration: AppMotion.durasi(context, lama),
       onEnd: saatSelesai,
       builder: (context, t, _) => CustomPaint(
         size: Size.square(ukuran),
@@ -86,55 +92,4 @@ class PelukisCentang extends CustomPainter {
       lama.progres != progres ||
       lama.warnaLatar != warnaLatar ||
       lama.warnaGaris != warnaGaris;
-}
-
-/// 9-R8: momen sukses singkat (pengajuan dikirim, sirkel terbit): getar
-/// berhasil, lalu [CentangTergambar] + [pesan] di tengah layar yang menutup
-/// dirinya sendiri setelah tergambar (±[AppMotion.sukses]). Selesai saat
-/// tertutup, jadi pemanggil bisa langsung berpindah halaman.
-///
-/// Bila gerak dikurangi hanya getar, tanpa dialog dan tanpa jeda.
-Future<void> tampilkanMomenSukses(BuildContext context, String pesan) async {
-  AppHaptik.berhasil();
-  if (AppMotion.durasi(context, AppMotion.sukses) == Duration.zero) return;
-  await tampilkanDialog<void>(
-    context,
-    barrierDismissible: false,
-    builder: (_) => _MomenSukses(pesan: pesan),
-  );
-}
-
-class _MomenSukses extends StatelessWidget {
-  const _MomenSukses({required this.pesan});
-
-  final String pesan;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      content: Semantics(
-        liveRegion: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CentangTergambar(
-              saatSelesai: () {
-                // Hanya menutup dialog ini sendiri.
-                if (ModalRoute.of(context)?.isCurrent ?? false) {
-                  Navigator.of(context).pop();
-                }
-              },
-            ),
-            const SizedBox(height: AppSizes.m),
-            Text(
-              pesan,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

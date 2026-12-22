@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/auth_provider.dart';
@@ -53,13 +55,9 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
       baru: _baru.text,
     );
 
-    final messenger = ScaffoldMessenger.of(context);
+    final pulau = PulauAksi.dari(context);
     Navigator.of(context).pop(true);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(ProfilStrings.sandiDiperbarui)),
-      );
+    pulau.tampilkan(ProfilStrings.sandiDiperbarui);
   }
 
   @override
@@ -118,9 +116,11 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
                   v == _baru.text ? null : ProfilStrings.sandiTidakSama,
             ),
             const SizedBox(height: AppSizes.l),
-            FilledButton(
-              onPressed: _simpan,
-              child: const Text(ProfilStrings.simpan),
+            KetukMengecil(
+              child: FilledButton(
+                onPressed: _simpan,
+                child: const Text(ProfilStrings.simpan),
+              ),
             ),
           ],
         ),

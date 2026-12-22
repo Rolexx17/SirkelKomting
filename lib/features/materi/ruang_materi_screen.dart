@@ -8,9 +8,11 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
+import '../../shared/widgets/reaksi_gulir.dart';
 import '../../state/materi_provider.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../tur/tur_kunci.dart';
@@ -320,9 +322,11 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
                     ? MateriStrings.kosongKrsPesan
                     : MateriStrings.kosongPesan,
                 // 7: keadaan kosong selalu punya aksi lanjutan.
-                action: OutlinedButton(
-                  onPressed: () => _pilih(null),
-                  child: const Text(MateriStrings.lihatSemuaMateri),
+                action: KetukMengecil(
+                  child: OutlinedButton(
+                    onPressed: () => _pilih(null),
+                    child: const Text(MateriStrings.lihatSemuaMateri),
+                  ),
                 ),
               ),
             ),
@@ -353,15 +357,19 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
                   child: MateriCard(
                     materi: hasil[i],
                     menuKonteks: true,
+                    parallax: true,
                     // 9-E8: kartu membesar menjadi Detail materi.
                     onBuka: bukaDetailMateri,
                   ),
                 );
                 // Kartu-kartu awal ikut masuk bertahap saat tab pertama
                 // tampil; kartu berikutnya langsung.
-                return _versiGrid == 0 && i < AppMotion.maksBertahap
-                    ? ItemMasukBertahap(indeks: i + 1, child: kartu)
-                    : kartu;
+                // 9-E9: kartu bereaksi di tepi layar saat digulir.
+                return ReaksiGulir(
+                  child: _versiGrid == 0 && i < AppMotion.maksBertahap
+                      ? ItemMasukBertahap(indeks: i + 1, child: kartu)
+                      : kartu,
+                );
               }, childCount: hasil.length),
             ),
           ),

@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
+import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
+
+// 9-J9: bantuan bersama test gerak, dipakai keempat file test. File ini tidak
+// berisi test (namanya tidak berakhiran _test.dart).
+
+/// Pengecualian bernama: tombol di dalam widget bawaan Flutter yang isinya
+/// tidak bisa dibungkus dari luar.
+bool _bawaanFlutter(Widget w) =>
+    w is DropdownMenu ||
+    w is MenuItemButton ||
+    w is SnackBar ||
+    w is DatePickerDialog ||
+    w is TimePickerDialog;
+
+/// Penjaga runtime: setiap tombol, tombol ikon, chip, dan FAB AKTIF yang tampil
+/// di [layar] harus punya leluhur [KetukMengecil], sehingga semuanya membal.
+void periksaTombolMembal(String layar) {
+  final tombol = find.byWidgetPredicate(
+    (w) => switch (w) {
+      ButtonStyleButton() => w.enabled,
+      IconButton() => w.onPressed != null,
+      FloatingActionButton() => w.onPressed != null,
+      RawChip() =>
+        w.isEnabled &&
+            (w.onPressed != null ||
+                w.onSelected != null ||
+                w.onDeleted != null),
+      _ => false,
+    },
+  );
+  final langgar = <String>[];
+  var jumlah = 0;
+  for (final elemen in tombol.evaluate()) {
+    var aman = false;
+    elemen.visitAncestorElements((leluhur) {
+      aman = leluhur.widget is KetukMengecil || _bawaanFlutter(leluhur.widget);
+      return !aman;
+    });
+    jumlah++;
+    if (!aman) langgar.add('${elemen.widget}');
+  }
+  expect(jumlah, greaterThan(0), reason: '$layar: tidak ada tombol');
+  expect(langgar, isEmpty, reason: '$layar: ${langgar.join('\n')}');
+}
+
+/// Menyalakan [GerakDiam] seperti di main.dart, lalu mematikannya lagi setelah
+/// test. Selama menyala jangan memakai pumpAndSettle (geraknya berulang).
+void nyalakanGerakDiam() {
+  GerakDiam.diizinkan = true;
+  addTearDown(() => GerakDiam.diizinkan = false);
+}

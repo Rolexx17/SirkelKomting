@@ -4,6 +4,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../auth/auth_strings.dart';
 import 'pengaturan_strings.dart';
@@ -115,12 +116,14 @@ class TentangScreen extends StatelessWidget {
               // 7-R1: halaman Ketentuan yang sama dengan Daftar, tanpa tombol
               // "Saya mengerti" (dibuka tanpa argumen).
               Card(
-                child: ListTile(
-                  leading: Icon(Icons.gavel_outlined, color: scheme.primary),
-                  title: const Text(AuthStrings.ketentuanJudul),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AppRoutes.ketentuan),
+                child: KetukMengecil(
+                  child: ListTile(
+                    leading: Icon(Icons.gavel_outlined, color: scheme.primary),
+                    title: const Text(AuthStrings.ketentuanJudul),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.ketentuan),
+                  ),
                 ),
               ),
             ],

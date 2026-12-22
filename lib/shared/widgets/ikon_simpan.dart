@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
+import 'isi_dari_bawah.dart';
 
 /// Ikon bookmark beranimasi (pola gerak bersama 5-J6), dipakai Detail Sirkel
 /// dan Detail Materi. Saat [disimpan] berubah karena pengguna menekan simpan:
-/// ikon kosong ↔ terisi berganti (fade + scale) dan ikon sedikit membesar
-/// lalu kembali.
+/// ikon membal sekali, dan (9-J9) isinya mengisi dari bawah ke atas; saat
+/// dihapus isinya turun lagi.
 class IkonSimpan extends StatefulWidget {
   const IkonSimpan({
     super.key,
@@ -44,33 +45,29 @@ class _IkonSimpanState extends State<IkonSimpan> {
 
   @override
   Widget build(BuildContext context) {
-    final durasi = AppMotion.durasi(context, AppMotion.pendek);
+    final durasi = AppMotion.durasi(context, AppMotion.panjang);
     // Animasi dimatikan: tanpa denyut sama sekali (skala tetap 1), sehingga
     // onEnd tidak terpanggil di tengah pembaruan widget.
     if (durasi == Duration.zero) _membesar = false;
+    Widget ikon(IconData data) => Icon(
+      data,
+      color: widget.warna,
+      size: widget.ukuran,
+      semanticLabel: widget.labelSemantik,
+    );
     // Umpan balik: ikon membesar lalu kembali saat simpan diubah. 8-J3: kurva
     // pegas (memantul sedikit) dan sedikit lebih lama agar terasa.
     return AnimatedScale(
       scale: _membesar ? _skalaDenyut : 1,
-      duration: AppMotion.durasi(context, AppMotion.panjang),
+      duration: durasi,
       curve: AppMotion.kurvaPegas,
       onEnd: () {
         if (_membesar && mounted) setState(() => _membesar = false);
       },
-      // Umpan balik: bookmark kosong ↔ terisi berganti dengan fade + scale.
-      child: AnimatedSwitcher(
-        duration: durasi,
-        transitionBuilder: (child, animasi) => ScaleTransition(
-          scale: animasi,
-          child: FadeTransition(opacity: animasi, child: child),
-        ),
-        child: Icon(
-          widget.disimpan ? Icons.bookmark : Icons.bookmark_border,
-          key: ValueKey(widget.disimpan),
-          color: widget.warna,
-          size: widget.ukuran,
-          semanticLabel: widget.labelSemantik,
-        ),
+      child: IsiDariBawah(
+        terisi: widget.disimpan,
+        kosong: ikon(Icons.bookmark_border),
+        isi: ikon(Icons.bookmark),
       ),
     );
   }

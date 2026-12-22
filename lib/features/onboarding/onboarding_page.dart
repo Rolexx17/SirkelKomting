@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 
 /// Data satu slide Onboarding: path ilustrasi, judul, dan deskripsi.
@@ -52,8 +53,12 @@ class OnboardingPage extends StatelessWidget {
           child: Center(
             child: AspectRatio(
               aspectRatio: _rasioIlustrasi,
-              child: BingkaiIlustrasi(
-                child: Image.asset(item.gambar, fit: BoxFit.contain),
+              // 9-R10: ilustrasi mengapung pelan saat halaman diam.
+              child: GerakDiam(
+                ragam: RagamDiam.apung,
+                child: BingkaiIlustrasi(
+                  child: Image.asset(item.gambar, fit: BoxFit.contain),
+                ),
               ),
             ),
           ),

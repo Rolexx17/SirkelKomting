@@ -7,7 +7,7 @@ import 'kaca_buram.dart';
 
 /// 9-C8: gerak pil penanda yang "meleleh": tepi depan berangkat lebih dulu ke
 /// arah tujuan sehingga pil melebar, lalu tepi belakang menyusul dan pil
-/// menyusut pas di tempat barunya (pegas halus). Fungsi murni agar mudah diuji.
+/// menyusut pas di tempat barunya (pegas). Fungsi murni agar mudah diuji.
 ///
 /// Dasar: Apple HIG Motion — kontinuitas ruang: mata mengikuti satu penanda
 /// yang berpindah, bukan dua penanda yang hilang dan muncul.
@@ -15,10 +15,12 @@ Rect kotakMeleleh(Rect dari, Rect ke, double t) {
   if (t <= 0) return dari;
   if (t >= 1) return ke;
   final depan = AppMotion.kurvaMelambat.transform(t);
+  // 9-C9: tepi belakang melewati tujuannya sekali (±7% dari perjalanannya)
+  // lalu kembali, sehingga pil mendarat dengan satu lonjakan yang jelas.
   final belakang = const Interval(
     0.25,
     1,
-    curve: AppMotion.kurvaPegasHalus,
+    curve: AppMotion.kurvaMembalTipis,
   ).transform(t);
   double tepi(double a, double b, {required bool didepan}) =>
       a + (b - a) * (didepan ? depan : belakang);
@@ -115,7 +117,12 @@ class PilKolom extends StatefulWidget {
     required this.indeks,
     required this.warna,
     this.jarak = EdgeInsets.zero,
+    this.seret,
   });
+
+  /// 9-C9: letak pil (dalam kolom, boleh pecahan) selama jari menyeretnya;
+  /// null = di [indeks]. Dilepas → pil meluncur dari letak jari ke kolomnya.
+  final ValueNotifier<double?>? seret;
 
   final int jumlah;
   final int indeks;
@@ -139,13 +146,25 @@ class _PilKolomState extends State<PilKolom> {
         final berubah = _ukuran != null && _ukuran != ukuran;
         _ukuran = ukuran;
         final lebar = ukuran.width / widget.jumlah;
-        return PilMeleleh(
+        Widget pil(double? diseret) => PilMeleleh(
           kotak: widget.jarak.deflateRect(
-            Rect.fromLTWH(lebar * widget.indeks, 0, lebar, ukuran.height),
+            Rect.fromLTWH(
+              lebar * (diseret ?? widget.indeks),
+              0,
+              lebar,
+              ukuran.height,
+            ),
           ),
           warna: widget.warna,
-          langsung: berubah,
+          langsung: berubah || diseret != null,
         );
+        final seret = widget.seret;
+        return seret == null
+            ? pil(null)
+            : ValueListenableBuilder<double?>(
+                valueListenable: seret,
+                builder: (context, diseret, _) => pil(diseret),
+              );
       },
     );
   }

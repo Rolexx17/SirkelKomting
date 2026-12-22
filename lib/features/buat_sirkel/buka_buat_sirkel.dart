@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/app_user.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/auth_provider.dart';
 import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
@@ -14,10 +16,28 @@ import 'buat_sirkel_strings.dart';
 /// Hanya mentor yang sudah disetujui yang dibawa ke form. Peserta diajak
 /// mengajukan diri, dan yang pengajuannya masih ditinjau diberi tahu statusnya.
 /// Mengembalikan true bila form Buat Sirkel dibuka.
-Future<bool> bukaBuatSirkel(BuildContext context) async {
+///
+/// 9-J9: bila [asal] (context tombol yang diketuk) dan [pratinjau]-nya diisi,
+/// form membesar dari tombol itu. Form tidak bisa ditutup dengan tarikan ke
+/// bawah, agar isian tidak hilang tanpa sengaja saat menggulir.
+Future<bool> bukaBuatSirkel(
+  BuildContext context, {
+  BuildContext? asal,
+  Widget? pratinjau,
+}) async {
   final status = context.read<AuthProvider>().statusMentor;
   if (status == StatusMentor.mentor) {
-    await Navigator.of(context).pushNamed(AppRoutes.buatSirkel);
+    if (asal == null || pratinjau == null) {
+      await Navigator.of(context).pushNamed(AppRoutes.buatSirkel);
+    } else {
+      await bukaDenganZoom(
+        context,
+        asal: asal,
+        nama: AppRoutes.buatSirkel,
+        pratinjau: pratinjau,
+        bisaDitarik: false,
+      );
+    }
     return true;
   }
   if (status == StatusMentor.peserta) {
@@ -48,13 +68,17 @@ Future<void> _tawarkanPengajuan(BuildContext context) async {
       title: const Text(BuatSirkelStrings.khususMentorJudul),
       content: const Text(BuatSirkelStrings.khususMentorPesan),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text(BuatSirkelStrings.nanti),
+        KetukMengecil(
+          child: TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(BuatSirkelStrings.nanti),
+          ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text(BuatSirkelStrings.ajukanMentor),
+        KetukMengecil(
+          child: FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(BuatSirkelStrings.ajukanMentor),
+          ),
         ),
       ],
     ),
@@ -81,9 +105,11 @@ Future<void> _infoDitinjau(BuildContext context) {
       title: const Text(BuatSirkelStrings.ditinjauJudul),
       content: const Text(BuatSirkelStrings.ditinjauPesan),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text(BuatSirkelStrings.mengerti),
+        KetukMengecil(
+          child: TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text(BuatSirkelStrings.mengerti),
+          ),
         ),
       ],
     ),

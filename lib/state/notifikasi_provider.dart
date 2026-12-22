@@ -70,6 +70,7 @@ class NotifikasiProvider extends ChangeNotifier {
       ..clear()
       ..addAll(DummyData.notifikasi.map(_kunci));
     _antrean.clear();
+    _aksi = null;
   }
 
   /// Mencatat notifikasi yang belum pernah terlihat. Bila [tampilkan] dan masih
@@ -97,6 +98,32 @@ class NotifikasiProvider extends ChangeNotifier {
         if (n.belumDibaca) n.id,
     };
     _antrean.removeWhere((n) => !belumDibaca.contains(n.id));
+  }
+
+  // ---------------- Pulau aksi (9-C9) ----------------
+  // Konfirmasi singkat ("Sirkel disimpan") di pulau yang sama dengan kabar.
+  // Bukan notifikasi: tidak masuk daftar dan tidak menambah badge.
+  int _nomorAksi = 0;
+  ({int nomor, String teks})? _aksi;
+
+  /// true selama BannerKabar terpasang (diatur olehnya); bila false,
+  /// PulauAksi menampilkan konfirmasinya sendiri di Overlay.
+  bool pulauTerpasang = false;
+
+  /// Konfirmasi yang menunggu atau sedang tampil; hanya satu (yang terbaru).
+  ({int nomor, String teks})? get aksiAktif => _aksi;
+
+  void tampilkanAksi(String teks) {
+    _aksi = (nomor: ++_nomorAksi, teks: teks);
+    notifyListeners();
+  }
+
+  /// Dipanggil setelah konfirmasi [nomor] selesai tampil; diabaikan bila sudah
+  /// diganti yang lebih baru.
+  void tutupAksi(int nomor) {
+    if (_aksi?.nomor != nomor) return;
+    _aksi = null;
+    notifyListeners();
   }
 
   /// Menutup kabar aktif (habis waktu, digeser, atau diketuk); antrean maju.

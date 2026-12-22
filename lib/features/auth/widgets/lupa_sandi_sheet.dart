@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
 import '../auth_strings.dart';
@@ -88,9 +89,11 @@ class _LupaSandiSheetState extends State<_LupaSandiSheet> {
               validator: AuthValidator.email,
             ),
             const SizedBox(height: AppSizes.l),
-            FilledButton(
-              onPressed: _kirim,
-              child: const Text(AuthStrings.kirimTautan),
+            KetukMengecil(
+              child: FilledButton(
+                onPressed: _kirim,
+                child: const Text(AuthStrings.kirimTautan),
+              ),
             ),
           ],
         ),
