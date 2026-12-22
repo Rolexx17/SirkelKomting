@@ -4,16 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
+import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
+import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
 import '../shell/main_shell.dart';
 import 'tur_kunci.dart';
 import 'tur_strings.dart';
@@ -31,11 +36,40 @@ Future<void> mulaiTur(BuildContext context, {MainShellState? shell}) async {
   final kerangka = shell ?? MainShell.maybeOf(context);
   if (kerangka == null) return;
   final navigator = Navigator.of(context);
+  final cobaKrs = _CobaKrs(context.read<MateriProvider>());
   kerangka.aturTur(berjalan: true);
   try {
-    await navigator.push(_RuteTur(kerangka));
+    await navigator.push(_RuteTur(kerangka, cobaKrs));
   } finally {
     kerangka.aturTur(berjalan: false);
+    if (kerangka.mounted) cobaKrs.pulihkan();
+  }
+}
+
+/// 9-R15: chip "KRS saya" yang sungguh menyala selama langkahnya, lalu saringan
+/// Ruang materi kembali seperti sebelum tur.
+class _CobaKrs {
+  _CobaKrs(this._materi);
+
+  final MateriProvider _materi;
+  ({String? mataKuliah, bool krs})? _sebelum;
+
+  bool get nyala => _sebelum != null;
+
+  void nyalakan() {
+    _sebelum ??= (mataKuliah: _materi.filterMataKuliah, krs: _materi.hanyaKrs);
+    _materi.aturHanyaKrs(true);
+  }
+
+  void pulihkan() {
+    final sebelum = _sebelum;
+    if (sebelum == null) return;
+    _sebelum = null;
+    if (sebelum.krs) {
+      _materi.aturHanyaKrs(true);
+    } else {
+      _materi.aturFilter(sebelum.mataKuliah);
+    }
   }
 }
 
@@ -43,21 +77,26 @@ Future<void> mulaiTur(BuildContext context, {MainShellState? shell}) async {
 /// tetap bisa berganti tab. 9-R6: tur bisa dilewati (tombol Lewati) dan tombol
 /// kembali Android berfungsi (lihat [_TurPengenalanState._tombolKembali]).
 class _RuteTur extends PageRouteBuilder<void> {
-  _RuteTur(MainShellState shell)
+  _RuteTur(MainShellState shell, _CobaKrs cobaKrs)
     : super(
         opaque: false,
         barrierDismissible: false,
         transitionDuration: AppMotion.sedang,
         reverseTransitionDuration: AppMotion.sedang,
         // 9-C14: maskot tidak bersaing dengan yang disorot.
-        pageBuilder: (context, animasi, animasiKedua) =>
-            SembunyikanMaskot(child: _TurPengenalan(shell: shell)),
+        pageBuilder: (context, animasi, animasiKedua) => SembunyikanMaskot(
+          child: _TurPengenalan(shell: shell, cobaKrs: cobaKrs),
+        ),
         // 9-R11: tanpa FadeTransition, karena kartu kaca di dalam lapisan
         // ber-opasitas kehilangan blurnya. Tirai dan kartunya mengikuti
         // animasi route ini sendiri-sendiri.
         transitionsBuilder: (context, animasi, animasiKedua, child) => child,
       );
 }
+
+/// 9-R15: arah panah dari kartu ke tab yang harus diketuk: bar di bawah layar,
+/// rail di kiri.
+enum _ArahPanah { bawah, kiri }
 
 /// Elemen yang disorot beserta penjelasannya: judul, satu kalimat manfaat,
 /// dan (hanya langkah tab) petunjuk aksi "Ketuk tab …".
@@ -69,14 +108,16 @@ class _TargetTur {
     this.petunjuk,
     this.tambahan = const [],
     this.sudut,
+    this.jarak = AppSizes.s,
+    this.panah,
   });
 
   final GlobalKey kunci;
   final String judul;
   final String isi;
 
-  /// 9-R1: hanya untuk langkah tab ("Ketuk tab Jelajah di bawah", atau "di
-  /// samping" untuk rail, 9-R6); langkah lihat cukup memakai tombol Lanjut.
+  /// 9-R1: hanya untuk langkah tab ("Ketuk tab Jelajah"); langkah lihat cukup
+  /// memakai tombol Lanjut.
   final String? petunjuk;
 
   /// 9-R1: elemen lain yang digabung ke dalam satu sorotan (kolom cari +
@@ -87,6 +128,12 @@ class _TargetTur {
   /// berbentuk pil (kolom cari, tombol, tab), sehingga lubang sorotan
   /// mengikuti bentuk elemennya.
   final double? sudut;
+
+  /// Jarak lubang sorotan dari tepi elemen.
+  final double jarak;
+
+  /// 9-R15: hanya untuk langkah tab.
+  final _ArahPanah? panah;
 }
 
 /// Satu langkah tur. Target pertama yang sedang terpasang di layar yang dipakai
@@ -94,13 +141,20 @@ class _TargetTur {
 ///
 /// 9-R1: dua jenis langkah.
 /// - Langkah LIHAT ([tabTujuan] null): elemen yang aksi aslinya akan
-///   meninggalkan tur (kartu, kolom cari, tombol). Kartu memakai tombol Lanjut;
-///   mengetuk di dalam sorotan = Lanjut. Tab tidak berubah.
+///   meninggalkan tur (kartu, kolom cari, tombol). Kartu memakai tombol Lanjut.
+///   Tab tidak berubah. 9-R15: mengetuk sorotannya tidak diam-diam maju: ia
+///   menjelaskan bahwa elemennya bisa dicoba setelah tur, atau ([cobaKrs])
+///   sungguh melakukan aksinya.
 /// - Langkah TAB ([tabTujuan] terisi): destinasi navigasi. Mengetuk tab itu
 ///   (di dalam sorotan) memang membawa pengguna ke [tabTujuan], tempat langkah
 ///   berikutnya tampil.
 class _LangkahTur {
-  const _LangkahTur({required this.tab, required this.target, this.tabTujuan});
+  const _LangkahTur({
+    required this.tab,
+    required this.target,
+    this.tabTujuan,
+    this.cobaKrs = false,
+  });
 
   /// Tab tempat langkah ini tampil (dipakai "Kembali").
   final int tab;
@@ -109,13 +163,16 @@ class _LangkahTur {
   /// Tab yang dibuka saat pengguna mengetuk tab yang disorot; null = langkah lihat.
   final int? tabTujuan;
 
+  /// 9-R15: mengetuk sorotannya menyalakan saringan "KRS saya".
+  final bool cobaKrs;
+
   bool get langkahTab => tabTujuan != null;
 }
 
 /// 9-R1: sorotan satu destinasi tab di NavigationBar ([kunciBar]) atau
 /// NavigationRail (ikon [kunciRail] + label [kunciRailLabel], label hanya
-/// tampil ≥ 840). 9-R6: petunjuk menyebut letak tab: [petunjuk] "di bawah"
-/// untuk bar, [petunjukSamping] "di samping" untuk rail.
+/// tampil ≥ 840). 9-R15: lubang di bar tepat sebesar pil tabnya (sudut 24),
+/// sehingga selalu utuh di dalam layar; panahnya menunjuk ke letak tab.
 List<_TargetTur> _targetTab(
   GlobalKey kunciBar,
   GlobalKey kunciRail,
@@ -123,15 +180,23 @@ List<_TargetTur> _targetTab(
   required String judul,
   required String isi,
   required String petunjuk,
-  required String petunjukSamping,
 }) => [
-  _TargetTur(kunciBar, judul, isi, petunjuk: petunjuk),
+  _TargetTur(
+    kunciBar,
+    judul,
+    isi,
+    petunjuk: petunjuk,
+    sudut: AppSizes.radiusM,
+    jarak: 0,
+    panah: _ArahPanah.bawah,
+  ),
   _TargetTur(
     kunciRail,
     judul,
     isi,
-    petunjuk: petunjukSamping,
+    petunjuk: petunjuk,
     tambahan: [kunciRailLabel],
+    panah: _ArahPanah.kiri,
   ),
 ];
 
@@ -169,7 +234,6 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.jelajahJudul,
       isi: TurStrings.jelajahIsi,
       petunjuk: TurStrings.jelajahPetunjuk,
-      petunjukSamping: TurStrings.jelajahPetunjukSamping,
     ),
   ),
   // 3) Jelajah · kolom cari + tombol filter (satu sorotan) — lihat.
@@ -207,14 +271,15 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.materiJudul,
       isi: TurStrings.materiIsi,
       petunjuk: TurStrings.materiPetunjuk,
-      petunjukSamping: TurStrings.materiPetunjukSamping,
     ),
   ),
   // 6) Materi · chip "KRS saya" (selalu dirender di baris filter) — lihat.
   // 9.1b: tanpa cadangan kartu materi pertama; GlobalKey di kartu grid ikut
   // berpindah induk saat filter berganti (pembungkus berkunci versi grid).
+  // 9-R15: mengetuknya sungguh menyalakan saringannya.
   _LangkahTur(
     tab: MainShell.tabMateri,
+    cobaKrs: true,
     target: [
       _TargetTur(TurKunci.materiKrs, TurStrings.krsJudul, TurStrings.krsIsi),
     ],
@@ -230,7 +295,6 @@ List<_LangkahTur> get _daftarLangkah => [
       judul: TurStrings.profilJudul,
       isi: TurStrings.profilIsi,
       petunjuk: TurStrings.profilPetunjuk,
-      petunjukSamping: TurStrings.profilPetunjukSamping,
     ),
   ),
   // 8) Profil · kartu Jadi mentor (peserta) / kartu status mentor (mentor) — lihat.
@@ -254,6 +318,8 @@ List<_LangkahTur> get _daftarLangkah => [
         TurKunci.navProfil,
         TurStrings.profilJudul,
         TurStrings.profilIsi,
+        sudut: AppSizes.radiusM,
+        jarak: 0,
       ),
       _TargetTur(
         TurKunci.navProfilRail,
@@ -269,22 +335,25 @@ List<_LangkahTur> get _daftarLangkah => [
 enum _Fase { sambutan, langkah, ringkasan }
 
 /// Lapisan tur: tirai gelap dengan lubang sorotan + kartu penjelasan singkat.
-/// 9-R1: langkah lihat maju lewat tombol Lanjut atau ketukan di dalam sorotan;
-/// langkah tab maju saat tab yang disorot diketuk (tombol Lanjut hanya muncul
-/// bila elemennya tidak sedang tampil). Mundur lewat tombol Kembali mulai
+/// 9-R1: langkah lihat maju lewat tombol Lanjut; langkah tab maju saat tab yang
+/// disorot atau blok "Ketuk tab …" di kartunya diketuk (tombol Lanjut hanya
+/// muncul bila elemennya tidak sedang tampil).
+/// 9-R15: yang disorot melakukan hal yang sebenarnya, atau menjelaskan kenapa
+/// belum. Mundur lewat tombol Kembali mulai
 /// langkah 2 (7-R2). 9-R6: tombol Lewati di kartu sambutan dan setiap langkah.
 /// Dasar: kendali & kebebasan pengguna (heuristik Nielsen 3).
 class _TurPengenalan extends StatefulWidget {
-  const _TurPengenalan({required this.shell});
+  const _TurPengenalan({required this.shell, required this.cobaKrs});
 
   final MainShellState shell;
+  final _CobaKrs cobaKrs;
 
   @override
   State<_TurPengenalan> createState() => _TurPengenalanState();
 }
 
 class _TurPengenalanState extends State<_TurPengenalan>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   final _langkah = _daftarLangkah;
   int _ke = 0;
   _Fase _fase = _Fase.sambutan;
@@ -293,11 +362,25 @@ class _TurPengenalanState extends State<_TurPengenalan>
   Rect? _sorotan;
   _TargetTur? _target;
 
-  /// Jarak lubang sorotan dari tepi elemen.
-  static const _jarakSorotan = AppSizes.s;
+  /// 9-R15: true setelah sorotan langkah lihat diketuk: kartunya menjelaskan
+  /// bahwa elemen itu bisa dicoba setelah tur.
+  bool _belumBisa = false;
 
-  /// 7-R2: denyut garis tepi sorotan, TERBATAS 2 kali per langkah lalu diam
-  /// (bukan animasi berulang tanpa henti). 0 = diam.
+  /// Tombol Lanjut setiap langkah, bergoyang saat sorotannya diketuk. Satu kunci
+  /// per langkah: kartu lama & baru tidak pernah berebut kunci yang sama.
+  late final _goyangLanjut = [
+    for (final _ in _langkah) GlobalKey<KolomBergoyangState>(),
+  ];
+
+  /// 9-R15: sorotan membesar sejauh ini (px) lalu membal kembali saat diketuk.
+  late final AnimationController _membal = AnimationController.unbounded(
+    vsync: this,
+  );
+  static const _puncakMembal = 6.0;
+
+  /// 7-R2: denyut garis tepi sorotan, 2 kali per langkah lalu diam. 9-R15: di
+  /// langkah tab berdenyut terus bersama panahnya sampai tabnya diketuk (di test
+  /// tetap 2 kali, lihat GerakDiam.diizinkan). 0 = diam.
   late final AnimationController _denyut = AnimationController(vsync: this);
 
   /// Lama satu denyut (2 × [AppMotion.panjang]); dua denyut per langkah.
@@ -320,6 +403,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _membal.dispose();
     _denyut.dispose();
     super.dispose();
   }
@@ -342,6 +426,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
   /// selalu tampil di layar yang sedang dilihat; tab hanya berubah karena
   /// pengguna mengetuk tab (langkah tab) atau menekan Kembali.
   void _masukLangkah(int ke) {
+    widget.cobaKrs.pulihkan();
+    _belumBisa = false;
+    _membal.value = 0;
     _ke = ke;
     _jadwalkanUkur(gulir: true);
   }
@@ -384,16 +471,22 @@ class _TurPengenalanState extends State<_TurPengenalan>
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  /// Dua denyut lalu berhenti; tanpa denyut bila animasi dimatikan.
+  /// Dua denyut lalu berhenti, atau terus di langkah tab (9-R15); tanpa denyut
+  /// bila animasi dimatikan.
   void _mulaiDenyut() {
     final lama = AppMotion.durasi(context, _lamaSatuDenyut * _jumlahDenyut);
     if (lama == Duration.zero || _sorotan == null) {
       _denyut.value = 0;
       return;
     }
-    _denyut
-      ..duration = lama
-      ..forward(from: 0);
+    _denyut.duration = lama;
+    if (_langkah[_ke].langkahTab && GerakDiam.diizinkan) {
+      _denyut
+        ..value = 0
+        ..repeat();
+    } else {
+      _denyut.forward(from: 0);
+    }
   }
 
   /// Kotak [kunci] di koordinat lapisan ini; null bila tidak terpasang.
@@ -419,7 +512,14 @@ class _TurPengenalanState extends State<_TurPengenalan>
         final lain = _kotakDari(kunci, lapisan);
         if (kotak != null && lain != null) kotak = kotak.expandToInclude(lain);
       }
-      kotak = kotak?.inflate(_jarakSorotan);
+      kotak = kotak?.inflate(target?.jarak ?? 0);
+      // 9-R15: lubang & garisnya selalu utuh di dalam layar.
+      final layar = (Offset.zero & lapisan.size).deflate(
+        _PelukisSorotan.ruangGaris,
+      );
+      if (kotak != null && kotak.overlaps(layar)) {
+        kotak = kotak.intersect(layar);
+      }
     }
     if (kotak != _sorotan || target != _target) {
       setState(() {
@@ -429,12 +529,43 @@ class _TurPengenalanState extends State<_TurPengenalan>
     }
   }
 
-  /// Ketukan di dalam lubang sorotan → langkah berikutnya. Langkah lihat: sama
-  /// dengan Lanjut. Langkah tab: sama dengan mengetuk tab itu.
+  /// Ketukan di dalam lubang sorotan. Langkah tab: sama dengan mengetuk tab itu.
+  /// 9-R15: langkah "KRS saya" menyalakan saringannya; langkah lihat lainnya
+  /// menjelaskan kenapa belum bisa dan menunjuk tombol Lanjut.
+  ///
+  /// Dasar: kejujuran antarmuka — sesuatu yang disorot mengundang ketukan, jadi
+  /// ketukannya harus menghasilkan hal yang sebenarnya atau penjelasan.
   void _ketuk(TapUpDetails detail) {
     if (_fase != _Fase.langkah) return;
     final kotak = _sorotan;
-    if (kotak != null && kotak.contains(detail.localPosition)) _maju();
+    if (kotak == null || !kotak.contains(detail.localPosition)) return;
+    final langkah = _langkah[_ke];
+    if (langkah.langkahTab) {
+      _maju();
+      return;
+    }
+    AppHaptik.ringan();
+    _membalkanSorotan();
+    if (langkah.cobaKrs) {
+      widget.cobaKrs.nyalakan();
+      setState(() {});
+      return;
+    }
+    setState(() => _belumBisa = true);
+    _goyangLanjut[_ke].currentState?.goyang();
+  }
+
+  void _membalkanSorotan() {
+    if (AppMotion.durasi(context, AppMotion.lamaMembal) == Duration.zero) {
+      _jadwalkanUkur();
+      return;
+    }
+    _membal
+        .animateWith(AppMotion.membal(awal: 0, akhir: 0, puncak: _puncakMembal))
+        .whenComplete(() {
+          // Chip yang baru menyala melebar (bercentang): ukur lagi.
+          if (mounted) _ukur();
+        });
   }
 
   void _maju() {
@@ -444,6 +575,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
     if (_ke == _langkah.length - 1) {
       // Langkah terakhir → kartu ringkasan (tirai penuh tanpa sorotan).
       _denyut.value = 0;
+      _membal.value = 0;
       setState(() {
         _fase = _Fase.ringkasan;
         _sorotan = null;
@@ -456,6 +588,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
 
   /// "Mulai belajar" di kartu ringkasan: tur ditutup, akunBaru = false.
   void _selesai() {
+    widget.cobaKrs.pulihkan();
     context.read<AuthProvider>().selesaiTur();
     widget.shell.pindahTab(MainShell.tabBeranda);
     Navigator.of(context).pop();
@@ -523,11 +656,13 @@ class _TurPengenalanState extends State<_TurPengenalan>
     final scheme = Theme.of(context).colorScheme;
     // 8-R3: sudut lubang = sudut elemen + jarak sorotan (bentuknya sejajar
     // dengan elemen); elemen pil → setengah sisi terpendek lubang.
-    final sudutElemen = (_target ?? _langkah[_ke].target.first).sudut;
+    final target = _target ?? _langkah[_ke].target.first;
+    final sudutElemen = target.sudut;
     final pil = lubang == null ? 0.0 : lubang.shortestSide / 2;
     final sudut = sudutElemen == null
         ? pil
-        : math.min(sudutElemen + _jarakSorotan, pil);
+        : math.min(sudutElemen + target.jarak, pil);
+    final panah = lubang == null ? null : target.panah;
 
     final rute = _animasiRute(context);
     final aksen = context.warna.aksen;
@@ -537,24 +672,27 @@ class _TurPengenalanState extends State<_TurPengenalan>
         Positioned.fill(
           // Hanya tirai yang digambar ulang selama denyut berjalan.
           child: AnimatedBuilder(
-            animation: Listenable.merge([_denyut, rute]),
+            animation: Listenable.merge([_denyut, _membal, rute]),
             builder: (context, _) => CustomPaint(
               painter: _PelukisSorotan(
-                lubang: lubang,
-                tirai: scheme.scrim.withValues(alpha: 0.72 * rute.value),
+                lubang: lubang?.inflate(_membal.value),
+                tirai: scheme.scrim.withValues(alpha: _alfaTirai * rute.value),
                 // 8-R3: garis sorotan kuning aksen logo, terang di atas tirai
                 // gelap di kedua tema (Dasar: Von Restorff).
                 garis: aksen.withValues(alpha: aksen.a * rute.value),
-                sudut: sudut,
+                sudut: sudut + math.max(0, _membal.value),
                 denyut: _nilaiDenyut(_denyut.value),
               ),
             ),
           ),
         ),
+        if (lubang != null && panah != null)
+          _PanahTur(arah: panah, lubang: lubang, denyut: _denyut, hadir: rute),
         Positioned.fill(
           child: CustomSingleChildLayout(
             delegate: _PosisiKartu(
               sorotan: lubang,
+              panah: panah,
               aman: MediaQuery.paddingOf(context),
             ),
             // Key baru setiap fase/langkah: kartunya masuk lagi.
@@ -564,6 +702,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
       ],
     );
   }
+
+  /// Kepekatan tirai di sekeliling sorotan. 9-R15: 0,72 → 0,80.
+  static const _alfaTirai = 0.80;
 
   /// Progres controller 0→1 menjadi [_jumlahDenyut] gelombang 0→1→0.
   static double _nilaiDenyut(double t) =>
@@ -577,11 +718,14 @@ class _TurPengenalanState extends State<_TurPengenalan>
         return _KartuRingkasan(onSelesai: _selesai);
       case _Fase.langkah:
         final target = _target ?? _langkah[_ke].target.first;
+        final krsNyala = _langkah[_ke].cobaKrs && widget.cobaKrs.nyala;
         return _KartuTur(
           ke: _ke,
           total: _langkah.length,
-          judul: target.judul,
-          isi: target.isi,
+          judul: krsNyala ? TurStrings.krsNyalaJudul : target.judul,
+          isi: krsNyala ? TurStrings.krsNyalaIsi : target.isi,
+          belumBisa: _belumBisa,
+          kunciLanjut: _goyangLanjut[_ke],
           petunjuk: target.petunjuk,
           langkahTab: _langkah[_ke].langkahTab,
           adaSorotan: _sorotan != null,
@@ -798,16 +942,83 @@ class _KartuRingkasan extends StatelessWidget {
   }
 }
 
-/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, petunjuk
-/// "Ketuk tab …" (langkah tab), lalu baris tombol: Lewati di kiri, Kembali dan
-/// Lanjut di kanan. Lanjut hanya untuk langkah lihat (juga untuk langkah tab
-/// bila elemennya tidak tampil).
+/// 9-R15: panah kuning di antara kartu dan tab yang harus diketuk, memantul ke
+/// arah tab bersama denyut sorotannya.
+///
+/// Dasar: satu ajakan yang tidak bisa terlewat; arah lebih cepat terbaca daripada
+/// kata "di bawah".
+class _PanahTur extends StatelessWidget {
+  const _PanahTur({
+    required this.arah,
+    required this.lubang,
+    required this.denyut,
+    required this.hadir,
+  });
+
+  final _ArahPanah arah;
+  final Rect lubang;
+  final Animation<double> denyut;
+  final Animation<double> hadir;
+
+  static const _ukuran = 40.0;
+  static const _celah = AppSizes.xs;
+  static const _pantul = 10.0;
+
+  /// Ruang yang disediakan kartu untuk panah.
+  static const ruang = _ukuran + _celah + _pantul;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = context.warna.aksen;
+    return AnimatedBuilder(
+      animation: Listenable.merge([denyut, hadir]),
+      builder: (context, _) {
+        final jauh =
+            _celah +
+            _pantul * (1 - _TurPengenalanState._nilaiDenyut(denyut.value));
+        final (kiri, atas, ikon) = switch (arah) {
+          _ArahPanah.bawah => (
+            lubang.center.dx - _ukuran / 2,
+            lubang.top - jauh - _ukuran,
+            Icons.arrow_downward_rounded,
+          ),
+          _ArahPanah.kiri => (
+            lubang.right + jauh,
+            lubang.center.dy - _ukuran / 2,
+            Icons.arrow_back_rounded,
+          ),
+        };
+        return Positioned(
+          left: kiri,
+          top: atas,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Icon(
+                ikon,
+                size: _ukuran,
+                color: warna.withValues(alpha: warna.a * hadir.value),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Kartu langkah: indikator titik, judul, satu kalimat manfaat, lalu tombolnya.
+/// Lewati di kiri dan Kembali di kanan dibuat kecil & redup (9-R15), sehingga
+/// hanya satu yang menonjol: Lanjut di langkah lihat, atau blok "Ketuk tab …"
+/// selebar kartu di langkah tab. Lanjut juga tampil di langkah tab bila elemennya
+/// tidak tampil.
 class _KartuTur extends StatelessWidget {
   const _KartuTur({
     required this.ke,
     required this.total,
     required this.judul,
     required this.isi,
+    required this.belumBisa,
+    required this.kunciLanjut,
     required this.petunjuk,
     required this.langkahTab,
     required this.adaSorotan,
@@ -820,6 +1031,10 @@ class _KartuTur extends StatelessWidget {
   final int total;
   final String judul;
   final String isi;
+
+  /// true = tampilkan [TurStrings.setelahTur].
+  final bool belumBisa;
+  final Key kunciLanjut;
   final String? petunjuk;
   final bool langkahTab;
   final bool adaSorotan;
@@ -838,94 +1053,132 @@ class _KartuTur extends StatelessWidget {
     final teksPetunjuk = langkahTab && adaSorotan ? petunjuk : null;
     final tampilLanjut = !langkahTab || !adaSorotan;
 
+    // Tombol sekunder: kecil & redup, area ketuknya tetap 48.
+    final redup = TextButton.styleFrom(
+      foregroundColor: scheme.onSurfaceVariant,
+      textStyle: text.labelMedium,
+      minimumSize: const Size(AppSizes.buttonHeight, AppSizes.xxl),
+      padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
+    );
+
     return _BingkaiKartu(
-      // Umpan balik: isi kartu berganti dengan fade setiap pindah langkah.
-      child: AnimatedSwitcher(
-        duration: AppMotion.durasi(context, AppMotion.pendek),
-        child: Column(
-          key: ValueKey(ke),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Indikator titik (pengganti teks "2/6"), dengan label pembaca layar.
-            PageIndicator(
-              count: total,
-              currentIndex: ke,
-              semanticsLabel: TurStrings.langkah(ke + 1, total),
-            ),
-            const SizedBox(height: AppSizes.sm),
-            Text(judul, style: text.titleMedium),
-            const SizedBox(height: AppSizes.xs),
-            Text(
-              isi,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            // 9-R6: petunjuk berupa kalimat biasa, bukan gaya tautan/tombol
-            // (yang diketuk adalah tab yang disorot, bukan teks ini).
-            if (teksPetunjuk != null) ...[
-              const SizedBox(height: AppSizes.s),
-              Row(
-                children: [
-                  Icon(
-                    Icons.touch_app,
-                    size: AppSizes.iconS,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Indikator titik (pengganti teks "2/6"), dengan label pembaca layar.
+          PageIndicator(
+            count: total,
+            currentIndex: ke,
+            semanticsLabel: TurStrings.langkah(ke + 1, total),
+          ),
+          const SizedBox(height: AppSizes.sm),
+          // Umpan balik: penjelasannya berganti dengan pudar silang (KRS saya).
+          AnimatedSwitcher(
+            duration: AppMotion.durasi(context, AppMotion.sedang),
+            layoutBuilder: (sekarang, sebelumnya) =>
+                Stack(children: [...sebelumnya, ?sekarang]),
+            child: Column(
+              key: ValueKey(judul),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(judul, style: text.titleMedium),
+                const SizedBox(height: AppSizes.xs),
+                Text(
+                  isi,
+                  style: text.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: AppSizes.xs),
-                  Flexible(
-                    child: Text(
-                      teksPetunjuk,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          UkuranHalus(
+            alignment: Alignment.topLeft,
+            child: belumBisa
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSizes.s),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        TurStrings.setelahTur,
+                        style: text.labelLarge?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: AppSizes.sm),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          // 9-R15: ajakan utama langkah tab; mengetuknya sama dengan mengetuk
+          // tab yang disorot.
+          if (teksPetunjuk != null) ...[
+            const SizedBox(height: AppSizes.m),
             SizedBox(
               width: double.infinity,
-              // Wrap: huruf sangat besar → Lewati turun ke baris sendiri di
-              // bawah, bukan overflow.
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                verticalDirection: VerticalDirection.up,
-                children: [
-                  KetukMengecil(
-                    child: TextButton(
-                      onPressed: onLewati,
-                      child: const Text(TurStrings.lewati),
-                    ),
+              child: KetukMengecil(
+                child: FilledButton.icon(
+                  onPressed: onLanjut,
+                  icon: const Icon(Icons.touch_app),
+                  label: Text(
+                    teksPetunjuk,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (onKembali case final kembali?)
-                        KetukMengecil(
-                          child: TextButton(
-                            onPressed: kembali,
-                            child: const Text(TurStrings.kembali),
-                          ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSizes.sm),
+          SizedBox(
+            width: double.infinity,
+            // Wrap: huruf sangat besar → Lewati turun ke baris sendiri di
+            // bawah, bukan overflow.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              verticalDirection: VerticalDirection.up,
+              children: [
+                KetukMengecil(
+                  child: TextButton(
+                    style: redup,
+                    onPressed: onLewati,
+                    child: const Text(TurStrings.lewati),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onKembali case final kembali?)
+                      KetukMengecil(
+                        child: TextButton(
+                          style: redup,
+                          onPressed: kembali,
+                          child: const Text(TurStrings.kembali),
                         ),
-                      // Langkah lihat, atau elemen langkah tab tidak sedang
-                      // tampil: maju lewat tombol Lanjut (FilledButton pil).
-                      if (tampilLanjut) ...[
-                        const SizedBox(width: AppSizes.s),
-                        KetukMengecil(
+                      ),
+                    // Langkah lihat, atau elemen langkah tab tidak sedang
+                    // tampil: maju lewat tombol Lanjut (FilledButton pil).
+                    if (tampilLanjut) ...[
+                      const SizedBox(width: AppSizes.s),
+                      KolomBergoyang(
+                        key: kunciLanjut,
+                        simpangan: KolomBergoyang.simpanganKecil,
+                        child: KetukMengecil(
                           child: FilledButton(
                             onPressed: onLanjut,
                             child: const Text(TurStrings.lanjut),
                           ),
                         ),
-                      ],
+                      ),
                     ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -956,6 +1209,9 @@ class _PelukisSorotan extends CustomPainter {
 
   /// Tambahan tebal dan jarak cincin luar saat denyut di puncaknya.
   static const _tambahDenyut = 4.0;
+
+  /// Ruang di luar lubang yang dipakai garis tepinya saat denyut di puncaknya.
+  static const ruangGaris = _tebalGaris + _tambahDenyut;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1003,15 +1259,25 @@ class _PelukisSorotan extends CustomPainter {
 /// sebenarnya dipakai, jadi kartu tidak pernah menutupi elemen yang disorot
 /// selama masih ada ruang.
 class _PosisiKartu extends SingleChildLayoutDelegate {
-  _PosisiKartu({required this.sorotan, required this.aman});
+  _PosisiKartu({
+    required this.sorotan,
+    required this.panah,
+    required this.aman,
+  });
 
   final Rect? sorotan;
+
+  /// 9-R15: panah di antara kartu & sorotan; null = tanpa panah.
+  final _ArahPanah? panah;
 
   /// Padding aman (status bar, notch) dari MediaQuery.
   final EdgeInsets aman;
 
   static const _jarak = AppSizes.m;
   static const _lebarMaks = 360.0;
+
+  /// Jarak kartu ke sorotan di sisi panahnya.
+  double get _keKartu => panah == null ? _jarak : _PanahTur.ruang + _jarak / 2;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -1044,17 +1310,23 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
     if (kotak == null) {
       return Offset(x(size.width / 2), (size.height - anak.height) / 2);
     }
-    if (bawahAman - kotak.bottom - _jarak >= anak.height) {
-      return Offset(x(kotak.center.dx), kotak.bottom + _jarak);
-    }
-    if (kotak.top - _jarak - atasAman >= anak.height) {
-      return Offset(x(kotak.center.dx), kotak.top - _jarak - anak.height);
-    }
     final y = _batasi(
       kotak.center.dy - anak.height / 2,
       atasAman,
       bawahAman - anak.height,
     );
+    // Tab di rail: kartunya di samping kanan, panah di antaranya.
+    if (panah == _ArahPanah.kiri &&
+        size.width - kotak.right - _keKartu - _jarak >= anak.width) {
+      return Offset(kotak.right + _keKartu, y);
+    }
+    if (bawahAman - kotak.bottom - _jarak >= anak.height) {
+      return Offset(x(kotak.center.dx), kotak.bottom + _jarak);
+    }
+    final diAtas = kotak.top - _keKartu;
+    if (diAtas - atasAman >= anak.height) {
+      return Offset(x(kotak.center.dx), diAtas - anak.height);
+    }
     if (size.width - kotak.right - _jarak * 2 >= anak.width) {
       return Offset(kotak.right + _jarak, y);
     }
@@ -1066,5 +1338,7 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(covariant _PosisiKartu oldDelegate) =>
-      oldDelegate.sorotan != sorotan || oldDelegate.aman != aman;
+      oldDelegate.sorotan != sorotan ||
+      oldDelegate.panah != panah ||
+      oldDelegate.aman != aman;
 }
