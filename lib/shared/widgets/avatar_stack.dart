@@ -7,9 +7,11 @@ import 'user_avatar.dart';
 /// Deretan avatar yang saling menimpa, ditutup lingkaran "+N" bila [extra] > 0.
 /// Dipakai di kartu Hari ini (Beranda) dan SirkelCard.
 ///
-/// 8-C1: setiap avatar berbingkai 2 px warna latar ([warnaLatar]) dan
-/// tumpang 10 px, sehingga wajah teman tetap terbaca walau bertumpuk
+/// 8-C1: setiap avatar berbingkai 2 px warna latar ([warnaLatar]), sehingga
+/// wajah teman tetap terbaca walau bertumpuk
 /// (Dasar: Self-Determination Theory — rasa terhubung dari wajah teman).
+/// 9-C10: tumpang 10 → 6 px, dan inisialnya digeser ke bagian yang tidak
+/// tertimpa, sehingga kedua hurufnya terbaca ("IF", bukan "I").
 class AvatarStack extends StatelessWidget {
   const AvatarStack({
     super.key,
@@ -36,8 +38,12 @@ class AvatarStack extends StatelessWidget {
   /// null = surface.
   final Color? warnaLatar;
 
-  /// Lebar bagian avatar yang tertimpa avatar berikutnya (8-C1: 8 → 10).
-  static const _tumpuk = AppSizes.s + UserAvatar.tebalCincin;
+  /// Lebar bagian avatar yang tertimpa avatar berikutnya.
+  static const _tumpuk = AppSizes.s - UserAvatar.tebalCincin;
+
+  /// Lebar deretan berisi [jumlah] lingkaran (avatar + "+N") berdiameter [size].
+  static double lebarUntuk(int jumlah, {double size = 28}) =>
+      jumlah <= 0 ? 0 : size + (size - _tumpuk) * (jumlah - 1);
 
   @override
   Widget build(BuildContext context) {
@@ -61,13 +67,12 @@ class AvatarStack extends StatelessWidget {
     final jumlah = images.length + (extra > 0 ? 1 : 0);
     if (jumlah == 0) return const SizedBox.shrink();
 
-    // Setiap avatar bergeser (size - 10) dari sebelumnya. Lebar total dihitung
+    // Setiap avatar bergeser (size - 6) dari sebelumnya. Lebar total dihitung
     // persis agar Stack tidak memotong avatar terakhir dan tidak overflow.
     final langkah = size - _tumpuk;
-    final lebar = size + langkah * (jumlah - 1);
 
     return SizedBox(
-      width: lebar,
+      width: lebarUntuk(jumlah, size: size),
       height: size,
       // P6: Stack + Positioned menumpuk avatar dari kiri ke kanan.
       child: Stack(
@@ -83,6 +88,8 @@ class AvatarStack extends StatelessWidget {
                 warnaBingkai: bingkai,
                 warnaLatarInisial: latarInisial[i % latarInisial.length],
                 warnaTeksInisial: teksInisial[i % teksInisial.length],
+                // Lingkaran paling kanan tidak tertimpa apa pun.
+                tertimpaKanan: i < jumlah - 1 ? _tumpuk : 0,
               ),
             ),
           if (extra > 0)

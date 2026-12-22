@@ -127,7 +127,7 @@ class AppMotion {
   /// (tab bawah, rail, tanggal, titik Onboarding).
   static const meleleh = Duration(milliseconds: 450);
 
-  /// Banner kabar: kapsul memekar menjadi kartu, dan menyusut kembali.
+  /// Spanduk kabar turun & naik, dan kapsul pulau aksi memekar & menyusut.
   /// 9-C9: 500 → 640 ms, karena lebar, tinggi, isi, dan ikonnya berurutan.
   static const pulau = Duration(milliseconds: 640);
 
@@ -180,7 +180,7 @@ class AppMotion {
   static const kurvaMembalTipis = KurvaMembal(0.07);
   static const lamaMembal = Duration(milliseconds: 520);
 
-  /// Pulau kabar: lebar mendahului, tinggi menyusul sejauh ini.
+  /// Pulau aksi: lebar mendahului, tinggi menyusul sejauh ini.
   static const jedaTinggiPulau = Duration(milliseconds: 60);
 
   /// Pulau aksi (konfirmasi singkat) bertahan sebelum menyusut.

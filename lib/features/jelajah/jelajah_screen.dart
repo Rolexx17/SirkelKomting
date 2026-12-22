@@ -17,6 +17,7 @@ import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
+import '../../shared/widgets/penghalang_bawah.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
@@ -415,9 +416,12 @@ class _JelajahScreenState extends State<JelajahScreen> {
               padding: EdgeInsets.only(bottom: angkatFab),
               child: ValueListenableBuilder<bool>(
                 valueListenable: _fabBerteks,
-                builder: (context, berteks, _) => _FabBuatSirkel(
-                  berteks: berteks,
-                  onPressed: _bukaBuatSirkel,
+                // 9-C10: konfirmasi singkat tampil di atas tombol ini.
+                builder: (context, berteks, _) => PenghalangBawah(
+                  child: _FabBuatSirkel(
+                    berteks: berteks,
+                    onPressed: _bukaBuatSirkel,
+                  ),
                 ),
               ),
             )
@@ -440,9 +444,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 subjudul: JelajahStrings.subjudul,
                 halamanTab: true,
                 bisaDisegarkan: true,
-                // 9-J8: kaca tipis; kolom cari & chip di atasnya punya latar
-                // sendiri, jadi teksnya tetap terbaca.
-                varianKaca: VarianKaca.tipis,
                 tinggiBar: chipMenempel ? kToolbarHeight : 0,
                 lebarIsi: double.infinity,
                 bawah: PreferredSize(

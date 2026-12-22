@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'cincin_progres.dart';
@@ -18,7 +20,12 @@ class UserAvatar extends StatelessWidget {
     this.cincin,
     this.warnaLatarInisial,
     this.warnaTeksInisial,
+    this.tertimpaKanan = 0,
   });
+
+  /// 9-C10: lebar sisi kanan avatar yang tertimpa avatar lain (AvatarStack);
+  /// inisialnya bergeser ke kiri agar tidak ikut tertimpa.
+  final double tertimpaKanan;
 
   /// 9-C3: warna lingkaran & huruf inisial (tanpa foto); null =
   /// primaryContainer / onPrimaryContainer. AvatarStack memakainya agar
@@ -53,6 +60,9 @@ class UserAvatar extends StatelessWidget {
   /// 9-C7: jarak inisial dari tepi lingkaran terhadap diameternya (persegi di
   /// dalam lingkaran bersisi ±0,71 diameter).
   static const _rasioTepiInisial = 0.14;
+
+  /// 9-C10: jarak inisial dari avatar yang menimpanya.
+  static const _jarakTertimpa = 0.5;
 
   /// Maksimal dua huruf kapital dari kata pertama dan kedua:
   /// "Budi Santoso" → "BS", "nadia" → "N", "  " → "".
@@ -115,6 +125,9 @@ class UserAvatar extends StatelessWidget {
   Widget _tanpaFoto(ColorScheme scheme, double diameter) {
     final huruf = nama == null ? '' : inisial(nama!);
     final ukuranIsi = diameter * _rasioIsi;
+    final tepi = diameter * _rasioTepiInisial;
+    // [diameter] tidak termasuk cincin, jadi bagian tertimpanya ikut berkurang.
+    final tertimpa = tertimpaKanan - (withRing ? tebalCincin : 0);
 
     return CircleAvatar(
       radius: diameter / 2,
@@ -126,7 +139,12 @@ class UserAvatar extends StatelessWidget {
           // lebar dari lingkaran ("BS", "KN" tidak terpotong). Ruang dibatasi
           // ke persegi di dalam lingkaran.
           : Padding(
-              padding: EdgeInsets.all(diameter * _rasioTepiInisial),
+              padding: EdgeInsets.fromLTRB(
+                tepi,
+                tepi,
+                math.max(tepi, tertimpa + _jarakTertimpa),
+                tepi,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

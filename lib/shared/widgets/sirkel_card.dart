@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -102,6 +104,7 @@ class SirkelCard extends StatelessWidget {
   /// Porsi lebar maksimum teks sisa kursi di baris keterisian; teksnya
   /// mengecil bila lebih panjang, sehingga bar selalu punya ruang.
   static const _porsiSisa = 0.6;
+  static const _lebarBarMinimum = 24.0;
 
   /// 9-J7: di bawah lebar isi ini (× skala teks) wajah anggota disembunyikan
   /// lebih dulu, agar bar dan sisa kursi tetap terbaca di kartu sempit.
@@ -273,56 +276,71 @@ class SirkelCard extends StatelessWidget {
     final skala =
         MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
     final tampil = sirkel.anggota.take(_maksAvatar).toList();
+    final sisaOrang = sirkel.anggota.length - tampil.length;
+    final lebarAvatar = AvatarStack.lebarUntuk(
+      tampil.length + (sisaOrang > 0 ? 1 : 0),
+      size: AppSizes.avatarS,
+    );
     // P7: LayoutBuilder membaca lebar kartu untuk memutuskan isi baris.
     return LayoutBuilder(
-      builder: (context, batas) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.avatarS),
-        child: Row(
-          children: [
-            if (tampil.isNotEmpty &&
-                batas.maxWidth >= _lebarTanpaAvatar * skala) ...[
-              AvatarStack(
-                images: [for (final a in tampil) a.avatar],
-                // 9-C3: inisial untuk peserta tanpa foto.
-                nama: [for (final a in tampil) a.nama],
-                size: AppSizes.avatarS,
-                extra: sirkel.anggota.length - tampil.length,
-              ),
-              const SizedBox(width: AppSizes.s),
-            ],
-            // Bar tipis anggota ÷ kuota, merah bila kritis.
-            Expanded(
-              child: LinearProgressIndicator(
-                value: rasioKeterisian(sirkel),
-                minHeight: _tinggiBar,
-                borderRadius: BorderRadius.circular(_tinggiBar / 2),
-                color: kritis ? scheme.error : scheme.primary,
-                backgroundColor: scheme.surfaceContainerHighest,
-                semanticsLabel: SirkelStrings.semantikKeterisian(
-                  sirkel.anggota.length,
-                  sirkel.kuota,
+      builder: (context, batas) {
+        final tampilAvatar =
+            tampil.isNotEmpty && batas.maxWidth >= _lebarTanpaAvatar * skala;
+        // 9-C10: deretan avatar lebih lebar, jadi teks sisa kursi menyisakan
+        // ruang untuk bar.
+        final lebarSisa = math.min(
+          batas.maxWidth * _porsiSisa,
+          batas.maxWidth -
+              (tampilAvatar ? lebarAvatar + AppSizes.s : 0) -
+              AppSizes.s -
+              _lebarBarMinimum,
+        );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.avatarS),
+          child: Row(
+            children: [
+              if (tampilAvatar) ...[
+                AvatarStack(
+                  images: [for (final a in tampil) a.avatar],
+                  // 9-C3: inisial untuk peserta tanpa foto.
+                  nama: [for (final a in tampil) a.nama],
+                  size: AppSizes.avatarS,
+                  extra: sisaOrang,
                 ),
-              ),
-            ),
-            if (tampilSisa) ...[
-              const SizedBox(width: AppSizes.s),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: batas.maxWidth * _porsiSisa,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    SirkelStrings.sisaKursi(sirkel.sisaKursi),
-                    style: Theme.of(context).textTheme.labelMedium,
+                const SizedBox(width: AppSizes.s),
+              ],
+              // Bar tipis anggota ÷ kuota, merah bila kritis.
+              Expanded(
+                child: LinearProgressIndicator(
+                  value: rasioKeterisian(sirkel),
+                  minHeight: _tinggiBar,
+                  borderRadius: BorderRadius.circular(_tinggiBar / 2),
+                  color: kritis ? scheme.error : scheme.primary,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  semanticsLabel: SirkelStrings.semantikKeterisian(
+                    sirkel.anggota.length,
+                    sirkel.kuota,
                   ),
                 ),
               ),
+              if (tampilSisa) ...[
+                const SizedBox(width: AppSizes.s),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: math.max(0, lebarSisa)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      SirkelStrings.sisaKursi(sirkel.sisaKursi),
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
