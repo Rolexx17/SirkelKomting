@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
-import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/menu_kaca.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import 'jelajah_strings.dart';
 
 /// 9-J5: menu pilihan tunggal bertombol radio (P11: MenuAnchor +
 /// RadioMenuButton). [pembuka] membangun tombol/chip yang membuka menu.
 /// Dipakai chip "Mode" & "Waktu" ([ChipMenu]) dan tombol urutan Jelajah.
-/// 9-J8: menunya berlatar kaca; daftar di belakangnya terlihat buram.
+/// 9-J8: menunya berlatar kaca; daftar di belakangnya terlihat buram. 9-J12:
+/// bahannya [PanelMenuKaca], sama dengan menu titik tiga Detail sirkel.
 class MenuPilihan extends StatelessWidget {
   const MenuPilihan({
     super.key,
@@ -29,43 +30,23 @@ class MenuPilihan extends StatelessWidget {
   /// Membangun pembuka menu; `ketuk` membuka atau menutup menu.
   final Widget Function(BuildContext context, VoidCallback ketuk) pembuka;
 
-  static const _bentuk = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusInput)),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final latar = Theme.of(context).colorScheme.surface;
     return MenuAnchor(
-      // Alfa 0 & tanpa padding: latar dan jaraknya digambar KacaBuram.
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(latar.withValues(alpha: 0)),
-        elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        shape: const WidgetStatePropertyAll(_bentuk),
-      ),
+      style: PanelMenuKaca.gayaMenu,
       menuChildren: [
-        KacaBuram.tebal(
-          varian: VarianKaca.lembar,
-          bentuk: _bentuk,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, label) in pilihan.indexed)
-                  KetukMengecil(
-                    child: RadioMenuButton<int>(
-                      value: i,
-                      groupValue: terpilih,
-                      onChanged: (_) => onPilih(i),
-                      child: Text(label),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        PanelMenuKaca(
+          children: [
+            for (final (i, label) in pilihan.indexed)
+              KetukMengecil(
+                child: RadioMenuButton<int>(
+                  value: i,
+                  groupValue: terpilih,
+                  onChanged: (_) => onPilih(i),
+                  child: Text(label),
+                ),
+              ),
+          ],
         ),
       ],
       builder: (context, menu, _) =>

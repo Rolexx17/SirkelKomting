@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -22,6 +23,7 @@ import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/menu_kaca.dart';
 import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
@@ -638,42 +640,53 @@ class _AppBarSampul extends StatelessWidget {
           const SizedBox(width: AppSizes.xs),
           TombolKaca(
             melayang: !ciut,
+            // 9-J12: PopupMenuButton dengan bahan kaca yang sama dengan menu
+            // Jelajah (IsiMenuKaca); latar bawaannya tembus pandang.
             child: PopupMenuButton<void>(
               tooltip: SirkelStrings.lainnya,
               iconSize: TombolKaca.ukuranIkon,
               padding: EdgeInsets.zero,
               icon: Icon(Icons.more_vert, color: scheme.onSurface),
+              color: Colors.transparent,
+              shape: AppTheme.bentukMenu,
+              clipBehavior: Clip.antiAlias,
+              menuPadding: EdgeInsets.zero,
+              popUpAnimationStyle: AnimationStyle.noAnimation,
               itemBuilder: (_) => [
-                if (ubah != null)
-                  PopupMenuItem<void>(
-                    onTap: ubah,
-                    child: const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.edit_outlined),
-                      title: Text(SirkelStrings.ubahSirkel),
-                    ),
-                  ),
-                if (batalkan != null)
-                  PopupMenuItem<void>(
-                    onTap: batalkan,
-                    // Aksi merusak berwarna error (ikon & teks).
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      iconColor: scheme.error,
-                      textColor: scheme.error,
-                      leading: const Icon(Icons.event_busy_outlined),
-                      title: const Text(SirkelStrings.batalkanSirkel),
-                    ),
-                  ),
-                if (laporkan != null)
-                  PopupMenuItem<void>(
-                    onTap: laporkan,
-                    child: const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.flag_outlined),
-                      title: Text(SirkelStrings.laporkan),
-                    ),
-                  ),
+                IsiMenuKaca(
+                  children: [
+                    if (ubah != null)
+                      PopupMenuItem<void>(
+                        onTap: ubah,
+                        child: const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.edit_outlined),
+                          title: Text(SirkelStrings.ubahSirkel),
+                        ),
+                      ),
+                    if (batalkan != null)
+                      PopupMenuItem<void>(
+                        onTap: batalkan,
+                        // Aksi merusak berwarna error (ikon & teks).
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          iconColor: scheme.error,
+                          textColor: scheme.error,
+                          leading: const Icon(Icons.event_busy_outlined),
+                          title: const Text(SirkelStrings.batalkanSirkel),
+                        ),
+                      ),
+                    if (laporkan != null)
+                      PopupMenuItem<void>(
+                        onTap: laporkan,
+                        child: const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.flag_outlined),
+                          title: Text(SirkelStrings.laporkan),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

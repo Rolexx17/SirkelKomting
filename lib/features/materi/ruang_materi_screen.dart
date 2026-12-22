@@ -13,6 +13,7 @@ import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
+import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../state/materi_provider.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../tur/tur_kunci.dart';
@@ -51,6 +52,9 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   /// vertikal panel menu (8 atas + 8 bawah) di Flutter 3.47.
   static const _tinggiEntriMenu = 48.0;
   static const _paddingMenu = 16.0;
+
+  /// 9-J12: jarak menu dari kolomnya (di bawah maupun di atas kolom).
+  static const _jarakMenu = AppSizes.xs;
 
   /// Saat keyboard tampil paling sedikit 2 entri harus terlihat.
   static const _entriMinimal = 2;
@@ -197,8 +201,10 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     final atasKeyboard =
         view.physicalSize.height / view.devicePixelRatio - keyboard;
     final batasAtas = view.padding.top / view.devicePixelRatio;
-    final ruangBawah = atasKeyboard - bawahKolom;
-    final ruang = ruangBawah >= minimal ? ruangBawah : atasKolom - batasAtas;
+    final ruangBawah = atasKeyboard - bawahKolom - _jarakMenu;
+    final ruang = ruangBawah >= minimal
+        ? ruangBawah
+        : atasKolom - batasAtas - _jarakMenu;
     final jumlah =
         ((math.min(ruang, _tinggiMenuMaks) - _paddingMenu) / tinggiEntri)
             .floor();
@@ -512,8 +518,10 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
           view.devicePixelRatio,
         ),
       ),
-      child: KeyedSubtree(
+      // 9-C14: maskot menyingkir selama menunya terbuka.
+      child: SembunyikanMaskot(
         key: _kunciDropdown,
+        saat: () => _menuDropdown.isOpen,
         // 8-E2: kolom dropdown berbentuk pil (perilaku keyboard 7.1b tidak
         // berubah; hanya gaya garis tepi lewat Theme).
         child: Theme(
@@ -526,6 +534,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
             focusNode: _fokusDropdown,
             width: lebar,
             menuHeight: tinggiMenu,
+            alignmentOffset: const Offset(0, _jarakMenu),
             label: const Text(MateriStrings.labelMataKuliah),
             leadingIcon: const Icon(Icons.menu_book_outlined),
             enableFilter: true,

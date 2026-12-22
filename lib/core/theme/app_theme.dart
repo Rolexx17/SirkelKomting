@@ -21,6 +21,15 @@ class AppTheme {
   static const onSdg4Red = Color(0xFFFFFFFF);
   static const fontFamily = 'PlusJakartaSans';
 
+  /// 9-J12: bentuk semua menu (menu titik tiga, chip bermenu, dropdown).
+  /// Satu-satunya tempat bentuk menu ditulis; layar hanya merujuk ke sini.
+  static const bentukMenu = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusM)),
+  );
+
+  /// 9-J12: ruang di atas & bawah isi menu.
+  static const jarakMenu = EdgeInsets.symmetric(vertical: AppSizes.s);
+
   static ThemeData light() {
     // P4: fromSeed menurunkan seluruh peran warna (primary, container, surface, dst.)
     // dari satu warna dasar, sehingga widget cukup membaca colorScheme.
@@ -46,6 +55,17 @@ class AppTheme {
       fontFamily: fontFamily,
     );
     final tt = _textTheme(base.textTheme);
+    // 9-J12: gaya menu MenuAnchor & DropdownMenu. Semua nilainya bisa
+    // dibandingkan dengan == (pelajaran 8.1c).
+    final gayaMenu = MenuStyle(
+      backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      elevation: const WidgetStatePropertyAll(0),
+      side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+      shape: const WidgetStatePropertyAll(bentukMenu),
+      padding: const WidgetStatePropertyAll(jarakMenu),
+      visualDensity: VisualDensity.standard,
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -233,6 +253,18 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppSizes.radiusXL),
         ),
       ),
+      // 9-J12: semua menu radius 24, tanpa bayangan, bergaris tepi tipis.
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: bentukMenu.copyWith(
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        menuPadding: jarakMenu,
+      ),
+      menuTheme: MenuThemeData(style: gayaMenu),
+      dropdownMenuTheme: DropdownMenuThemeData(menuStyle: gayaMenu),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
