@@ -4,6 +4,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import 'auth_strings.dart';
 
@@ -115,9 +116,11 @@ class KetentuanScreen extends StatelessWidget {
       ),
       bottomNavigationBar: dariDaftar
           ? BarAksiBawah(
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text(AuthStrings.sayaMengerti),
+              child: KetukMengecil(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text(AuthStrings.sayaMengerti),
+                ),
               ),
             )
           : null,

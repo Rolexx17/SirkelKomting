@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import 'ketuk_mengecil.dart';
+import 'pegas_terpilih.dart';
 
 /// Kolom isian outlined (Material 3) dengan label dan ikon di depan.
 /// Jika [obscure] bernilai true, isi disembunyikan dan muncul tombol mata.
@@ -61,6 +64,22 @@ class AppTextField extends StatefulWidget {
 class _AppTextFieldState extends State<AppTextField> {
   late bool _tersembunyi;
 
+  /// 9-R10: naik setiap kali kolom mendapat fokus; ikon awalannya membal
+  /// sekali. Garis tepi yang menebal & label mengambang tetap bawaan Material.
+  int _kaliFokus = 0;
+
+  void _saatFokus(bool fokus) {
+    if (fokus) setState(() => _kaliFokus++);
+  }
+
+  /// Ikon awalan yang membal saat kolom difokuskan (hanya transform, jadi
+  /// tinggi kolom tidak berubah).
+  Widget _ikonAwalan({Color? warna}) => PegasTerpilih(
+    terpilih: _kaliFokus,
+    ukuran: UkuranKetuk.ikon,
+    child: Icon(widget.icon, color: warna),
+  );
+
   /// Lebar ruang ikon awalan (sama dengan ruang prefixIcon bawaan Material).
   static const _lebarIkon = 48.0;
 
@@ -105,28 +124,36 @@ class _AppTextFieldState extends State<AppTextField> {
         // sejajar baris pertama (lihat bawah).
         prefixIcon: multiBaris
             ? const SizedBox(width: _lebarIkon)
-            : Icon(widget.icon),
+            : _ikonAwalan(),
         // Tombol mata hanya untuk kolom rahasia; setState menukar tampil/sembunyi.
         suffixIcon: widget.obscure
-            ? IconButton(
-                tooltip: _tersembunyi
-                    ? AppStrings.tampilkanSandi
-                    : AppStrings.sembunyikanSandi,
-                icon: Icon(
-                  _tersembunyi ? Icons.visibility : Icons.visibility_off,
+            ? KetukMengecil(
+                child: IconButton(
+                  tooltip: _tersembunyi
+                      ? AppStrings.tampilkanSandi
+                      : AppStrings.sembunyikanSandi,
+                  icon: IkonMata(tercoret: !_tersembunyi),
+                  onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
                 ),
-                onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
               )
             : null,
       ),
     );
-    if (!multiBaris) return kolom;
+    // Hanya mendengarkan fokus anaknya; tidak ikut urutan Tab.
+    Widget pantauFokus(Widget isi) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: _saatFokus,
+      child: isi,
+    );
+    if (!multiBaris) return pantauFokus(kolom);
 
     final tinggiBaris = MediaQuery.textScalerOf(context).scale(_tinggiBaris);
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        kolom,
+        pantauFokus(kolom),
         PositionedDirectional(
           start: 0,
           top: _paddingAtas,
@@ -134,13 +161,71 @@ class _AppTextFieldState extends State<AppTextField> {
           height: tinggiBaris,
           // Ketukan di ikon tetap memfokuskan kolom di bawahnya.
           child: IgnorePointer(
-            child: Icon(
-              widget.icon,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: _ikonAwalan(
+              warna: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
       ],
     );
   }
+}
+
+/// 9-R10: ikon mata kolom sandi yang berubah bentuk: garis coretnya ditarik
+/// dari kiri atas saat sandi tampil, dan ditarik mundur saat disembunyikan.
+/// Diam di ikon Material biasa.
+class IkonMata extends StatelessWidget {
+  const IkonMata({super.key, required this.tercoret});
+
+  final bool tercoret;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: tercoret ? 1 : 0),
+      duration: AppMotion.durasi(context, AppMotion.sedang),
+      curve: AppMotion.kurva,
+      builder: (context, t, _) => t == 1
+          ? const Icon(Icons.visibility_off)
+          : CustomPaint(
+              foregroundPainter: _PelukisCoret(
+                panjang: t,
+                warna:
+                    IconTheme.of(context).color ??
+                    Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              child: const Icon(Icons.visibility),
+            ),
+    );
+  }
+}
+
+/// Garis coret [IkonMata] sepanjang [panjang] (0–1), sejajar dengan coretan
+/// ikon visibility_off.
+class _PelukisCoret extends CustomPainter {
+  const _PelukisCoret({required this.panjang, required this.warna});
+
+  final double panjang;
+  final Color warna;
+
+  static const _awal = Offset(0.13, 0.15);
+  static const _akhir = Offset(0.85, 0.87);
+  static const _tebal = 0.08;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (panjang == 0) return;
+    Offset titik(Offset o) => Offset(o.dx * size.width, o.dy * size.height);
+    canvas.drawLine(
+      titik(_awal),
+      titik(Offset.lerp(_awal, _akhir, panjang)!),
+      Paint()
+        ..color = warna
+        ..strokeWidth = size.shortestSide * _tebal,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PelukisCoret lama) =>
+      lama.panjang != panjang || lama.warna != warna;
 }

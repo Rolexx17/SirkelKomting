@@ -5,6 +5,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/app_user.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../state/auth_provider.dart';
@@ -228,75 +229,79 @@ class _DetailLencana extends StatelessWidget {
         AppSizes.pagePadding,
         AppSizes.pagePadding,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KotakLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
-          const SizedBox(height: AppSizes.m),
-          Text(progres.lencana.nama, style: text.titleLarge),
-          const SizedBox(height: AppSizes.xs),
-          Text(
-            didapat ? ProfilStrings.didapat : ProfilStrings.belumDidapat,
-            style: text.labelLarge?.copyWith(
-              color: didapat ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSizes.l),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSizes.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    ProfilStrings.syaratLabel,
-                    style: text.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(progres.syarat, style: text.bodyLarge),
-                  const SizedBox(height: AppSizes.sm),
-                  BilahProgres(rasio: progres.rasio),
-                  const SizedBox(height: AppSizes.s),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ProfilStrings.progres(
-                            progres.nilaiTampil,
-                            progres.target,
-                          ),
-                          style: text.labelLarge,
-                        ),
-                      ),
-                      if (!didapat)
-                        Text(
-                          ProfilStrings.sisaMenujuLencana(sisa),
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (aksi != null) ...[
+      child: bertahapkan(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KotakLencana(progres: progres, latar: latar, warnaIkon: warnaIkon),
             const SizedBox(height: AppSizes.m),
-            // Aksi tunggal ke tempat syaratnya bisa dipenuhi; sheet ditutup
-            // dengan id lencana, lalu pemanggil menjalankan aksinya.
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(progres.id),
-                icon: Icon(aksi.ikon),
-                label: Text(aksi.label),
+            Text(progres.lencana.nama, style: text.titleLarge),
+            const SizedBox(height: AppSizes.xs),
+            Text(
+              didapat ? ProfilStrings.didapat : ProfilStrings.belumDidapat,
+              style: text.labelLarge?.copyWith(
+                color: didapat ? scheme.primary : scheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: AppSizes.l),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      ProfilStrings.syaratLabel,
+                      style: text.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(progres.syarat, style: text.bodyLarge),
+                    const SizedBox(height: AppSizes.sm),
+                    BilahProgres(rasio: progres.rasio),
+                    const SizedBox(height: AppSizes.s),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            ProfilStrings.progres(
+                              progres.nilaiTampil,
+                              progres.target,
+                            ),
+                            style: text.labelLarge,
+                          ),
+                        ),
+                        if (!didapat)
+                          Text(
+                            ProfilStrings.sisaMenujuLencana(sisa),
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (aksi != null) ...[
+              const SizedBox(height: AppSizes.m),
+              // Aksi tunggal ke tempat syaratnya bisa dipenuhi; sheet ditutup
+              // dengan id lencana, lalu pemanggil menjalankan aksinya.
+              SizedBox(
+                width: double.infinity,
+                child: KetukMengecil(
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop(progres.id),
+                    icon: Icon(aksi.ikon),
+                    label: Text(aksi.label),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

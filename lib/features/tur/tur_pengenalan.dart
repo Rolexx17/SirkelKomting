@@ -9,6 +9,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../state/auth_provider.dart';
@@ -579,18 +580,20 @@ class _MasukPegas extends StatelessWidget {
 
   final Widget child;
 
-  static const _skalaAwal = 0.94;
+  static const _skalaAwal = 0.92;
+  static const _pudar = Interval(0, 0.5, curve: AppMotion.kurva);
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.durasi(context, AppMotion.panjang),
+      duration: AppMotion.durasi(context, AppMotion.lamaMembal),
       builder: (context, t, child) => Opacity(
-        opacity: AppMotion.kurva.transform(t),
+        opacity: _pudar.transform(t),
         child: Transform.scale(
           scale:
-              _skalaAwal + (1 - _skalaAwal) * AppMotion.kurvaPegas.transform(t),
+              _skalaAwal +
+              (1 - _skalaAwal) * AppMotion.kurvaMembal.transform(t),
           child: child,
         ),
       ),
@@ -694,15 +697,19 @@ class _KartuSambutan extends StatelessWidget {
           const SizedBox(height: AppSizes.m),
           Row(
             children: [
-              TextButton(
-                onPressed: onLewati,
-                child: const Text(TurStrings.lewati),
+              KetukMengecil(
+                child: TextButton(
+                  onPressed: onLewati,
+                  child: const Text(TurStrings.lewati),
+                ),
               ),
               const SizedBox(width: AppSizes.s),
               Expanded(
-                child: FilledButton(
-                  onPressed: onMulai,
-                  child: const Text(TurStrings.mulaiTur),
+                child: KetukMengecil(
+                  child: FilledButton(
+                    onPressed: onMulai,
+                    child: const Text(TurStrings.mulaiTur),
+                  ),
                 ),
               ),
             ],
@@ -761,9 +768,11 @@ class _KartuRingkasan extends StatelessWidget {
               ),
             ),
           const SizedBox(height: AppSizes.m),
-          FilledButton(
-            onPressed: onSelesai,
-            child: const Text(TurStrings.mulaiBelajar),
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: onSelesai,
+              child: const Text(TurStrings.mulaiBelajar),
+            ),
           ),
         ],
       ),
@@ -865,25 +874,31 @@ class _KartuTur extends StatelessWidget {
                 alignment: WrapAlignment.spaceBetween,
                 verticalDirection: VerticalDirection.up,
                 children: [
-                  TextButton(
-                    onPressed: onLewati,
-                    child: const Text(TurStrings.lewati),
+                  KetukMengecil(
+                    child: TextButton(
+                      onPressed: onLewati,
+                      child: const Text(TurStrings.lewati),
+                    ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (onKembali case final kembali?)
-                        TextButton(
-                          onPressed: kembali,
-                          child: const Text(TurStrings.kembali),
+                        KetukMengecil(
+                          child: TextButton(
+                            onPressed: kembali,
+                            child: const Text(TurStrings.kembali),
+                          ),
                         ),
                       // Langkah lihat, atau elemen langkah tab tidak sedang
                       // tampil: maju lewat tombol Lanjut (FilledButton pil).
                       if (tampilLanjut) ...[
                         const SizedBox(width: AppSizes.s),
-                        FilledButton(
-                          onPressed: onLanjut,
-                          child: const Text(TurStrings.lanjut),
+                        KetukMengecil(
+                          child: FilledButton(
+                            onPressed: onLanjut,
+                            child: const Text(TurStrings.lanjut),
+                          ),
                         ),
                       ],
                     ],

@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import 'kaca_buram.dart';
+import 'masuk_bertahap.dart';
 import 'sheet_form.dart' show alfaTirai;
 
 /// 9-R7: satu pintu dialog aplikasi (pengganti `showDialog`), dengan gerak ala
-/// alert iOS: latar meredup, dialog memudar masuk sambil mengecil dari skala
-/// [AppMotion.skalaDialog] ke 1, lalu ditutup dengan pudar cepat. Langsung
-/// tampil bila animasi dimatikan.
+/// alert iOS: latar meredup, dialog memudar masuk sambil membesar dari skala
+/// [AppMotion.skalaDialog] ke 1 dengan satu pantulan (9-R10), tombol-tombolnya
+/// menyusul, lalu ditutup dengan pudar cepat. Langsung tampil bila animasi
+/// dimatikan. [lugas] true = tanpa pantulan & lebih cepat, untuk konfirmasi
+/// yang tidak perlu dirayakan (Keluar).
 ///
 /// 9-R9: kartunya berbahan kaca: halaman di belakangnya diburamkan sekali,
 /// lalu dialog tembus pandang bertepi cahaya digambar di atasnya (AlertDialog
@@ -26,6 +29,7 @@ Future<T?> tampilkanDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  bool lugas = false,
 }) {
   final tema = InheritedTheme.capture(
     from: context,
@@ -38,13 +42,45 @@ Future<T?> tampilkanDialog<T>(
     barrierColor:
         DialogTheme.of(context).barrierColor ??
         Theme.of(context).colorScheme.scrim.withValues(alpha: alfaTirai),
-    transitionDuration: AppMotion.durasi(context, AppMotion.dialog),
+    transitionDuration: AppMotion.durasi(
+      context,
+      lugas ? AppMotion.dialogLugas : AppMotion.dialog,
+    ),
     pageBuilder: (_, _, _) => tema.wrap(
       _LatarDialog(
-        child: SafeArea(child: Builder(builder: builder)),
+        child: SafeArea(
+          child: Builder(
+            builder: (context) {
+              final isi = builder(context);
+              return lugas ? isi : _tombolMenyusul(isi);
+            },
+          ),
+        ),
       ),
     ),
-    transitionBuilder: (_, animasi, _, child) => _transisi(animasi, child),
+    transitionBuilder: (_, animasi, _, child) =>
+        _transisi(animasi, child, lugas: lugas),
+  );
+}
+
+/// 9-R10: AlertDialog yang sama, dengan setiap tombol aksinya masuk bertahap
+/// setelah kartunya. Dialog lain dikembalikan apa adanya.
+Widget _tombolMenyusul(Widget dialog) {
+  if (dialog is! AlertDialog) return dialog;
+  final aksi = dialog.actions;
+  if (aksi == null || aksi.isEmpty) return dialog;
+  return AlertDialog(
+    key: dialog.key,
+    icon: dialog.icon,
+    iconColor: dialog.iconColor,
+    title: dialog.title,
+    content: dialog.content,
+    shape: dialog.shape,
+    scrollable: dialog.scrollable,
+    actions: [
+      for (final (i, a) in aksi.indexed)
+        ItemMasukBertahap(indeks: i + 1, child: a),
+    ],
   );
 }
 
@@ -100,15 +136,30 @@ class _LatarDialog extends StatelessWidget {
 
 /// Dipanggil setiap frame transisi, jadi arah geraknya dibaca dari status:
 /// menutup = hanya memudar (skala tetap 1) dan selesai lebih awal.
-Widget _transisi(Animation<double> animasi, Widget child) {
+Widget _transisi(
+  Animation<double> animasi,
+  Widget child, {
+  required bool lugas,
+}) {
   final menutup = animasi.status == AnimationStatus.reverse;
   final pudar = CurveTween(
-    curve: menutup ? AppMotion.kurvaDialogKeluar : AppMotion.kurvaMelambat,
+    curve: menutup && !lugas
+        ? AppMotion.kurvaDialogKeluar
+        : AppMotion.kurvaMelambat,
   );
-  final skala = Tween<double>(
-    begin: menutup ? 1 : AppMotion.skalaDialog,
-    end: 1,
-  ).chain(CurveTween(curve: AppMotion.kurvaMelambat));
+  final skala =
+      Tween<double>(
+        begin: menutup
+            ? 1
+            : lugas
+            ? AppMotion.skalaMasuk
+            : AppMotion.skalaDialog,
+        end: 1,
+      ).chain(
+        CurveTween(
+          curve: lugas ? AppMotion.kurvaMelambat : AppMotion.kurvaDialog,
+        ),
+      );
   return FadeTransition(
     opacity: animasi.drive(pudar),
     child: ScaleTransition(scale: animasi.drive(skala), child: child),

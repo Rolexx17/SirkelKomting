@@ -15,9 +15,11 @@ import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -62,9 +64,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Future<void> _ubahProfil() async {
     final disimpan = await showUbahProfilSheet(context);
-    // Nama baru sudah tampil lewat AuthProvider; di sini cukup SnackBar.
+    // Nama baru sudah tampil lewat AuthProvider; di sini cukup konfirmasi.
     if (disimpan != true || !mounted) return;
-    _info(ProfilStrings.profilDiperbarui);
+    PulauAksi.dari(context).tampilkan(ProfilStrings.profilDiperbarui);
   }
 
   void _bukaSirkelSaya() {
@@ -96,13 +98,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
           textAlign: TextAlign.center,
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text(ProfilStrings.tutup),
+          KetukMengecil(
+            child: TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(ProfilStrings.tutup),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(ProfilStrings.unduhSertifikat),
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(ProfilStrings.unduhSertifikat),
+            ),
           ),
         ],
       ),
@@ -310,6 +316,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
           : scheme.surface,
       alfa: LatarBuram.alfaPekat,
       bentuk: _bentukKartu,
+      // 9-R10: latar identitas hanyut sangat pelan.
+      hanyut: true,
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -319,20 +327,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // Dasar: identitas dari logo + Self-Determination Theory
             // (kompeten) — cincin 3 warna logo terisi sesuai lencana yang
             // sudah didapat.
-            UserAvatar(
-              imagePath: pengguna.avatar,
-              size: _ukuranAvatarCincin,
-              nama: pengguna.nama,
-              cincin: CincinAvatar(
-                nilai: progres.isEmpty ? 0 : didapat / progres.length,
-                segmen: progres.length,
-                tebal: _tebalCincinAvatar,
-                jarak: _jarakCincinAvatar,
-                warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
-                warnaLatar: scheme.surfaceContainerHigh,
-                semanticsLabel: ProfilStrings.lencanaTerkumpul(
-                  didapat,
-                  progres.length,
+            // 9-R10: avatar membal saat disentuh.
+            KetukMengecil(
+              ukuran: UkuranKetuk.tombol,
+              child: UserAvatar(
+                imagePath: pengguna.avatar,
+                size: _ukuranAvatarCincin,
+                nama: pengguna.nama,
+                cincin: CincinAvatar(
+                  nilai: progres.isEmpty ? 0 : didapat / progres.length,
+                  segmen: progres.length,
+                  tebal: _tebalCincinAvatar,
+                  jarak: _jarakCincinAvatar,
+                  warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
+                  warnaLatar: scheme.surfaceContainerHigh,
+                  semanticsLabel: ProfilStrings.lencanaTerkumpul(
+                    didapat,
+                    progres.length,
+                  ),
                 ),
               ),
             ),
@@ -367,10 +379,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
             const SizedBox(height: AppSizes.m),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _ubahProfil,
-                icon: const Icon(Icons.edit),
-                label: const Text(ProfilStrings.ubahProfil),
+              child: KetukMengecil(
+                child: OutlinedButton.icon(
+                  onPressed: _ubahProfil,
+                  icon: const Icon(Icons.edit),
+                  label: const Text(ProfilStrings.ubahProfil),
+                ),
               ),
             ),
           ],
@@ -397,14 +411,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
       // Key dipakai tur pengenalan (langkah terakhir "Jadi mentor").
       aksi: KeyedSubtree(
         key: TurKunci.jadiMentor,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: warna.aksen,
-            foregroundColor: warna.onAksen,
+        child: KetukMengecil(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: warna.aksen,
+              foregroundColor: warna.onAksen,
+            ),
+            onPressed: _jadiMentor,
+            icon: const Icon(Icons.school),
+            label: const Text(ProfilStrings.jadiMentor),
           ),
-          onPressed: _jadiMentor,
-          icon: const Icon(Icons.school),
-          label: const Text(ProfilStrings.jadiMentor),
         ),
       ),
     );
@@ -439,14 +455,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
           _barisDipandu(),
         ],
       ),
-      aksi: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: warna.aksen,
-          foregroundColor: warna.onAksen,
+      aksi: KetukMengecil(
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: warna.aksen,
+            foregroundColor: warna.onAksen,
+          ),
+          onPressed: _kelolaMataKuliah,
+          icon: const Icon(Icons.edit_note),
+          label: const Text(ProfilStrings.kelolaMataKuliah),
         ),
-        onPressed: _kelolaMataKuliah,
-        icon: const Icon(Icons.edit_note),
-        label: const Text(ProfilStrings.kelolaMataKuliah),
       ),
     );
   }
@@ -465,23 +483,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
             context,
             listen: false,
           ).jumlahDipanduMendatang(id);
-    return InkWell(
-      onTap: _bukaSirkelSaya,
-      borderRadius: BorderRadius.circular(AppSizes.radiusInput),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-        child: Row(
-          children: [
-            Icon(Icons.groups_outlined, color: warna.onSorotan),
-            const SizedBox(width: AppSizes.s),
-            Expanded(
-              child: Text(
-                ProfilStrings.memanduSirkel(jumlah),
-                style: text.labelLarge?.copyWith(color: warna.onSorotan),
+    return KetukMengecil(
+      child: InkWell(
+        onTap: _bukaSirkelSaya,
+        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.groups_outlined, color: warna.onSorotan),
+              const SizedBox(width: AppSizes.s),
+              Expanded(
+                child: Text(
+                  ProfilStrings.memanduSirkel(jumlah),
+                  style: text.labelLarge?.copyWith(color: warna.onSorotan),
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, color: warna.onSorotan),
-          ],
+              Icon(Icons.chevron_right, color: warna.onSorotan),
+            ],
+          ),
         ),
       ),
     );
@@ -586,9 +608,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   child: Text(ProfilStrings.sertifikat, style: text.titleSmall),
                 ),
                 if (DummyData.sertifikatTersedia(id))
-                  TextButton(
-                    onPressed: _lihatSertifikat,
-                    child: const Text(ProfilStrings.lihatSertifikat),
+                  KetukMengecil(
+                    child: TextButton(
+                      onPressed: _lihatSertifikat,
+                      child: const Text(ProfilStrings.lihatSertifikat),
+                    ),
                   )
                 else
                   Text(
@@ -726,37 +750,43 @@ class _ProfilScreenState extends State<ProfilScreen> {
         type: MaterialType.transparency,
         child: Column(
           children: [
-            ListTile(
-              leading: const Icon(Icons.groups),
-              title: const Text(ProfilStrings.menuSirkelSaya),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _bukaSirkelSaya,
-            ),
-            pemisah,
-            ListTile(
-              leading: const Icon(Icons.bookmarks_outlined),
-              title: const Text(ProfilStrings.menuSimpanan),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
-                  Badge.count(
-                    count: jumlahSimpanan,
-                    isLabelVisible: jumlahSimpanan > 0,
-                  ),
-                  const SizedBox(width: AppSizes.s),
-                  const Icon(Icons.chevron_right),
-                ],
+            KetukMengecil(
+              child: ListTile(
+                leading: const Icon(Icons.groups),
+                title: const Text(ProfilStrings.menuSirkelSaya),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _bukaSirkelSaya,
               ),
-              onTap: _bukaSimpanan,
             ),
             pemisah,
-            ListTile(
-              leading: const Icon(Icons.logout),
-              iconColor: scheme.error,
-              textColor: scheme.error,
-              title: const Text(ProfilStrings.keluar),
-              onTap: _keluar,
+            KetukMengecil(
+              child: ListTile(
+                leading: const Icon(Icons.bookmarks_outlined),
+                title: const Text(ProfilStrings.menuSimpanan),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
+                    Badge.count(
+                      count: jumlahSimpanan,
+                      isLabelVisible: jumlahSimpanan > 0,
+                    ),
+                    const SizedBox(width: AppSizes.s),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+                onTap: _bukaSimpanan,
+              ),
+            ),
+            pemisah,
+            KetukMengecil(
+              child: ListTile(
+                leading: const Icon(Icons.logout),
+                iconColor: scheme.error,
+                textColor: scheme.error,
+                title: const Text(ProfilStrings.keluar),
+                onTap: _keluar,
+              ),
             ),
           ],
         ),

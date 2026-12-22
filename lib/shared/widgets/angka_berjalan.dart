@@ -54,7 +54,7 @@ class AngkaBerjalan extends StatelessWidget {
     final diam = Text(teks, semanticsLabel: teks, style: gaya);
     if (angka == null) return diam;
 
-    return TweenAnimationBuilder<double>(
+    final berhitung = TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: akhir),
       duration: AppMotion.durasi(context, AppMotion.angka),
       curve: AppMotion.kurva,
@@ -92,7 +92,76 @@ class AngkaBerjalan extends StatelessWidget {
         );
       },
     );
+    if (akhir == 0) return berhitung;
+    return _Mendarat(nilai: akhir, child: berhitung);
   }
+}
+
+/// 9-R10: selama berhitung angkanya sedikit di bawah, lalu mendarat dengan satu
+/// pantulan kecil. Hanya letaknya yang memantul; nilainya tidak pernah melewati
+/// nilai akhir. Diulang setiap [nilai] berubah.
+class _Mendarat extends StatefulWidget {
+  const _Mendarat({required this.nilai, required this.child});
+
+  final double nilai;
+  final Widget child;
+
+  @override
+  State<_Mendarat> createState() => _MendaratState();
+}
+
+class _MendaratState extends State<_Mendarat>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol = AnimationController(
+    vsync: this,
+    duration: AppMotion.angka,
+    value: 1,
+  );
+  bool _dimulai = false;
+
+  static const _jarak = 5.0;
+  static const _turun = Interval(0, 0.25, curve: AppMotion.kurva);
+  static const _naik = Interval(0.5, 1, curve: KurvaMembal(0.35));
+
+  void _mulai() {
+    if (AppMotion.durasi(context, AppMotion.angka) == Duration.zero) return;
+    _kontrol.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_dimulai) return;
+    _dimulai = true;
+    _mulai();
+  }
+
+  @override
+  void didUpdateWidget(_Mendarat oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.nilai != widget.nilai) _mulai();
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _kontrol,
+    builder: (context, angka) => Transform.translate(
+      offset: Offset(
+        0,
+        _jarak *
+            (_turun.transform(_kontrol.value) -
+                _naik.transform(_kontrol.value)),
+      ),
+      child: angka,
+    ),
+    child: widget.child,
+  );
 }
 
 /// 9-R9: satu saat dari odometer: kolom-kolom digit untuk [nilai] yang sedang

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
 import '../../../state/auth_provider.dart';
@@ -127,17 +128,21 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               ),
             ),
             const SizedBox(height: AppSizes.s),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.lock_outline),
-              title: const Text(ProfilStrings.ubahSandi),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showUbahSandiSheet(context),
+            KetukMengecil(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.lock_outline),
+                title: const Text(ProfilStrings.ubahSandi),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showUbahSandiSheet(context),
+              ),
             ),
             const SizedBox(height: AppSizes.l),
-            FilledButton(
-              onPressed: _simpan,
-              child: const Text(ProfilStrings.simpan),
+            KetukMengecil(
+              child: FilledButton(
+                onPressed: _simpan,
+                child: const Text(ProfilStrings.simpan),
+              ),
             ),
           ],
         ),

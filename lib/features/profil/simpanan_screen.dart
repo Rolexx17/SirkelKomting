@@ -8,9 +8,11 @@ import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../state/materi_provider.dart';
@@ -206,9 +208,11 @@ class _SimpananScreenState extends State<SimpananScreen> {
               ikon: kosongIkon,
               title: kosongJudul,
               message: kosongPesan,
-              action: OutlinedButton(
-                onPressed: onKosongAksi,
-                child: Text(kosongAksi),
+              action: KetukMengecil(
+                child: OutlinedButton(
+                  onPressed: onKosongAksi,
+                  child: Text(kosongAksi),
+                ),
               ),
             ),
           ),
@@ -252,6 +256,13 @@ class _SimpananScreenState extends State<SimpananScreen> {
   double _skalaTeks(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
 
+  /// 9-J9: tinggi bar judul + TabBar yang menempel. Di NestedScrollView bar itu
+  /// milik gulir luar, jadi ReaksiGulir perlu diberi tahu.
+  double _tinggiBarAtas(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).top +
+      kToolbarHeight +
+      kTextTabBarHeight;
+
   Widget _gridSirkel(BuildContext context, List<Sirkel> daftar) {
     // P7: 1 kolom di ponsel, 2 di 600–839, 3 di ≥ 840 (sama dengan Jelajah).
     final kolom = Responsive.columns(
@@ -276,12 +287,16 @@ class _SimpananScreenState extends State<SimpananScreen> {
         i,
         daftar[i].id,
         _bisaDigeser(
-          SirkelCard(
-            sirkel: daftar[i],
-            compact: compact,
-            menuKonteks: true,
-            // 9-J8: kartu membesar menjadi Detail sirkel.
-            onBuka: bukaDetailSirkel,
+          ReaksiGulir(
+            tutupAtas: _tinggiBarAtas(context),
+            child: SirkelCard(
+              sirkel: daftar[i],
+              compact: compact,
+              menuKonteks: true,
+              parallax: true,
+              // 9-J8: kartu membesar menjadi Detail sirkel.
+              onBuka: bukaDetailSirkel,
+            ),
           ),
           daftar[i].id,
           sirkel: true,
@@ -313,11 +328,15 @@ class _SimpananScreenState extends State<SimpananScreen> {
           i,
           daftar[i].id,
           _bisaDigeser(
-            MateriCard(
-              materi: daftar[i],
-              menuKonteks: true,
-              // 9-E8: kartu membesar menjadi Detail materi.
-              onBuka: bukaDetailMateri,
+            ReaksiGulir(
+              tutupAtas: _tinggiBarAtas(context),
+              child: MateriCard(
+                materi: daftar[i],
+                menuKonteks: true,
+                parallax: true,
+                // 9-E8: kartu membesar menjadi Detail materi.
+                onBuka: bukaDetailMateri,
+              ),
             ),
             daftar[i].id,
             sirkel: false,
