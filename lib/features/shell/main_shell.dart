@@ -48,8 +48,8 @@ import 'tetesan_tab.dart';
 /// pil itu berlensa selama berpindah atau diseret ([TetesanTab]).
 ///
 /// 9-C11: di ponsel, satu info singkat ([PemantauInfo], [KapsulInfo]) tampil
-/// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot di dinding
-/// kanan (BannerKabar, 9-C14).
+/// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot, di atas
+/// layar (BannerKabar, 9-C16).
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = tabBeranda});
 
@@ -574,8 +574,9 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     // P9: Drawer yang sama untuk ponsel (dibuka dari ikon menu Beranda) dan
     // layar lebar (dibuka dari ikon menu di NavigationRail).
     // 9-C8: grup kaca sendiri, karena drawer menumpuk di atas kaca lain.
-    // 9-C14: maskot menghilang selama drawer terbuka.
+    // 9-C16: rumah maskot di halaman tertutup selama drawer terbuka.
     final drawer = SembunyikanMaskot(
+      hanyaMenutupi: true,
       child: GrupKaca(child: AppDrawer(shell: this)),
     );
     if (ukuran == WindowSize.compact) {

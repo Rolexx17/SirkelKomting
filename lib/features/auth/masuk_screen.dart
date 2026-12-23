@@ -138,7 +138,7 @@ class _MasukScreenState extends State<MasukScreen> {
               children: [
                 // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
                 // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
-                // 8-R3: LogoSirkel + wordmark (dulu logo PNG).
+                // 8-R3: logo + wordmark (dulu logo PNG). 9-C16: logonya maskot.
                 if (!context.isExpanded) ...const [
                   Align(alignment: Alignment.centerLeft, child: MerekSirkel()),
                   SizedBox(height: AppSizes.xxl),

@@ -26,6 +26,7 @@ import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -118,7 +119,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _tebalCincinAvatar = 3.0;
   static const _jarakCincinAvatar = 2.0;
 
-  /// 9-C7: avatar kecil di bar ringkas, dan baris maksimum ringkasan minggu.
+  /// 9-C7: avatar kecil di bar ringkas (hanya bila maskot dimatikan), dan baris
+  /// maksimum ringkasan minggu.
   static const _ukuranAvatarRingkas = 28.0;
   static const _barisRingkasan = 2;
 
@@ -290,7 +292,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ];
 
           // 9-C7: sapaan + nama = judul besar ala iOS. Digulir, ia menyusut
-          // menjadi bar kaca berisi avatar kecil, "Beranda", dan lonceng.
+          // menjadi bar kaca berisi maskot, "Beranda", dan lonceng.
           // 9-J15: latarnya LatarHalaman milik MainShell.
           return CustomScrollView(
             slivers: [
@@ -356,8 +358,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// 9-C7: kepala Beranda sebagai [SliverJudulBesar] khusus: avatar bercincin,
-  /// sapaan, nama, dan ringkasan minggu ini; bar ringkasnya avatar kecil +
-  /// "Beranda". Ikon menu (ponsel) dan lonceng tetap di bar saat digulir.
+  /// sapaan, nama, dan ringkasan minggu ini; bar ringkasnya maskot + "Beranda"
+  /// (9-C16; tanpa maskot: avatar kecil). Ikon menu (ponsel) dan lonceng tetap di
+  /// bar saat digulir.
   /// Dasar: Apple HIG — kontinuitas ruang: identitas pengguna ikut menyusut
   /// ke bar, bukan hilang.
   Widget _judulBesar(BuildContext context) {
@@ -478,25 +481,29 @@ class _BerandaScreenState extends State<BerandaScreen> {
         _lonceng(context),
         const SizedBox(width: AppSizes.s),
       ],
-      judulRingkas: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          UserAvatar(
-            imagePath: pengguna.avatar,
-            nama: pengguna.nama,
-            size: _ukuranAvatarRingkas,
-          ),
-          const SizedBox(width: AppSizes.s),
-          Flexible(
-            child: Text(
-              ShellStrings.beranda,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleMedium,
+      // 9-C16: tempat avatar kecilnya ditinggali maskot; dua lingkaran
+      // bersebelahan terlalu ramai.
+      judulRingkas: context.maskotNyala
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UserAvatar(
+                  imagePath: pengguna.avatar,
+                  nama: pengguna.nama,
+                  size: _ukuranAvatarRingkas,
+                ),
+                const SizedBox(width: AppSizes.s),
+                Flexible(
+                  child: Text(
+                    ShellStrings.beranda,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
       kepala: KepalaBesar(
         tinggi: (lebar) => math.max(_ukuranAvatarHeader, tinggiTeks(lebar)),
         isi: kepala,

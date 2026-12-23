@@ -16,6 +16,7 @@ import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/kata_utuh.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
@@ -373,6 +374,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
             // Halaman ini tanpa judul besar, jadi kapsulnya selalu tampil.
             title: KapsulJudul(
               tampil: true,
+              awalan: context.maskotNyala
+                  ? const RumahMaskot(ukuran: RumahMaskot.kecil)
+                  : null,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
+import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/akun.dart';
 import '../../data/models/data_akademik.dart';
@@ -14,6 +15,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -171,7 +173,22 @@ class _DaftarScreenState extends State<DaftarScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 8-R3: judul halaman headlineMedium ExtraBold (dari tema).
-                Text(AuthStrings.daftarJudul, style: text.headlineMedium),
+                // 9-C16: tanpa logo di layar ini, jadi maskot di kanan judulnya;
+                // di layar ≥ 840 ia di panel brand.
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        AuthStrings.daftarJudul,
+                        style: text.headlineMedium,
+                      ),
+                    ),
+                    if (context.maskotNyala && !context.isExpanded) ...const [
+                      SizedBox(width: AppSizes.sm),
+                      RumahMaskot(),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: AppSizes.s),
                 Text(
                   AuthStrings.daftarSubjudul,

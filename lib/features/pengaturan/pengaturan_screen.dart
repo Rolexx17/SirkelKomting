@@ -103,7 +103,7 @@ class PengaturanScreen extends StatelessWidget {
                         ),
                       ),
                       pemisah,
-                      // P11: Switch maskot di dinding kanan (9-R14).
+                      // P11: Switch maskot (9-R14).
                       KetukMengecil(
                         child: SwitchListTile(
                           secondary: const Icon(Icons.face_outlined),

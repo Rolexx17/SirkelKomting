@@ -38,8 +38,8 @@ class PengaturanProvider extends ChangeNotifier {
   /// mengembalikan info yang pernah disembunyikan (MainShell).
   bool get infoSingkat => _infoSingkat;
 
-  /// 9-R14: maskot di dinding kanan. false = tidak terlihat saat diam; pesannya
-  /// (kabar & konfirmasi singkat) tetap muncul dari sana.
+  /// 9-R14: maskot di judul setiap halaman (9-C16). false = tidak ada maskot;
+  /// pesannya (kabar & konfirmasi singkat) tetap muncul di atas layar.
   bool get maskot => _maskot;
   bool get notifikasiAktif => _notifikasiAktif;
 

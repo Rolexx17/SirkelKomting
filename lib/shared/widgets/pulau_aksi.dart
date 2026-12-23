@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../state/notifikasi_provider.dart';
+import '../../state/pengaturan_provider.dart';
+import 'kendali_maskot.dart';
 import 'maskot_sirkel.dart';
 import 'susunan_maskot.dart';
 
 /// 9-C9: konfirmasi sukses satu baris yang tampil sebentar
-/// (±[AppMotion.pulauAksi]). 9-C14: disampaikan maskot di dinding kanan, dengan
-/// raut senang (BannerKabar).
+/// (±[AppMotion.pulauAksi]). 9-C16: disampaikan maskot di atas layar, dengan raut
+/// senang (BannerKabar).
 ///
 /// Dipakai HANYA untuk konfirmasi sukses tanpa tombol: disimpan, tautan
 /// disalin, laporan & penilaian terkirim, profil/sandi/Mata kuliahmu
@@ -88,19 +90,22 @@ class IsiPulauAksi extends StatelessWidget {
       alignment: Alignment.centerLeft,
       widthFactor: 1,
       heightFactor: 1,
-      child: Text(
-        teks,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+      child: BarisPesan(
+        urutan: 0,
+        child: Text(
+          teks,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+        ),
       ),
     ),
   );
 }
 
 /// Konfirmasi yang berdiri sendiri di Overlay (lihat [PulauAksi.tampilkan]):
-/// maskot datang bersama pesannya, lalu kembali ke balik dinding.
+/// gerak & tempatnya sama dengan pesan BannerKabar, tanpa antrean.
 class _PesanLepas extends StatefulWidget {
   const _PesanLepas({required this.teks, required this.saatSelesai});
 
@@ -112,30 +117,52 @@ class _PesanLepas extends StatefulWidget {
 }
 
 class _PesanLepasState extends State<_PesanLepas>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _gerak = AnimationController(vsync: this);
-  Timer? _timer;
+    with TickerProviderStateMixin {
+  static final _kendali = KendaliMaskot.bersama;
 
-  static const _nol = AlwaysStoppedAnimation<double>(0);
+  late final GerakPesan _gerak = GerakPesan(this, saatTertutup: _selesai);
+  Timer? _timer;
+  bool _bermaskot = true;
+  bool _keRumah = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_timer != null) return;
-    _gerak
-      ..duration = AppMotion.durasi(context, AppMotion.pulau)
-      ..forward();
+    _bermaskot =
+        (context.read<PengaturanProvider?>()?.maskot ?? true) &&
+        !_kendali.tersembunyi;
+    final dari = _tempatMaskot();
+    if (_bermaskot) _kendali.keluar(this);
+    _gerak.buka(dari, AppMotion.durasi(context, AppMotion.pulau));
     _timer = Timer(AppMotion.pulauAksi, _tutup);
   }
 
-  Future<void> _tutup() async {
-    await _gerak.reverse();
+  /// Rumah maskot yang terlihat, atau tengah atas layar.
+  Rect _tempatMaskot() {
+    final rumah = _bermaskot ? _kendali.kotakRumah : null;
+    _keRumah = rumah != null;
+    return rumah ??
+        LetakPesan.asalAtas(
+          MediaQuery.sizeOf(context),
+          MediaQuery.viewPaddingOf(context),
+        );
+  }
+
+  void _tutup() => _gerak.tutup(
+    _tempatMaskot(),
+    AppMotion.durasi(context, AppMotion.pulauTutup),
+  );
+
+  void _selesai() {
+    _kendali.pulang(this, memantul: _keRumah);
     if (mounted) widget.saatSelesai();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _kendali.pulang(this);
     _gerak.dispose();
     super.dispose();
   }
@@ -145,20 +172,20 @@ class _PesanLepasState extends State<_PesanLepas>
     final aman = MediaQuery.viewPaddingOf(context);
     return IgnorePointer(
       child: SusunanMaskot(
-        aman: aman,
-        porsiY: LetakMaskot.porsiAwal,
-        terlihat: _nol,
         gerak: _gerak,
-        geser: _nol,
+        aman: aman,
         pesan: KapsulPesan(
           gerak: _gerak,
-          terlihat: _nol,
           aman: aman,
+          bermaskot: _bermaskot,
           child: IsiPulauAksi(widget.teks),
         ),
-        maskot: const ExcludeSemantics(
-          child: MaskotSirkel(raut: RautMaskot.senang, lirik: Offset(1, 0)),
-        ),
+        maskot: _bermaskot
+            ? const MaskotSirkel(
+                raut: RautMaskot.senang,
+                rautAwal: RautMaskot.diam,
+              )
+            : null,
       ),
     );
   }

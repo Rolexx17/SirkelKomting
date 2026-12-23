@@ -21,6 +21,7 @@ import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
@@ -128,7 +129,14 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
                   ? const KetukMengecil(child: BackButton())
                   : null,
               // Judul halaman konsisten dengan layar lain yang punya AppBar.
-              title: const Text(MateriStrings.judulDetail),
+              title: context.maskotNyala
+                  ? const KapsulJudul(
+                      tampil: false,
+                      tetap: true,
+                      awalan: RumahMaskot(ukuran: RumahMaskot.kecil),
+                      child: Text(MateriStrings.judulDetail),
+                    )
+                  : const Text(MateriStrings.judulDetail),
               actions: aksi,
             )
           : null,
@@ -227,6 +235,11 @@ class _TataLetakTegakState extends State<_TataLetakTegak> {
               builder: (context) => KapsulJudul(
                 tampil: LingkupBar.tergulir(context),
                 tetap: true,
+                // 9-C16: di kanan judul materi sudah ada cincin progresnya, jadi
+                // maskot tinggal di bar.
+                awalan: context.maskotNyala
+                    ? const RumahMaskot(ukuran: RumahMaskot.kecil)
+                    : null,
                 child: Text(
                   MateriStrings.judulDetail,
                   maxLines: 1,

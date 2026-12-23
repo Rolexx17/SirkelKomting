@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show BoxHitTestResult, BoxParentData, RenderShiftedBox;
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
@@ -138,7 +142,8 @@ class KapsulJudul extends StatefulWidget {
   final bool tetap;
   final bool berkaca;
 
-  /// Tempat maskot di kiri teks, sebesar [ukuranAwalan]; null = tanpa tempat.
+  /// Tempat maskot di kiri teks, sebesar [ukuranAwalan] dengan area ketuk
+  /// [ketukAwalan]; null = tanpa tempat.
   final Widget? awalan;
   final Widget child;
 
@@ -146,6 +151,7 @@ class KapsulJudul extends StatefulWidget {
   /// tinggi di huruf besar, asal tetap di dalam bar.
   static const tinggi = 40.0;
   static const ukuranAwalan = 28.0;
+  static const ketukAwalan = 44.0;
 
   /// Penanda kaca kapsulnya (dipakai test).
   static const kunciKaca = ValueKey('kapsul-judul');
@@ -226,7 +232,7 @@ class _KapsulJudulState extends State<KapsulJudul>
         final skala =
             KapsulJudul._skalaAwal + (1 - KapsulJudul._skalaAwal) * nilai;
         // Yang sedang pergi tidak dibacakan: judul besarnya sudah kembali.
-        return ExcludeSemantics(
+        final kapsul = ExcludeSemantics(
           excluding: !widget.tampil && !widget.tetap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: KapsulJudul.tinggi),
@@ -258,8 +264,69 @@ class _KapsulJudulState extends State<KapsulJudul>
             ),
           ),
         );
+        return awalan == null ? kapsul : _RuangKetuk(child: kapsul);
       },
       child: isi,
+    );
+  }
+}
+
+/// 9-C16: memperluas area ketuk [KapsulJudul.awalan] menjadi
+/// [KapsulJudul.ketukAwalan] ke segala arah tanpa mengubah tampilan kapsulnya:
+/// ruangnya paling sedikit setinggi itu, dan sentuhan di ujung kirinya
+/// diteruskan ke titik tengah awalannya (cara yang sama dengan area ketuk 48 px
+/// tombol Material).
+class _RuangKetuk extends SingleChildRenderObjectWidget {
+  const _RuangKetuk({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderRuangKetuk();
+}
+
+class _RenderRuangKetuk extends RenderShiftedBox {
+  _RenderRuangKetuk() : super(null);
+
+  static BoxConstraints _batasAnak(BoxConstraints batas) =>
+      batas.copyWith(minHeight: 0);
+
+  static Size _ukuranDari(Size anak, BoxConstraints batas) => batas.constrain(
+    Size(anak.width, math.max(anak.height, KapsulJudul.ketukAwalan)),
+  );
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    final anak = child;
+    if (anak == null) return constraints.smallest;
+    return _ukuranDari(anak.getDryLayout(_batasAnak(constraints)), constraints);
+  }
+
+  @override
+  void performLayout() {
+    final anak = child;
+    if (anak == null) {
+      size = constraints.smallest;
+      return;
+    }
+    anak.layout(_batasAnak(constraints), parentUsesSize: true);
+    size = _ukuranDari(anak.size, constraints);
+    (anak.parentData! as BoxParentData).offset = Offset(
+      0,
+      (size.height - anak.size.height) / 2,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position)) return false;
+    if (position.dx > KapsulJudul.ketukAwalan) {
+      return super.hitTest(result, position: position);
+    }
+    // Awalannya sepusat dengan ujung kapsul yang membulat.
+    final tengah = Offset(KapsulJudul.tinggi / 2, size.height / 2);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(tengah),
+      position: tengah,
+      hitTest: (hasil, _) => super.hitTest(hasil, position: tengah),
     );
   }
 }

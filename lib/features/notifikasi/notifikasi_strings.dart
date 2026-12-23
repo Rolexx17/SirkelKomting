@@ -17,7 +17,7 @@ class NotifikasiStrings {
   // 9-C1: kabar baru yang disampaikan maskot
   static String labelBanner(String teks) => 'Kabar baru: $teks';
 
-  // 9-C14: maskot di dinding kanan & sapaannya saat diketuk
+  // 9-C16: maskot di judul halaman & sapaannya saat diketuk
   static const maskot = 'Maskot Sirkel';
   static const sapaanMaskot = 'Hai, aku teman belajarmu di Sirkel';
   static const semuaSudahDibaca = 'Semua kabar sudah kamu baca';

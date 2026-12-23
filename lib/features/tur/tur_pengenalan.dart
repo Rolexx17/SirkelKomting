@@ -84,7 +84,8 @@ class _RuteTur extends PageRouteBuilder<void> {
         barrierDismissible: false,
         transitionDuration: AppMotion.sedang,
         reverseTransitionDuration: AppMotion.sedang,
-        // 9-C14: maskot tidak bersaing dengan yang disorot.
+        // 9-C16: maskot di halaman tidak bersaing dengan yang disorot; tempatnya
+        // tetap, jadi yang disorot tidak bergeser.
         pageBuilder: (context, animasi, animasiKedua) => SembunyikanMaskot(
           child: _TurPengenalan(shell: shell, cobaKrs: cobaKrs),
         ),

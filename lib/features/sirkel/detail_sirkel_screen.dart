@@ -29,6 +29,7 @@ import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/menu_kaca.dart';
 import '../../shared/widgets/mode_badge.dart';
 import '../../shared/widgets/pil_kaca.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -373,6 +374,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
                     ),
                     child: _Konten(
                       sirkel: sirkel,
+                      ciut: _ciut,
                       mentorSendiri: mentorSendiri,
                       baruGabung: _baruGabung,
                       // Data anggota terbaru dibaca saat sheet dibuka.
@@ -620,6 +622,10 @@ class _AppBarSampul extends StatelessWidget {
       leading: bisaKembali ? const TombolKaca(child: BackButton()) : null,
       title: KapsulJudul(
         tampil: ciut,
+        // 9-C16: maskot pindah ke sini dari baris judulnya.
+        awalan: context.maskotNyala
+            ? RumahMaskot(ukuran: RumahMaskot.kecil, tampil: ciut)
+            : null,
         child: Text(
           sirkel.judul,
           maxLines: 1,
@@ -828,6 +834,7 @@ class _SampulDetail extends StatelessWidget {
 class _Konten extends StatelessWidget {
   const _Konten({
     required this.sirkel,
+    required this.ciut,
     required this.mentorSendiri,
     required this.baruGabung,
     required this.onLihatAnggota,
@@ -835,6 +842,9 @@ class _Konten extends StatelessWidget {
   });
 
   final Sirkel sirkel;
+
+  /// true = judulnya sudah tampil di bar, jadi maskotnya juga di sana.
+  final bool ciut;
   final bool mentorSendiri;
   final bool baruGabung;
   final VoidCallback onLihatAnggota;
@@ -895,16 +905,37 @@ class _Konten extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              eyebrow.toUpperCase(),
-              // 9-E15: onSurfaceVariant, karena primary kurang kontras langsung di
-              // atas gambar latar.
-              style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSizes.xs),
-            Text(
-              sirkel.judul,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            // 9-C16: rumah maskot di kanan judul sirkel.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        eyebrow.toUpperCase(),
+                        // 9-E15: onSurfaceVariant, karena primary kurang kontras
+                        // langsung di atas gambar latar.
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.xs),
+                      Text(
+                        sirkel.judul,
+                        style: text.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (context.maskotNyala) ...[
+                  const SizedBox(width: AppSizes.sm),
+                  RumahMaskot(tampil: !ciut),
+                ],
+              ],
             ),
             const SizedBox(height: AppSizes.sm),
             // Label statis (bukan Chip yang tampak seperti tombol): ModeBadge +

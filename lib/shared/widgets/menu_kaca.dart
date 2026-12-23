@@ -4,12 +4,10 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
 import 'kaca_buram.dart';
-import 'sembunyikan_maskot.dart';
 
 /// 9-J12: bahan kaca bersama untuk isi menu: chip bermenu & urutan Jelajah
 /// (MenuAnchor) dan menu titik tiga Detail sirkel (PopupMenuButton, lewat
-/// [IsiMenuKaca]). Bentuk & jaraknya dari [AppTheme]; maskot menyingkir selama
-/// menu ini terbuka.
+/// [IsiMenuKaca]). Bentuk & jaraknya dari [AppTheme].
 ///
 /// 9-J16: bahannya permukaan besar, sama dengan sheet: di tengahnya warna error
 /// kembali terbaca, jadi aksi yang merusak berwarna error dan berhuruf tebal
@@ -43,33 +41,31 @@ class PanelMenuKaca extends StatelessWidget {
     final tema = Theme.of(context);
     final warna = tema.colorScheme.onSurface;
     final semua = WidgetStatePropertyAll(warna);
-    return SembunyikanMaskot(
-      child: KacaBuram.permukaan(
-        bentuk: AppTheme.bentukMenu,
-        bayangan: false,
-        kekuatan: kekuatan,
-        child: Theme(
-          data: tema.copyWith(
-            radioTheme: RadioThemeData(fillColor: semua),
-            menuButtonTheme: MenuButtonThemeData(
-              style: ButtonStyle(
-                foregroundColor: semua,
-                iconColor: semua,
-                padding: const WidgetStatePropertyAll(jarakBaris),
-              ),
-            ),
-            listTileTheme: tema.listTileTheme.copyWith(
-              iconColor: warna,
-              textColor: warna,
+    return KacaBuram.permukaan(
+      bentuk: AppTheme.bentukMenu,
+      bayangan: false,
+      kekuatan: kekuatan,
+      child: Theme(
+        data: tema.copyWith(
+          radioTheme: RadioThemeData(fillColor: semua),
+          menuButtonTheme: MenuButtonThemeData(
+            style: ButtonStyle(
+              foregroundColor: semua,
+              iconColor: semua,
+              padding: const WidgetStatePropertyAll(jarakBaris),
             ),
           ),
-          child: Padding(
-            padding: AppTheme.jarakMenu,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
+          listTileTheme: tema.listTileTheme.copyWith(
+            iconColor: warna,
+            textColor: warna,
+          ),
+        ),
+        child: Padding(
+          padding: AppTheme.jarakMenu,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
           ),
         ),
       ),

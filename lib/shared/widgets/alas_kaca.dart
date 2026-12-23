@@ -20,8 +20,9 @@ import 'lingkup_latar.dart';
 /// Memakai cadangannya, dengan pudar [AppMotion.latarMuncul], bila: shader atau
 /// gambar latarnya belum siap, "Kurangi transparansi" menyala, atau [aktif]
 /// false. Di kepala halaman lensanya tetap hadir saat digulir (9-C19), karena di
-/// baliknya selalu latar halaman (JalurStatus). Tanpa [LingkupLatar] (sheet, dialog, di dalam kartu lain, test) tidak ada lensa,
-/// hanya kilaunya ([KilauKaca]), yang selalu berada di belakang [child].
+/// baliknya selalu latar halaman (JalurStatus). Tanpa [LingkupLatar] (sheet,
+/// dialog, di dalam kartu lain, test) tidak ada lensa, hanya kilaunya
+/// ([KilauKaca]), yang selalu berada di belakang [child].
 class AlasKaca extends StatelessWidget {
   const AlasKaca({
     super.key,

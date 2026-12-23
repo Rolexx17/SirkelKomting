@@ -17,7 +17,6 @@ import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
-import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../state/materi_provider.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../tur/tur_kunci.dart';
@@ -521,47 +520,43 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
           view.devicePixelRatio,
         ),
       ),
-      // 9-C14: maskot menyingkir selama menunya terbuka.
-      child: SembunyikanMaskot(
+      // 8-E2: kolom dropdown berbentuk pil (perilaku keyboard 7.1b tidak
+      // berubah; hanya gaya garis tepi lewat Theme).
+      child: Theme(
         key: _kunciDropdown,
-        saat: () => _menuDropdown.isOpen,
-        // 8-E2: kolom dropdown berbentuk pil (perilaku keyboard 7.1b tidak
-        // berubah; hanya gaya garis tepi lewat Theme).
-        child: Theme(
-          data: _temaPil(Theme.of(context), context.kacaIsi),
-          // 9-E16: alas kaca di belakang kolomnya.
-          child: AlasBelakang(
-            sasaran: SasaranAlas.kolom,
-            bentuk: context.kacaIsi.kapsul,
-            child: DropdownMenu<String>(
-              controller: _mataKuliahController,
-              menuController: _menuDropdown,
-              // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
-              // diketuk (canRequestFocus bawaan FocusNode = true).
-              focusNode: _fokusDropdown,
-              width: lebar,
-              menuHeight: tinggiMenu,
-              alignmentOffset: const Offset(0, _jarakMenu),
-              label: const Text(MateriStrings.labelMataKuliah),
-              leadingIcon: const Icon(Icons.menu_book_outlined),
-              enableFilter: true,
-              // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
-              // tidak digeser lagi oleh EditableText saat mengetik (geseran
-              // halaman menutup menu).
-              scrollPadding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
-                0,
-                AppSizes.pagePadding,
-                AppSizes.pagePadding,
-              ),
-              onSelected: (mk) {
-                if (mk != null) _pilih(mk);
-              },
-              dropdownMenuEntries: [
-                for (final mk in mataKuliah)
-                  DropdownMenuEntry(value: mk, label: mk),
-              ],
+        data: _temaPil(Theme.of(context), context.kacaIsi),
+        // 9-E16: alas kaca di belakang kolomnya.
+        child: AlasBelakang(
+          sasaran: SasaranAlas.kolom,
+          bentuk: context.kacaIsi.kapsul,
+          child: DropdownMenu<String>(
+            controller: _mataKuliahController,
+            menuController: _menuDropdown,
+            // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
+            // diketuk (canRequestFocus bawaan FocusNode = true).
+            focusNode: _fokusDropdown,
+            width: lebar,
+            menuHeight: tinggiMenu,
+            alignmentOffset: const Offset(0, _jarakMenu),
+            label: const Text(MateriStrings.labelMataKuliah),
+            leadingIcon: const Icon(Icons.menu_book_outlined),
+            enableFilter: true,
+            // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
+            // tidak digeser lagi oleh EditableText saat mengetik (geseran
+            // halaman menutup menu).
+            scrollPadding: const EdgeInsets.fromLTRB(
+              AppSizes.pagePadding,
+              0,
+              AppSizes.pagePadding,
+              AppSizes.pagePadding,
             ),
+            onSelected: (mk) {
+              if (mk != null) _pilih(mk);
+            },
+            dropdownMenuEntries: [
+              for (final mk in mataKuliah)
+                DropdownMenuEntry(value: mk, label: mk),
+            ],
           ),
         ),
       ),

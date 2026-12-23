@@ -9,6 +9,7 @@ import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/spinner_tombol.dart';
 import 'onboarding_page.dart';
 import 'onboarding_strings.dart';
@@ -90,17 +91,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
-                // 9-R18: pil kaca dari tema (AlasTombol).
-                child: KetukMengecil(
-                  child: TextButton(
-                    onPressed: _keMasuk,
-                    child: const Text(OnboardingStrings.lewati),
+            // 9-C16: logo Splash mendarat di kiri atas dan menjadi maskot,
+            // sejajar dengan teks di bawahnya.
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSizes.pagePadding,
+                right: AppSizes.s,
+              ),
+              child: Row(
+                children: [
+                  if (context.maskotNyala) const RumahMaskot(),
+                  const Spacer(),
+                  // 9-R18: pil kaca dari tema (AlasTombol).
+                  KetukMengecil(
+                    child: TextButton(
+                      onPressed: _keMasuk,
+                      child: const Text(OnboardingStrings.lewati),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             Expanded(

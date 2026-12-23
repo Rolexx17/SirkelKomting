@@ -12,7 +12,6 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/maskot_sirkel.dart';
-import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../notifikasi/widgets/banner_kabar.dart';
 
 /// Layar pembuka: logo, nama aplikasi, tagline, dan label SDG 4. Setelah
@@ -22,7 +21,7 @@ import '../notifikasi/widgets/banner_kabar.dart';
 /// 9-R13: cerita singkat dari tagline "nggak ada yang ketinggalan": logo
 /// tergambar, berubah menjadi maskot, lalu tiga teman datang dan duduk di celah
 /// cincinnya; yang terakhir terlambat dan tetap ditunggu. 9-R14: saat keluar,
-/// logonya terbang ke dinding kanan dan menjadi maskot di semua halaman.
+/// logonya terbang ke rumah maskot di Onboarding (9-C16).
 ///
 /// 9-R18: panggungnya cakram kaca cair yang membal masuk. Kacanya mengangkat
 /// latar primary mendekati surface, jadi logonya memakai warna aslinya, sama
@@ -187,77 +186,73 @@ class _SplashScreenState extends State<SplashScreen>
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return SembunyikanMaskot(
-      // Di Splash, logonyalah maskotnya.
-      saat: () => !_diserahkan,
-      child: Scaffold(
-        backgroundColor: scheme.primary,
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: _keOnboarding,
-          child: CustomPaint(
-            painter: _PelukisPojok(
-              scheme.onPrimary.withValues(alpha: SplashScreen.opasitasPojok),
-            ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Center(
-                      // Scroll hanya sebagai pengaman di landscape pendek
-                      // (915×412).
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppSizes.pagePadding),
-                        // Teman yang datang dari tepi melewati area gulirnya.
-                        clipBehavior: Clip.none,
-                        child: AnimatedBuilder(
-                          animation: _cerita,
-                          builder: (context, _) => Column(
-                            children: [
-                              _panggungLogo(context),
-                              const SizedBox(height: AppSizes.m),
-                              _masuk(
-                                _masukNama,
-                                Text(
-                                  AppStrings.appName,
-                                  textAlign: TextAlign.center,
-                                  style: text.displaySmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: scheme.onPrimary,
+    return Scaffold(
+      backgroundColor: scheme.primary,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _keOnboarding,
+        child: CustomPaint(
+          painter: _PelukisPojok(
+            scheme.onPrimary.withValues(alpha: SplashScreen.opasitasPojok),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    // Scroll hanya sebagai pengaman di landscape pendek
+                    // (915×412).
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSizes.pagePadding),
+                      // Teman yang datang dari tepi melewati area gulirnya.
+                      clipBehavior: Clip.none,
+                      child: AnimatedBuilder(
+                        animation: _cerita,
+                        builder: (context, _) => Column(
+                          children: [
+                            _panggungLogo(context),
+                            const SizedBox(height: AppSizes.m),
+                            _masuk(
+                              _masukNama,
+                              Text(
+                                AppStrings.appName,
+                                textAlign: TextAlign.center,
+                                style: text.displaySmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.onPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppSizes.s),
+                            _masuk(
+                              _masukTagline,
+                              Text(
+                                AppStrings.tagline,
+                                textAlign: TextAlign.center,
+                                style: text.bodyMedium?.copyWith(
+                                  color: scheme.onPrimary.withValues(
+                                    alpha: 0.85,
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: AppSizes.s),
-                              _masuk(
-                                _masukTagline,
-                                Text(
-                                  AppStrings.tagline,
-                                  textAlign: TextAlign.center,
-                                  style: text.bodyMedium?.copyWith(
-                                    color: scheme.onPrimary.withValues(
-                                      alpha: 0.85,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                  Padding(
-                    // Kiri-kanan lebih rapat agar label SDG 4 muat satu baris di
-                    // 360.
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSizes.s,
-                      vertical: AppSizes.pagePadding,
-                    ),
-                    child: _pilSdg(context),
+                ),
+                Padding(
+                  // Kiri-kanan lebih rapat agar label SDG 4 muat satu baris di
+                  // 360.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.s,
+                    vertical: AppSizes.pagePadding,
                   ),
-                ],
-              ),
+                  child: _pilSdg(context),
+                ),
+              ],
             ),
           ),
         ),

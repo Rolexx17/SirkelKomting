@@ -15,6 +15,7 @@ import '../../shared/widgets/jalur_status.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/sirkel_provider.dart';
 import 'denah_data.dart';
@@ -109,6 +110,9 @@ class DenahScreen extends StatelessWidget {
           // Halaman ini tanpa judul besar, jadi kapsulnya selalu tampil.
           title: KapsulJudul(
             tampil: true,
+            awalan: context.maskotNyala
+                ? const RumahMaskot(ukuran: RumahMaskot.kecil)
+                : null,
             child: Text(
               lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi,
               maxLines: 1,

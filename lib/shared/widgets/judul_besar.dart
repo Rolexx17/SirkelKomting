@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +7,7 @@ import '../../core/constants/app_sizes.dart';
 import 'bar_mengambang.dart';
 import 'jalur_status.dart';
 import 'masuk_bertahap.dart';
+import 'rumah_maskot.dart';
 
 /// 9-C6: judul halaman gaya iOS untuk CustomScrollView (pengganti AppBar).
 ///
@@ -20,6 +22,8 @@ import 'masuk_bertahap.dart';
 ///   sampai ke kolom cari, filter, atau TabBar yang menempel, jadi kepalanya
 ///   tampak sama sebelum & sesudah digulir: tanpa panel, kapsul, atau tombol kaca.
 /// - Ditarik melewati atas (pantul): judul besar membesar tipis, maks 5%.
+/// - 9-C16: maskot tinggal di kanan baris judul besar ([RumahMaskot]). Selagi
+///   judulnya lewat ia mengecil, lalu pindah ke kiri judul ringkas.
 ///
 /// Dasar: Apple HIG — kontinuitas ruang: pengguna selalu tahu sedang di
 /// halaman mana, dan isi mendapat ruang penuh saat digulir.
@@ -59,8 +63,8 @@ class SliverJudulBesar extends StatefulWidget {
   /// [judul] biasa.
   final KepalaBesar? kepala;
 
-  /// 9-C7: pengganti teks judul di bar ringkas (Beranda: avatar kecil +
-  /// "Beranda"); null = teks [judul].
+  /// 9-C7: pengganti teks judul di bar ringkas (Beranda tanpa maskot: avatar
+  /// kecil + "Beranda"); null = teks [judul].
   final Widget? judulRingkas;
 
   /// P7: lebar isi halaman, agar judul sejajar dengannya; double.infinity =
@@ -144,6 +148,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
     // Dibaca di sini agar perubahan tema, skala teks, dan padding layar
     // membangun ulang bar (builder di bawah berjalan saat layout).
     final ukuran = _UkuranJudul.dari(context);
+    final maskot = context.maskotNyala;
     // 9-J9: tombol kembali bawaan AppBar, dibungkus agar ikut membal.
     // 9-C18: menjadi kaca saat digulir.
     final kembali =
@@ -158,12 +163,17 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         final tersimpan = _barTersimpan;
         if (tersimpan != null && _lebarTersimpan == lebar) return tersimpan;
         _lebarTersimpan = lebar;
-        return _barTersimpan = _bar(ukuran, lebar, kembali);
+        return _barTersimpan = _bar(ukuran, lebar, kembali, maskot: maskot);
       },
     );
   }
 
-  Widget _bar(_UkuranJudul ukuran, double lebar, Widget? kembali) {
+  Widget _bar(
+    _UkuranJudul ukuran,
+    double lebar,
+    Widget? kembali, {
+    required bool maskot,
+  }) {
     // P7: judul sejajar dengan isi yang dibatasi 560 px di layar lebar.
     final tepi =
         math.max(0.0, (lebar - widget.lebarIsi) / 2) + AppSizes.pagePadding;
@@ -171,7 +181,9 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
       left: math.max(tepi, ukuran.aman.left + AppSizes.pagePadding),
       right: math.max(tepi, ukuran.aman.right + AppSizes.pagePadding),
     );
-    final lebarTeks = math.max(0.0, lebar - padding.horizontal);
+    // 9-C16: teksnya berhenti sebelum maskot.
+    final ruangMaskot = maskot ? RumahMaskot.besar + AppSizes.sm : 0.0;
+    final lebarTeks = math.max(0.0, lebar - padding.horizontal - ruangMaskot);
     final kepala = widget.kepala;
     final subjudul = kepala == null ? widget.subjudul : null;
     final tinggiJudul = kepala == null
@@ -180,6 +192,11 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
     final tinggiSubjudul = subjudul == null
         ? 0.0
         : AppSizes.xs + ukuran.ukur(subjudul, ukuran.gayaSubjudul, lebarTeks);
+    // Judul satu baris tanpa subjudul sedikit lebih pendek daripada maskotnya.
+    final ruangBawah = math.max(
+      _KepalaJudul.jarakBawah,
+      maskot ? RumahMaskot.besar - tinggiJudul - tinggiSubjudul : 0.0,
+    );
     final bawah = widget.bawah;
     final menempel = bawah == null
         ? null
@@ -196,7 +213,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
             ),
           );
     final tinggiBawah = menempel?.preferredSize.height ?? 0;
-    final dasar = tinggiSubjudul + _KepalaJudul.jarakBawah;
+    final dasar = tinggiSubjudul + ruangBawah;
     _ambang.atur(
       muncul: dasar + tinggiJudul * _porsiMuncul,
       hilang: dasar + tinggiJudul * _porsiHilang,
@@ -220,7 +237,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
           widget.tinggiBar +
           tinggiJudul +
           tinggiSubjudul +
-          _KepalaJudul.jarakBawah +
+          ruangBawah +
           tinggiBawah,
       // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap mengikuti
       // terang-gelapnya surface.
@@ -239,6 +256,8 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         gayaJudul: ukuran.gayaBesar,
         gayaSubjudul: ukuran.gayaSubjudul,
         padding: padding,
+        ruangMaskot: ruangMaskot,
+        ruangBawah: ruangBawah,
         tinggiJudul: tinggiJudul,
         tinggiBawah: tinggiBawah,
         menyatu: menempel != null,
@@ -471,6 +490,8 @@ class _KepalaJudul extends StatelessWidget {
     required this.gayaJudul,
     required this.gayaSubjudul,
     required this.padding,
+    required this.ruangMaskot,
+    required this.ruangBawah,
     required this.tinggiJudul,
     required this.tinggiBawah,
     required this.menyatu,
@@ -484,13 +505,19 @@ class _KepalaJudul extends StatelessWidget {
   final TextStyle gayaJudul;
   final TextStyle gayaSubjudul;
   final EdgeInsets padding;
+
+  /// Lebar di kanan teks untuk maskot; 0 = tanpa maskot.
+  final double ruangMaskot;
+
+  /// Ruang di bawah judul besar (sebelum isi halaman), paling sedikit
+  /// [jarakBawah].
+  final double ruangBawah;
   final double tinggiJudul;
   final double tinggiBawah;
 
   /// Lihat [LingkupBar.menyatu].
   final bool menyatu;
 
-  /// Ruang di bawah judul besar (sebelum isi halaman).
   static const jarakBawah = AppSizes.s;
 
   /// 9-C18: teks setinggi [tinggi] yang sudah masuk [masuk] px ke balik tombol
@@ -577,47 +604,22 @@ class _KepalaJudul extends StatelessWidget {
                     minHeight: 0,
                     maxHeight: double.infinity,
                     child: denganTarikan(
-                      Padding(
-                        padding: padding.copyWith(bottom: jarakBawah),
-                        child: isiKepala != null
-                            ? Opacity(
-                                opacity: _pudar(masuk, tinggiJudul),
-                                child: isiKepala,
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Opacity(
-                                    opacity: _pudar(masuk, tinggiJudul),
-                                    child: Semantics(
-                                      header: true,
-                                      // Nama halaman bagi pembaca layar saat
-                                      // dibuka.
-                                      namesRoute: true,
-                                      child: Text(
-                                        judul,
-                                        key: SliverJudulBesar.kunciJudulBesar,
-                                        style: gayaJudul,
-                                      ),
-                                    ),
-                                  ),
-                                  if (sub != null) ...[
-                                    const SizedBox(height: AppSizes.xs),
-                                    Opacity(
-                                      opacity: _pudar(
-                                        masuk - tinggiJudul - AppSizes.xs,
-                                        ukuran.maxExtent -
-                                            ukuran.minExtent -
-                                            tinggiJudul -
-                                            AppSizes.xs -
-                                            jarakBawah,
-                                      ),
-                                      child: Text(sub, style: gayaSubjudul),
-                                    ),
-                                  ],
-                                ],
+                      // P6: Stack. Teksnya menentukan ukuran, maskot di kanannya.
+                      Stack(
+                        fit: StackFit.passthrough,
+                        clipBehavior: Clip.none,
+                        children: [
+                          _teks(isiKepala, sub, masuk, ukuran),
+                          if (ruangMaskot > 0)
+                            Positioned(
+                              top: math.max(
+                                0.0,
+                                (tinggiJudul - RumahMaskot.besar) / 2,
                               ),
+                              right: padding.right,
+                              child: _maskot(masuk, dihuni: !lewat),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -626,6 +628,70 @@ class _KepalaJudul extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  /// Rumah maskot yang ikut mengecil & menghilang bersama judulnya.
+  Widget _maskot(double masuk, {required bool dihuni}) {
+    final maju = tinggiJudul <= 0
+        ? 0.0
+        : (masuk / (tinggiJudul * _porsiHabis)).clamp(0.0, 1.0);
+    return Opacity(
+      opacity: _pudar(masuk, tinggiJudul),
+      child: Transform.scale(
+        scale: lerpDouble(1, RumahMaskot.kecil / RumahMaskot.besar, maju)!,
+        child: RumahMaskot(tampil: dihuni),
+      ),
+    );
+  }
+
+  /// Judul besar + subjudul, atau penggantinya.
+  Widget _teks(
+    Widget? isiKepala,
+    String? sub,
+    double masuk,
+    FlexibleSpaceBarSettings ukuran,
+  ) {
+    return Padding(
+      padding: padding.copyWith(
+        right: padding.right + ruangMaskot,
+        bottom: ruangBawah,
+      ),
+      child: isiKepala != null
+          ? Opacity(opacity: _pudar(masuk, tinggiJudul), child: isiKepala)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Opacity(
+                  opacity: _pudar(masuk, tinggiJudul),
+                  child: Semantics(
+                    header: true,
+                    // Nama halaman bagi pembaca layar saat dibuka.
+                    namesRoute: true,
+                    child: Text(
+                      judul,
+                      key: SliverJudulBesar.kunciJudulBesar,
+                      style: gayaJudul,
+                    ),
+                  ),
+                ),
+                if (sub != null) ...[
+                  const SizedBox(height: AppSizes.xs),
+                  Opacity(
+                    opacity: _pudar(
+                      masuk - tinggiJudul - AppSizes.xs,
+                      ukuran.maxExtent -
+                          ukuran.minExtent -
+                          tinggiJudul -
+                          AppSizes.xs -
+                          ruangBawah,
+                    ),
+                    child: Text(sub, style: gayaSubjudul),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
@@ -648,9 +714,13 @@ class _JudulKecil extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khusus = pengganti;
+    final lewat = LingkupBar.judulLewat(context);
     return KapsulJudul(
-      tampil: LingkupBar.judulLewat(context),
+      tampil: lewat,
       berkaca: !LingkupBar.diMenyatu(context),
+      awalan: context.maskotNyala
+          ? RumahMaskot(ukuran: RumahMaskot.kecil, tampil: lewat)
+          : null,
       child: khusus == null
           ? Text(
               judul,

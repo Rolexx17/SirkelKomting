@@ -29,7 +29,6 @@ import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/pulau_aksi.dart';
-import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
@@ -61,9 +60,6 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   /// 9-E9: stepper kuota bergoyang kecil bila tombolnya ditekan di batas.
   final _goyangKuota = GlobalKey<KolomBergoyangState>();
 
-  /// 9-C14: menu kedua dropdown, agar maskot menyingkir selama terbuka.
-  final _menuMataKuliah = MenuController();
-  final _menuLokasi = MenuController();
   final _judul = TextEditingController();
   final _deskripsi = TextEditingController();
 
@@ -709,42 +705,35 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               validator: (_) => _mataKuliah == null
                   ? BuatSirkelStrings.mataKuliahWajib
                   : null,
-              builder: (field) => SembunyikanMaskot(
-                saat: () => _menuMataKuliah.isOpen,
-                child: DropdownMenu<String>(
-                  menuController: _menuMataKuliah,
-                  alignmentOffset: _jarakMenu,
-                  expandedInsets: EdgeInsets.zero,
-                  requestFocusOnTap: false,
-                  // 9-E3: mode ubah → mata kuliah tampil tetapi terkunci.
-                  enabled: !_modeUbah,
-                  label: const Text(BuatSirkelStrings.mataKuliah),
-                  leadingIcon: const Icon(Icons.menu_book),
-                  helperText: _modeUbah
-                      ? BuatSirkelStrings.mataKuliahTerkunci
-                      : BuatSirkelStrings.mataKuliahBantuan,
-                  errorText: field.errorText,
-                  initialSelection: _mataKuliah,
-                  dropdownMenuEntries: [
-                    if (_modeUbah && _mataKuliah != null)
-                      DropdownMenuEntry(
-                        value: _mataKuliah!,
-                        label: _mataKuliah!,
-                      )
-                    else
-                      // Hanya mata kuliah yang sudah diverifikasi untuk mentor
-                      // ini.
-                      for (final mk in Provider.of<AuthProvider>(
-                        context,
-                        listen: false,
-                      ).mataKuliahTerverifikasi)
-                        DropdownMenuEntry(value: mk, label: mk),
-                  ],
-                  onSelected: (mk) {
-                    setState(() => _mataKuliah = mk);
-                    field.didChange(mk);
-                  },
-                ),
+              builder: (field) => DropdownMenu<String>(
+                alignmentOffset: _jarakMenu,
+                expandedInsets: EdgeInsets.zero,
+                requestFocusOnTap: false,
+                // 9-E3: mode ubah → mata kuliah tampil tetapi terkunci.
+                enabled: !_modeUbah,
+                label: const Text(BuatSirkelStrings.mataKuliah),
+                leadingIcon: const Icon(Icons.menu_book),
+                helperText: _modeUbah
+                    ? BuatSirkelStrings.mataKuliahTerkunci
+                    : BuatSirkelStrings.mataKuliahBantuan,
+                errorText: field.errorText,
+                initialSelection: _mataKuliah,
+                dropdownMenuEntries: [
+                  if (_modeUbah && _mataKuliah != null)
+                    DropdownMenuEntry(value: _mataKuliah!, label: _mataKuliah!)
+                  else
+                    // Hanya mata kuliah yang sudah diverifikasi untuk mentor
+                    // ini.
+                    for (final mk in Provider.of<AuthProvider>(
+                      context,
+                      listen: false,
+                    ).mataKuliahTerverifikasi)
+                      DropdownMenuEntry(value: mk, label: mk),
+                ],
+                onSelected: (mk) {
+                  setState(() => _mataKuliah = mk);
+                  field.didChange(mk);
+                },
               ),
             ),
             const SizedBox(height: AppSizes.m),
@@ -949,25 +938,21 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     return FormField<String>(
       key: ValueKey(_mode),
       validator: (_) => _lokasi == null ? BuatSirkelStrings.lokasiWajib : null,
-      builder: (field) => SembunyikanMaskot(
-        saat: () => _menuLokasi.isOpen,
-        child: DropdownMenu<String>(
-          menuController: _menuLokasi,
-          alignmentOffset: _jarakMenu,
-          expandedInsets: EdgeInsets.zero,
-          requestFocusOnTap: false,
-          label: const Text(BuatSirkelStrings.lokasi),
-          leadingIcon: Icon(online ? Icons.videocam : Icons.place),
-          errorText: field.errorText,
-          initialSelection: _lokasi,
-          dropdownMenuEntries: [
-            for (final l in pilihan) DropdownMenuEntry(value: l, label: l),
-          ],
-          onSelected: (l) {
-            setState(() => _lokasi = l);
-            field.didChange(l);
-          },
-        ),
+      builder: (field) => DropdownMenu<String>(
+        alignmentOffset: _jarakMenu,
+        expandedInsets: EdgeInsets.zero,
+        requestFocusOnTap: false,
+        label: const Text(BuatSirkelStrings.lokasi),
+        leadingIcon: Icon(online ? Icons.videocam : Icons.place),
+        errorText: field.errorText,
+        initialSelection: _lokasi,
+        dropdownMenuEntries: [
+          for (final l in pilihan) DropdownMenuEntry(value: l, label: l),
+        ],
+        onSelected: (l) {
+          setState(() => _lokasi = l);
+          field.didChange(l);
+        },
       ),
     );
   }
