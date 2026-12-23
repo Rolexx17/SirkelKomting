@@ -10,6 +10,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../state/pengaturan_provider.dart';
 import 'kaca_cair.dart';
+import 'lingkup_latar.dart';
 
 /// 9-J8: ketebalan bahan kaca.
 /// - [tipis]: panel kecil & tombol di atas gambar; paling bening. Isinya hanya
@@ -418,7 +419,9 @@ class KacaBuram extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(child: latar),
-        ?child,
+        // 9-E16: di balik kaca ini bukan latar halaman, jadi tombol & kartu di
+        // atasnya tidak membelokkan latar itu.
+        if (child case final anak?) LingkupLatar.tanpa(anak),
         if (tepi != null && !cairTampil)
           Positioned.fill(
             child: TepiCahaya(bentuk: tepi, kekuatan: hadir),
@@ -759,6 +762,19 @@ class _GrupKacaState extends State<GrupKaca> {
   Widget build(BuildContext context) =>
       BackdropGroup(backdropKey: _kunci, child: widget.child);
 }
+
+/// 9-J17: bentuk yang hanya menempati sebagian kotaknya (tombol yang sedang
+/// menyusut menjadi lingkaran), sehingga alas kacanya ikut menyusut.
+abstract interface class BentukBerkotak {
+  /// Bagian [rect] yang benar-benar tergambar.
+  Rect kotak(Rect rect);
+}
+
+/// Bagian [rect] yang ditempati kaca [bentuk].
+Rect kotakKaca(ShapeBorder bentuk, Rect rect) => switch (bentuk) {
+  final BentukBerkotak b => b.kotak(rect),
+  _ => rect,
+};
 
 /// Sudut setiap pojok kaca [bentuk] seukuran [ukuran], sudah dibatasi setengah
 /// sisi terpendeknya. Selain persegi membulat dianggap kapsul/lingkaran.

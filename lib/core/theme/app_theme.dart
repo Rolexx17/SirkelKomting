@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/kartu_kaca.dart';
 import '../constants/app_sizes.dart';
 import 'bahan_isi.dart';
 import 'transisi_halaman.dart';
@@ -14,6 +15,9 @@ import 'warna_sirkel.dart';
 /// 9-J15: kartu, tombol, chip, kolom isian, dan pesan singkat berbahan "kaca isi"
 /// ([BahanIsi]) di atas LatarHalaman. Parameter `solid` (Kurangi transparansi)
 /// mengembalikan semuanya ke lapisan solid tanpa tepi cahaya.
+///
+/// 9-E16: alas kaca semua tombol dipasang di sini lewat `backgroundBuilder`
+/// ([AlasTombol]).
 class AppTheme {
   AppTheme._();
 
@@ -115,6 +119,7 @@ class AppTheme {
               padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
               shape: isi.kapsul,
               textStyle: tt.labelLarge,
+              backgroundBuilder: isi.solid ? null : AlasTombol.utama,
             ).copyWith(
               backgroundColor: WidgetStateProperty<Color?>.fromMap({
                 WidgetState.disabled: mati,
@@ -134,6 +139,7 @@ class AppTheme {
           backgroundColor: isi.solid ? null : isi.kartu,
           side: isi.solid ? BorderSide(color: scheme.outline) : BorderSide.none,
           textStyle: tt.labelLarge,
+          backgroundBuilder: isi.solid ? null : AlasTombol.sekunder,
         ).copyWith(overlayColor: _lapisanTekan(scheme.primary)),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -148,6 +154,7 @@ class AppTheme {
               tapTargetSize: MaterialTapTargetSize.padded,
               shape: isi.kapsul,
               textStyle: tt.labelLarge,
+              backgroundBuilder: isi.solid ? null : AlasTombol.sekunder,
             ).copyWith(
               backgroundColor: isi.solid
                   ? null

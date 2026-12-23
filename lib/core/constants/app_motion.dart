@@ -192,10 +192,9 @@ class AppMotion {
   static const prosesSingkat = Duration(milliseconds: 240);
   static const centangTombol = Duration(milliseconds: 260);
 
-  /// ReaksiGulir: kartu di tepi layar mengecil & memudar sampai nilai ini, dalam
-  /// zona sejauh [zonaTepi]; sampulnya bergeser paling jauh [geserParallax].
+  /// ReaksiGulir: kartu di tepi layar mengecil sampai nilai ini, dalam zona
+  /// sejauh [zonaTepi]; sampulnya bergeser paling jauh [geserParallax].
   static const skalaTepi = 0.94;
-  static const opasitasTepi = 0.7;
   static const zonaTepi = 80.0;
   static const geserParallax = 10.0;
 
@@ -246,7 +245,8 @@ class AppMotion {
 
   // ---- 9.14 ----
 
-  /// Latar halaman muncul dari warna polos setelah gambarnya matang.
+  /// Latar halaman muncul dari warna polos setelah gambarnya matang. 9-J17:
+  /// juga pergantian alas kaca kartu dengan cadangannya.
   static const latarMuncul = Duration(milliseconds: 200);
 
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai

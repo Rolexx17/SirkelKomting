@@ -7,6 +7,7 @@ import 'core/utils/binding_sirkel.dart';
 import 'shared/widgets/gambar_matang.dart';
 import 'shared/widgets/gerak_diam.dart';
 import 'shared/widgets/kaca_cair.dart';
+import 'shared/widgets/kaca_isi.dart';
 
 void main() {
   // 9-C7: dipasang sebelum runApp agar pengaturan "Gerak & animasi" juga
@@ -18,7 +19,11 @@ void main() {
   // 9-J15: latar buram dimatangkan sekali menjadi gambar kecil. Di test tetap
   // cara lama.
   GambarMatang.diizinkan = true;
+  // 9-J17: kartu & tombol membelokkan latar matang itu. Di test tetap kaca isi
+  // biasa.
+  KacaIsi.diizinkan = true;
   // 9-J11: tidak ditunggu; sampai siap, kacanya kaca biasa.
   unawaited(KacaCair.muat());
+  unawaited(KacaIsi.muat());
   runApp(const SirkelApp());
 }

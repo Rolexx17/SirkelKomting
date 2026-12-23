@@ -9,7 +9,12 @@ import '../constants/app_sizes.dart';
 ///
 /// Berbeda dari KacaBuram, bahan ini tidak memburamkan apa pun: gambar di
 /// baliknya sudah diburamkan sekali oleh LatarHalaman. Karena itu tidak ada
-/// BackdropFilter, saveLayer, atau shader, dan aman dipakai di setiap item daftar.
+/// BackdropFilter atau saveLayer, dan aman dipakai di setiap item daftar.
+///
+/// 9-J17: di atas LatarHalaman, kartu & tombol menutupnya dengan alas yang
+/// membelokkan latar itu (AlasKaca, kepekatannya [RagamKaca]). Bahan ini
+/// menjadi cadangannya, dan bahan untuk semua yang berada di dalam kartu, bar,
+/// sheet, dan dialog.
 ///
 /// Kepekatannya dihitung agar teks tetap ≥ 4,5:1 di atas sampul mana pun (diuji
 /// di jelajah_test). "Kurangi transparansi" ([solid]): semua lapisan solid dan
@@ -181,6 +186,39 @@ class BahanIsi extends ThemeExtension<BahanIsi> {
   @override
   int get hashCode =>
       Object.hash(kartu, bacaan, isian, utama, terang, redup, gelap, solid);
+}
+
+/// 9-J17: kepekatan warna isi di atas latar yang dibelokkan (AlasKaca), sebagai
+/// (tengah, tepi): tepinya bening sehingga tekukannya terlihat, tengahnya pekat
+/// agar teksnya terbaca.
+///
+/// Teks ≥ 4,5:1 di tengah dan juga 12 px dari tepi, tempat teks mulai, di atas
+/// sampul & busur cincin mana pun (diuji di jelajah_test). Yang belum cukup
+/// dinaikkan di TENGAH, bukan di tepinya: kartu terang 0,50 → 0,59 dan tombol
+/// primary terang 0,86 → 0,93.
+enum RagamKaca {
+  kartu(terang: (0.59, 0.16), gelap: (0.52, 0.16)),
+
+  /// Kartu & tombol primary, isinya onPrimary/onSorotan.
+  utama(terang: (0.93, 0.60), gelap: (0.86, 0.60)),
+
+  /// Kartu berwarna container, isinya pasangan on*-nya.
+  warna(terang: (0.62, 0.34), gelap: (0.62, 0.34)),
+
+  /// Tombol garis, tombol teks, dan pil: sempit, jadi tepinya lebih pekat.
+  sekunder(terang: (0.60, 0.45), gelap: (0.60, 0.45)),
+
+  /// Wadah tab & tombol ikon: rata, tanpa peralihan. Tidak untuk teks primary.
+  isian(terang: (0.45, 0.45), gelap: (0.45, 0.45)),
+
+  /// Lembar teks panjang (Pembaca).
+  bacaan(terang: (0.78, 0.40), gelap: (0.78, 0.40));
+
+  const RagamKaca({required this.terang, required this.gelap});
+
+  /// (tengah, tepi) di tema terang & gelap.
+  final (double, double) terang;
+  final (double, double) gelap;
 }
 
 /// Akses singkat: `context.kacaIsi.kartu`.

@@ -81,7 +81,12 @@ class AppRoutes {
     detailSirkel: _berlatar(gambarLatarSirkel, const DetailSirkelScreen()),
     buatSirkel: _berlatar(gambarLatarUmum, const BuatSirkelScreen()),
     detailMateri: _berlatar(gambarLatarMateri, const DetailMateriScreen()),
-    pembacaMateri: _berlatar(gambarLatarMateri, const PembacaMateriRute()),
+    // 9-J17: tanpa cincin, agar halaman bacaan tetap tenang.
+    pembacaMateri: _berlatar(
+      gambarLatarMateri,
+      const PembacaMateriRute(),
+      cincin: false,
+    ),
     pengajuanMentor: _berlatar(gambarLatarUmum, const PengajuanMentorScreen()),
     denah: _berlatar(gambarLatarUmum, const DenahScreen()),
     simpanan: _berlatar(gambarLatarUmum, const SimpananScreen()),
@@ -96,9 +101,11 @@ class AppRoutes {
   /// latarnya yang dibangun ulang saat gambarnya berganti.
   static WidgetBuilder _berlatar(
     String Function(BuildContext context) gambar,
-    Widget layar,
-  ) =>
+    Widget layar, {
+    bool cincin = true,
+  }) =>
       (_) => Builder(
-        builder: (context) => LatarHalaman(path: gambar(context), child: layar),
+        builder: (context) =>
+            LatarHalaman(path: gambar(context), cincin: cincin, child: layar),
       );
 }

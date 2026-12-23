@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/warna_sirkel.dart';
+import 'cincin_latar.dart';
 import 'gambar_matang.dart';
 import 'gerak_diam.dart';
 import 'kaca_buram.dart';
+import 'lingkup_latar.dart';
 
 /// 9-J8: gambar nyata (sampul mata kuliah, avatar, ilustrasi) yang diburamkan
 /// besar sebagai latar, ditutup lapisan warna permukaan tembus pandang agar
@@ -26,6 +29,8 @@ class LatarBuram extends StatelessWidget {
     this.pekat = false,
     this.nadaGambar,
     this.sigma = kekuatanBlur,
+    this.cincin,
+    this.saatMatang,
   });
 
   /// Path aset dari `AppAssets`; kosong = latar solid.
@@ -48,6 +53,13 @@ class LatarBuram extends StatelessWidget {
 
   /// Kekuatan blur (sigma, piksel logis).
   final double sigma;
+
+  /// 9-J17: cincin di atas gambarnya ([LatarHalaman]); null = tanpa cincin.
+  final CincinLatar? cincin;
+
+  /// 9-J17: penerima gambar matangnya untuk alas kaca; lihat
+  /// [TampilanMatang.saatSiap]. null = gambarnya tidak dibagikan.
+  final void Function(ResepLatar resep, PasanganMatang gambar)? saatMatang;
 
   /// Lapisan permukaan: onSurface & onSurfaceVariant tetap ≥ 4,5:1 di atas
   /// sampul & avatar paling gelap dan paling terang (diuji di jelajah_test).
@@ -92,6 +104,7 @@ class LatarBuram extends StatelessWidget {
             : alfaTerang);
 
     final nadanya = nadaGambar ?? nada(scheme.brightness, pekat: pekat);
+    final cincinnya = cincin;
 
     final gambar = ImageFiltered(
       imageFilter: nadanya.saringan(sigma, tepi: TileMode.clamp),
@@ -112,6 +125,8 @@ class LatarBuram extends StatelessWidget {
           children: [
             Transform.scale(scale: _skala, child: gambar),
             ColoredBox(color: dasar.withValues(alpha: kepekatan)),
+            if (cincinnya != null)
+              CustomPaint(painter: PelukisCincinLatar(cincinnya)),
           ],
         ),
       ),
@@ -135,8 +150,11 @@ class LatarBuram extends StatelessWidget {
                   ),
                   sigma: sigma,
                   ukuran: GambarMatang.bulatkan(batas.biggest),
+                  cincin: cincinnya,
+                  berpasangan: saatMatang != null,
                 ),
                 cadangan: caraLama,
+                saatSiap: saatMatang,
               ),
       ),
     );
@@ -152,6 +170,11 @@ class LatarBuram extends StatelessWidget {
 /// [geserMaks]. Gambarnya sudah matang ([GambarMatang]), jadi yang bekerja saat
 /// digulir hanya Transform.
 ///
+/// 9-J17: di atas gambarnya ada dua cincin besar logo Sirkel ([cincin]). Cincin
+/// itu bergerak lebih lambat daripada kartu, dan kartu & tombol membelokkannya
+/// di tepi (gambarnya dibagikan lewat [LingkupLatar]), sehingga kacanya terasa
+/// cair.
+///
 /// Di bawah gambarnya selalu ada surface yang pekat, jadi halaman di bawah route
 /// ini tidak pernah terlihat tembus selama transisi atau zoom kartu.
 ///
@@ -165,6 +188,7 @@ class LatarHalaman extends StatefulWidget {
     super.key,
     required this.path,
     this.kunci,
+    this.cincin = true,
     required this.child,
   });
 
@@ -174,10 +198,21 @@ class LatarHalaman extends StatefulWidget {
   /// Pembeda isi yang bergantian di halaman yang sama (tab MainShell): geseran
   /// latar disimpan per kunci, seperti posisi gulirnya.
   final Object? kunci;
+
+  /// 9-J17: false = tanpa cincin, untuk halaman bacaan (Pembaca).
+  final bool cincin;
   final Widget child;
 
-  static const alfaTerang = 0.60;
-  static const alfaGelap = 0.80;
+  /// Kepekatan lapisan surface di atas gambarnya. 9-J17: 0,60 → 0,68 dan 0,80 →
+  /// 0,86, mengimbangi busur cincin di atasnya: onSurfaceVariant tetap ≥ 4,5:1
+  /// tepat di atas busur (0,66 hanya 4,42 di sampul statistika).
+  static const alfaTerang = 0.68;
+  static const alfaGelap = 0.86;
+
+  /// 9-J17: kepekatan busur cincin; tidak boleh lebih kuat, agar halamannya
+  /// bersih.
+  static const alfaCincinTerang = 0.165;
+  static const alfaCincinGelap = 0.11;
 
   /// Gambarnya 1,7 kali lebih berwarna; terang-gelapnya tidak ditekan, karena
   /// lapisan surface-nya yang menjaga keterbacaan teks.
@@ -190,8 +225,21 @@ class LatarHalaman extends StatefulWidget {
   static double sigmaUntuk(Size layar) =>
       LatarBuram.kekuatanBlur * math.max(1, layar.longestSide / 800);
 
-  static const porsiGulir = 0.12;
-  static const geserMaks = 48.0;
+  /// 9-J17: 0,12 → 0,25 dan 48 → 96, agar tekukan di tepi kartu terlihat
+  /// berjalan saat digulir.
+  static const porsiGulir = 0.25;
+  static const geserMaks = 96.0;
+
+  /// Cincin dengan warna logo: kuning aksen, indigo primary, dan ungu lembut.
+  static CincinLatar cincinUntuk(ColorScheme scheme, WarnaSirkel warna) => (
+    kuning: warna.aksen,
+    indigo: scheme.primary,
+    ungu: warna.lembut,
+    alfa: scheme.brightness == Brightness.dark
+        ? alfaCincinGelap
+        : alfaCincinTerang,
+    ruangBawah: geserMaks,
+  );
 
   /// Kepekatan lapisan surface pada tema [kecerahan].
   static double alfa(Brightness kecerahan) =>
@@ -205,9 +253,50 @@ class LatarHalaman extends StatefulWidget {
   State<LatarHalaman> createState() => _LatarHalamanState();
 }
 
-class _LatarHalamanState extends State<LatarHalaman> {
+class _LatarHalamanState extends State<LatarHalaman>
+    with SingleTickerProviderStateMixin {
   final _geser = ValueNotifier<double>(0);
   final _tersimpan = <Object?, double>{};
+  final _kunciKotak = GlobalKey();
+
+  /// 9-J17: gambar latar untuk alas kaca di halaman ini.
+  late final LatarMatang _matang;
+  Brightness? _tema;
+
+  @override
+  void initState() {
+    super.initState();
+    _matang = LatarMatang(
+      vsync: this,
+      kotak: () {
+        final kotak = _kunciKotak.currentContext?.findRenderObject();
+        return kotak is RenderBox ? kotak : null;
+      },
+      ruangBawah: LatarHalaman.geserMaks,
+      geserAsli: _geser,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Gambar tema lama tidak dibelokkan kartu bertema baru.
+    final tema = Theme.of(context).brightness;
+    if (_tema != null && _tema != tema) _matang.lepas();
+    _tema = tema;
+  }
+
+  void _saatMatang(ResepLatar resep, PasanganMatang gambar) {
+    // Halaman yang sedang memudar pergi (pindah tab) tidak ikut memasang.
+    if (resep.path != widget.path || resep.tema != _tema) {
+      gambar.dispose();
+      return;
+    }
+    _matang.pasang(
+      gambar,
+      lama: _matang.diam ? Duration.zero : AppMotion.latarMuncul,
+    );
+  }
 
   @override
   void didUpdateWidget(LatarHalaman oldWidget) {
@@ -232,14 +321,18 @@ class _LatarHalamanState extends State<LatarHalaman> {
 
   @override
   void dispose() {
+    _matang.dispose();
     _geser.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tema = Theme.of(context);
+    final scheme = tema.colorScheme;
+    final warna = tema.extension<WarnaSirkel>();
     final diam = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _matang.diam = diam;
     // Umpan balik: gambar latar berganti dengan pudar silang (pindah tab).
     final latar = AnimatedSwitcher(
       duration: AppMotion.durasi(context, AppMotion.panjang),
@@ -251,9 +344,14 @@ class _LatarHalamanState extends State<LatarHalaman> {
         alfa: LatarHalaman.alfa(scheme.brightness),
         nadaGambar: LatarHalaman.nada,
         sigma: LatarHalaman.sigmaUntuk(MediaQuery.sizeOf(context)),
+        cincin: widget.cincin && warna != null
+            ? LatarHalaman.cincinUntuk(scheme, warna)
+            : null,
+        saatMatang: _saatMatang,
       ),
     );
     return Stack(
+      key: _kunciKotak,
       fit: StackFit.expand,
       children: [
         ColoredBox(color: scheme.surface),
@@ -275,7 +373,7 @@ class _LatarHalamanState extends State<LatarHalaman> {
         ),
         NotificationListener<ScrollNotification>(
           onNotification: _pantauGulir,
-          child: widget.child,
+          child: LingkupLatar(latar: _matang, child: widget.child),
         ),
       ],
     );
@@ -338,8 +436,12 @@ class PanelKacaGambar extends StatelessWidget {
                 : latar,
           ),
           // Lapisan tekan ListTile/InkWell di dalam panel tergambar di sini,
-          // di atas gambar.
-          Material(type: MaterialType.transparency, child: child),
+          // di atas gambar. 9-E16: tombolnya berada di atas gambar panel ini,
+          // bukan di atas latar halaman, jadi tidak membelokkan latar itu.
+          Material(
+            type: MaterialType.transparency,
+            child: LingkupLatar.tanpa(child),
+          ),
           Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
         ],
       ),
