@@ -99,6 +99,14 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
         _ => null,
       };
 
+  /// 9-J19: bentrok disampaikan sekali untuk setiap pembukaan halaman ini, bukan
+  /// sekali untuk setiap sirkel (pola yang sama dengan Buat Sirkel).
+  ///
+  /// Dasar: pencegahan galat (heuristik Nielsen 5) — peringatannya datang saat
+  /// keputusannya dibuat, yaitu setiap kali sirkelnya dibuka.
+  static int _jumlahPembukaan = 0;
+  final _pembukaan = '${++_jumlahPembukaan}';
+
   /// true sesaat setelah pengguna bergabung di layar ini; kursinya di
   /// LingkaranKursi lalu "mendarat" berbingkai aksen (8-J2). Saat keluar,
   /// kursi itu berganti kembali menjadi kursi kosong dengan animasi skala.
@@ -273,7 +281,8 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
   );
 
   /// 9-E14: yang dikatakan maskot saat diketuk di sini; bentrok disampaikan
-  /// sendiri sekali (9-J14), sebelum "Gabung sirkel" ditekan.
+  /// sendiri setiap halamannya dibuka (9-J14, 9-J19), sebelum "Gabung sirkel"
+  /// ditekan.
   PintasanMaskot _pintasan() {
     final provider = context.read<SirkelProvider>();
     final id = _id;
@@ -282,6 +291,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     final materi = context.read<MateriProvider>();
     return pintasanDetailSirkel(
       sirkel,
+      pembukaan: _pembukaan,
       sekarang: DateTime.now(),
       // Termasuk sirkel yang ia pandu sendiri.
       diikuti: provider.sudahGabung(sirkel.id),

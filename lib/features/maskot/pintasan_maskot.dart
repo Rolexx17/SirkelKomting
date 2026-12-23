@@ -255,9 +255,11 @@ PintasanMaskot pintasanProfil(
 
 /// Detail sirkel. [diikuti] termasuk sirkel yang ia pandu sendiri ([dipandu]).
 /// [bentrok] = sesi lain yang bertabrakan; hanya berarti selama sirkelnya masih
-/// bisa diikuti. [materiId] = materi mata kuliah itu, bila ada.
+/// bisa diikuti, dan disapa sekali untuk setiap [pembukaan] halamannya (9-J19).
+/// [materiId] = materi mata kuliah itu, bila ada.
 PintasanMaskot pintasanDetailSirkel(
   Sirkel sirkel, {
+  required String pembukaan,
   required DateTime sekarang,
   required bool diikuti,
   bool dipandu = false,
@@ -281,7 +283,7 @@ PintasanMaskot pintasanDetailSirkel(
       ),
       ikon: Icons.event_busy_outlined,
       raut: RautMaskot.cemas,
-      sapaan: 'bentrok-${sirkel.id}',
+      sapaan: 'bentrok-$pembukaan',
       aksi: [
         AksiPintasan(
           MaskotStrings.lihatSesiItu,

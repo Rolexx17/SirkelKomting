@@ -367,6 +367,10 @@ class _TurPengenalanState extends State<_TurPengenalan>
   Rect? _sorotan;
   _TargetTur? _target;
 
+  /// 9-R20: true setelah elemen langkah ini digulir ke atas untuk memberi ruang
+  /// kartunya; cukup sekali per langkah.
+  bool _dinaikkan = false;
+
   /// 9-R15: true setelah sorotan langkah lihat diketuk: kartunya menjelaskan
   /// bahwa elemen itu bisa dicoba setelah tur.
   bool _belumBisa = false;
@@ -420,7 +424,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
   // Ukuran layar berubah (rotasi, jendela) → posisi sorotan dihitung ulang.
   @override
   void didChangeMetrics() {
-    if (_fase == _Fase.langkah) _jadwalkanUkur();
+    if (_fase != _Fase.langkah) return;
+    _dinaikkan = false;
+    _jadwalkanUkur();
   }
 
   /// "Mulai tur" di kartu sambutan.
@@ -437,6 +443,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
   void _masukLangkah(int ke) {
     widget.cobaKrs.pulihkan();
     _belumBisa = false;
+    _dinaikkan = false;
     _membal.value = 0;
     _ke = ke;
     _jadwalkanUkur(gulir: true);
@@ -475,9 +482,41 @@ class _TurPengenalanState extends State<_TurPengenalan>
         if (!mounted) return;
         _ukur();
         if (gulir) _mulaiDenyut();
+        // Dan setelah kartu untuk target itu disusun.
+        WidgetsBinding.instance
+          ..addPostFrameCallback((_) => _naikkanBilaPerlu())
+          ..scheduleFrame();
       });
     });
     WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// 9-R20: kartunya hanya muat di dasar layar: elemennya digulir ke atas, tepat
+  /// di bawah bar yang menempel, agar yang tersisa di atas kartu sebanyak
+  /// mungkin. Setelah itu letaknya dihitung ulang dan bisa saja sudah cukup.
+  void _naikkanBilaPerlu() {
+    if (!mounted || _dinaikkan || _fase != _Fase.langkah) return;
+    final konteks = _target?.kunci.currentContext;
+    final lapisan = context.findRenderObject();
+    final kartu = _letakKartu.ukuran;
+    final sorotan = _sorotan;
+    if (konteks == null ||
+        kartu == null ||
+        sorotan == null ||
+        lapisan is! RenderBox) {
+      return;
+    }
+    final susunan = _PosisiKartu.susun(
+      layar: lapisan.size,
+      kartu: kartu,
+      sorotan: sorotan,
+      panah: _target?.panah,
+      aman: MediaQuery.paddingOf(context),
+    );
+    if (!susunan.diDasar) return;
+    _dinaikkan = true;
+    Scrollable.ensureVisible(konteks);
+    _jadwalkanUkur();
   }
 
   /// Dua denyut lalu berhenti, atau terus di langkah tab (9-R15); tanpa denyut
@@ -546,7 +585,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
   /// ketukannya harus menghasilkan hal yang sebenarnya atau penjelasan.
   void _ketuk(TapUpDetails detail) {
     if (_fase != _Fase.langkah) return;
-    final kotak = _sorotan;
+    // 9-R20: hanya bagian yang terlihat.
+    final kotak = _letakKartu.potong(_sorotan);
     if (kotak == null || !kotak.contains(detail.localPosition)) return;
     final langkah = _langkah[_ke];
     if (langkah.langkahTab) {
@@ -689,7 +729,8 @@ class _TurPengenalanState extends State<_TurPengenalan>
             animation: Listenable.merge([_denyut, _membal, rute]),
             builder: (context, _) => CustomPaint(
               painter: _PelukisSorotan(
-                lubang: lubang?.inflate(_membal.value),
+                sorotan: lubang,
+                membal: _membal.value,
                 tirai: scheme.scrim.withValues(alpha: _alfaTirai * rute.value),
                 // 8-R3: garis sorotan kuning aksen logo, terang di atas tirai
                 // gelap di kedua tema (Dasar: Von Restorff).
@@ -780,18 +821,35 @@ Animation<double> _animasiRute(BuildContext context) =>
 /// dan yang menggerakkannya ([_BingkaiKartu]) ke tirainya ([_PelukisSorotan]).
 /// Pendengarnya hanya penggambaran ulang tirai, jadi boleh berubah di tengah
 /// build & tata letak.
+///
+/// 9-R20: juga batas lubang sorotannya, yang ikut dihitung saat kartunya disusun,
+/// jadi keduanya selalu dari frame yang sama.
 class _LetakKartu extends ChangeNotifier {
   Rect? _kotak;
+  Rect? _ruangLubang;
   double _skala = 1;
   double _hadir = 0;
 
   /// Seberapa jauh kaca kartunya sudah hadir (0–1).
   double get hadir => _hadir;
 
-  void susun(Rect kotak) {
-    if (kotak == _kotak) return;
+  /// Ukuran kartunya; null sebelum disusun.
+  Size? get ukuran => _kotak?.size;
+
+  /// [ruangLubang]: null = lubangnya tidak perlu dipotong.
+  void susun(Rect kotak, {Rect? ruangLubang}) {
+    if (kotak == _kotak && ruangLubang == _ruangLubang) return;
     _kotak = kotak;
+    _ruangLubang = ruangLubang;
     notifyListeners();
+  }
+
+  /// 9-R20: bagian [sorotan] yang tidak tertutup kartu; null bila tidak ada.
+  Rect? potong(Rect? sorotan) {
+    final ruang = _ruangLubang;
+    if (sorotan == null || ruang == null) return sorotan;
+    final sisa = sorotan.intersect(ruang);
+    return sisa.isEmpty ? null : sisa;
   }
 
   void gerakkan({required double skala, required double hadir}) {
@@ -1299,6 +1357,7 @@ class _KartuTur extends StatelessWidget {
                   child: _MaskotTur(
                     raut: langkahTab ? RautMaskot.kabar : RautMaskot.penasaran,
                     sorotan: sorotan,
+                    letak: letak,
                   ),
                 ),
               ],
@@ -1319,6 +1378,7 @@ class _MaskotTur extends StatefulWidget {
     required this.raut,
     this.efek,
     this.sorotan,
+    this.letak,
     this.ukuran = MaskotSirkel.ukuran,
   });
 
@@ -1327,6 +1387,9 @@ class _MaskotTur extends StatefulWidget {
 
   /// Yang dilirik (koordinat layar); null = melihat ke depan.
   final Rect? sorotan;
+
+  /// 9-R20: yang dilirik bagian [sorotan] yang terlihat di samping kartunya.
+  final _LetakKartu? letak;
   final double ukuran;
 
   /// Di kartu sambutan & ringkasan.
@@ -1357,7 +1420,9 @@ class _MaskotTurState extends State<_MaskotTur> {
 
   void _ukurNanti() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
-    final tujuan = widget.sorotan?.center;
+    final sorotan = widget.sorotan;
+    final letak = widget.letak;
+    final tujuan = (letak == null ? sorotan : letak.potong(sorotan))?.center;
     final tengah = KendaliMaskot.titikTengah(context);
     final arah = tujuan == null || tengah == null
         ? Offset.zero
@@ -1433,7 +1498,8 @@ class _PerintahTab extends StatelessWidget {
 /// lubang itu tertutup sebanyak yang belum hadir.
 class _PelukisSorotan extends CustomPainter {
   _PelukisSorotan({
-    required this.lubang,
+    required this.sorotan,
+    this.membal = 0,
     required this.tirai,
     required this.garis,
     this.sudut = AppSizes.radiusM,
@@ -1441,7 +1507,10 @@ class _PelukisSorotan extends CustomPainter {
     required this.kartu,
   }) : super(repaint: kartu);
 
-  final Rect? lubang;
+  /// Kotak elemen yang disorot, sebelum dipotong; dan pembesarannya saat
+  /// diketuk (px).
+  final Rect? sorotan;
+  final double membal;
   final Color tirai;
   final Color garis;
 
@@ -1451,6 +1520,9 @@ class _PelukisSorotan extends CustomPainter {
   /// 0–1: kekuatan denyut garis tepi (7-R2). 0 = garis biasa.
   final double denyut;
   final _LetakKartu kartu;
+
+  /// 9-R20: lubang yang digambar: hanya yang tidak tertutup [kartu].
+  Rect? get lubang => kartu.potong(sorotan)?.inflate(membal);
 
   static const _tebalGaris = 2.0;
 
@@ -1481,7 +1553,10 @@ class _PelukisSorotan extends CustomPainter {
       canvas.drawPath(layar, Paint()..color = tirai);
       return;
     }
-    final bulat = RRect.fromRectAndRadius(kotak, Radius.circular(sudut));
+    final bulat = RRect.fromRectAndRadius(
+      kotak,
+      Radius.circular(math.min(sudut, kotak.shortestSide / 2)),
+    );
     canvas.drawPath(
       Path.combine(PathOperation.difference, layar, Path()..addRRect(bulat)),
       Paint()..color = tirai,
@@ -1507,7 +1582,8 @@ class _PelukisSorotan extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PelukisSorotan oldDelegate) =>
-      oldDelegate.lubang != lubang ||
+      oldDelegate.sorotan != sorotan ||
+      oldDelegate.membal != membal ||
       oldDelegate.tirai != tirai ||
       oldDelegate.garis != garis ||
       oldDelegate.sudut != sudut ||
@@ -1516,9 +1592,14 @@ class _PelukisSorotan extends CustomPainter {
 }
 
 /// Menaruh kartu di bawah sorotan bila muat, lalu di atasnya, lalu di sisi
-/// kanan/kiri (HP landscape), dan terakhir di dasar layar. Ukuran kartu yang
-/// sebenarnya dipakai, jadi kartu tidak pernah menutupi elemen yang disorot
-/// selama masih ada ruang.
+/// kanan/kiri. Ukuran kartu yang sebenarnya dipakai.
+///
+/// 9-R20: tidak muat di keempatnya (elemen lebar & tinggi di layar pendek) →
+/// kartunya merapat ke kanan, atau ke dasar layar bila yang tersisa di kirinya
+/// terlalu sempit, dan lubang sorotannya dipotong sebelum kartu.
+///
+/// Dasar: kedekatan (Gestalt) — sorotan & penjelasannya harus terlihat bersamaan,
+/// jadi yang dikorbankan bagian elemennya, bukan garis penandanya.
 class _PosisiKartu extends SingleChildLayoutDelegate {
   _PosisiKartu({
     required this.sorotan,
@@ -1543,9 +1624,6 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
   /// 9-R18: 360 → 368, sebanyak bertambahnya padding kartunya.
   static const _lebarMaks = 368.0;
 
-  /// Jarak kartu ke sorotan di sisi panahnya.
-  double get _keKartu => panah == null ? _jarak : _PanahTur.ruang + _jarak / 2;
-
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final lebar = (constraints.maxWidth - _jarak * 2).clamp(0.0, _lebarMaks);
@@ -1562,23 +1640,83 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
   static double _batasi(double nilai, double bawah, double atas) =>
       atas < bawah ? bawah : nilai.clamp(bawah, atas);
 
+  /// 9-R20: sorotan yang tersisa di kiri kartu paling sedikit selebar ini.
+  static const _sisaMinimal = 160.0;
+
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final posisi = _posisi(size, childSize);
-    letak.susun(posisi & childSize);
-    return posisi;
+    final susunan = susun(
+      layar: size,
+      kartu: childSize,
+      sorotan: sorotan,
+      panah: panah,
+      aman: aman,
+    );
+    letak.susun(susunan.letak & childSize, ruangLubang: susunan.ruangLubang);
+    return susunan.letak;
   }
 
-  Offset _posisi(Size size, Size anak) {
+  /// Letak kartu, tempat lubangnya boleh digambar (null = seluruhnya), dan
+  /// apakah kartunya terpaksa di dasar layar.
+  static ({Offset letak, Rect? ruangLubang, bool diDasar}) susun({
+    required Size layar,
+    required Size kartu,
+    required Rect? sorotan,
+    required _ArahPanah? panah,
+    required EdgeInsets aman,
+  }) {
+    final cukup = _yangCukup(layar, kartu, sorotan, panah, aman);
+    if (cukup != null || sorotan == null) {
+      return (letak: cukup ?? Offset.zero, ruangLubang: null, diDasar: false);
+    }
+    final atas = aman.top + _jarak;
+    final bawah = layar.height - aman.bottom - _jarak - kartu.height;
+    final dasar = Offset(
+      _batasi(
+        (layar.width - kartu.width) / 2,
+        _jarak,
+        layar.width - kartu.width - _jarak,
+      ),
+      bawah,
+    );
+    // Tab tidak pernah dipotong: seluruhnya harus bisa diketuk.
+    if (panah != null) {
+      return (letak: dasar, ruangLubang: null, diDasar: false);
+    }
+    final kiri = layar.width - aman.right - _jarak - kartu.width;
+    final sisa = math.min(sorotan.right, kiri - _jarak) - sorotan.left;
+    if (sisa >= math.min(_sisaMinimal, sorotan.width)) {
+      return (
+        letak: Offset(kiri, _batasi((atas + bawah) / 2, atas, bawah)),
+        ruangLubang: Rect.fromLTRB(0, 0, kiri - _jarak, layar.height),
+        diDasar: false,
+      );
+    }
+    return (
+      letak: dasar,
+      ruangLubang: Rect.fromLTRB(0, 0, layar.width, bawah - _jarak),
+      diDasar: true,
+    );
+  }
+
+  /// Letak yang tidak menyentuh [kotak]; null bila tidak ada.
+  static Offset? _yangCukup(
+    Size size,
+    Size anak,
+    Rect? kotak,
+    _ArahPanah? panah,
+    EdgeInsets aman,
+  ) {
     final atasAman = aman.top + _jarak;
     final bawahAman = size.height - aman.bottom - _jarak;
+    // Jarak kartu ke sorotan di sisi panahnya.
+    final keKartu = panah == null ? _jarak : _PanahTur.ruang + _jarak / 2;
     double x(double tengah) => _batasi(
       tengah - anak.width / 2,
       _jarak,
       size.width - anak.width - _jarak,
     );
 
-    final kotak = sorotan;
     if (kotak == null) {
       return Offset(x(size.width / 2), (size.height - anak.height) / 2);
     }
@@ -1589,13 +1727,13 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
     );
     // Tab di rail: kartunya di samping kanan, panah di antaranya.
     if (panah == _ArahPanah.kiri &&
-        size.width - kotak.right - _keKartu - _jarak >= anak.width) {
-      return Offset(kotak.right + _keKartu, y);
+        size.width - kotak.right - keKartu - _jarak >= anak.width) {
+      return Offset(kotak.right + keKartu, y);
     }
     if (bawahAman - kotak.bottom - _jarak >= anak.height) {
       return Offset(x(kotak.center.dx), kotak.bottom + _jarak);
     }
-    final diAtas = kotak.top - _keKartu;
+    final diAtas = kotak.top - keKartu;
     if (diAtas - atasAman >= anak.height) {
       return Offset(x(kotak.center.dx), diAtas - anak.height);
     }
@@ -1605,7 +1743,7 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
     if (kotak.left - _jarak * 2 >= anak.width) {
       return Offset(kotak.left - _jarak - anak.width, y);
     }
-    return Offset(x(size.width / 2), bawahAman - anak.height);
+    return null;
   }
 
   @override
