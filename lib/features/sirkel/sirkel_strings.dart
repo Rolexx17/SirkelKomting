@@ -101,7 +101,8 @@ class SirkelStrings {
   static String chipLainnya(int n) => '+$n lainnya';
   static const sesiDipandu = 'Sesi dipandu';
   // 8-J3: ubin & cincin rating di profil mentor.
-  static const jamMembimbing = 'Jam membimbing';
+  // 9-E18: "membimbing" lebih lebar daripada ubinnya di 360 px.
+  static const jamMembimbing = 'Jam memandu';
   static String semantikRating(String rating) => 'Rating $rating dari 5';
   static const rating = 'Rating';
   static const tandaKosong = '–';

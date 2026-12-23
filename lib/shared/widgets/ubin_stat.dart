@@ -4,10 +4,12 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'alas_kaca.dart';
 import 'kaca_buram.dart';
+import 'kata_utuh.dart';
 import 'ketuk_mengecil.dart';
 
 /// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
-/// ukuran huruf HP sungguhan, 9-C5 V3), nilai besar ExtraBold, keterangan
+/// ukuran huruf HP sungguhan, 9-C5 V3; 9-E18: mengecil sedikit bila satu katanya
+/// lebih lebar daripada ubin, [KataUtuh]), nilai besar ExtraBold, keterangan
 /// opsional, dan [child] opsional di bawahnya (mis. bar progres). Dipakai
 /// Beranda, Profil, dan sheet Materi tuntas (8.2).
 ///
@@ -79,13 +81,15 @@ class UbinStat extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: text.labelMedium?.copyWith(
-              color: teks,
-              fontWeight: FontWeight.w700,
+          KataUtuh(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(
+                color: teks,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.xs),

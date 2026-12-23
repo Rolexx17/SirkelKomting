@@ -110,7 +110,8 @@ class ProfilStrings {
       '$peranMenunggu: ${mataKuliah.join(', ')}';
   static const manfaatMentor = 'Manfaat mentor';
   static const statSesiDipandu = 'Sesi dipandu';
-  static const statJamMembimbing = 'Jam membimbing';
+  // 9-E18: di ubin & kolom sempit "membimbing" terpotong di 360 px.
+  static const statJamMembimbing = 'Jam memandu';
   static const statRating = 'Rating';
   static const tandaKosong = '–';
   static String angkaRating(double r) =>
