@@ -63,7 +63,6 @@ import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_latar.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
-import 'package:sirkel_mobile/shared/widgets/dialog_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
 import 'package:sirkel_mobile/shared/widgets/gambar_matang.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
@@ -4150,6 +4149,8 @@ void main() {
     // 9-J13: satu-satunya pelukis bayangan di aplikasi (9-J18: kartu & tombol
     // memakainya lewat BayanganKaca & BayanganTombol di berkas yang sama).
     // Teks di atas kaca cair hanya onSurface, jadi tempatnya didaftar di sini.
+    // 9-J16: menu kini permukaan besar (KacaBuram.permukaan), yang tengahnya
+    // cukup pekat untuk warna lain, jadi tidak lagi di daftar ini.
     test('kaca cair & bayangannya hanya di tempat yang terdaftar', () {
       const bahan = 'lib/shared/widgets/kaca_buram.dart';
       final bayangan = cari(
@@ -4163,8 +4164,9 @@ void main() {
         'lib/features/shell/kapsul_info.dart',
         'lib/features/jelajah/jelajah_screen.dart',
         'lib/shared/widgets/tombol_kaca.dart',
-        'lib/shared/widgets/menu_kaca.dart',
         'lib/shared/widgets/susunan_maskot.dart',
+        // Hanya logo di atas cakramnya, tanpa teks.
+        'lib/features/splash/splash_screen.dart',
       };
       final pola = RegExp(r'\bcair: (true|!)');
       final langgar = cari(
@@ -4937,8 +4939,16 @@ void main() {
       expect(find.text(SirkelStrings.ubahSirkel), findsOneWidget);
       expect(find.text(SirkelStrings.batalkanSirkel), findsOneWidget);
       expect(find.text(SirkelStrings.laporkan), findsNothing);
-      // 9-J13: di atas kaca cair "Batalkan sirkel" ditandai huruf tebal, bukan
-      // warna error (kontrasnya < 4,5:1); Ubah sirkel tetap berhuruf biasa.
+      // 9-J16: "Batalkan sirkel" kembali berwarna error, dan tetap berhuruf
+      // tebal; Ubah sirkel tetap biasa.
+      final barisBatal = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, SirkelStrings.batalkanSirkel),
+      );
+      final galat = Theme.of(tester.element(find.byType(DetailSirkelScreen)))
+          .colorScheme
+          .error;
+      expect(barisBatal.textColor, galat);
+      expect(barisBatal.iconColor, galat);
       expect(
         tester.widget<Text>(find.text(SirkelStrings.batalkanSirkel)).style,
         PanelMenuKaca.tebal,
@@ -6985,26 +6995,13 @@ void main() {
             [...teksBiasa, ...teksWarna],
           );
         }
-        // Lembar: sheet, menu, Drawer.
+        // Lembar: sheet, dialog, menu, Drawer, kartu tur (tengahnya; tepinya
+        // yang bening diuji di grup 9-J16).
         periksa(
           'lembar',
           s.surface,
           KacaBuram.alfaLembar,
           bernada(NadaKaca.untuk(VarianKaca.lembar, terang), semuaLatar),
-          [...teksBiasa, ...teksWarna],
-        );
-        // Dialog: di atas halaman yang diburamkan lalu ditutup tirai.
-        periksa(
-          'dialog',
-          s.surface,
-          KacaDialog.kartu(terang),
-          [
-            for (final l in bernada(KacaDialog.nada(terang), semuaLatar))
-              Color.alphaBlend(
-                s.scrim.withValues(alpha: KacaDialog.tirai(terang)),
-                l,
-              ),
-          ],
           [...teksBiasa, ...teksWarna],
         );
         periksa(
@@ -7039,7 +7036,6 @@ void main() {
         if (i > 0) expect(alfa[i], greaterThan(alfa[i - 1]));
       }
       for (final terang in Brightness.values) {
-        expect(KacaDialog.kartu(terang), lessThanOrEqualTo(0.55));
         for (final varian in VarianKaca.values) {
           final nada = NadaKaca.untuk(varian, terang);
           final diam = nada.matriks(0);
@@ -7948,18 +7944,24 @@ void main() {
         r'^uniform (\w+) (\w+);',
         multiLine: true,
       ).allMatches(kode).map((m) => m[1]).toList();
-      // 9-J13: ukuran tekstur, kotak, layar, radius, lima kelompok nilai
-      // (optik, nada, warna & arah cahaya, kilau), kekuatan, periksa, gambar.
+      // 9-J13: ukuran tekstur, kotak, layar, sudut, lima kelompok nilai
+      // (optik, nada, warna & arah cahaya, kilau); 9-J16: nada tengah, lapisan
+      // permukaan besar, peralihannya, ujung yang terlihat; lalu kekuatan,
+      // periksa, gambar.
       expect(uniform, [
         'vec2',
         'vec4',
         'vec2',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
+        'vec4',
         'vec2',
-        'vec4',
-        'vec4',
-        'vec4',
-        'vec4',
-        'vec4',
+        'vec2',
         'float',
         'float',
         'sampler2D',
@@ -9967,6 +9969,413 @@ void main() {
     );
   });
 
+  group('Iterasi 9 (9-J16): permukaan besar, mengental, sheet mengambang', () {
+    final permukaanJ16 = find.byWidgetPredicate(
+      (w) => w is KacaBuram && w.cair && w.varian == VarianKaca.lembar,
+    );
+
+    double kontrasJ16(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05;
+      final y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    /// Tombol yang membuka sheet berisi [isi].
+    Widget pembukaJ16(WidgetBuilder isi) => Scaffold(
+      body: Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () => showSheetPilihan<void>(context, builder: isi),
+            child: const Text('buka'),
+          ),
+        ),
+      ),
+    );
+
+    test('kontras ≥ 4,5 di 16 px dari tepi dan di tengah: onSurface, Variant, '
+        'primary, error, dengan & tanpa tirai', () {
+      const dasar = [0.0, 0.5, 1.0];
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final s = tema.colorScheme;
+        final tengah = NadaKaca.untuk(VarianKaca.lembar, s.brightness);
+        final racik = KacaCair.racikan(
+          1,
+          lembar: (
+            warna: s.surface,
+            porsiTepi: KacaCair.porsiAlfaTepi(s.brightness),
+          ),
+          nada: tengah,
+          nadaTepi: NadaKaca.untukTepiBesar(s.brightness),
+        );
+        for (final dalam in const [16.0, KacaCair.kedalaman]) {
+          final penuh = KacaCair.kepekatan(dalam);
+          double antara(double tepi, double tengah) =>
+              tepi + (tengah - tepi) * penuh;
+          final nada = NadaKaca(
+            rentang: antara(racik.tepi.rentang, tengah.rentang),
+            angkat: antara(racik.tepi.angkat, tengah.angkat),
+            kejenuhan: antara(racik.tepi.kejenuhan, tengah.kejenuhan),
+          );
+          final lapisan = s.surface.withValues(
+            alpha: KacaBuram.alfaLembar * antara(racik.porsiTepi, 1),
+          );
+          for (final tirai in const [0.0, alfaTirai]) {
+            for (final r in dasar) {
+              for (final g in dasar) {
+                for (final b in dasar) {
+                  final latar = Color.alphaBlend(
+                    s.scrim.withValues(alpha: tirai),
+                    Color.from(alpha: 1, red: r, green: g, blue: b),
+                  );
+                  final hasil = Color.alphaBlend(lapisan, nada.terapkan(latar));
+                  for (final teks in [
+                    s.onSurface,
+                    s.onSurfaceVariant,
+                    s.primary,
+                    s.error,
+                  ]) {
+                    expect(
+                      kontrasJ16(teks, hasil),
+                      greaterThanOrEqualTo(4.5),
+                      reason:
+                          '${s.brightness.name} · $dalam px · tirai $tirai · '
+                          'latar $latar · teks $teks',
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('racikan: tahap 0 sama dengan cadangannya, tahap 1 penuh; peralihan '
+        'tepi ke tengah tidak melompat dan sama dengan shadernya', () {
+      // Tepi permukaan besar tidak sebening kaca cair, agar halaman yang
+      // diredupkan tirai tidak terlihat sebagai pita keabu-abuan.
+      expect(KacaCair.porsiAlfaTepi(Brightness.light), 0.80);
+      expect(KacaCair.porsiAlfaTepi(Brightness.dark), 0.65);
+      for (final terang in Brightness.values) {
+        expect(
+          NadaKaca.untukTepiBesar(terang).rentang,
+          closeTo(
+            (NadaKaca.untuk(VarianKaca.lembar, terang).rentang +
+                    NadaKaca.untukCair(terang).rentang) /
+                2,
+            1e-9,
+          ),
+        );
+      }
+      final porsi = KacaCair.porsiAlfaTepi(Brightness.light);
+      final LapisanLembar lapisan = (
+        warna: const Color(0xFFFFFFFF),
+        porsiTepi: porsi,
+      );
+      for (final besar in const [false, true]) {
+        final nada = besar ? NadaKaca.tebalTerang : NadaKaca.cairTerang;
+        final tepi = besar ? NadaKaca.tepiBesarTerang : NadaKaca.cairTerang;
+        final awal = KacaCair.racikan(
+          0,
+          lembar: besar ? lapisan : null,
+          nada: nada,
+          nadaTepi: tepi,
+        );
+        expect(
+          awal.sigma,
+          besar ? KacaCair.sigmaCadanganLembar : KacaCair.sigmaCadangan,
+        );
+        expect(awal.jari, 0);
+        expect(awal.belok, 0);
+        expect(awal.porsiTepi, 1);
+        expect(awal.tepi.rentang, nada.rentang);
+        expect(awal.tepi.angkat, nada.angkat);
+        final akhir = KacaCair.racikan(
+          1,
+          lembar: besar ? lapisan : null,
+          nada: nada,
+          nadaTepi: tepi,
+        );
+        expect(
+          akhir.sigma,
+          closeTo(besar ? KacaCair.sigmaLembar : KacaCair.sigma, 1e-9),
+        );
+        expect(akhir.jari, besar ? KacaCair.jariLembar : KacaCair.jariRata);
+        expect(akhir.belok, 1);
+        expect(akhir.tepi.rentang, closeTo(tepi.rentang, 1e-9));
+        expect(akhir.porsiTepi, closeTo(besar ? porsi : 1, 1e-9));
+      }
+      expect(KacaCair.kepekatan(0), 0);
+      expect(KacaCair.kepekatan(KacaCair.kedalaman), closeTo(1, 1e-9));
+      for (var d = 0; d < 30; d++) {
+        expect(
+          KacaCair.kepekatan(d + 1.0) - KacaCair.kepekatan(d.toDouble()),
+          inInclusiveRange(-1e-9, 0.08),
+          reason: '$d px',
+        );
+      }
+      final pangkat = RegExp(r'const float PANGKAT_ISI = ([0-9.]+);');
+      double dari(String aset) => double.parse(
+        pangkat.firstMatch(File(aset).readAsStringSync())!.group(1)!,
+      );
+      expect(dari(KacaCair.aset), KacaIsi.pangkatIsi);
+      expect(dari(KacaIsi.aset), KacaIsi.pangkatIsi);
+      // Sakelar perbandingan di HP bawaannya mati.
+      expect(KacaCair.ringan, isFalse);
+    });
+
+    testWidgets('mengental: naik selama 280 ms lalu selesai; bergerak → rata '
+        'saat itu juga; hanya tertutup → turun bertahap; Kurangi → langsung', (
+      tester,
+    ) async {
+      final kental = Pengental(tester);
+      addTearDown(kental.dispose);
+      void arahkan({
+        bool boleh = false,
+        bool bergerak = false,
+        bool langsung = false,
+      }) =>
+          kental.arahkan(boleh: boleh, bergerak: bergerak, langsung: langsung);
+
+      expect(AppMotion.mengental, const Duration(milliseconds: 280));
+      expect(kental.rata, isTrue);
+      arahkan(boleh: true);
+      await tester.pump();
+      await tester.pump(AppMotion.mengental ~/ 2);
+      expect(kental.nilai, inExclusiveRange(0, 1));
+      // Diminta lagi di tengah jalan: tidak mengulang dari awal.
+      final sebelum = kental.nilai;
+      arahkan(boleh: true);
+      expect(kental.nilai, sebelum);
+      await tester.pumpAndSettle();
+      expect(kental.nilai, 1);
+
+      arahkan(bergerak: true);
+      expect(kental.rata, isTrue);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      arahkan(boleh: true);
+      await tester.pumpAndSettle();
+      arahkan();
+      await tester.pump();
+      await tester.pump(AppMotion.mengental ~/ 2);
+      expect(kental.nilai, inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(kental.rata, isTrue);
+
+      arahkan(boleh: true, langsung: true);
+      expect(kental.nilai, 1);
+      arahkan(langsung: true);
+      expect(kental.rata, isTrue);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('sheet mengambang 8 px bersudut 32; di atas keyboard juga; '
+        'setinggi layar → menempel ke tepi', (tester) async {
+      addTearDown(tester.view.resetViewInsets);
+      var tinggi = 200.0;
+      await pasang(tester, pembukaJ16((_) => SizedBox(height: tinggi)));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      Rect lembar() => tester.getRect(permukaanJ16);
+      BorderRadius sudut() =>
+          (tester.widget<KacaBuram>(permukaanJ16).bentuk!
+                      as RoundedRectangleBorder)
+                  .borderRadius
+              as BorderRadius;
+      const jarak = AppSizes.jarakMengambang;
+      expect(jarak, 8);
+      expect(lembar().left, jarak);
+      expect(lembar().right, hpPortrait.width - jarak);
+      expect(lembar().bottom, hpPortrait.height - jarak);
+      expect(lembar().height, PeganganSheet.tinggi + tinggi);
+      expect(sudut(), BorderRadius.circular(32));
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(lembar().bottom, hpPortrait.height - 300 - jarak);
+      expect(lembar().height, PeganganSheet.tinggi + tinggi);
+      tester.view.resetViewInsets();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+
+      tinggi = 2000;
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      expect(lembar().left, 0);
+      expect(lembar().right, hpPortrait.width);
+      expect(lembar().bottom, hpPortrait.height);
+      expect(sudut().topLeft, const Radius.circular(32));
+      expect(sudut().bottomLeft, Radius.zero);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Dulu isinya disusun dua kali (344 lalu 360 px) setiap tata letak, sehingga
+    // AnimatedSize di dalamnya memulai animasi baru tanpa henti.
+    testWidgets(
+      'sheet setinggi layar berisi UkuranHalus: berhenti sendiri, dan '
+      'isinya disusun paling banyak sekali per frame',
+      (tester) async {
+        final tinggi = ValueNotifier<double>(2000);
+        addTearDown(tinggi.dispose);
+        var susun = 0;
+        await pasang(
+          tester,
+          pembukaJ16(
+            (_) => _PenghitungSusunJ16(
+              saatDisusun: () => susun++,
+              child: UkuranHalus(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: tinggi,
+                  builder: (context, t, _) =>
+                      SizedBox(width: double.infinity, height: t),
+                ),
+              ),
+            ),
+          ),
+        );
+        Future<void> bingkai(String saat) async {
+          for (var i = 0; i < 60; i++) {
+            susun = 0;
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(susun, lessThanOrEqualTo(1), reason: '$saat, frame $i');
+          }
+          expect(tester.hasRunningAnimations, isFalse, reason: saat);
+        }
+
+        await tester.tap(find.text('buka'));
+        await bingkai('dibuka');
+        expect(tester.getRect(permukaanJ16).left, 0);
+        tinggi.value = 1500;
+        await bingkai('isi berubah');
+        expect(tester.getRect(permukaanJ16).left, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'sheet mengambang ↔ menempel: isi memanjang & memendek, keyboard '
+      'dibuka & ditutup berakhir di keadaan yang benar',
+      (tester) async {
+        addTearDown(tester.view.resetViewInsets);
+        final tinggi = ValueNotifier<double>(200);
+        addTearDown(tinggi.dispose);
+        await pasang(
+          tester,
+          pembukaJ16(
+            (_) => UkuranHalus(
+              child: ValueListenableBuilder<double>(
+                valueListenable: tinggi,
+                builder: (context, t, _) =>
+                    SizedBox(width: double.infinity, height: t),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('buka'));
+        await tester.pumpAndSettle();
+        Future<void> periksa(
+          String saat, {
+          required bool menempel,
+          double keyboard = 0,
+        }) async {
+          await tester.pumpAndSettle();
+          final jarak = menempel ? 0.0 : AppSizes.jarakMengambang;
+          final lembar = tester.getRect(permukaanJ16);
+          expect(lembar.left, jarak, reason: saat);
+          expect(lembar.right, hpPortrait.width - jarak, reason: saat);
+          expect(
+            lembar.bottom,
+            hpPortrait.height - keyboard - jarak,
+            reason: saat,
+          );
+          final sudut =
+              (tester.widget<KacaBuram>(permukaanJ16).bentuk!
+                          as RoundedRectangleBorder)
+                      .borderRadius
+                  as BorderRadius;
+          expect(
+            sudut.bottomLeft,
+            menempel
+                ? Radius.zero
+                : const Radius.circular(AppSizes.radiusMengambang),
+            reason: saat,
+          );
+        }
+
+        await periksa('pendek', menempel: false);
+        tinggi.value = 2000;
+        await periksa('memanjang', menempel: true);
+        // 700 + pegangan 48 = 94% layar: belum cukup pendek untuk lepas.
+        tinggi.value = 700;
+        await periksa('sedikit memendek', menempel: true);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await periksa('keyboard dibuka', menempel: true, keyboard: 300);
+        // Ruangnya berubah, jadi dinilai ulang: 748 < 792.
+        tester.view.resetViewInsets();
+        await periksa('keyboard ditutup', menempel: false);
+        tinggi.value = 2000;
+        await periksa('memanjang lagi', menempel: true);
+        tinggi.value = 300;
+        await periksa('jauh memendek', menempel: false);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('tombol teks di dalam sheet tanpa pil; di halaman tetap pil', (
+      tester,
+    ) async {
+      await pasang(
+        tester,
+        pembukaJ16(
+          (_) => TextButton(onPressed: () {}, child: const Text('di sheet')),
+        ),
+      );
+      double latar(String teks) => tester
+          .widget<Material>(
+            find
+                .descendant(
+                  of: find.widgetWithText(TextButton, teks),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color!
+          .a;
+      expect(latar('buka'), greaterThan(0));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      expect(latar('di sheet'), 0);
+    });
+
+    testWidgets('Drawer mengambang 8 px bersudut 32 dan diam setelah terbuka '
+        'penuh', (tester) async {
+      await pasang(tester, const MainShell());
+      await tester.pumpAndSettle();
+      final rangka = tester.state<ScaffoldState>(find.byType(Scaffold).first)
+        ..openDrawer();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.widget<KacaBuram>(permukaanJ16).tenang, isFalse);
+      await tester.pumpAndSettle();
+      final kaca = tester.widget<KacaBuram>(permukaanJ16);
+      expect(kaca.tenang, isTrue);
+      expect(kaca.abaikanHalangan, isTrue);
+      expect(
+        (kaca.bentuk! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(AppSizes.radiusMengambang),
+      );
+      final kotak = tester.getRect(permukaanJ16);
+      expect(kotak.left, closeTo(8, 0.5));
+      expect(kotak.top, 8);
+      expect(kotak.bottom, hpPortrait.height - 8);
+      rangka.closeDrawer();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  });
+
   // 9-J4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-J4): font besar', () {
@@ -10264,4 +10673,27 @@ class _SirkelTanpaKrsJ93 extends SirkelProvider {
     for (final s in super.mendatang(sekarang))
       if (!DummyData.mataKuliahKrs.contains(s.mataKuliah)) s,
   ];
+}
+
+/// 9-J16: memanggil [saatDisusun] setiap kali anaknya disusun.
+class _PenghitungSusunJ16 extends SingleChildRenderObjectWidget {
+  const _PenghitungSusunJ16({required this.saatDisusun, required super.child});
+
+  final VoidCallback saatDisusun;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPenghitungJ16(saatDisusun);
+}
+
+class _RenderPenghitungJ16 extends RenderProxyBox {
+  _RenderPenghitungJ16(this.saatDisusun);
+
+  final VoidCallback saatDisusun;
+
+  @override
+  void performLayout() {
+    saatDisusun();
+    super.performLayout();
+  }
 }

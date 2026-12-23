@@ -75,6 +75,7 @@ import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
+import 'package:sirkel_mobile/shared/widgets/kartu_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/kolom_bergoyang.dart';
@@ -86,8 +87,10 @@ import 'package:sirkel_mobile/shared/widgets/maskot_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
 import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/pil_meleleh.dart';
+import 'package:sirkel_mobile/shared/widgets/sheet_form.dart' show alfaTirai;
 import 'package:sirkel_mobile/shared/widgets/spinner_tombol.dart';
 import 'package:sirkel_mobile/shared/widgets/teks_galat.dart';
+import 'package:sirkel_mobile/shared/widgets/tombol_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/tombol_proses.dart';
 import 'package:sirkel_mobile/shared/widgets/ubin_stat.dart';
 import 'package:sirkel_mobile/shared/widgets/user_avatar.dart';
@@ -5401,11 +5404,12 @@ void main() {
     });
 
     // 9-R11: dulu blurnya baru muncul tiba-tiba setelah pudar dialog selesai.
-    testWidgets('dialog: blur & tirai latar naik bertahap di luar lapisan '
+    // 9-J16: yang memburamkan kini kaca kartunya sendiri, bukan seluruh latar.
+    testWidgets('dialog: kaca kartunya naik bertahap di luar lapisan '
         'opasitas, dan turun bertahap saat ditutup', (tester) async {
       await pasangR97(tester);
       final latar = find.byWidgetPredicate(
-        (w) => w is KacaBuram && w.nada != null,
+        (w) => w is KacaBuram && w.varian == VarianKaca.lembar && w.cair,
       );
       double kekuatan() => tester.widget<KacaBuram>(latar).kekuatan;
       void tanpaOpasitas(String saat) {
@@ -5428,8 +5432,8 @@ void main() {
         tester.element(find.text('asal')),
         builder: dialogR97,
       );
+      // Frame pertama: kotak kartunya baru akan diukur.
       await tester.pump();
-      expect(kekuatan(), 0);
       expect(find.byType(BackdropFilter), findsNothing);
       var sebelumnya = 0.0;
       for (final bagian in const ['1/4', '1/2', '3/4']) {
@@ -5448,20 +5452,26 @@ void main() {
       sebelumnya = 1.01;
       for (final bagian in const ['1/4', '1/2', '3/4']) {
         await tester.pump(AppMotion.dialog ~/ 4);
-        expect(kekuatan(), lessThan(sebelumnya), reason: 'tutup $bagian');
+        expect(
+          kekuatan(),
+          lessThanOrEqualTo(sebelumnya),
+          reason: 'tutup $bagian',
+        );
+        expect(kekuatan(), lessThan(1), reason: 'tutup $bagian');
         sebelumnya = kekuatan();
         tanpaOpasitas('tutup $bagian');
       }
+      expect(sebelumnya, 0);
       await tester.pumpAndSettle();
       expect(latar, findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
     });
 
-    testWidgets('dialog: mode Kurangi → blur langsung penuh; Kurangi '
-        'transparansi → tanpa blur, tirai biasa', (tester) async {
+    testWidgets('dialog: mode Kurangi → kacanya langsung penuh; Kurangi '
+        'transparansi → solid; tirainya sama', (tester) async {
       await pasangR97(tester, animasiMati: true);
       final latar = find.byWidgetPredicate(
-        (w) => w is KacaBuram && w.nada != null,
+        (w) => w is KacaBuram && w.varian == VarianKaca.lembar && w.cair,
       );
 
       /// Kepekatan tirai bawaan di belakang dialog.
@@ -5477,8 +5487,9 @@ void main() {
         builder: dialogR97,
       );
       await tester.pump();
+      await tester.pump();
       expect(tester.widget<KacaBuram>(latar).kekuatan, 1);
-      expect(tirai(), 0);
+      expect(tirai(), closeTo(alfaTirai, 0.01));
       await tester.tap(find.text('Ya'));
       await tester.pumpAndSettle();
       expect(latar, findsNothing);
@@ -6105,8 +6116,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('dialog berbahan kaca: latar diburamkan sekali, kartu tembus '
-        'pandang bertepi cahaya; Kurangi transparansi → solid', (tester) async {
+    testWidgets('dialog berbahan permukaan besar tepat selebar kartunya, satu '
+        'blur; Kurangi transparansi → solid', (tester) async {
       await pasang(tester, const ProfilScreen());
       await tester.pumpAndSettle();
       Color latarDialog() => tester
@@ -6128,9 +6139,19 @@ void main() {
       final sebelum = find.byType(BackdropFilter).evaluate().length;
       await buka();
       expect(find.byType(BackdropFilter), findsNWidgets(sebelum + 1));
-      expect(latarDialog().a, lessThan(1));
-      final dialog = tester.element(find.byType(AlertDialog));
-      expect(DialogTheme.of(dialog).shape, isA<BentukKaca>());
+      // Latar & tepinya digambar kaca di belakangnya, bukan Material-nya.
+      expect(latarDialog().a, 0);
+      final kartuDialog = find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first;
+      expect(
+        tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is KacaBuram && w.varian == VarianKaca.lembar && w.cair,
+          ),
+        ),
+        rectMoreOrLessEquals(tester.getRect(kartuDialog), epsilon: 0.01),
+      );
       await tester.tap(find.text(ProfilStrings.batal));
       await tester.pumpAndSettle();
 
@@ -6190,7 +6211,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Masuk & Daftar: form di kartu kaca isi di atas ilustrasi '
+    testWidgets('Masuk & Daftar: form di permukaan besar di atas ilustrasi '
         'yang diburamkan (360×800 & 1280×800)', (tester) async {
       for (final ukuran in const [Size(360, 800), Size(1280, 800)]) {
         for (final rute in const [AppRoutes.masuk, AppRoutes.daftar]) {
@@ -6204,19 +6225,30 @@ void main() {
             ukuran: ukuran,
           );
           await tester.pumpAndSettle();
-          final kartu = find.ancestor(
+          // 9-R18: kartu kaca isi → bahan yang sama dengan sheet.
+          final panel = find.ancestor(
             of: find.byType(Form),
-            matching: find.byType(Card),
+            matching: find.byType(KacaBuram),
           );
-          expect(kartu, findsOneWidget, reason: alasan);
-          expect(tester.widget<Card>(kartu).color, isNull, reason: alasan);
+          expect(panel, findsOneWidget, reason: alasan);
+          final kaca = tester.widget<KacaBuram>(panel);
+          expect(kaca.varian, VarianKaca.lembar, reason: alasan);
+          expect(kaca.cair, isTrue, reason: alasan);
+          expect(
+            find.byType(TombolKaca),
+            rute == AppRoutes.daftar ? findsOneWidget : findsNothing,
+            reason: alasan,
+          );
           expect(
             tester.widget<LatarBuram>(find.byType(LatarBuram)).path,
             AppAssets.onboarding1,
             reason: alasan,
           );
-          // Gambar di baliknya sudah diburamkan: tanpa BackdropFilter.
-          expect(find.byType(BackdropFilter), findsNothing, reason: alasan);
+          expect(
+            find.descendant(of: panel, matching: find.byType(BackdropFilter)),
+            findsOneWidget,
+            reason: alasan,
+          );
           expect(tester.takeException(), isNull, reason: alasan);
         }
       }
@@ -6256,7 +6288,7 @@ void main() {
       expect(pil().left, greaterThan(awal.left));
     });
 
-    testWidgets('kartu Tur berbahan kaca tebal', (tester) async {
+    testWidgets('kartu Tur berbahan permukaan besar', (tester) async {
       await pasang(tester, const MainShell());
       await tester.pumpAndSettle();
       final shell = tester.state<MainShellState>(find.byType(MainShell));
@@ -6267,7 +6299,8 @@ void main() {
         matching: find.byType(KacaBuram),
       );
       expect(kaca, findsOneWidget);
-      expect(tester.widget<KacaBuram>(kaca).varian, VarianKaca.tebal);
+      expect(tester.widget<KacaBuram>(kaca).varian, VarianKaca.lembar);
+      expect(tester.widget<KacaBuram>(kaca).cair, isTrue);
       await tester.tap(find.text(TurStrings.lewati));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -6830,9 +6863,16 @@ void main() {
             reason: '$judul: $nama',
           );
         }
-        // Titik pertama; ruang di kiri titik (4) berada di luar pagePadding.
+        // 9-R18: titiknya di dalam kapsul kaca; yang sejajar tepi kapsulnya.
         expect(
-          tester.getRect(find.byType(PageIndicator)).left + AppSizes.xs,
+          tester
+              .getRect(
+                find.ancestor(
+                  of: find.byType(PageIndicator),
+                  matching: find.byType(WadahKaca),
+                ),
+              )
+              .left,
           closeTo(AppSizes.pagePadding, 0.01),
         );
         final tombol = tester.getRect(find.byType(FilledButton));
@@ -7399,6 +7439,131 @@ void main() {
       await tester.pumpAndSettle();
       expect(DummyData.cocokKataSandi('BaruKuat#9'), isTrue);
       expect(find.text(ProfilStrings.sandiDiperbarui), findsOneWidget);
+    });
+  });
+
+  group('Iterasi 9 (9-R18): sebelum masuk & tur berbahan permukaan besar', () {
+    testWidgets(
+      'Splash: logo di atas cakram kaca cair yang membal sekali, lalu '
+      'diam; warna logonya asli',
+      (tester) async {
+        await pasang(tester, const SplashScreen());
+        await tester.pump();
+        final cakram = find.byKey(SplashScreen.kunciCakram);
+        KacaBuram kaca() => tester.widget<KacaBuram>(cakram);
+        expect(kaca().cair, isTrue);
+        expect(kaca().varian, VarianKaca.tipis);
+        expect(kaca().tenang, isFalse);
+        expect(
+          tester.widget<LogoSirkel>(find.byType(LogoSirkel)).warnaRuas,
+          isNull,
+        );
+        var terlebar = 0.0;
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          terlebar = math.max(terlebar, tester.getRect(cakram).width);
+        }
+        expect(kaca().tenang, isTrue);
+        expect(kaca().kekuatan, 1);
+        final diam = tester.getRect(cakram);
+        expect(terlebar, greaterThan(diam.width + 1));
+        expect(
+          diam.center,
+          offsetMoreOrLessEquals(
+            tester.getCenter(find.byKey(SplashScreen.kunciLogo)),
+            epsilon: 0.01,
+          ),
+        );
+        await tester.pump(AppMotion.splash);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('Masuk: selama isinya memudar masuk, kaca panelnya tidak di '
+        'dalam lapisan opasitas', (tester) async {
+      await pasang(tester, const MasukScreen());
+      await tester.pump(const Duration(milliseconds: 60));
+      final panel = find.ancestor(
+        of: find.byType(Form),
+        matching: find.byType(KacaBuram),
+      );
+      final blur = find.descendant(
+        of: panel,
+        matching: find.byType(BackdropFilter),
+      );
+      expect(blur, findsOneWidget);
+      final pudar = [
+        for (final p in tester.widgetList<FadeTransition>(
+          find.ancestor(of: blur, matching: find.byType(FadeTransition)),
+        ))
+          p.opacity.value,
+      ];
+      expect(pudar.every((o) => o == 1), isTrue, reason: '$pudar');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Daftar: tombol kembali kaca berada di luar panel form', (
+      tester,
+    ) async {
+      await pasang(tester, const MasukScreen());
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(MasukScreen)))
+          .push(MaterialPageRoute<void>(builder: (_) => const DaftarScreen()));
+      await tester.pumpAndSettle();
+      final kembali = find.byTooltip(AuthStrings.kembali);
+      final panel = find.ancestor(
+        of: find.byType(Form),
+        matching: find.byType(KacaBuram),
+      );
+      expect(
+        tester.getRect(kembali).bottom,
+        lessThan(tester.getRect(panel).top),
+      );
+      await tester.tap(kembali);
+      await tester.pumpAndSettle();
+      expect(find.byType(DaftarScreen), findsNothing);
+      expect(find.byType(MasukScreen), findsOneWidget);
+    });
+
+    testWidgets('tur: tirainya berlubang tepat di balik kaca kartu, di setiap '
+        'fase', (tester) async {
+      await pasang(tester, const MainShell());
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      void periksa(String fase) {
+        final kaca = find.byWidgetPredicate(
+          (w) => w is KacaBuram && w.varian == VarianKaca.lembar && w.cair,
+        );
+        final pelukis =
+            tester
+                    .widget<CustomPaint>(
+                      find.byWidgetPredicate(
+                        (w) =>
+                            w is CustomPaint &&
+                            w.painter.runtimeType.toString() ==
+                                '_PelukisSorotan',
+                      ),
+                    )
+                    .painter
+                as dynamic;
+        expect(pelukis.kartu.hadir, 1.0, reason: fase);
+        expect(
+          (pelukis.kartu.bentuk as RRect).outerRect,
+          rectMoreOrLessEquals(tester.getRect(kaca), epsilon: 0.01),
+          reason: fase,
+        );
+        expect(tester.widget<KacaBuram>(kaca).tenang, isTrue, reason: fase);
+      }
+
+      periksa('sambutan');
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+      periksa('langkah 1');
+      await tester.tap(find.text(TurStrings.lewati));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 
