@@ -15,7 +15,9 @@ import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/logo_sirkel.dart';
+import '../../shared/widgets/maskot_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/tombol_polos.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -86,7 +88,8 @@ class _RuteTur extends PageRouteBuilder<void> {
         transitionDuration: AppMotion.sedang,
         reverseTransitionDuration: AppMotion.sedang,
         // 9-C16: maskot di halaman tidak bersaing dengan yang disorot; tempatnya
-        // tetap, jadi yang disorot tidak bergeser.
+        // tetap, jadi yang disorot tidak bergeser. 9-R16: selama itu ia berada
+        // di kartu turnya ([_MaskotTur]).
         pageBuilder: (context, animasi, animasiKedua) => SembunyikanMaskot(
           child: _TurPengenalan(shell: shell, cobaKrs: cobaKrs),
         ),
@@ -760,7 +763,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
           petunjuk: target.petunjuk,
           denyut: _denyut,
           langkahTab: _langkah[_ke].langkahTab,
-          adaSorotan: _sorotan != null,
+          sorotan: _sorotan,
           onLewati: _lewati,
           onLanjut: _maju,
           onKembali: _ke > 0 ? _mundur : null,
@@ -913,11 +916,18 @@ class _KartuSambutan extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSizes.m),
-          // 8-R3: LogoSirkel kecil di depan judul (identitas dari logo).
+          // 8-R3: LogoSirkel kecil di depan judul (identitas dari logo). 9-R16:
+          // maskotnya, bila dinyalakan.
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const LogoSirkel(ukuran: _ukuranLogo),
+              if (context.maskotNyala)
+                _MaskotTur(
+                  raut: RautMaskot.senang,
+                  ukuran: pendek ? MaskotSirkel.ukuran : _MaskotTur.besar,
+                )
+              else
+                const LogoSirkel(ukuran: _ukuranLogo),
               const SizedBox(width: AppSizes.s),
               Flexible(
                 child: Text(
@@ -980,6 +990,7 @@ class _KartuRingkasan extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final maskot = context.maskotNyala;
 
     return _BingkaiKartu(
       letak: letak,
@@ -987,10 +998,17 @@ class _KartuRingkasan extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 8-R3: LogoSirkel kecil di depan judul penutup.
+          // 8-R3: LogoSirkel kecil di depan judul penutup; 9-R16: maskotnya.
           Row(
             children: [
-              const LogoSirkel(ukuran: _ukuranLogo),
+              if (maskot)
+                const _MaskotTur(
+                  raut: RautMaskot.bangga,
+                  efek: EfekMaskot.percikan,
+                  ukuran: _MaskotTur.besar,
+                )
+              else
+                const LogoSirkel(ukuran: _ukuranLogo),
               const SizedBox(width: AppSizes.s),
               Expanded(
                 child: Text(TurStrings.ringkasanJudul, style: text.titleLarge),
@@ -998,6 +1016,14 @@ class _KartuRingkasan extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSizes.sm),
+          // 9-R16: maskotnya memperkenalkan diri.
+          if (maskot) ...[
+            Text(
+              TurStrings.perkenalanMaskot,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSizes.s),
+          ],
           for (final (ikon, teks) in _poin)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
@@ -1102,7 +1128,7 @@ class _KartuTur extends StatelessWidget {
     required this.petunjuk,
     required this.denyut,
     required this.langkahTab,
-    required this.adaSorotan,
+    required this.sorotan,
     required this.onLewati,
     required this.onLanjut,
     required this.onKembali,
@@ -1120,7 +1146,9 @@ class _KartuTur extends StatelessWidget {
   final String? petunjuk;
   final Animation<double> denyut;
   final bool langkahTab;
-  final bool adaSorotan;
+
+  /// Kotak yang disorot; null = elemennya tidak tampil.
+  final Rect? sorotan;
   final VoidCallback onLewati;
   final VoidCallback onLanjut;
 
@@ -1131,10 +1159,12 @@ class _KartuTur extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final adaSorotan = sorotan != null;
     // 9-R1: petunjuk hanya untuk langkah tab yang tabnya tampil; selain itu
     // pengguna maju lewat tombol Lanjut.
     final teksPetunjuk = langkahTab && adaSorotan ? petunjuk : null;
     final tampilLanjut = !langkahTab || !adaSorotan;
+    final maskot = context.maskotNyala;
 
     // Tombol sekunder: kecil & redup, area ketuknya tetap 48.
     final redup = TextButton.styleFrom(
@@ -1144,115 +1174,211 @@ class _KartuTur extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
     );
 
-    return _BingkaiKartu(
-      letak: letak,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Indikator titik (pengganti teks "2/6"), dengan label pembaca layar.
-          PageIndicator(
-            count: total,
-            currentIndex: ke,
-            semanticsLabel: TurStrings.langkah(ke + 1, total),
-          ),
-          const SizedBox(height: AppSizes.sm),
-          // Umpan balik: penjelasannya berganti dengan pudar silang (KRS saya).
-          AnimatedSwitcher(
-            duration: AppMotion.durasi(context, AppMotion.sedang),
-            layoutBuilder: (sekarang, sebelumnya) =>
-                Stack(children: [...sebelumnya, ?sekarang]),
-            child: Column(
-              key: ValueKey(judul),
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(judul, style: text.titleMedium),
-                const SizedBox(height: AppSizes.xs),
-                Text(
-                  isi,
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+    final isiKartu = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Indikator titik (pengganti teks "2/6"), dengan label pembaca layar.
+        PageIndicator(
+          count: total,
+          currentIndex: ke,
+          semanticsLabel: TurStrings.langkah(ke + 1, total),
+        ),
+        const SizedBox(height: AppSizes.sm),
+        // Umpan balik: penjelasannya berganti dengan pudar silang (KRS saya).
+        AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          layoutBuilder: (sekarang, sebelumnya) =>
+              Stack(children: [...sebelumnya, ?sekarang]),
+          child: Column(
+            key: ValueKey(judul),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                // 9-R16: tempat maskot di sudut kanan atas.
+                padding: EdgeInsets.only(
+                  right: maskot ? MaskotSirkel.ukuran + AppSizes.s : 0,
                 ),
-              ],
-            ),
+                child: Text(judul, style: text.titleMedium),
+              ),
+              const SizedBox(height: AppSizes.xs),
+              Text(
+                isi,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          UkuranHalus(
-            alignment: Alignment.topLeft,
-            child: belumBisa
-                ? Padding(
-                    padding: const EdgeInsets.only(top: AppSizes.s),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        TurStrings.setelahTur,
-                        style: text.labelLarge?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w800,
+        ),
+        UkuranHalus(
+          alignment: Alignment.topLeft,
+          child: belumBisa
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSizes.s),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      TurStrings.setelahTur,
+                      style: text.labelLarge?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        // 9-R15: ajakan utama langkah tab. 9-R17: perintah, bukan tombol.
+        if (teksPetunjuk != null) ...[
+          const SizedBox(height: AppSizes.m),
+          _PerintahTab(teks: teksPetunjuk, denyut: denyut),
+        ],
+        const SizedBox(height: AppSizes.sm),
+        SizedBox(
+          width: double.infinity,
+          // Wrap: huruf sangat besar → Lewati turun ke baris sendiri di
+          // bawah, bukan overflow.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            verticalDirection: VerticalDirection.up,
+            children: [
+              KetukMengecil(
+                child: TextButton(
+                  style: redup,
+                  onPressed: onLewati,
+                  child: const Text(TurStrings.lewati),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onKembali case final kembali?)
+                    KetukMengecil(
+                      child: TextButton(
+                        style: redup,
+                        onPressed: kembali,
+                        child: const Text(TurStrings.kembali),
+                      ),
+                    ),
+                  // Langkah lihat, atau elemen langkah tab tidak sedang
+                  // tampil: maju lewat tombol Lanjut (FilledButton pil).
+                  if (tampilLanjut) ...[
+                    const SizedBox(width: AppSizes.s),
+                    KolomBergoyang(
+                      key: kunciLanjut,
+                      simpangan: KolomBergoyang.simpanganKecil,
+                      child: KetukMengecil(
+                        child: FilledButton(
+                          onPressed: onLanjut,
+                          child: const Text(TurStrings.lanjut),
                         ),
                       ),
                     ),
-                  )
-                : const SizedBox(width: double.infinity),
+                  ],
+                ],
+              ),
+            ],
           ),
-          // 9-R15: ajakan utama langkah tab. 9-R17: perintah, bukan tombol.
-          if (teksPetunjuk != null) ...[
-            const SizedBox(height: AppSizes.m),
-            _PerintahTab(teks: teksPetunjuk, denyut: denyut),
-          ],
-          const SizedBox(height: AppSizes.sm),
-          SizedBox(
-            width: double.infinity,
-            // Wrap: huruf sangat besar → Lewati turun ke baris sendiri di
-            // bawah, bukan overflow.
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              verticalDirection: VerticalDirection.up,
+        ),
+      ],
+    );
+    return _BingkaiKartu(
+      letak: letak,
+      // P6: Stack. Setinggi isinya: maskotnya menempati ruang kosong di kanan
+      // titik indikator & judul.
+      child: maskot
+          ? Stack(
               children: [
-                KetukMengecil(
-                  child: TextButton(
-                    style: redup,
-                    onPressed: onLewati,
-                    child: const Text(TurStrings.lewati),
+                isiKartu,
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: _MaskotTur(
+                    raut: langkahTab ? RautMaskot.kabar : RautMaskot.penasaran,
+                    sorotan: sorotan,
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onKembali case final kembali?)
-                      KetukMengecil(
-                        child: TextButton(
-                          style: redup,
-                          onPressed: kembali,
-                          child: const Text(TurStrings.kembali),
-                        ),
-                      ),
-                    // Langkah lihat, atau elemen langkah tab tidak sedang
-                    // tampil: maju lewat tombol Lanjut (FilledButton pil).
-                    if (tampilLanjut) ...[
-                      const SizedBox(width: AppSizes.s),
-                      KolomBergoyang(
-                        key: kunciLanjut,
-                        simpangan: KolomBergoyang.simpanganKecil,
-                        child: KetukMengecil(
-                          child: FilledButton(
-                            onPressed: onLanjut,
-                            child: const Text(TurStrings.lanjut),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
               ],
-            ),
-          ),
-        ],
-      ),
+            )
+          : isiKartu,
     );
   }
+}
+
+/// 9-R16: maskot yang memandu tur, di kartunya: rautnya mengikuti langkahnya dan
+/// matanya ke yang disorot. Maskot di halaman tetap disembunyikan, jadi hanya ada
+/// satu; bila maskotnya dimatikan, kartunya memakai [LogoSirkel].
+///
+/// Dasar: joint attention — orang mengikuti arah pandang wajah, jadi matanya ikut
+/// menunjuk ke elemen yang dijelaskan.
+class _MaskotTur extends StatefulWidget {
+  const _MaskotTur({
+    required this.raut,
+    this.efek,
+    this.sorotan,
+    this.ukuran = MaskotSirkel.ukuran,
+  });
+
+  final RautMaskot raut;
+  final EfekMaskot? efek;
+
+  /// Yang dilirik (koordinat layar); null = melihat ke depan.
+  final Rect? sorotan;
+  final double ukuran;
+
+  /// Di kartu sambutan & ringkasan.
+  static const besar = 56.0;
+
+  @override
+  State<_MaskotTur> createState() => _MaskotTurState();
+}
+
+class _MaskotTurState extends State<_MaskotTur> {
+  Offset _lirik = Offset.zero;
+
+  /// Perubahan arah yang lebih kecil dari ini diabaikan.
+  static const _ambang = 0.05;
+
+  @override
+  void initState() {
+    super.initState();
+    _ukurNanti();
+  }
+
+  // Kartunya bergeser bersama sorotannya, jadi arahnya diukur lagi setiap kali.
+  @override
+  void didUpdateWidget(_MaskotTur oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _ukurNanti();
+  }
+
+  void _ukurNanti() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final tujuan = widget.sorotan?.center;
+    final tengah = KendaliMaskot.titikTengah(context);
+    final arah = tujuan == null || tengah == null
+        ? Offset.zero
+        : tujuan - tengah;
+    final lirik = arah.distance == 0 ? Offset.zero : arah / arah.distance;
+    if ((lirik - _lirik).distance < _ambang) return;
+    setState(() => _lirik = lirik);
+  });
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: widget.ukuran,
+      child: MaskotSirkel(
+        raut: widget.raut,
+        rautAwal: RautMaskot.diam,
+        efek: widget.efek,
+        lirik: _lirik,
+      ),
+    ),
+  );
 }
 
 /// 9-R17: perintah "Ketuk tab …": jari kecil yang menekan seirama denyut sorotan

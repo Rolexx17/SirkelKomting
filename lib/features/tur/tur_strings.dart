@@ -26,6 +26,10 @@ class TurStrings {
 
   // Kartu ringkasan (penutup)
   static const ringkasanJudul = 'Kamu siap belajar bareng!';
+
+  // 9-R16: hanya bila maskotnya dinyalakan.
+  static const perkenalanMaskot =
+      'Aku ada di samping judul. Ketuk aku kalau butuh jalan pintas';
   static const ringkasanCari = 'Cari & gabung sirkel';
   static const ringkasanJadwal = 'Ikuti jadwal & lihat denah';
   static const ringkasanMateri = 'Baca materi';
