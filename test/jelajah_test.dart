@@ -4166,10 +4166,17 @@ void main() {
         'lib/features/jelajah/jelajah_screen.dart',
         'lib/shared/widgets/tombol_kaca.dart',
         'lib/shared/widgets/bar_mengambang.dart',
-        'lib/shared/widgets/susunan_maskot.dart',
         // Hanya logo di atas cakramnya, tanpa teks.
         'lib/features/splash/splash_screen.dart',
       };
+      // 9-C21: pesan maskot bukan kaca cair, dan hanya ia yang boleh sepekat itu.
+      final pesan = cari(
+        RegExp(r'KacaBuram\.pesan\('),
+        dilewati: (path) =>
+            path == bahan || path == 'lib/shared/widgets/kartu_maskot.dart',
+      );
+      expect(pesan, isEmpty, reason: pesan.join('\n'));
+
       final pola = RegExp(r'\bcair: (true|!)');
       final langgar = cari(
         pola,
@@ -7005,7 +7012,7 @@ void main() {
             teksWarna,
             minimum: 3,
           );
-          // Tebal: bar judul, bar aksi, pesan maskot, kartu tur.
+          // Tebal: rail & kartu info denah.
           periksa(
             'tebal',
             dasar,
@@ -7014,6 +7021,14 @@ void main() {
             [...teksBiasa, ...teksWarna],
           );
         }
+        // 9-C21: pesan maskot: kedua barisnya & isi kartunya.
+        periksa(
+          'pesan',
+          KacaBuram.warnaPesan(s),
+          KacaBuram.alfaPesan(terang),
+          bernada(NadaKaca.untuk(VarianKaca.tebal, terang), semuaLatar),
+          [...teksBiasa, ...teksWarna],
+        );
         // Lembar: sheet, dialog, menu, Drawer, kartu tur (tengahnya; tepinya
         // yang bening diuji di grup 9-J16).
         periksa(
