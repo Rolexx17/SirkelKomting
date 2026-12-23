@@ -115,7 +115,7 @@ class _Isi {
       sapaan = null,
       kunci = kabar.id;
 
-  _Isi.aksi(({int nomor, String teks}) this.aksi)
+  _Isi.aksi(({int nomor, String teks, bool hati}) this.aksi)
     : kabar = null,
       sapaan = null,
       kunci = 'aksi-${aksi.nomor}';
@@ -126,7 +126,7 @@ class _Isi {
       kunci = 'sapaan-${sapaan.nomor}';
 
   final Notifikasi? kabar;
-  final ({int nomor, String teks})? aksi;
+  final ({int nomor, String teks, bool hati})? aksi;
   final _Sapaan? sapaan;
   final String kunci;
 
@@ -136,6 +136,9 @@ class _Isi {
     null => sapaan?.pintasan.raut ?? RautMaskot.senang,
     _ => RautMaskot.kabar,
   };
+
+  /// 9-R16: tanda di kepala maskotnya.
+  EfekMaskot? get efek => aksi?.hati ?? false ? EfekMaskot.hati : null;
 
   /// true = punya kartu: teks lengkap kabarnya, atau panel pintasannya.
   bool get berkartu =>
@@ -230,7 +233,7 @@ class BannerKabarState extends State<BannerKabar>
     _terpasang = this;
     _gerak.mekar.addListener(_ikutiRumah);
     _terbang = AnimationController(vsync: this)..addListener(_ikutiTujuan);
-    _auth = context.read<AuthProvider>()..addListener(_cek);
+    _auth = context.read<AuthProvider>()..addListener(_saatAkunBerubah);
     _notifikasi = context.read<NotifikasiProvider>();
     _notifikasi
       ..pulauTerpasang = true
@@ -266,7 +269,7 @@ class BannerKabarState extends State<BannerKabar>
     if (identical(_terpasang, this)) _terpasang = null;
     // Waktunya dibatalkan agar tidak ada Timer yang menggantung (juga di test).
     _waktu.batal();
-    _auth.removeListener(_cek);
+    _auth.removeListener(_saatAkunBerubah);
     _notifikasi
       ..pulauTerpasang = false
       ..removeListener(_cek);
@@ -352,6 +355,12 @@ class BannerKabarState extends State<BannerKabar>
     if (aksi != null) return _Isi.aksi(aksi);
     final sapaan = _sapaan;
     return sapaan == null ? null : _Isi.sapaan(sapaan);
+  }
+
+  /// 9-J14: setelah keluar, akun berikutnya belum pernah disapa.
+  void _saatAkunBerubah() {
+    if (!_auth.sudahMasuk) _kendali.sudahDisapa.clear();
+    _cek();
   }
 
   /// Dipanggil setiap provider atau sapaan berubah: isi baru → tampil atau
@@ -681,7 +690,11 @@ class BannerKabarState extends State<BannerKabar>
       children: [
         NotificationListener<NavigationNotification>(
           onNotification: _saatNavigasi,
-          child: widget.child,
+          // 9-R16: satu pendengar gulir untuk mata maskot di semua halaman.
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _kendali.pantauGulir,
+            child: widget.child,
+          ),
         ),
         if (dari != null)
           Positioned.fill(
@@ -705,6 +718,7 @@ class BannerKabarState extends State<BannerKabar>
                 aman: aman,
                 pesan: _pesan(isi, aman),
                 raut: _bermaskot ? isi.raut : null,
+                efek: isi.efek,
                 kunciMaskot: BannerKabar.kunciMaskot,
               ),
             ),
@@ -750,6 +764,7 @@ class BannerKabarState extends State<BannerKabar>
           _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
       saatDitutup: _pulangkan,
       saatDitarik: isi.berkartu ? _mekarkan : null,
+      bermaskot: _bermaskot,
       // Konfirmasi tidak punya tujuan, jadi tidak bisa diketuk.
       child: isi.aksi != null
           ? KeyedSubtree(key: BannerKabar.kunciAksi, child: kapsul)
@@ -759,7 +774,16 @@ class BannerKabarState extends State<BannerKabar>
                   : BannerKabar.kunciKartu,
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
-              onTap: _aksiKetuk(isi),
+              onTapUp: (detail) {
+                // 9-R16: wajahnya di kartu boleh diketuk-ketuk; tujuannya sudah
+                // punya tombol sendiri di sana.
+                if (_bermaskot &&
+                    _gerak.kartuTerbuka &&
+                    _gerak.diWajah(detail.globalPosition)) {
+                  return;
+                }
+                _aksiKetuk(isi)();
+              },
               child: kapsul,
             ),
     );

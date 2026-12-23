@@ -10945,6 +10945,36 @@ void main() {
       await bongkarJ14(tester);
     });
 
+    testWidgets('keluar akun: catatan sapaannya dikosongkan, jadi akun '
+        'berikutnya tetap disapa', (tester) async {
+      nyalakanSapaan();
+      await pasangJ14(tester, halamanJ14());
+      await tester.pump(AppMotion.jedaSapaan);
+      await tester.pumpAndSettle();
+      expect(diSapaan(uji.kalimat), findsOneWidget);
+      expect(kendali.sudahDisapa, {'uji'});
+      await tester.pump(AppMotion.sapaan);
+      await tester.pumpAndSettle();
+
+      // Selama masih akun yang sama tidak diulang.
+      await pasangJ14(tester, halamanJ14());
+      await tester.pump(AppMotion.jedaSapaan);
+      await tester.pumpAndSettle();
+      expect(sapaan, findsNothing);
+
+      tester.element(rumah).read<AuthProvider>().keluar();
+      await tester.pumpAndSettle();
+      expect(kendali.sudahDisapa, isEmpty);
+
+      await pasangJ14(tester, halamanJ14());
+      await tester.pump(AppMotion.jedaSapaan);
+      await tester.pumpAndSettle();
+      expect(diSapaan(uji.kalimat), findsOneWidget);
+      await tester.pump(AppMotion.sapaan);
+      await tester.pumpAndSettle();
+      await bongkarJ14(tester);
+    });
+
     testWidgets('Pengaturan: sakelar "Sapaan maskot" di bawah "Tampilkan '
         'maskot"; nonaktif & mati selama maskotnya dimatikan, pilihannya '
         'kembali', (tester) async {
