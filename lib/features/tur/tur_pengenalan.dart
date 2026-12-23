@@ -16,6 +16,7 @@ import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
+import '../../shared/widgets/tombol_polos.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
@@ -385,6 +386,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
   /// Lama satu denyut (2 × [AppMotion.panjang]); dua denyut per langkah.
   /// 8-R4: diturunkan dari AppMotion, tanpa angka durasi sendiri.
   static final _lamaSatuDenyut = AppMotion.panjang * 2;
+
+  /// 9-R18: letak kartu, dibaca tirainya.
+  final _letakKartu = _LetakKartu();
   static const _jumlahDenyut = 2;
 
   @override
@@ -404,6 +408,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
     WidgetsBinding.instance.removeObserver(this);
     _membal.dispose();
     _denyut.dispose();
+    _letakKartu.dispose();
     super.dispose();
   }
 
@@ -684,6 +689,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
                 garis: aksen.withValues(alpha: aksen.a * rute.value),
                 sudut: sudut + math.max(0, _membal.value),
                 denyut: _nilaiDenyut(_denyut.value),
+                kartu: _letakKartu,
               ),
             ),
           ),
@@ -709,6 +715,7 @@ class _TurPengenalanState extends State<_TurPengenalan>
               sorotan: lubang,
               panah: panah,
               aman: MediaQuery.paddingOf(context),
+              letak: _letakKartu,
             ),
             // Key baru setiap fase/langkah: kartunya masuk lagi.
             child: KeyedSubtree(key: ValueKey((_fase, _ke)), child: _kartu()),
@@ -728,13 +735,18 @@ class _TurPengenalanState extends State<_TurPengenalan>
   Widget _kartu() {
     switch (_fase) {
       case _Fase.sambutan:
-        return _KartuSambutan(onMulai: _mulai, onLewati: _lewati);
+        return _KartuSambutan(
+          letak: _letakKartu,
+          onMulai: _mulai,
+          onLewati: _lewati,
+        );
       case _Fase.ringkasan:
-        return _KartuRingkasan(onSelesai: _selesai);
+        return _KartuRingkasan(letak: _letakKartu, onSelesai: _selesai);
       case _Fase.langkah:
         final target = _target ?? _langkah[_ke].target.first;
         final krsNyala = _langkah[_ke].cobaKrs && widget.cobaKrs.nyala;
         return _KartuTur(
+          letak: _letakKartu,
           ke: _ke,
           total: _langkah.length,
           judul: krsNyala ? TurStrings.krsNyalaJudul : target.judul,
@@ -757,16 +769,57 @@ class _TurPengenalanState extends State<_TurPengenalan>
 Animation<double> _animasiRute(BuildContext context) =>
     ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
 
-/// Bingkai kartu tur: kaca tebal bersudut 28 (9-R9; sudutnya sama dengan
-/// kartu sorotan & dialog, 8-R3). Isinya bisa digulir bila layar sangat pendek
-/// (HP landscape).
+/// 9-R18: letak kartu tur di lapisannya, dari yang menyusunnya ([_PosisiKartu])
+/// dan yang menggerakkannya ([_BingkaiKartu]) ke tirainya ([_PelukisSorotan]).
+/// Pendengarnya hanya penggambaran ulang tirai, jadi boleh berubah di tengah
+/// build & tata letak.
+class _LetakKartu extends ChangeNotifier {
+  Rect? _kotak;
+  double _skala = 1;
+  double _hadir = 0;
+
+  /// Seberapa jauh kaca kartunya sudah hadir (0–1).
+  double get hadir => _hadir;
+
+  void susun(Rect kotak) {
+    if (kotak == _kotak) return;
+    _kotak = kotak;
+    notifyListeners();
+  }
+
+  void gerakkan({required double skala, required double hadir}) {
+    if (skala == _skala && hadir == _hadir) return;
+    _skala = skala;
+    _hadir = hadir;
+    notifyListeners();
+  }
+
+  /// Bentuk kaca kartunya saat ini; null sebelum disusun.
+  RRect? get bentuk {
+    final kotak = _kotak;
+    if (kotak == null) return null;
+    return RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: kotak.center,
+        width: kotak.width * _skala,
+        height: kotak.height * _skala,
+      ),
+      Radius.circular(AppSizes.radiusSorotan * _skala),
+    );
+  }
+}
+
+/// Bingkai kartu tur: kaca bersudut 28 (9-R9; sudutnya sama dengan kartu
+/// sorotan & dialog, 8-R3), sejak 9-R18 permukaan besar seperti sheet. Isinya
+/// bisa digulir bila layar sangat pendek (HP landscape).
 ///
 /// 9-R8: muncul dengan pegas (membesar tipis melewati ukurannya lalu kembali),
 /// sekali setiap fase atau langkah berganti. 9-R11: yang memudar hanya isinya;
 /// kacanya hadir lewat [KacaBuram.kekuatan], juga saat tur dibuka & ditutup.
 class _BingkaiKartu extends StatelessWidget {
-  const _BingkaiKartu({required this.child});
+  const _BingkaiKartu({required this.letak, required this.child});
 
+  final _LetakKartu letak;
   final Widget child;
 
   static const _skalaAwal = 0.92;
@@ -782,17 +835,16 @@ class _BingkaiKartu extends StatelessWidget {
         animation: rute,
         builder: (context, isi) {
           final hadir = _pudar.transform(t) * rute.value;
+          final skala =
+              _skalaAwal +
+              (1 - _skalaAwal) * AppMotion.kurvaMembal.transform(t);
+          letak.gerakkan(skala: skala, hadir: hadir);
           return Transform.scale(
-            scale:
-                _skalaAwal +
-                (1 - _skalaAwal) * AppMotion.kurvaMembal.transform(t),
-            child: KacaBuram.tebal(
+            scale: skala,
+            child: KacaBuram.permukaan(
               kekuatan: hadir,
-              bentuk: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppSizes.radiusSorotan),
-                ),
-              ),
+              // Kacanya mengental setelah kartunya berhenti membal.
+              tenang: t == 1,
               child: Opacity(opacity: hadir, child: isi),
             ),
           );
@@ -802,8 +854,8 @@ class _BingkaiKartu extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSizes.l),
-          child: child,
+          padding: const EdgeInsets.all(AppSizes.tepiPermukaan),
+          child: TombolPolos(child: child),
         ),
       ),
     );
@@ -813,8 +865,13 @@ class _BingkaiKartu extends StatelessWidget {
 /// 7-R2: kartu sambutan sebelum langkah 1 (tanpa sorotan): ilustrasi, judul,
 /// apa itu Sirkel, dan tombol "Mulai tur" (9-R6: di samping "Lewati").
 class _KartuSambutan extends StatelessWidget {
-  const _KartuSambutan({required this.onMulai, required this.onLewati});
+  const _KartuSambutan({
+    required this.letak,
+    required this.onMulai,
+    required this.onLewati,
+  });
 
+  final _LetakKartu letak;
   final VoidCallback onMulai;
   final VoidCallback onLewati;
 
@@ -832,6 +889,7 @@ class _KartuSambutan extends StatelessWidget {
     final tinggi = pendek ? _tinggiIlustrasiPendek : _tinggiIlustrasi;
 
     return _BingkaiKartu(
+      letak: letak,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -900,8 +958,9 @@ class _KartuSambutan extends StatelessWidget {
 
 /// 7-R2: kartu penutup berisi 3 poin berikon dan tombol "Mulai belajar".
 class _KartuRingkasan extends StatelessWidget {
-  const _KartuRingkasan({required this.onSelesai});
+  const _KartuRingkasan({required this.letak, required this.onSelesai});
 
+  final _LetakKartu letak;
   final VoidCallback onSelesai;
 
   static const _ukuranLogo = 28.0;
@@ -919,6 +978,7 @@ class _KartuRingkasan extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return _BingkaiKartu(
+      letak: letak,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1028,6 +1088,7 @@ class _PanahTur extends StatelessWidget {
 /// langkah tab. Lanjut juga tampil di langkah tab bila elemennya tidak tampil.
 class _KartuTur extends StatelessWidget {
   const _KartuTur({
+    required this.letak,
     required this.ke,
     required this.total,
     required this.judul,
@@ -1043,6 +1104,7 @@ class _KartuTur extends StatelessWidget {
     required this.onKembali,
   });
 
+  final _LetakKartu letak;
   final int ke;
   final int total;
   final String judul;
@@ -1079,6 +1141,7 @@ class _KartuTur extends StatelessWidget {
     );
 
     return _BingkaiKartu(
+      letak: letak,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1234,6 +1297,10 @@ class _PerintahTab extends StatelessWidget {
 
 /// Menggambar tirai gelap selayar penuh dengan lubang bersudut membulat di
 /// [lubang] (Path.combine difference) dan garis tepi tipis di sekelilingnya.
+///
+/// 9-R18: juga berlubang di balik [kartu], karena tepi kacanya bening: yang
+/// terlihat di sana halamannya, bukan tirainya. Selama kartunya belum hadir penuh
+/// lubang itu tertutup sebanyak yang belum hadir.
 class _PelukisSorotan extends CustomPainter {
   _PelukisSorotan({
     required this.lubang,
@@ -1241,7 +1308,8 @@ class _PelukisSorotan extends CustomPainter {
     required this.garis,
     this.sudut = AppSizes.radiusM,
     this.denyut = 0,
-  });
+    required this.kartu,
+  }) : super(repaint: kartu);
 
   final Rect? lubang;
   final Color tirai;
@@ -1252,6 +1320,7 @@ class _PelukisSorotan extends CustomPainter {
 
   /// 0–1: kekuatan denyut garis tepi (7-R2). 0 = garis biasa.
   final double denyut;
+  final _LetakKartu kartu;
 
   static const _tebalGaris = 2.0;
 
@@ -1263,7 +1332,20 @@ class _PelukisSorotan extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layar = Path()..addRect(Offset.zero & size);
+    var layar = Path()..addRect(Offset.zero & size);
+    if (kartu.bentuk case final bentuk? when kartu.hadir > 0) {
+      layar = Path.combine(
+        PathOperation.difference,
+        layar,
+        Path()..addRRect(bentuk),
+      );
+      if (kartu.hadir < 1) {
+        canvas.drawRRect(
+          bentuk,
+          Paint()..color = tirai.withValues(alpha: tirai.a * (1 - kartu.hadir)),
+        );
+      }
+    }
     final kotak = lubang;
     if (kotak == null) {
       canvas.drawPath(layar, Paint()..color = tirai);
@@ -1299,7 +1381,8 @@ class _PelukisSorotan extends CustomPainter {
       oldDelegate.tirai != tirai ||
       oldDelegate.garis != garis ||
       oldDelegate.sudut != sudut ||
-      oldDelegate.denyut != denyut;
+      oldDelegate.denyut != denyut ||
+      oldDelegate.kartu != kartu;
 }
 
 /// Menaruh kartu di bawah sorotan bila muat, lalu di atasnya, lalu di sisi
@@ -1311,6 +1394,7 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
     required this.sorotan,
     required this.panah,
     required this.aman,
+    required this.letak,
   });
 
   final Rect? sorotan;
@@ -1321,8 +1405,13 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
   /// Padding aman (status bar, notch) dari MediaQuery.
   final EdgeInsets aman;
 
+  /// Diberi tahu letak kartunya setiap kali disusun.
+  final _LetakKartu letak;
+
   static const _jarak = AppSizes.m;
-  static const _lebarMaks = 360.0;
+
+  /// 9-R18: 360 → 368, sebanyak bertambahnya padding kartunya.
+  static const _lebarMaks = 368.0;
 
   /// Jarak kartu ke sorotan di sisi panahnya.
   double get _keKartu => panah == null ? _jarak : _PanahTur.ruang + _jarak / 2;
@@ -1345,7 +1434,12 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final anak = childSize;
+    final posisi = _posisi(size, childSize);
+    letak.susun(posisi & childSize);
+    return posisi;
+  }
+
+  Offset _posisi(Size size, Size anak) {
     final atasAman = aman.top + _jarak;
     final bawahAman = size.height - aman.bottom - _jarak;
     double x(double tengah) => _batasi(
@@ -1388,5 +1482,6 @@ class _PosisiKartu extends SingleChildLayoutDelegate {
   bool shouldRelayout(covariant _PosisiKartu oldDelegate) =>
       oldDelegate.sorotan != sorotan ||
       oldDelegate.panah != panah ||
-      oldDelegate.aman != aman;
+      oldDelegate.aman != aman ||
+      oldDelegate.letak != letak;
 }

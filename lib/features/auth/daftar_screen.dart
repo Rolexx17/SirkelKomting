@@ -14,7 +14,6 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
 import '../../shared/widgets/kartu_kaca.dart';
-import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -151,6 +150,16 @@ class _DaftarScreenState extends State<DaftarScreen> {
 
     return Scaffold(
       body: AuthFormLayout(
+        // Tombol kembali ada di layout (bukan AppBar) supaya ikut berada di
+        // panel kanan saat tampilan dua panel di layar lebar.
+        kembali: AbsorbPointer(
+          absorbing: memproses,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: AuthStrings.kembali,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
         isi: AbsorbPointer(
           absorbing: memproses,
           child: Form(
@@ -161,19 +170,6 @@ class _DaftarScreenState extends State<DaftarScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Tombol kembali ada di dalam form (bukan AppBar) supaya ikut
-                // berada di panel kanan saat tampilan dua panel di layar lebar.
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: KetukMengecil(
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      tooltip: AuthStrings.kembali,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSizes.s),
                 // 8-R3: judul halaman headlineMedium ExtraBold (dari tema).
                 Text(AuthStrings.daftarJudul, style: text.headlineMedium),
                 const SizedBox(height: AppSizes.s),

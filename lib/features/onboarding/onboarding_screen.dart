@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
@@ -92,6 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.centerRight,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
+                // 9-R18: pil kaca dari tema (AlasTombol).
                 child: KetukMengecil(
                   child: TextButton(
                     onPressed: _keMasuk,
@@ -128,17 +131,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Align(
                     alignment: potret ? Alignment.centerLeft : Alignment.center,
-                    // Setiap titik punya jarak [AppSizes.xs] di kiri-kanannya;
-                    // digeser agar titik pertama tepat sejajar dengan teks.
-                    child: Transform.translate(
-                      offset: Offset(potret ? -AppSizes.xs : 0, 0),
+                    // 9-R18: di dalam kapsul kaca, yang tepi kirinya sejajar
+                    // dengan teks. Titik tidak aktif hanya outlineVariant,
+                    // jadi di atas gambar latar ia mudah hilang.
+                    child: WadahKaca(
+                      ragam: RagamKaca.sekunder,
+                      bentuk: context.kacaIsi.kapsul,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.s,
+                        vertical: AppSizes.s,
+                      ),
                       child: PageIndicator(
                         count: _slides.length,
                         currentIndex: _indeks,
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSizes.xl),
+                  const SizedBox(height: AppSizes.m),
                   // P7: di layar lebar tombol tidak melebar penuh, maksimal
                   // 560.
                   ConstrainedBox(

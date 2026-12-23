@@ -136,7 +136,6 @@ class _MasukScreenState extends State<MasukScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: AppSizes.l),
                 // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
                 // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
                 // 8-R3: LogoSirkel + wordmark (dulu logo PNG).

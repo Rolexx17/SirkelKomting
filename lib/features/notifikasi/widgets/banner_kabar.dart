@@ -12,7 +12,6 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/notifikasi.dart';
 import '../../../routes/app_routes.dart';
 import '../../../routes/pengamat_rute.dart';
-import '../../../shared/widgets/logo_sirkel.dart';
 import '../../../shared/widgets/maskot_sirkel.dart';
 import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../shared/widgets/sembunyikan_maskot.dart';
@@ -570,8 +569,6 @@ class BannerKabarState extends State<BannerKabar>
       );
     }
     if (_terbangDari != null) {
-      final dari = LogoSirkel.warnaDiAtasPrimary(context);
-      final ke = MaskotSirkel.warnaBawaan(context);
       return ExcludeSemantics(
         child: AnimatedBuilder(
           animation: _terbang,
@@ -581,10 +578,6 @@ class BannerKabarState extends State<BannerKabar>
               key: BannerKabar.kunciMaskot,
               wujud: lerpDouble(_wujudAwal, 1, t)!,
               alas: t,
-              warnaRuas: [
-                for (var i = 0; i < ke.length; i++)
-                  Color.lerp(dari[i], ke[i], t)!,
-              ],
             );
           },
         ),

@@ -9,6 +9,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/maskot_sirkel.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
@@ -22,6 +23,10 @@ import '../notifikasi/widgets/banner_kabar.dart';
 /// tergambar, berubah menjadi maskot, lalu tiga teman datang dan duduk di celah
 /// cincinnya; yang terakhir terlambat dan tetap ditunggu. 9-R14: saat keluar,
 /// logonya terbang ke dinding kanan dan menjadi maskot di semua halaman.
+///
+/// 9-R18: panggungnya cakram kaca cair yang membal masuk. Kacanya mengangkat
+/// latar primary mendekati surface, jadi logonya memakai warna aslinya, sama
+/// dengan maskot di halaman berikutnya.
 ///
 /// 9-R6: pil SDG 4 tembus pandang dengan kotak merah kecil "4" (aksen resmi
 /// SDG, bukan blok merah).
@@ -41,6 +46,9 @@ class SplashScreen extends StatefulWidget {
   /// pandang dan teks onPrimary tetap berkontras ≥ 4,5.
   static const opasitasPilSdg = 0.12;
 
+  /// 9-R18: key cakram kaca di balik logo (dipakai test).
+  static const kunciCakram = ValueKey('cakram-splash');
+
   /// 9-R13: opasitas dua ruas cincin besar di pojok (onPrimary).
   static const opasitasPojok = 0.06;
 
@@ -55,6 +63,13 @@ class _SplashScreenState extends State<SplashScreen>
   static const _ukuranAvatar = 36.0;
   static const _panggung = 160.0;
   static const _tepiAvatar = 3.0;
+
+  /// 9-R18: cakram kaca seukuran panggungnya, membesar dari separuh ukurannya.
+  /// Lebih pekat dari kaca cair biasa: di baliknya hanya satu warna, jadi yang
+  /// perlu terlihat adalah cakramnya.
+  static const _skalaCakram = 0.5;
+  static const _alfaCakram = 0.36;
+  static const _lamaCakram = 520, _hadirCakram = 200;
 
   /// 9-R6: sisi kotak merah "4" (ikut skala teks).
   static const _ukuranKotakSdg = 20.0;
@@ -264,7 +279,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   /// Logo → maskot, dan ketiga teman di celah cincinnya.
   Widget _panggungLogo(BuildContext context) {
-    final ruas = LogoSirkel.warnaDiAtasPrimary(context);
     return Semantics(
       image: true,
       label: AppStrings.logoSirkel,
@@ -275,6 +289,7 @@ class _SplashScreenState extends State<SplashScreen>
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
+            _cakram(),
             SizedBox.square(
               key: _kunciLogo,
               dimension: _ukuranLogo,
@@ -285,15 +300,10 @@ class _SplashScreenState extends State<SplashScreen>
                       child: _ms < _jadiMaskot
                           // Dasar: identitas dari logo — cincin 3 ruas digambar
                           // dari kode dan tergambar berurutan sekali.
-                          ? LogoSirkel(
-                              ukuran: _ukuranLogo,
-                              animasi: true,
-                              warnaRuas: ruas,
-                            )
+                          ? const LogoSirkel(ukuran: _ukuranLogo, animasi: true)
                           : MaskotSirkel(
                               wujud: _wujud,
                               alas: 0,
-                              warnaRuas: ruas,
                               raut: _ms >= _lengkap
                                   ? RautMaskot.senang
                                   : RautMaskot.diam,
@@ -309,6 +319,23 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
   }
+
+  /// 9-R18: cakram kaca cair yang membal sekali; tepinya mengental setelah
+  /// berhenti.
+  Widget _cakram() => Transform.scale(
+    scale:
+        _skalaCakram +
+        (1 - _skalaCakram) * _bagian(0, _lamaCakram, AppMotion.kurvaMembal),
+    child: KacaBuram.tipis(
+      key: SplashScreen.kunciCakram,
+      bentuk: const CircleBorder(),
+      cair: true,
+      alfa: _alfaCakram,
+      kekuatan: _bagian(0, _hadirCakram),
+      tenang: _ms >= _lamaCakram,
+      child: const SizedBox.square(dimension: _panggung),
+    ),
+  );
 
   Widget _avatar(BuildContext context, (String, double, int, int) teman) {
     final (gambar, derajat, awal, lama) = teman;
@@ -333,7 +360,8 @@ class _SplashScreenState extends State<SplashScreen>
         height: _ukuranAvatar,
         padding: const EdgeInsets.all(_tepiAvatar),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
+          // Sewarna cakramnya, sehingga tepinya tampak seperti celah.
+          color: Theme.of(context).colorScheme.surface,
           shape: BoxShape.circle,
         ),
         child: CircleAvatar(backgroundImage: AssetImage(gambar)),

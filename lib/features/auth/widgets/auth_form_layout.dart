@@ -4,21 +4,31 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../shared/widgets/kartu_kaca.dart';
+import '../../../shared/widgets/kaca_buram.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
+import '../../../shared/widgets/tombol_kaca.dart';
 import 'auth_brand_panel.dart';
 
 /// Kerangka layar Masuk dan Daftar: [isi] di atas, [bawah] menempel di dasar layar,
 /// bisa di-scroll, dan berubah menjadi dua panel di layar lebar.
 ///
 /// 9-R9: form berada di kartu kaca di atas ilustrasi aplikasi yang diburamkan
-/// besar (9-E15: kaca isi di atas LatarHalaman).
+/// besar (LatarHalaman). 9-R18: kartunya permukaan besar seperti sheet: latarnya
+/// terlihat tertekuk di tepinya. [kembali] mengambang di atasnya sebagai
+/// [TombolKaca].
 ///
 /// Dasar: identitas aplikasi sudah terasa sebelum masuk,
 /// sementara form tetap di permukaan yang tenang.
 class AuthFormLayout extends StatelessWidget {
-  const AuthFormLayout({super.key, required this.isi, required this.bawah});
+  const AuthFormLayout({
+    super.key,
+    this.kembali,
+    required this.isi,
+    required this.bawah,
+  });
 
+  /// Tombol kembali (IconButton); null di halaman pertama.
+  final Widget? kembali;
   final Widget isi;
   final Widget bawah;
 
@@ -36,14 +46,14 @@ class AuthFormLayout extends StatelessWidget {
               Expanded(
                 child: SafeArea(
                   left: false,
-                  child: _AreaForm(isi: isi, bawah: bawah),
+                  child: _AreaForm(kembali: kembali, isi: isi, bawah: bawah),
                 ),
               ),
             ],
           );
         }
         return SafeArea(
-          child: _AreaForm(isi: isi, bawah: bawah),
+          child: _AreaForm(kembali: kembali, isi: isi, bawah: bawah),
         );
       },
     );
@@ -51,8 +61,13 @@ class AuthFormLayout extends StatelessWidget {
 }
 
 class _AreaForm extends StatelessWidget {
-  const _AreaForm({required this.isi, required this.bawah});
+  const _AreaForm({
+    required this.kembali,
+    required this.isi,
+    required this.bawah,
+  });
 
+  final Widget? kembali;
   final Widget isi;
   final Widget bawah;
 
@@ -80,16 +95,38 @@ class _AreaForm extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 9-R8: form lalu tautan bawah masuk halus sekali.
-                  ItemMasukBertahap(
-                    indeks: 0,
-                    // 9-E15: kartu kaca isi di atas LatarHalaman.
-                    child: KartuKaca(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSizes.m),
-                        child: isi,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (kembali case final kembali?) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox.square(
+                            dimension: kMinInteractiveDimension,
+                            child: TombolKaca(child: kembali),
+                          ),
+                        ),
+                        const SizedBox(height: AppSizes.s),
+                      ],
+                      // 9-R8: form lalu tautan bawah masuk halus sekali. Yang
+                      // memudar hanya isinya: kaca di dalam lapisan ber-opasitas
+                      // kehilangan blurnya (9-R11).
+                      KacaBuram.permukaan(
+                        child: ItemMasukBertahap(
+                          indeks: 0,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                AppSizes.tepiPermukaan,
+                              ),
+                              child: isi,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                   ItemMasukBertahap(
                     indeks: 2,
