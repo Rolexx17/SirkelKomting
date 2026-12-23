@@ -7,6 +7,7 @@ import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
@@ -127,24 +128,30 @@ class _SimpananScreenState extends State<SimpananScreen> {
     return DefaultTabController(
       length: 2,
       animationDuration: AppMotion.durasi(context, AppMotion.panjang),
-      // 9-R8: judul besar tergulir, TabBar menempel di bar kaca.
+      // 9-R8: judul besar tergulir, TabBar menempel di panel kacanya.
       child: HalamanTabJudulBesar(
         judul: ProfilStrings.simpananJudul,
         // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
         // (geser kartu ke kiri untuk menghapus).
         bisaDigeser: false,
-        tabBar: TabBar(
-          // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-          indicator: IndikatorKaca.untuk(
-            Theme.of(context).colorScheme,
-            solid: context.kacaIsi.solid,
+        tabBar: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: IsiPanel.jarakTab),
+            child: TabBar(
+              // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+              indicator: IndikatorKaca.untuk(
+                Theme.of(context).colorScheme,
+                solid: context.kacaIsi.solid,
+              ),
+              indicatorAnimation: TabIndicatorAnimation.elastic,
+              onTap: getarTab,
+              tabs: [
+                Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
+                Tab(text: ProfilStrings.tabMateri(materi.length)),
+              ],
+            ),
           ),
-          indicatorAnimation: TabIndicatorAnimation.elastic,
-          onTap: getarTab,
-          tabs: [
-            Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
-            Tab(text: ProfilStrings.tabMateri(materi.length)),
-          ],
         ),
         tab: [
           _isiTab(
@@ -266,7 +273,8 @@ class _SimpananScreenState extends State<SimpananScreen> {
   double _tinggiBarAtas(BuildContext context) =>
       MediaQuery.viewPaddingOf(context).top +
       kToolbarHeight +
-      kTextTabBarHeight;
+      kTextTabBarHeight +
+      IsiPanel.sisip * 2;
 
   Widget _gridSirkel(BuildContext context, List<Sirkel> daftar) {
     // P7: 1 kolom di ponsel, 2 di 600–839, 3 di ≥ 840 (sama dengan Jelajah).

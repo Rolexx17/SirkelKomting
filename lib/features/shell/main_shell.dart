@@ -35,6 +35,7 @@ import 'app_drawer.dart';
 import 'info_singkat.dart';
 import 'kapsul_info.dart';
 import 'shell_strings.dart';
+import 'tetesan_tab.dart';
 
 /// Kerangka utama setelah masuk: empat tab (Beranda, Jelajah, Materi, Profil)
 /// dengan NavigationBar di ponsel atau NavigationRail di layar lebar.
@@ -42,7 +43,8 @@ import 'shell_strings.dart';
 /// 9-C8 ("Liquid Glass"): NavigationBar & NavigationRail tetap komponen
 /// Material-nya, tetapi berada di dalam kapsul kaca yang mengambang, dengan
 /// satu pil penanda yang meluncur "meleleh" ke tab yang dipilih. Di ponsel
-/// kapsulnya mengecil (ikon saja) saat isi digulir ke bawah.
+/// kapsulnya mengecil (ikon saja) saat isi digulir ke bawah. 9-C18: di ponsel
+/// pil itu menjadi tetesan kaca selama berpindah atau diseret ([TetesanTab]).
 ///
 /// 9-C11: di ponsel, satu info singkat ([PemantauInfo], [KapsulInfo]) tampil
 /// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot di dinding
@@ -207,6 +209,9 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   /// 9-C9: letak pil saat jari menyeretnya di atas kapsul (null = tidak).
   final _seretPil = ValueNotifier<double?>(null);
+
+  /// 9-C18: tab terdekat dari jari selama menyeret, untuk getarnya.
+  int? _tabSeret;
 
   // GlobalKey membuat IndexedStack (beserta state setiap tab) dipindahkan, bukan
   // dibuat ulang, saat layout berganti antara NavigationBar dan NavigationRail.
@@ -415,22 +420,29 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     pindahTab(index);
   }
 
-  /// 9-C9: jari menahan & menyeret di atas kapsul (selebar [lebar]) → pil
+  /// 9-C9: jari menahan & menyeret di atas kapsul (selebar [lebar]) → tetesannya
   /// mengikuti jari, lalu mendarat di tab terdekat (ala iOS 26). Ketukan biasa
-  /// tetap ditangani NavigationBar.
+  /// tetap ditangani NavigationBar. 9-C18: getar ringan setiap melewati satu tab.
   void _seretKe(double x, double lebar) {
     if (lebar <= 0) return;
-    _seretPil.value = (x / lebar * _ikon.length - 0.5).clamp(
+    final letak = (x / lebar * _ikon.length - 0.5).clamp(
       0.0,
       _ikon.length - 1.0,
     );
+    final tab = letak.round();
+    if (tab != (_tabSeret ?? _index)) AppHaptik.ringan();
+    _tabSeret = tab;
+    _seretPil.value = letak;
   }
 
   void _seretLepas({bool batal = false}) {
+    _tabSeret = null;
     final letak = _seretPil.value;
     if (letak == null) return;
     _seretPil.value = null;
-    if (!batal) _ketukTab(letak.round());
+    final tab = letak.round();
+    // Getarnya sudah saat tab itu dicapai.
+    if (!batal && tab != _index) pindahTab(tab);
   }
 
   /// 9-C11: info singkat diketuk → hal yang diringkasnya.
@@ -720,7 +732,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// lingkaran info; tanpa info ia mengecil sama rata seperti biasa.
   Widget _kapsulBawah({required double hadirInfo}) {
     final scheme = Theme.of(context).colorScheme;
-    final gayaLabel = NavigationBarTheme.of(context).labelTextStyle;
+    final temaBar = NavigationBarTheme.of(context);
+    final gayaLabel = temaBar.labelTextStyle;
     final kecilkan = _kecilkanLabel(context);
     TextStyle? label(Set<WidgetState> status, Color warna, double pudar) {
       final gaya = gayaLabel?.resolve(status);
@@ -736,6 +749,84 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     final tinggiPenuh = _tinggiPenuh(context);
     // Ikon turun sejauh ini saat labelnya hilang, agar tetap di tengah kapsul.
     final geserIkon = (_jarakLabel + baris) / 2;
+
+    // Isi kapsul setinggi [tinggi]; labelnya sepekat [pudar], dan semuanya turun
+    // sejauh [turun].
+    Widget navigasi(
+      BuildContext context,
+      KeadaanTetesan tetesan, {
+      required double tinggi,
+      required double pudar,
+      required double turun,
+    }) {
+      // onPrimary hanya selama pil primary benar-benar di baliknya.
+      final terpilih = Color.lerp(
+        scheme.onSurface,
+        scheme.onPrimary,
+        tetesan.tertutup(_index),
+      )!;
+      return Transform.translate(
+        offset: Offset(0, turun),
+        // P9: NavigationBar Material 3; latar & indikatornya digambar kapsul
+        // kaca dan penanda di sekelilingnya.
+        child: LayoutBuilder(
+          builder: (context, batas) => GestureDetector(
+            excludeFromSemantics: true,
+            onHorizontalDragUpdate: (d) =>
+                _seretKe(d.localPosition.dx, batas.maxWidth),
+            onHorizontalDragEnd: (_) => _seretLepas(),
+            onHorizontalDragCancel: () => _seretLepas(batal: true),
+            // Sentuhan yang diambil alih sistem di tengah seretan diteruskan
+            // detektor sebagai "selesai", jadi dibatalkan di sini lebih dulu.
+            child: Listener(
+              onPointerCancel: (_) => _seretLepas(batal: true),
+              child: NavigationBarTheme(
+                data: temaBar.copyWith(
+                  iconTheme: WidgetStateProperty<IconThemeData?>.fromMap({
+                    WidgetState.selected: IconThemeData(color: terpilih),
+                    WidgetState.any: IconThemeData(color: scheme.onSurface),
+                  }),
+                ),
+                child: NavigationBar(
+                  height: tinggi,
+                  backgroundColor: Colors.transparent,
+                  indicatorColor: Colors.transparent,
+                  labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap({
+                    WidgetState.selected: label(
+                      const {WidgetState.selected},
+                      terpilih,
+                      pudar,
+                    ),
+                    WidgetState.any: label(const {}, scheme.onSurface, pudar),
+                  }),
+                  selectedIndex: _index,
+                  onDestinationSelected: _ketukTab,
+                  destinations: [
+                    for (var i = 0; i < _ikon.length; i++)
+                      NavigationDestination(
+                        key: _kunciTur(i),
+                        // 9-C18: membesar di balik tetesannya.
+                        icon: Transform.scale(
+                          scale: tetesan.skala(i),
+                          child: Icon(_ikon[i]),
+                        ),
+                        selectedIcon: Transform.scale(
+                          scale: tetesan.skala(i),
+                          child: IkonNavTerpilih(
+                            _ikonTerpilih[i],
+                            garis: _ikon[i],
+                          ),
+                        ),
+                        label: _label[i],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return AnimatedBuilder(
       animation: _kapsul,
@@ -757,66 +848,20 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
             bentuk: _bentukKapsul,
             cair: true,
             sorotSentuh: true,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: PilKolom(
-                    jumlah: _ikon.length,
-                    indeks: _index,
-                    warna: scheme.primary,
-                    bentuk: _bentukPil,
-                    jarak: _jarakPil,
-                    seret: _seretPil,
-                  ),
-                ),
-                Transform.translate(
-                  offset: Offset(0, geserIkon * t),
-                  // P9: NavigationBar Material 3; latar & indikatornya
-                  // digambar kapsul kaca dan pil meleleh di belakangnya.
-                  child: LayoutBuilder(
-                    builder: (context, batas) => GestureDetector(
-                      excludeFromSemantics: true,
-                      onHorizontalDragUpdate: (d) =>
-                          _seretKe(d.localPosition.dx, batas.maxWidth),
-                      onHorizontalDragEnd: (_) => _seretLepas(),
-                      onHorizontalDragCancel: () => _seretLepas(batal: true),
-                      child: NavigationBar(
-                        height: tinggi,
-                        backgroundColor: Colors.transparent,
-                        indicatorColor: Colors.transparent,
-                        labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap(
-                          {
-                            WidgetState.selected: label(
-                              const {WidgetState.selected},
-                              scheme.onPrimary,
-                              pudar,
-                            ),
-                            WidgetState.any: label(
-                              const {},
-                              scheme.onSurface,
-                              pudar,
-                            ),
-                          },
-                        ),
-                        selectedIndex: _index,
-                        onDestinationSelected: _ketukTab,
-                        destinations: [
-                          for (var i = 0; i < _ikon.length; i++)
-                            NavigationDestination(
-                              key: _kunciTur(i),
-                              icon: Icon(_ikon[i]),
-                              selectedIcon: IkonNavTerpilih(
-                                _ikonTerpilih[i],
-                                garis: _ikon[i],
-                              ),
-                              label: _label[i],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            child: TetesanTab(
+              jumlah: _ikon.length,
+              indeks: _index,
+              seret: _seretPil,
+              warna: scheme.primary,
+              bentukPil: _bentukPil,
+              jarak: _jarakPil,
+              isi: (context, tetesan) => navigasi(
+                context,
+                tetesan,
+                tinggi: tinggi,
+                pudar: pudar,
+                turun: geserIkon * t,
+              ),
             ),
           ),
         );
@@ -838,7 +883,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       }
       pindahTab(MainShell.tabBeranda);
     },
-    // 9-C8: bar judul tab, FAB, dan kapsul navigasi berbagi satu pemburaman.
+    // 9-C8: tombol & kapsul judul, FAB, dan kapsul navigasi berbagi satu
+    // pemburaman.
     child: GrupKaca(child: isi),
   );
 

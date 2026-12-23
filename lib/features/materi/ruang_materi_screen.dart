@@ -249,8 +249,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom;
 
     return SafeArea(
-      // Tepi atas diurus SliverJudulBesar (bar kacanya sampai ke balik status
-      // bar), tepi bawah oleh ruangBawah.
+      // Tepi atas diurus SliverJudulBesar, tepi bawah oleh ruangBawah.
       top: false,
       bottom: false,
       // LayoutBuilder: lebar isi menentukan susunan (dan tinggi) filter yang
@@ -263,7 +262,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   }
 
   /// P6: CustomScrollView agar judul dan grid tergulir bersama, sedangkan
-  /// filter tetap menempel di bar kaca (9-E7).
+  /// filter tetap menempel di panel kacanya (9-E7).
   Widget _daftar(BuildContext context, double lebar, double ruangBawah) {
     // Filter: "Semua" menampilkan semuanya, chip lain hanya mata kuliah yang sama.
     final hasil = _materi.terfilter;

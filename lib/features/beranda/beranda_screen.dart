@@ -16,6 +16,7 @@ import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
@@ -29,6 +30,7 @@ import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -463,7 +465,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
       leading: context.isCompact
           ? Builder(
-              builder: (context) => KetukMengecil(
+              builder: (context) => TombolBar(
                 child: IconButton(
                   tooltip: ShellStrings.menu,
                   icon: const Icon(Icons.menu),
@@ -503,26 +505,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// Lonceng ber-badge titik di bar atas (tetap terlihat saat digulir).
+  /// 9-C18: selalu di lingkaran kacanya, juga di puncak halaman.
   Widget _lonceng(BuildContext context) {
-    final bahan = context.kacaIsi;
     // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
     // dibaca berubah (bukan seluruh header/Beranda).
     return Selector<NotifikasiProvider, int>(
       selector: (_, n) => n.jumlahBelumDibaca,
-      builder: (context, belumDibaca, _) => KetukMengecil(
+      builder: (context, belumDibaca, _) => TombolKaca(
         child: IconButton(
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
-          // 8-C2: lonceng dalam lingkaran 44; 9-J15: kaca isi.
-          style:
-              IconButton.styleFrom(
-                backgroundColor: bahan.isian,
-                shape: bahan.kapsul,
-                fixedSize: const Size.square(AppSizes.circleButton),
-              ).copyWith(
-                // 9-E16: alas kaca; di solid tidak ada yang dibelokkan.
-                backgroundBuilder: bahan.solid ? null : AlasTombol.ikon,
-              ),
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
           // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
           icon: TweenAnimationBuilder<double>(

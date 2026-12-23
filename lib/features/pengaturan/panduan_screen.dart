@@ -113,6 +113,9 @@ class _PanduanScreenState extends State<PanduanScreen> {
     final terakhir = _ke == _jumlah - 1;
 
     return Scaffold(
+      // 9-C18: latar halaman terlihat di sekeliling bar aksinya; langkahnya
+      // sendiri berhenti di atas bar itu (SafeArea di bawah).
+      extendBody: true,
       // 9-C7: judul besar gaya iOS; halaman langkah mengisi sisa layar pas,
       // jadi tidak ada gulir vertikal di luar teks langkahnya.
       body: CustomScrollView(
@@ -121,7 +124,6 @@ class _PanduanScreenState extends State<PanduanScreen> {
           SliverFillRemaining(
             child: SafeArea(
               top: false,
-              bottom: false,
               child: PageView(
                 controller: _halaman,
                 onPageChanged: (ke) => setState(() => _ke = ke),

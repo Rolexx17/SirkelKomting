@@ -407,7 +407,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
     // cari yang menempel; bar ringkas ditiadakan dan chip ikut tergulir.
     final chipMenempel = !landscapeHp(context);
     final tinggiChip = _tinggiChip(context);
-    const tinggiCari = AppSizes.searchBarHeight + AppSizes.s;
+    // 9-C18: di dalam panel kacanya, kolom cari berjarak sama (12) dari tepi atas,
+    // kiri, dan kanan: s + IsiPanel.sisip.
+    const tinggiCari = AppSizes.s + AppSizes.searchBarHeight + AppSizes.s;
 
     return Scaffold(
       // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
@@ -426,8 +428,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
             )
           : null,
       body: SafeArea(
-        // Tepi atas diurus SliverJudulBesar (bar kacanya sampai ke balik
-        // status bar), tepi bawah oleh ruangBawah.
+        // Tepi atas diurus SliverJudulBesar, tepi bawah oleh ruangBawah.
         top: false,
         bottom: false,
         // P6: CustomScrollView agar judul, chip, dan grid ikut tergulir bersama
@@ -452,7 +453,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(height: tinggiCari, child: _barisCari(context)),
+                      SizedBox(
+                        height: tinggiCari,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSizes.s),
+                          child: _barisCari(context),
+                        ),
+                      ),
                       if (chipMenempel)
                         SizedBox(
                           height: tinggiChip,

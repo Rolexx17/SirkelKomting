@@ -10,9 +10,11 @@ import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
+import '../../shared/widgets/jalur_status.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
@@ -157,14 +159,13 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
             : () => _buka(materi),
       ),
     );
-    // 9-E8: tombol kaca, bar judul, dan bar aksi berbagi satu pemburaman.
+    // 9-E8: tombol kaca, kapsul judul, dan bar aksi berbagi satu pemburaman.
     return GrupKaca(child: halaman);
   }
 }
 
-/// 9-E8: tombol di bar Detail materi: kaca bulat selama pratinjau terlihat,
-/// lalu kacanya memudar saat bar sendiri sudah menjadi kaca (isi tergulir di
-/// belakangnya). Di HP landscape bar-nya polos, jadi tanpa kaca.
+/// 9-E8: tombol di bar Detail materi: kaca bulat yang mengambang. Di HP landscape
+/// tidak ada isi yang lewat di balik barnya, jadi tanpa kaca.
 class _TombolBar extends StatelessWidget {
   const _TombolBar({required this.child});
 
@@ -172,18 +173,13 @@ class _TombolBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bar = context
-        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
-    return TombolKaca(
-      melayang: bar != null && !(bar.isScrolledUnder ?? false),
-      child: child,
-    );
+    return TombolKaca(melayang: LingkupBar.ada(context), child: child);
   }
 }
 
 /// Ponsel tegak, tablet, dan desktop: satu kolom maksimal 560 px di tengah,
 /// di bawah kepala pratinjau yang melar (9-E6).
-class _TataLetakTegak extends StatelessWidget {
+class _TataLetakTegak extends StatefulWidget {
   const _TataLetakTegak({
     required this.materi,
     required this.heroTag,
@@ -197,31 +193,58 @@ class _TataLetakTegak extends StatelessWidget {
   final ValueChanged<int> onBukaBagian;
 
   @override
+  State<_TataLetakTegak> createState() => _TataLetakTegakState();
+}
+
+class _TataLetakTegakState extends State<_TataLetakTegak> {
+  /// 9-C18: kapsul judul muncul begitu pratinjau mulai lewat di balik judulnya,
+  /// dan hilang lagi saat pratinjaunya hampir utuh.
+  final _ambang = AmbangBar(
+    muncul: _KepalaMateri.tinggi - AppSizes.xl,
+    hilang: _KepalaMateri.tinggi - AppSizes.s,
+  );
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return CustomScrollView(
       slivers: [
-        SliverAppBar(
-          pinned: true,
-          stretch: true,
-          // Judul di tengah bar kaca, sama dengan bar ringkas SliverJudulBesar.
-          centerTitle: true,
-          leading: ModalRoute.of(context)?.canPop ?? false
-              ? const _TombolBar(child: BackButton())
-              : null,
-          title: Text(
-            MateriStrings.judulDetail,
-            style: Theme.of(context).textTheme.titleMedium,
+        LingkupBar(
+          ambang: _ambang,
+          child: SliverAppBar(
+            pinned: true,
+            stretch: true,
+            // Judul di tengah bar, sama dengan bar ringkas SliverJudulBesar.
+            centerTitle: true,
+            titleSpacing: AppSizes.s,
+            clipBehavior: Clip.none,
+            leading: ModalRoute.of(context)?.canPop ?? false
+                ? const _TombolBar(child: BackButton())
+                : null,
+            // Halaman ini tanpa judul besar, jadi namanya selalu terlihat;
+            // kapsulnya hanya saat digulir. Builder: context di dalam bar.
+            title: Builder(
+              builder: (context) => KapsulJudul(
+                tampil: LingkupBar.tergulir(context),
+                tetap: true,
+                child: Text(
+                  MateriStrings.judulDetail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            actions: widget.aksi,
+            // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
+            // mengikuti surface.
+            backgroundColor: scheme.surface.withValues(alpha: 0),
+            expandedHeight: kToolbarHeight + _KepalaMateri.tinggi,
+            flexibleSpace: _KepalaMateri(
+              materi: widget.materi,
+              heroTag: widget.heroTag,
+            ),
           ),
-          actions: aksi,
-          // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
-          // mengikuti surface; latar sebenarnya digambar KacaBuram.
-          backgroundColor: scheme.surface.withValues(alpha: 0),
-          expandedHeight:
-              kToolbarHeight +
-              _KepalaMateri.jarakAtas +
-              _Pratinjau.tinggiNormal,
-          flexibleSpace: _KepalaMateri(materi: materi, heroTag: heroTag),
         ),
         // Ruang bawah = tinggi bar aksi kaca (padding MediaQuery body).
         SliverSafeArea(
@@ -240,7 +263,10 @@ class _TataLetakTegak extends StatelessWidget {
                     AppSizes.pagePadding,
                     AppSizes.pagePadding,
                   ),
-                  child: _Info(materi: materi, onBukaBagian: onBukaBagian),
+                  child: _Info(
+                    materi: widget.materi,
+                    onBukaBagian: widget.onBukaBagian,
+                  ),
                 ),
               ),
             ),
@@ -254,8 +280,8 @@ class _TataLetakTegak extends StatelessWidget {
 /// 9-E6: ruang di bawah bar Detail materi berisi pratinjau sampul.
 /// - Ditarik melewati atas: pratinjau melar mengikuti jari.
 /// - Digulir: pratinjau bergerak setengah kecepatan isi (parallax), masuk ke
-///   balik bar, dan memudar; bar menjadi [KacaBuram] bergaris rambut begitu
-///   isi berada di belakangnya.
+///   balik tombol & kapsul judul, dan memudar (9-C18: tanpa bar, jadi tidak
+///   dipotong di atas).
 /// - 9-E15: di belakang semuanya LatarHalaman bergambar sampul yang sama.
 /// Dasar: Apple HIG Motion — gerak mengikuti guliran & kedalaman lewat bahan.
 class _KepalaMateri extends StatelessWidget {
@@ -266,6 +292,9 @@ class _KepalaMateri extends StatelessWidget {
 
   static const jarakAtas = AppSizes.s;
 
+  /// Tinggi ruang di bawah bar saat terbuka penuh.
+  static const tinggi = jarakAtas + _Pratinjau.tinggiNormal;
+
   /// Porsi guliran yang diikuti pratinjau (1 = secepat isi).
   static const _parallax = 0.5;
 
@@ -273,22 +302,21 @@ class _KepalaMateri extends StatelessWidget {
   Widget build(BuildContext context) {
     final ukuran = context
         .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+    final tergulirDiBalik = LingkupBar.tergulir(context);
     return LayoutBuilder(
       builder: (context, batas) {
-        const penuh = jarakAtas + _Pratinjau.tinggiNormal;
+        const penuh = tinggi;
         // Tinggi ruang di bawah bar: < penuh saat digulir, > penuh saat ditarik.
         final ruang = math.max(0.0, batas.maxHeight - ukuran.minExtent);
         final tergulir = math.max(0.0, penuh - ruang);
         final tarikan = math.max(0.0, ruang - penuh);
         return Stack(
           children: [
-            Positioned.fill(
-              child: KacaBuram(
-                aktif: ukuran.isScrolledUnder ?? false,
-                warnaDiam: Theme.of(context).colorScheme.surface
-                    .withValues(alpha: 0),
-                garisBawah: true,
-              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: JalurStatus(tampil: tergulirDiBalik),
             ),
             Positioned(
               left: 0,
@@ -296,7 +324,9 @@ class _KepalaMateri extends StatelessWidget {
               bottom: 0,
               height: ruang,
               child: ClipRect(
+                clipper: const _PotongBawah(),
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     Positioned(
                       left: 0,
@@ -333,6 +363,19 @@ class _KepalaMateri extends StatelessWidget {
       },
     );
   }
+}
+
+/// 9-C18: memotong pratinjau hanya di tepi bawahnya (di sana isi halaman mulai);
+/// ke atas ia bebas lewat di balik tombol.
+class _PotongBawah extends CustomClipper<Rect> {
+  const _PotongBawah();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -_Pratinjau.tinggiNormal, size.width, size.height);
+
+  @override
+  bool shouldReclip(_PotongBawah lama) => false;
 }
 
 /// HP landscape: pratinjau tetap di kiri (±40%), informasi di kanan bisa di-scroll.

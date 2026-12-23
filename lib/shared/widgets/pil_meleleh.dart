@@ -109,9 +109,9 @@ class _PilMelelehState extends State<PilMeleleh>
   }
 }
 
-/// 9-C8: pil meleleh di belakang deretan [jumlah] kolom sama lebar (tab bawah,
-/// strip tanggal): menempati kolom ke-[indeks] dengan jarak [jarak] dari tepi
-/// kolomnya.
+/// 9-C8: pil meleleh di belakang deretan [jumlah] kolom sama lebar (strip
+/// tanggal; tab bawah memakai TetesanTab): menempati kolom ke-[indeks] dengan
+/// jarak [jarak] dari tepi kolomnya.
 class PilKolom extends StatefulWidget {
   const PilKolom({
     super.key,
@@ -120,12 +120,7 @@ class PilKolom extends StatefulWidget {
     required this.warna,
     this.bentuk = const StadiumBorder(),
     this.jarak = EdgeInsets.zero,
-    this.seret,
   });
-
-  /// 9-C9: letak pil (dalam kolom, boleh pecahan) selama jari menyeretnya;
-  /// null = di [indeks]. Dilepas → pil meluncur dari letak jari ke kolomnya.
-  final ValueNotifier<double?>? seret;
 
   final int jumlah;
   final int indeks;
@@ -150,26 +145,14 @@ class _PilKolomState extends State<PilKolom> {
         final berubah = _ukuran != null && _ukuran != ukuran;
         _ukuran = ukuran;
         final lebar = ukuran.width / widget.jumlah;
-        Widget pil(double? diseret) => PilMeleleh(
+        return PilMeleleh(
           kotak: widget.jarak.deflateRect(
-            Rect.fromLTWH(
-              lebar * (diseret ?? widget.indeks),
-              0,
-              lebar,
-              ukuran.height,
-            ),
+            Rect.fromLTWH(lebar * widget.indeks, 0, lebar, ukuran.height),
           ),
           warna: widget.warna,
           bentuk: widget.bentuk,
-          langsung: berubah || diseret != null,
+          langsung: berubah,
         );
-        final seret = widget.seret;
-        return seret == null
-            ? pil(null)
-            : ValueListenableBuilder<double?>(
-                valueListenable: seret,
-                builder: (context, diseret, _) => pil(diseret),
-              );
       },
     );
   }

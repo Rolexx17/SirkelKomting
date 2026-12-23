@@ -7,6 +7,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/notifikasi.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
@@ -190,7 +191,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
         child: Scaffold(
-          // 9-C6: judul besar gaya iOS yang menciut menjadi bar kaca.
+          // 9-C6: judul besar gaya iOS yang menciut menjadi kapsul kaca.
           body: CustomScrollView(
             slivers: [
               SliverJudulBesar(
@@ -199,14 +200,14 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                 actions: [
                   // Ikon + tooltip agar bar tidak sesak di 360 px;
                   // nonaktif bila semua sudah dibaca.
-                  KetukMengecil(
+                  TombolBar(
                     child: IconButton(
                       icon: const Icon(Icons.done_all),
                       tooltip: NotifikasiStrings.tandaiSemuaDibaca,
                       onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
                     ),
                   ),
-                  const SizedBox(width: AppSizes.xs),
+                  const SizedBox(width: AppSizes.s),
                 ],
               ),
               // 9-C7: pengingat sesi & kabar mentor dihitung ulang dari jam

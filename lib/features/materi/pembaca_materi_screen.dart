@@ -9,8 +9,11 @@ import '../../core/theme/rute_zoom.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
+import '../../shared/widgets/bar_mengambang.dart';
+import '../../shared/widgets/jalur_status.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/kata_utuh.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/tombol_kaca.dart';
@@ -122,6 +125,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   /// Jarak gulir searah sejak arah terakhir berganti (positif = ke bawah).
   double _jarakSearah = 0;
 
+  /// 9-C18: bacaan sudah tergulir ke balik status bar ([JalurStatus]).
+  final _tergulir = ValueNotifier<bool>(false);
+
   /// Jarak gulir searah sebelum bar menyingkir / kembali, agar gerakan jari
   /// kecil tidak membuat bar berkedip.
   static const _jarakSembunyi = 24.0;
@@ -139,6 +145,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
 
   static const _lebarThumbnail = 140.0;
   static const _tinggiBilah = 3.0;
+
+  /// Jarak label tombol dari tepinya: dua tombol berjajar di dalam kapsul 360 px.
+  static const _jarakTombol = EdgeInsets.symmetric(horizontal: AppSizes.sm);
 
   /// 8-E2: sudut thumbnail carousel & tebal bingkai thumbnail aktif.
   static const _radiusThumbnail = AppSizes.radiusInput;
@@ -173,6 +182,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   @override
   void dispose() {
     _sembunyi.dispose();
+    _tergulir.dispose();
     _halamanController.dispose();
     _carouselController.dispose();
     super.dispose();
@@ -265,6 +275,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     final posisi = n.metrics;
     // Tabel & kode digeser mendatar, begitu juga pindah halaman.
     if (posisi.axis != Axis.vertical) return false;
+    // Batas mati & nyalanya berbeda, agar tidak berkedip di puncak.
+    _tergulir.value = posisi.pixels > (_tergulir.value ? 0 : AppSizes.s);
     final diUjung =
         posisi.pixels <= posisi.minScrollExtent ||
         posisi.pixels >= posisi.maxScrollExtent;
@@ -295,6 +307,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     });
     // Bagian baru dibuka dari atas: judul & tombol terlihat lagi.
     _jarakSearah = 0;
+    _tergulir.value = false;
     _aturBar(sembunyi: false);
     // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
     context.read<MateriProvider>().catatBagian(_materi.id, i);
@@ -344,48 +357,61 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
         preferredSize: const Size.fromHeight(kToolbarHeight + _tinggiBilah),
         child: _KepalaPembaca(
           sembunyi: _sembunyi,
+          tergulir: _tergulir,
           tinggiBilah: _tinggiBilah,
           bar: AppBar(
-            // 9-E7: bar berbahan kaca; bacaan tergulir samar di belakangnya.
-            // Alfa 0 (bukan Colors.transparent) agar ikon status bar tetap
-            // mengikuti terang-gelapnya permukaan.
+            // 9-C18: tanpa latar; tombol & kapsul judulnya mengambang di atas
+            // bacaan. Alfa 0 (bukan Colors.transparent) agar ikon status bar
+            // tetap mengikuti terang-gelapnya permukaan.
             backgroundColor: scheme.surfaceContainer.withValues(alpha: 0),
-            flexibleSpace: KacaBuram(warna: scheme.surfaceContainer),
+            centerTitle: true,
+            titleSpacing: AppSizes.s,
+            clipBehavior: Clip.none,
             leading: ModalRoute.of(context)?.canPop ?? false
-                ? const TombolKaca(diAtasBar: true, child: BackButton())
+                ? const TombolKaca(child: BackButton())
                 : null,
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _materi.judul,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                _GantiSearah(
-                  arah: _arah,
-                  child: Text(
-                    MateriStrings.subjudulPembaca(
-                      _bagian + 1,
-                      _jumlah,
-                      rentang.awal,
-                      rentang.akhir,
-                    ),
-                    key: ValueKey(_bagian),
-                    // 7.4b: satu baris agar judul + subjudul selalu muat di
-                    // toolbar.
+            // Halaman ini tanpa judul besar, jadi kapsulnya selalu tampil.
+            title: KapsulJudul(
+              tampil: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _materi.judul,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
-              ],
+                  _GantiSearah(
+                    arah: _arah,
+                    letak: Alignment.center,
+                    child: Text(
+                      MateriStrings.subjudulPembaca(
+                        _bagian + 1,
+                        _jumlah,
+                        rentang.awal,
+                        rentang.akhir,
+                      ),
+                      key: ValueKey(_bagian),
+                      // 7.4b: satu baris agar judul + subjudul selalu muat di
+                      // toolbar.
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      // Di atas kaca cair hanya onSurface.
+                      style: text.labelSmall?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          // Bilah progres bacaan di bawah AppBar.
+          // Bilah progres bacaan di bawah kapsul judul.
           // Umpan balik: bilah terisi ke bagian baru saat pindah bagian dan
           // mendarat dengan pantulan kecil (9-E9), tanpa melewati ujungnya.
           bilah: TweenAnimationBuilder<double>(
@@ -403,6 +429,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                 child: LinearProgressIndicator(
                   value: progres,
                   minHeight: _tinggiBilah,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(_tinggiBilah / 2),
+                  ),
                   color: scheme.primary,
                   backgroundColor: scheme.surfaceContainerHighest,
                 ),
@@ -428,14 +457,14 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
       ),
       bottomNavigationBar: _BarMenyingkir(
         sembunyi: _sembunyi,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!landscapeHp && _jumlah > 1)
-              KacaBuram(
-                warna: scheme.surfaceContainer,
-                garisAtas: true,
-                child: SizedBox(
+        // 9-C18: deretan thumbnail & tombolnya di satu kapsul, bukan dua kaca yang
+        // menempel.
+        child: BarAksiBawah(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!landscapeHp && _jumlah > 1) ...[
+                SizedBox(
                   // 9-E4 (A1): bagian isi thumbnail ikut skala teks pengguna
                   // agar label + judul 2 baris tidak terpotong saat font
                   // sistem besar (pola sama dengan carousel Mata kuliahmu di
@@ -466,27 +495,31 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                     ],
                   ),
                 ),
-              ),
-            // 6-E5: bar aksi bawah bersama.
-            BarAksiBawah(
-              child: Row(
+                const SizedBox(height: AppSizes.s),
+              ],
+              // 6-E5: tombolnya di bar aksi bawah bersama.
+              Row(
                 children: [
                   Expanded(
                     child: KetukMengecil(
                       child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(padding: _jarakTombol),
                         // Tombol nonaktif (null) di bagian pertama.
                         onPressed: _bagian > 0
                             ? () => _keBagian(_bagian - 1)
                             : null,
                         icon: const Icon(Icons.chevron_left),
-                        label: const Text(MateriStrings.sebelumnya),
+                        label: const KataUtuh(
+                          child: Text(MateriStrings.sebelumnya),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSizes.m),
+                  const SizedBox(width: AppSizes.s),
                   Expanded(
                     child: KetukMengecil(
                       child: FilledButton(
+                        style: FilledButton.styleFrom(padding: _jarakTombol),
                         // Di bagian terakhir tombol menjadi "Selesai": menandai
                         // materi selesai dibaca lalu menutup pembaca.
                         onPressed: _bagianTerakhir
@@ -521,8 +554,8 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                   ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -557,9 +590,14 @@ class _PelukisUjungBilah extends CustomPainter {
 /// 9-E7: teks yang berganti saat pindah bagian: yang baru masuk searah geseran
 /// ([arah] 1 = dari kanan, −1 = dari kiri) sambil memudar, yang lama memudar.
 class _GantiSearah extends StatelessWidget {
-  const _GantiSearah({required this.arah, required this.child});
+  const _GantiSearah({
+    required this.arah,
+    this.letak = AlignmentDirectional.centerStart,
+    required this.child,
+  });
 
   final int arah;
+  final AlignmentGeometry letak;
 
   /// Beri key yang berganti bersama isinya.
   final Widget child;
@@ -572,10 +610,8 @@ class _GantiSearah extends StatelessWidget {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       switchInCurve: AppMotion.kurva,
       switchOutCurve: const Interval(0.5, 1, curve: AppMotion.kurva),
-      layoutBuilder: (sekarang, sebelumnya) => Stack(
-        alignment: AlignmentDirectional.centerStart,
-        children: [...sebelumnya, ?sekarang],
-      ),
+      layoutBuilder: (sekarang, sebelumnya) =>
+          Stack(alignment: letak, children: [...sebelumnya, ?sekarang]),
       transitionBuilder: (isi, animasi) => FadeTransition(
         opacity: animasi,
         child: SlideTransition(
@@ -594,30 +630,53 @@ class _GantiSearah extends StatelessWidget {
 }
 
 /// 9-E6: kepala Pembaca: [bar] (AppBar) yang menyingkir ke atas sesuai
-/// [sembunyi] (0–1), dan [bilah] progres yang ikut naik lalu menempel tepat di
-/// bawah status bar, jadi progres bacaan selalu terlihat.
+/// [sembunyi] (0–1), dan [bilah] progres yang ikut naik lalu berhenti tepat di
+/// bawah status bar, jadi progres bacaan selalu terlihat. 9-C18: di balik jam &
+/// baterai [JalurStatus], selama bacaannya [tergulir]. 9.16c: jalurnya dua: yang
+/// sepanjang bar berada di balik tombol & kapsul judul dan memendek bersama bar
+/// yang menyingkir; yang pendek di atasnya baru hadir selama bar menyingkir.
 class _KepalaPembaca extends StatelessWidget {
   const _KepalaPembaca({
     required this.sembunyi,
+    required this.tergulir,
     required this.tinggiBilah,
     required this.bar,
     required this.bilah,
   });
 
   final Animation<double> sembunyi;
+  final ValueNotifier<bool> tergulir;
   final double tinggiBilah;
   final Widget bar;
   final Widget bilah;
 
+  /// Jalur pendek hadir penuh setelah bar menyingkir sejauh ini, yaitu selagi
+  /// tombolnya baru mulai masuk ke balik jam & baterai.
+  static const _porsiTutup = 0.25;
+
+  /// Jalur di tepi atas layar menurut [buat], yang menerima apakah bacaannya sudah
+  /// tergulir dan sejauh mana bar menyingkir (0–1).
+  Widget _jalur(JalurStatus Function(bool tergulir, double t) buat) =>
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([sembunyi, tergulir]),
+          builder: (context, _) => buat(tergulir.value, sembunyi.value),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    // 9-E15: sedikit tembus pandang, senada dengan LatarHalaman.
-    final latar = context.kacaIsi.pekat(
-      Theme.of(context).colorScheme.surfaceContainer,
-    );
     final atas = MediaQuery.paddingOf(context).top;
     return Stack(
       children: [
+        // Di balik tombol & kapsul judul.
+        _jalur(
+          (tergulir, t) =>
+              JalurStatus(tampil: tergulir, sejauh: kToolbarHeight * (1 - t)),
+        ),
         Positioned(
           left: 0,
           right: 0,
@@ -630,18 +689,17 @@ class _KepalaPembaca extends StatelessWidget {
             child: bar,
           ),
         ),
-        // Latar status bar: teks bacaan tidak pernah beradu dengan jam & ikon
-        // sistem, dan AppBar masuk ke baliknya.
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: atas,
-          child: ColoredBox(color: latar),
+        // Teks bacaan tidak pernah beradu dengan jam & ikon sistem, dan bar yang
+        // menyingkir masuk ke baliknya.
+        _jalur(
+          (tergulir, t) => JalurStatus(
+            tampil: tergulir,
+            kekuatan: (t / _porsiTutup).clamp(0.0, 1.0),
+          ),
         ),
         Positioned(
-          left: 0,
-          right: 0,
+          left: BarAksiBawah.jarakTepi,
+          right: BarAksiBawah.jarakTepi,
           top: atas,
           height: kToolbarHeight + tinggiBilah,
           child: AnimatedBuilder(
@@ -661,7 +719,8 @@ class _KepalaPembaca extends StatelessWidget {
 /// 9-E6: menggeser [child] keluar layar (ke bawah, atau [keAtas]) sesuai
 /// [sembunyi] (0–1). Saat tersembunyi tidak menerima ketukan.
 /// 9-R11: tidak lagi memudar sambil bergeser, karena bar kaca di dalam lapisan
-/// ber-opasitas kehilangan blurnya di tengah gerak.
+/// ber-opasitas kehilangan blurnya di tengah gerak. 9-C18: selama bergeser
+/// kaca-kacanya memakai cadangannya ([LingkupTenang]).
 class _BarMenyingkir extends StatelessWidget {
   const _BarMenyingkir({
     required this.sembunyi,
@@ -686,7 +745,10 @@ class _BarMenyingkir extends StatelessWidget {
         final arah = keAtas ? -t : t;
         final tetap = jarak;
         // Hanya 1 atau 0: hilang (juga bagi pembaca layar) setelah di luar.
-        final isi = Opacity(opacity: t >= 1 ? 0 : 1, child: child);
+        final isi = Opacity(
+          opacity: t >= 1 ? 0 : 1,
+          child: LingkupTenang(tenang: t == 0, child: child!),
+        );
         return IgnorePointer(
           ignoring: t > 0.5,
           child: tetap == null
