@@ -6094,8 +6094,13 @@ void main() {
         expect(depan.kuat, 0, reason: alasan);
         expect(belakang.kuat, kuat, reason: alasan);
         expect(
+          belakang.tinggiPenuh,
+          _paddingSistem + JalurStatus.penuhBar,
+          reason: alasan,
+        );
+        expect(
           belakang.size.height,
-          _paddingSistem + kToolbarHeight,
+          belakang.tinggiPenuh + JalurStatus.pudarBar,
           reason: alasan,
         );
         for (final kaca in [
@@ -6131,7 +6136,7 @@ void main() {
       final [belakang, depan] = jalur();
       expect(belakang.size.height, _paddingSistem);
       expect(depan.kuat, 1);
-      expect(depan.size.height, _paddingSistem + JalurStatus.pudar);
+      expect(depan.size.height, _paddingSistem + JalurStatus.pudarPendek);
 
       // Kembali sedikit: masih tergulir, dan tombolnya tidak tertutup.
       await tester.drag(kertas, const Offset(0, 60));
@@ -6422,7 +6427,7 @@ void main() {
         find.widgetWithText(CupertinoContextMenuAction, label);
 
     testWidgets('Ruang materi: judul besar tergulir; chip & dropdown menempel '
-        'di bawah bar kaca', (tester) async {
+        'di bawah bar ringkas', (tester) async {
       await pasangE97(tester, const Scaffold(body: RuangMateriScreen()));
       expect(tester.widget<Text>(besar).data, MateriStrings.judul);
       expect(find.text(MateriStrings.subjudul), findsOneWidget);
@@ -6447,6 +6452,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
       expect(find.byType(MateriCard), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('9-C19: kolom mata kuliah bertepi garis cahaya seperti kolom '
+        'cari, bukan garis abu-abu; garis fokusnya tetap primary', (
+      tester,
+    ) async {
+      await pasangE97(tester, const Scaffold(body: RuangMateriScreen()));
+      final kolom = find.byType(DropdownMenu<String>);
+      final tema = Theme.of(tester.element(kolom));
+      final gaya = tema.inputDecorationTheme;
+      final biasa = gaya.enabledBorder!;
+      final fokus = gaya.focusedBorder!;
+      expect(biasa.borderSide, BorderSide.none);
+      expect(biasa.isOutline, isTrue);
+      expect(gaya.fillColor, tester.element(kolom).kacaIsi.isian);
+      expect(fokus.borderSide.color, tema.colorScheme.primary);
+      // Berganti ke garis fokus tanpa kehilangan bentuknya, dan kembali lagi.
+      final tengah = ShapeBorder.lerp(biasa, fokus, 0.5)!;
+      expect(tengah.runtimeType, biasa.runtimeType);
+      expect(ShapeBorder.lerp(fokus, biasa, 1), biasa);
+
+      // Diketuk lalu dilepas: garisnya tergambar di kedua keadaan.
+      await tester.tap(kolom);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 

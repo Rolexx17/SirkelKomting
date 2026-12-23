@@ -3592,9 +3592,12 @@ void main() {
       expect(diNav(NavigationBar, Icons.home_outlined), findsOneWidget);
       expect(diNav(NavigationBar, Icons.home), findsNothing);
 
-      // Indikator pil primary dari tema.
+      // Indikator pil primaryContainer dari tema (9-C20).
       final tema = Theme.of(tester.element(find.byType(NavigationBar)));
-      expect(tema.navigationBarTheme.indicatorColor, tema.colorScheme.primary);
+      expect(
+        tema.navigationBarTheme.indicatorColor,
+        tema.colorScheme.primaryContainer,
+      );
     });
 
     testWidgets('NavigationRail (1280×800): ikon terpilih terisi', (
@@ -5947,8 +5950,8 @@ void main() {
       }
     });
 
-    testWidgets('Sirkel saya: judul besar tergulir, TabBar menempel di panel '
-        'kaca', (tester) async {
+    testWidgets('Sirkel saya: judul besar tergulir, TabBar menempel di kepala '
+        'halaman', (tester) async {
       await pasangC97(
         tester,
         const SirkelSayaScreen(),
@@ -5968,10 +5971,8 @@ void main() {
       final atas = tester.getTopLeft(find.byType(TabBar)).dy;
       expect(atas, lessThan(atasAwal));
       expect(atas, greaterThanOrEqualTo(_paddingSistem + kToolbarHeight));
-      final panel = tester.getRect(find.byKey(KacaPanelBar.kunciKaca));
-      expect(panel.top, lessThanOrEqualTo(atas));
       expect(
-        panel.bottom,
+        tester.getRect(find.byType(AppBar)).bottom,
         greaterThanOrEqualTo(tester.getRect(find.byType(TabBar)).bottom),
       );
       // Tab lain tetap bisa dibuka dari bar yang menempel.
@@ -8669,7 +8670,6 @@ void main() {
     final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
     final kecil = find.byKey(SliverJudulBesar.kunciJudulKecil);
     final kapsul = find.byKey(KapsulJudul.kunciKaca);
-    final panel = find.byKey(KacaPanelBar.kunciKaca);
     final tetesan = find.byType(KacaTetesan);
 
     Future<void> bongkarC18(WidgetTester tester) async {
@@ -8686,6 +8686,19 @@ void main() {
           (s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical,
         )
         .position;
+
+    /// Satu-satunya jalur di layar yang tampil.
+    RenderJalurStatus satuJalurC18(WidgetTester tester) =>
+        tester.allRenderObjects.whereType<RenderJalurStatus>().toSet().single;
+
+    /// true bila [judul] ada dan sampai ke pembaca layar.
+    bool dibacakanC18(WidgetTester tester, Finder judul) =>
+        judul.evaluate().isNotEmpty &&
+        !tester
+            .widgetList<ExcludeSemantics>(
+              find.ancestor(of: judul, matching: find.byType(ExcludeSemantics)),
+            )
+            .any((e) => e.excluding);
 
     /// Kuat jalur status bar di layar yang tampil (0 = tidak digambar).
     double jalurC18(WidgetTester tester) => tester.allRenderObjects
@@ -8758,19 +8771,11 @@ void main() {
       await tester.pumpAndSettle();
       final posisi = gulirC18(tester, find.byType(BantuanScreen));
 
-      /// true bila [judul] ada dan sampai ke pembaca layar.
-      bool dibacakan(Finder judul) =>
-          judul.evaluate().isNotEmpty &&
-          !tester
-              .widgetList<ExcludeSemantics>(
-                find.ancestor(
-                  of: judul,
-                  matching: find.byType(ExcludeSemantics),
-                ),
-              )
-              .any((e) => e.excluding);
-      void satuJudul(String alasan) =>
-          expect([besar, kecil].where(dibacakan), hasLength(1), reason: alasan);
+      void satuJudul(String alasan) => expect(
+        [besar, kecil].where((judul) => dibacakanC18(tester, judul)),
+        hasLength(1),
+        reason: alasan,
+      );
 
       expect(kapsul, findsNothing);
       expect(jalurC18(tester), 0, reason: 'di puncak tanpa jalur');
@@ -8893,67 +8898,185 @@ void main() {
       },
     );
 
-    testWidgets('panel Ruang materi & TabBar: di bawah kapsul judul tanpa '
-        'bersentuhan, dan tidak ada sebelum digulir', (tester) async {
-      for (final layar in const <Widget>[
-        Scaffold(body: RuangMateriScreen()),
-        SirkelSayaScreen(),
-      ]) {
+    testWidgets(
+      '9-C19: kepala ber-bawah sama persis sebelum & sesudah digulir, '
+      'tanpa kaca buram; jalurnya penuh sampai tepi bawah kepala',
+      (tester) async {
+        final bawah = find.byKey(SliverJudulBesar.kunciBawah);
+
+        /// Semua widget di bagian yang menempel beserta letak & ukurannya terhadap
+        /// bagian itu.
+        List<String> susunan() {
+          final asal = tester.getTopLeft(bawah);
+          // Sepersepuluh piksel, tanpa −0.
+          String angka(double a, double b) =>
+              '${(a * 10).round()},${(b * 10).round()}';
+          String kotaknya(RenderBox kotak) {
+            final letak = kotak.localToGlobal(Offset.zero) - asal;
+            return '${angka(letak.dx, letak.dy)} '
+                '${angka(kotak.size.width, kotak.size.height)}';
+          }
+
+          return [
+            for (final e
+                in find
+                    .descendant(
+                      of: bawah,
+                      matching: find.byWidgetPredicate((_) => true),
+                    )
+                    .evaluate())
+              if (e.renderObject case final RenderBox kotak when kotak.hasSize)
+                '${e.widget.runtimeType} ${kotaknya(kotak)}',
+          ];
+        }
+
+        for (final aman in [_hpC10.aman, EdgeInsets.zero]) {
+          for (final layar in const <Widget>[
+            JelajahScreen(),
+            Scaffold(body: RuangMateriScreen()),
+            SirkelSayaScreen(),
+            SimpananScreen(),
+          ]) {
+            DummyData.resetUntukTes();
+            for (final id in const ['s1', 's2', 's3', 's4']) {
+              DummyData.toggleSimpanSirkel(id);
+            }
+            await _pasangC10(
+              tester,
+              layar,
+              layar: (ukuran: const Size(360, 560), aman: aman),
+            );
+            final alasan = '$layar, status bar ${aman.top}';
+            final kaca = find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(KacaBuram),
+            );
+            final awal = susunan();
+            expect(awal, isNotEmpty, reason: alasan);
+            expect(kaca, findsNothing, reason: alasan);
+            expect(satuJalurC18(tester).kuat, 0, reason: alasan);
+            expect(dibacakanC18(tester, besar), isTrue, reason: alasan);
+            expect(dibacakanC18(tester, kecil), isFalse, reason: alasan);
+
+            await tester.dragFrom(
+              const Offset(180, 440),
+              const Offset(0, -260),
+            );
+            await tester.pumpAndSettle();
+            expect(susunan(), awal, reason: alasan);
+            expect(kaca, findsNothing, reason: alasan);
+            expect(dibacakanC18(tester, besar), isFalse, reason: alasan);
+            expect(dibacakanC18(tester, kecil), isTrue, reason: alasan);
+            final jalur = satuJalurC18(tester);
+            expect(jalur.kuat, 1, reason: alasan);
+            expect(
+              jalur.tinggiPenuh,
+              closeTo(tester.getRect(find.byType(AppBar)).bottom, 0.01),
+              reason: alasan,
+            );
+            expect(
+              jalur.size.height - jalur.tinggiPenuh,
+              closeTo(JalurStatus.pudarBar, 0.01),
+              reason: alasan,
+            );
+            expect(tester.takeException(), isNull, reason: alasan);
+          }
+        }
+        await bongkarC18(tester);
+      },
+    );
+
+    testWidgets('9-C19: isi tab tergulir selagi judul besar terlihat → jalur '
+        'sampai di bawah TabBar, dan judulnya di depan jalur itu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                SliverJudulBesar(
+                  judul: 'Judul uji',
+                  paksaKaca: true,
+                  bawah: PreferredSize(
+                    preferredSize: Size.fromHeight(48),
+                    child: SizedBox(height: 48),
+                  ),
+                ),
+                SliverToBoxAdapter(child: SizedBox(height: 2000)),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(besar, findsOneWidget);
+      expect(dibacakanC18(tester, besar), isTrue);
+      final jalur = satuJalurC18(tester);
+      expect(jalur.kuat, 1);
+      expect(
+        jalur.tinggiPenuh,
+        closeTo(tester.getRect(find.byType(AppBar)).bottom, 0.01),
+      );
+      // Urutan elemen di dalam Stack = urutan menggambarnya.
+      final urutan = [for (final e in tester.allElements) e.widget];
+      expect(
+        urutan.indexWhere((w) => w is JalurStatus),
+        lessThan(
+          urutan.indexWhere((w) => w.key == SliverJudulBesar.kunciJudulBesar),
+        ),
+      );
+      await bongkarC18(tester);
+    });
+
+    testWidgets(
+      'bar aksi sejauh kapsul tab dari tepi layar; jalur di balik bar '
+      'juga ada di layar tanpa status bar, kecuali Denah',
+      (tester) async {
+        await _pasangC10(tester, const MainShell(), layar: _iphoneC10);
+        final tab = tester.getRect(
+          find.ancestor(
+            of: find.byType(NavigationBar),
+            matching: find.byType(KacaBuram),
+          ),
+        );
         await _pasangC10(
           tester,
-          layar,
-          layar: (ukuran: const Size(360, 560), aman: _hpC10.aman),
+          const DetailSirkelScreen(sirkelId: 's4'),
+          layar: _iphoneC10,
         );
-        expect(panel, findsNothing, reason: '$layar');
-        await tester.drag(
-          find.byType(Scrollable).first,
-          const Offset(0, -260),
-          warnIfMissed: false,
+        final aksi = tester.getRect(
+          find.descendant(
+            of: find.byType(BarAksiBawah),
+            matching: find.byType(KacaBuram),
+          ),
         );
+        expect(aksi.left, tab.left);
+        expect(aksi.right, tab.right);
+        expect(aksi.bottom, tab.bottom);
+
+        await _pasangC10(
+          tester,
+          const BantuanScreen(),
+          layar: (ukuran: const Size(360, 500), aman: EdgeInsets.zero),
+        );
+        expect(jalurC18(tester), 0);
+        final posisi = gulirC18(tester, find.byType(BantuanScreen));
+        posisi.jumpTo(posisi.maxScrollExtent);
         await tester.pumpAndSettle();
-        expect(panel, findsOneWidget, reason: '$layar');
-        expect(
-          tester.getRect(panel).top - tester.getRect(kapsul).bottom,
-          greaterThanOrEqualTo(AppSizes.s - 0.01),
-          reason: '$layar',
+        expect(satuJalurC18(tester).kuat, 1);
+        expect(satuJalurC18(tester).tinggiPenuh, JalurStatus.penuhBar);
+
+        await _pasangC10(
+          tester,
+          const DenahScreen(),
+          layar: (ukuran: const Size(360, 640), aman: EdgeInsets.zero),
         );
-        expect(tester.takeException(), isNull, reason: '$layar');
-      }
-      await bongkarC18(tester);
-    });
-
-    testWidgets('bar aksi sejauh kapsul tab dari tepi layar, dan jalur status '
-        'bar tidak ada bila tidak ada status bar', (tester) async {
-      await _pasangC10(tester, const MainShell(), layar: _iphoneC10);
-      final tab = tester.getRect(
-        find.ancestor(
-          of: find.byType(NavigationBar),
-          matching: find.byType(KacaBuram),
-        ),
-      );
-      await _pasangC10(
-        tester,
-        const DetailSirkelScreen(sirkelId: 's4'),
-        layar: _iphoneC10,
-      );
-      final aksi = tester.getRect(
-        find.descendant(
-          of: find.byType(BarAksiBawah),
-          matching: find.byType(KacaBuram),
-        ),
-      );
-      expect(aksi.left, tab.left);
-      expect(aksi.right, tab.right);
-      expect(aksi.bottom, tab.bottom);
-
-      await _pasangC10(
-        tester,
-        const BantuanScreen(),
-        layar: (ukuran: const Size(600, 500), aman: EdgeInsets.zero),
-      );
-      expect(tester.allRenderObjects.whereType<RenderJalurStatus>(), isEmpty);
-      await bongkarC18(tester);
-    });
+        expect(tester.allRenderObjects.whereType<RenderJalurStatus>(), isEmpty);
+        await bongkarC18(tester);
+      },
+    );
 
     test('jalur status bar memudar rata di kedua ujungnya', () {
       expect(JalurStatus.kepekatan(0), 1);
@@ -8965,11 +9088,13 @@ void main() {
       }
     });
 
-    testWidgets('9.16c: jalur panjang memudar tanpa loncatan sampai tepi bawah '
-        'bar (judul besar & Detail sirkel); Denah tetap pendek', (
-      tester,
-    ) async {
-      for (final sejauh in const [JalurStatus.pudar, kToolbarHeight]) {
+    testWidgets('jalur penuh sampai tengah tombol lalu memudar tanpa loncatan '
+        'sampai 8 px di bawah bar (judul besar, Detail sirkel, Detail materi); '
+        'Denah tetap pendek', (tester) async {
+      for (final sejauh in const [
+        JalurStatus.pudarPendek,
+        JalurStatus.pudarBar,
+      ]) {
         final irisan = JalurStatus.banyakIrisan(sejauh);
         expect(sejauh / irisan, lessThanOrEqualTo(2), reason: '$sejauh');
         // Dari status bar yang penuh, lapis demi lapis, sampai tidak ada.
@@ -8988,11 +9113,11 @@ void main() {
         }
       }
 
-      RenderJalurStatus jalur() =>
-          tester.allRenderObjects.whereType<RenderJalurStatus>().toSet().single;
+      RenderJalurStatus jalur() => satuJalurC18(tester);
       for (final layar in const <Widget>[
         BantuanScreen(),
         DetailSirkelScreen(sirkelId: 's4'),
+        DetailMateriScreen(materiId: 'm1'),
       ]) {
         await _pasangC10(
           tester,
@@ -9005,13 +9130,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(jalur().kuat, 1, reason: '$layar');
         expect(
+          jalur().tinggiPenuh,
+          _paddingSistem + kToolbarHeight / 2,
+          reason: '$layar',
+        );
+        expect(
           jalur().size.height,
-          _paddingSistem + kToolbarHeight,
+          _paddingSistem + kToolbarHeight + AppSizes.s,
           reason: '$layar',
         );
       }
       await _pasangC10(tester, const DenahScreen(), layar: _hpC10);
-      expect(jalur().size.height, _paddingSistem + JalurStatus.pudar);
+      expect(jalur().size.height, _paddingSistem + JalurStatus.pudarPendek);
       await bongkarC18(tester);
     });
 
@@ -9050,7 +9180,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           cair.evaluate().length,
-          inInclusiveRange(1, KacaCair.maksBersamaan),
+          // 9-C19: kepala Sirkel saya tanpa kaca buram sama sekali.
+          inInclusiveRange(
+            nama == 'Sirkel saya' ? 0 : 1,
+            KacaCair.maksBersamaan,
+          ),
           reason: nama,
         );
         expect(tester.takeException(), isNull, reason: nama);
@@ -9059,8 +9193,9 @@ void main() {
     });
 
     test('KeadaanTetesan: ikon di baliknya 1,15×, tab lain tetap; memanjang → '
-        'memipih; warna onPrimary hanya di atas pil', () {
-      const diam = KeadaanTetesan(kiri: 1, kanan: 2, hadir: 0);
+        'memipih; warna onPrimaryContainer hanya di atas warnanya', () {
+      const diam = KeadaanTetesan(kiri: 1, kanan: 2, bening: 0);
+      expect(diam.kepekatan, KeadaanTetesan.pekat);
       expect(diam.skala(1), 1);
       expect(diam.tertutup(1), 1);
       expect(diam.tertutup(0), 0);
@@ -9070,20 +9205,146 @@ void main() {
         const Rect.fromLTRB(82, 4, 158, 70),
       );
 
-      const menetes = KeadaanTetesan(kiri: 1, kanan: 2, hadir: 1);
+      const menetes = KeadaanTetesan(kiri: 1, kanan: 2, bening: 1);
+      expect(menetes.kepekatan, closeTo(KeadaanTetesan.tipisSekali, 1e-9));
       expect(menetes.skala(1), closeTo(KeadaanTetesan.skalaIkon, 1e-9));
       expect(menetes.skala(3), 1);
       expect(menetes.tertutup(1), 0);
 
-      const melar = KeadaanTetesan(kiri: 1, kanan: 2.6, hadir: 1);
+      const melar = KeadaanTetesan(kiri: 1, kanan: 2.6, bening: 1);
       final kotak = melar.kotak(const Size(320, 74), 4, jarak);
       expect(kotak.height, lessThan(66));
       expect(kotak.height, greaterThanOrEqualTo(66 * 0.86));
       expect(kotak.center.dy, closeTo(37, 1e-9));
 
-      // 9.16c: geseran di tepinya ±14 px, bukan 46 px kaca cair biasa.
+      // 9.16d: geseran di tepinya ±7 px, bukan 46 px kaca cair biasa.
       final geser = KacaCair.optik(const Size(90, 66)).geser;
-      expect(geser * KacaTetesan.belok, inInclusiveRange(10, 15));
+      expect(geser * KacaTetesan.belok, inInclusiveRange(5, 8));
+    });
+
+    test('9-C20: onPrimaryContainer ≥ 4,5:1 di atas penanda tab, diam & selama '
+        'bergerak, di atas isi warna apa pun; terang & gelap', () {
+      double kontras(Color a, Color b) {
+        final x = a.computeLuminance() + 0.05;
+        final y = b.computeLuminance() + 0.05;
+        return x > y ? x / y : y / x;
+      }
+
+      const nilai = [0, 128, 255];
+      final latar = [
+        for (final r in nilai)
+          for (final g in nilai)
+            for (final b in nilai) Color.fromARGB(255, r, g, b),
+      ];
+      for (final tema in [AppTheme.light(), AppTheme.dark()]) {
+        final s = tema.colorScheme;
+        for (final warna in latar) {
+          final kapsulnya = Color.alphaBlend(
+            s.surfaceContainer.withValues(alpha: KacaBuram.alfaCair),
+            NadaKaca.untukCair(s.brightness).terapkan(warna),
+          );
+          for (var i = 0; i <= 10; i++) {
+            final keadaan = KeadaanTetesan(kiri: 0, kanan: 1, bening: i / 10);
+            final hasil = Color.alphaBlend(
+              s.primaryContainer.withValues(alpha: keadaan.kepekatan),
+              kapsulnya,
+            );
+            final teks = Color.lerp(
+              s.onSurface,
+              s.onPrimaryContainer,
+              keadaan.tertutup(0),
+            )!;
+            expect(
+              kontras(teks, hasil),
+              greaterThanOrEqualTo(4.5),
+              reason: '${s.brightness.name}, $warna, bening ${i / 10}',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('9-C20: kepekatan penanda, ikon, & label berubah mulus (≤ 0,15 '
+        'per frame): diketuk, disela, diseret, dan dilepas; garis cahayanya '
+        'tetap ada, lalu diam', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final garis = find.descendant(
+        of: find.byType(TetesanTab),
+        matching: find.byType(TepiCahaya),
+      );
+      const label = [
+        ShellStrings.beranda,
+        ShellStrings.jelajah,
+        ShellStrings.materi,
+        ShellStrings.profil,
+      ];
+      double alfa() =>
+          (tester.widget<DecoratedBox>(pil).decoration as ShapeDecoration)
+              .color!
+              .a;
+      List<double> warna() => [
+        for (final nama in label)
+          ...[tester.widget<Text>(tabC18(nama)).style!.color!]
+              .expand((c) => [c.r, c.g, c.b]),
+      ];
+      var alfaLalu = alfa();
+      var warnaLalu = warna();
+      var palingTipis = alfaLalu;
+      Future<void> frame(String saat, [int banyak = 1]) async {
+        for (var i = 0; i < banyak; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(
+            (alfa() - alfaLalu).abs(),
+            lessThanOrEqualTo(0.15),
+            reason: '$saat, frame $i',
+          );
+          final kini = warna();
+          for (final (k, c) in kini.indexed) {
+            expect(
+              (c - warnaLalu[k]).abs(),
+              lessThanOrEqualTo(0.15),
+              reason: '$saat, frame $i, kanal $k',
+            );
+          }
+          expect(garis, findsOneWidget, reason: '$saat, frame $i');
+          expect(tester.widget<TepiCahaya>(garis).kekuatan, 1);
+          alfaLalu = alfa();
+          warnaLalu = kini;
+          palingTipis = math.min(palingTipis, alfaLalu);
+        }
+      }
+
+      expect(alfaLalu, closeTo(KeadaanTetesan.pekat, 1e-6));
+      await tester.tap(tabC18(ShellStrings.materi));
+      await frame('diketuk', 40);
+      expect(palingTipis, closeTo(KeadaanTetesan.tipisSekali, 0.01));
+      expect(alfa(), closeTo(KeadaanTetesan.pekat, 1e-6));
+
+      // Disela di tengah menipis, lalu di tengah menebal.
+      await tester.tap(tabC18(ShellStrings.profil));
+      await frame('sebelum disela', 5);
+      await tester.tap(tabC18(ShellStrings.beranda));
+      await frame('disela saat menipis', 20);
+      await tester.tap(tabC18(ShellStrings.jelajah));
+      await frame('disela saat menebal', 40);
+
+      final dari = tester.getCenter(tabC18(ShellStrings.jelajah));
+      final ke = tester.getCenter(tabC18(ShellStrings.profil));
+      final jari = await tester.startGesture(dari);
+      for (var i = 1; i <= 30; i++) {
+        await jari.moveTo(Offset.lerp(dari, ke, i / 30)!);
+        await frame('diseret $i');
+      }
+      // Jari berhenti: tetap bening, dan tidak meminta frame lagi.
+      await frame('ditahan', 10);
+      expect(alfa(), closeTo(KeadaanTetesan.tipisSekali, 1e-6));
+      await jari.up();
+      await frame('dilepas', 40);
+      await tester.pumpAndSettle();
+      expect(alfa(), closeTo(KeadaanTetesan.pekat, 1e-6));
+      expect(indeksC18(tester), MainShell.tabProfil);
+      expect(tester.hasRunningAnimations, isFalse);
+      await bongkarC18(tester);
     });
 
     testWidgets('ketuk tab: pil menjadi tetesan di atas ikon, mendarat, lalu '
@@ -9094,14 +9355,14 @@ void main() {
               .color!
               .a;
       expect(tetesan, findsNothing);
-      expect(alfaPil(), 1);
+      expect(alfaPil(), closeTo(KeadaanTetesan.pekat, 1e-6));
 
       await tester.tap(tabC18(ShellStrings.materi));
       await tester.pump();
-      await tester.pump(AppMotion.tekan);
-      await tester.pump(const Duration(milliseconds: 16));
+      // Warnanya paling tipis di antara 35% dan 50% perjalanannya.
+      await tester.pump(AppMotion.meleleh * 0.4);
       expect(tetesan, findsOneWidget);
-      expect(alfaPil(), closeTo(0, 1e-6));
+      expect(alfaPil(), closeTo(KeadaanTetesan.tipisSekali, 1e-6));
       expect(
         tester.getRect(tetesan).center.dx,
         closeTo(tester.getRect(pil).center.dx, 0.01),
@@ -9114,7 +9375,7 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(tetesan, findsNothing);
-      expect(alfaPil(), 1);
+      expect(alfaPil(), closeTo(KeadaanTetesan.pekat, 1e-6));
       expect(
         tester.getCenter(pil).dx,
         closeTo(tester.getCenter(tabC18(ShellStrings.materi)).dx, 1),
@@ -9186,9 +9447,10 @@ void main() {
       await bongkarC18(tester);
     });
 
-    testWidgets('mode Kurangi, Kurangi transparansi, dan rail: tanpa tetesan', (
-      tester,
-    ) async {
+    testWidgets('mode Kurangi & Kurangi transparansi: solid tanpa lensa; rail: '
+        'penanda kaca yang sama tanpa lensa', (tester) async {
+      ShapeDecoration hias(Finder pil) =>
+          tester.widget<DecoratedBox>(pil).decoration as ShapeDecoration;
       Future<void> tanpaTetesan() async {
         await tester.tap(tabC18(ShellStrings.materi));
         for (var i = 0; i < 12; i++) {
@@ -9197,6 +9459,7 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(indeksC18(tester), MainShell.tabMateri);
+        expect(hias(pil).color!.a, 1);
       }
 
       await _pasangC10(
@@ -9214,6 +9477,14 @@ void main() {
 
       await _pasangC10(tester, const MainShell(), layar: _iphoneLandscapeC10);
       expect(find.byType(TetesanTab), findsNothing);
+      final penandaRail = hias(
+        find.descendant(
+          of: find.byType(PilTerukur),
+          matching: find.byKey(PilMeleleh.kunciPil),
+        ),
+      );
+      expect(penandaRail.color!.a, closeTo(KeadaanTetesan.pekat, 1e-6));
+      expect(penandaRail.shape, isA<BentukKaca>());
       await bongkarC18(tester);
     });
   });

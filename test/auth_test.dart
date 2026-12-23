@@ -5834,7 +5834,7 @@ void main() {
       expect(tester.getSize(kaca).height, KapsulJudul.tinggi);
     });
 
-    testWidgets('Simpanan: TabBar menempel di panel kacanya saat digulir', (
+    testWidgets('Simpanan: TabBar menempel di kepala halaman saat digulir', (
       tester,
     ) async {
       for (final id in ['s1', 's2', 's3', 's4']) {
@@ -5849,7 +5849,20 @@ void main() {
       expect(tester.widget<Text>(kecil).data, ProfilStrings.simpananJudul);
       expect(
         tester.getTopLeft(find.byType(TabBar)).dy,
-        moreOrLessEquals(kToolbarHeight + IsiPanel.sisip, epsilon: 1),
+        moreOrLessEquals(
+          kToolbarHeight +
+              SliverJudulBesar.sisipBawah +
+              TabTersegmen.jarakDalam,
+          epsilon: 1,
+        ),
+      );
+      // 9-C19: kepalanya menyatu dengan halaman, tanpa kaca buram.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(KacaBuram),
+        ),
+        findsNothing,
       );
       // Tab lain tetap bisa dibuka dari bar yang menempel.
       await tester.tap(find.byType(Tab).last);

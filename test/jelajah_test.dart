@@ -3206,7 +3206,11 @@ void main() {
       expect(bentuk.borderRadius, BorderRadius.circular(AppSizes.radiusM));
       expect(AppSizes.radiusM, 24);
       expect((tema.chipTheme.shape! as BentukKaca).borderRadius, isNull);
-      expect(tema.navigationBarTheme.indicatorColor, tema.colorScheme.primary);
+      // 9-C20: kaca biru muda, bukan lagi primary pekat.
+      expect(
+        tema.navigationBarTheme.indicatorColor,
+        tema.colorScheme.primaryContainer,
+      );
       expect(tema.textTheme.titleLarge?.fontWeight, FontWeight.w800);
     });
 
@@ -6268,44 +6272,53 @@ void main() {
     });
 
     testWidgets('Jelajah: judul besar tergulir; kolom cari & chip menempel di '
-        'satu panel kaca di bawah kapsul judul', (tester) async {
+        'kepala yang menyatu, dan deretan chip bebas sampai ke tepi layar', (
+      tester,
+    ) async {
       await pasangJ97(tester, const JelajahScreen());
       await tester.pumpAndSettle();
       final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
       final kecil = find.byKey(SliverJudulBesar.kunciJudulKecil);
       expect(tester.widget<Text>(besar).data, JelajahStrings.judul);
       expect(kecil, findsNothing);
-      final panel = find.byKey(KacaPanelBar.kunciKaca);
-      expect(panel, findsNothing);
+      final lebarCari = tester.getSize(find.byType(SearchBar)).width;
 
       posisiJ97(tester).jumpTo(500);
       await tester.pumpAndSettle();
       expect(besar, findsNothing);
       expect(tester.widget<Text>(kecil).data, JelajahStrings.judul);
-      const bawahBar = paddingSistem + kToolbarHeight;
-      final kotak = tester.getRect(panel);
-      expect(kotak.top, moreOrLessEquals(bawahBar, epsilon: 1));
-      expect(kotak.left, IsiPanel.jarakTepi);
-      expect(kotak.right, 360 - IsiPanel.jarakTepi);
-      // Kolom cari sejauh 12 dari tepi atas & kiri panel.
+      final bar = tester.getRect(find.byType(AppBar));
       final cari = tester.getRect(find.byType(SearchBar));
-      expect(cari.top - kotak.top, moreOrLessEquals(12, epsilon: 1));
-      expect(cari.left - kotak.left, moreOrLessEquals(12, epsilon: 1));
-      // Dua kaca yang tidak bersentuhan.
-      final kapsul = tester.getRect(find.byKey(KapsulJudul.kunciKaca));
-      expect(
-        kotak.top - kapsul.bottom,
-        greaterThanOrEqualTo(AppSizes.s - 0.01),
-      );
+      expect(cari.top, greaterThan(paddingSistem + kToolbarHeight));
+      expect(cari.left, AppSizes.pagePadding);
+      expect(cari.width, lebarCari);
       final chip = find.widgetWithText(FilterChip, JelajahStrings.chipKrs);
       expect(chip.hitTestable(), findsOneWidget);
+      expect(tester.getRect(chip).bottom, lessThanOrEqualTo(bar.bottom));
+      // Tanpa kapsul, tombol, atau panel kaca.
       expect(
-        tester.getRect(chip).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(KacaBuram),
+        ),
+        findsNothing,
       );
-      final kaca = tester.widget<KacaBuram>(panel);
-      expect(kaca.varian, VarianKaca.lembar);
-      expect(kaca.cair, isTrue);
+      // Area guliran chip selebar layar, dan tidak ada yang memotongnya.
+      final deretan = find.ancestor(
+        of: chip,
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getRect(deretan).left, 0);
+      expect(tester.getRect(deretan).right, 360);
+      expect(
+        find.descendant(
+          of: find.byKey(SliverJudulBesar.kunciBawah),
+          matching: find.byWidgetPredicate(
+            (w) => w is ClipPath && w.clipper is! ShapeBorderClipper,
+          ),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -6320,7 +6333,7 @@ void main() {
       expect(
         tester.getTopLeft(find.byType(SearchBar)).dy,
         moreOrLessEquals(
-          paddingSistem + IsiPanel.sisip + AppSizes.s,
+          paddingSistem + SliverJudulBesar.sisipBawah + AppSizes.s,
           epsilon: 1,
         ),
       );
