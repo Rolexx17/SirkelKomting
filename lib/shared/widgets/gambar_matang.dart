@@ -51,8 +51,11 @@ class PasanganMatang {
 /// gambar, tanpa filter.
 ///
 /// 9-J17: latar halaman dimatangkan menjadi [PasanganMatang]: cincinnya
-/// digambar tegas di kanvas seukuran layar (1 px per piksel logis), dan versi
-/// lembutnya dibagikan ke kartu di atasnya.
+/// digambar tegas di atasnya, dan versi lembutnya dibagikan ke kartu.
+///
+/// 9-J18: hasil kecilnya diburamkan sekali lagi setelah diperbesar
+/// ([sigmaHalus]), karena yang diperbesar begitu saja meninggalkan kotak-kotak
+/// samar; cincinnya digambar di kanvas [rapatTajam] px per piksel logis.
 ///
 /// Mengapa: Impeller tidak menyimpan hasil raster. ImageFiltered selayar penuh
 /// dihitung ulang di setiap frame, juga di dalam RepaintBoundary.
@@ -85,6 +88,21 @@ class GambarMatang {
   /// ukuran layar.
   static const sigmaLembut = 9.0;
   static const perkecilLembut = 4.0;
+
+  /// 9-J18: penghalusan latar halaman: buramnya (sigma, piksel logis) dan
+  /// kanvasnya 1/3 ukuran layar.
+  static const sigmaHalus = 36.0;
+  static const perkecilHalus = 3.0;
+
+  /// 9-J18: piksel per piksel logis untuk gambar yang tampil, supaya lengkung
+  /// cincinnya halus di layar rapat; sisi terpanjangnya paling banyak
+  /// [sisiMaks] piksel.
+  static const rapatTajam = 2.0;
+  static const sisiMaks = 2048.0;
+
+  /// Ukuran gambar `tajam` (piksel) untuk latar seukuran [ukuran].
+  static Size ukuranTajam(Size ukuran) =>
+      ukuran * math.min(rapatTajam, sisiMaks / ukuran.longestSide);
 
   /// Urut pemakaian: yang terakhir dipakai paling belakang.
   static final _tersimpan = <ResepLatar, PasanganMatang>{};
@@ -187,55 +205,84 @@ class GambarMatang {
   ) async {
     final dasar = await _gambar(resep, asal);
     if (!resep.berpasangan) return PasanganMatang(dasar);
+    ui.Image? halus;
     ui.Image? tajam;
     try {
-      tajam = await _tajam(resep, dasar);
-      return PasanganMatang(tajam, await _lembut(resep, tajam));
+      halus = await _buramkan(
+        resep,
+        dasar,
+        sigma: sigmaHalus,
+        perkecil: perkecilHalus,
+      );
+      tajam = await _tajam(resep, halus);
+      final lembut = await _buramkan(
+        resep,
+        tajam,
+        sigma: sigmaLembut,
+        perkecil: perkecilLembut,
+      );
+      return PasanganMatang(tajam, lembut);
     } on Object {
       tajam?.dispose();
       rethrow;
     } finally {
+      halus?.dispose();
       dasar.dispose();
     }
   }
 
-  /// Latar yang tampil: [dasar] seukuran layar, lalu cincinnya di atasnya.
-  /// Tanpa cincin tidak ada tepi tegas, jadi [dasar] sudah cukup.
-  static Future<ui.Image> _tajam(ResepLatar resep, ui.Image dasar) async {
+  /// Latar yang tampil: [halus] seukuran layar, lalu cincinnya di atasnya.
+  /// Tanpa cincin tidak ada tepi tegas, jadi [halus] sudah cukup.
+  static Future<ui.Image> _tajam(ResepLatar resep, ui.Image halus) async {
     final cincin = resep.cincin;
-    if (cincin == null) return dasar.clone();
-    return _rekam(resep.ukuran, (canvas, kotak) {
-      _penuhi(canvas, kotak, dasar, resep.warna);
-      PelukisCincinLatar.lukis(canvas, kotak.size, cincin);
+    if (cincin == null) return halus.clone();
+    return _rekam(ukuranTajam(resep.ukuran), (canvas, kotak) {
+      _penuhi(canvas, kotak, halus, resep.warna);
+      canvas.scale(
+        kotak.width / resep.ukuran.width,
+        kotak.height / resep.ukuran.height,
+      );
+      PelukisCincinLatar.lukis(canvas, resep.ukuran, cincin);
     });
   }
 
-  static Future<ui.Image> _lembut(ResepLatar resep, ui.Image tajam) =>
-      _rekam(resep.ukuran / perkecilLembut, (canvas, kotak) {
-        canvas
-          ..drawRect(kotak, Paint()..color = resep.warna.withValues(alpha: 1))
-          ..saveLayer(
-            kotak,
-            Paint()
-              ..imageFilter = ui.ImageFilter.blur(
-                sigmaX: sigmaLembut / perkecilLembut,
-                sigmaY: sigmaLembut / perkecilLembut,
-                tileMode: TileMode.clamp,
-              ),
-          );
-        _penuhi(canvas, kotak, tajam, resep.warna);
-        canvas.restore();
-      });
+  /// [gambar] yang diburamkan [sigma] piksel logis di kanvas 1/[perkecil] ukuran
+  /// layar.
+  static Future<ui.Image> _buramkan(
+    ResepLatar resep,
+    ui.Image gambar, {
+    required double sigma,
+    required double perkecil,
+  }) => _rekam(resep.ukuran / perkecil, (canvas, kotak) {
+    canvas
+      ..drawRect(kotak, Paint()..color = resep.warna.withValues(alpha: 1))
+      ..saveLayer(
+        kotak,
+        Paint()
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: sigma / perkecil,
+            sigmaY: sigma / perkecil,
+            tileMode: TileMode.clamp,
+          ),
+      );
+    _penuhi(canvas, kotak, gambar, resep.warna);
+    canvas.restore();
+  });
 
-  /// [gambar] memenuhi [kotak] di atas [warna] yang pekat.
+  /// [gambar] memenuhi [kotak] di atas [warna] yang pekat. Yang diperbesar
+  /// memakai saringan paling halus, yang diperkecil memakai mipmap.
   static void _penuhi(Canvas canvas, Rect kotak, ui.Image gambar, Color warna) {
+    final membesar = kotak.width > gambar.width;
     canvas
       ..drawRect(kotak, Paint()..color = warna.withValues(alpha: 1))
       ..drawImageRect(
         gambar,
         Rect.fromLTWH(0, 0, gambar.width.toDouble(), gambar.height.toDouble()),
         kotak,
-        Paint()..filterQuality = FilterQuality.medium,
+        Paint()
+          ..filterQuality = membesar
+              ? FilterQuality.high
+              : FilterQuality.medium,
       );
   }
 

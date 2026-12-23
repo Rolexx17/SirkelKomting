@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'alas_kaca.dart';
-import 'kaca_isi.dart';
+import 'kaca_buram.dart';
 
 /// 9-E16: kartu aplikasi: Card Material (P4) yang alasnya membelokkan latar
 /// halaman ([AlasKaca]). Dipakai sebagai pengganti Card di semua layar.
@@ -14,7 +14,8 @@ import 'kaca_isi.dart';
 /// bening.
 ///
 /// Dasar: Apple HIG (Liquid Glass) — bentuk yang menekuk di tepi menunjukkan
-/// kartu itu lapisan di atas latarnya, tanpa bayangan.
+/// kartu itu lapisan di atas latarnya. 9-J18: batasnya dari bayangan lembut
+/// ([BayanganKaca]), bukan dari garis.
 class KartuKaca extends StatelessWidget {
   const KartuKaca({
     super.key,
@@ -39,22 +40,33 @@ class KartuKaca extends StatelessWidget {
   Widget build(BuildContext context) {
     final bahan = context.kacaIsi;
     final tema = CardTheme.of(context);
-    return Card(
-      color: color,
-      shape: shape,
-      margin: margin,
-      child: AlasKaca(
-        ragam: ragam,
-        warna: color ?? tema.color ?? bahan.kartu,
-        bentuk: shape ?? tema.shape ?? bahan.bentuk(),
-        bertinta: true,
-        // Baris bertiga baris teks (ListTile) juga berjarak 12, bukan 8.
-        child: ListTileTheme.merge(
-          minVerticalPadding: AppSizes.sm,
-          child: child,
+    final bentuknya = shape ?? tema.shape ?? bahan.bentuk();
+    final kartu = BayanganKaca(
+      bentuk: bentuknya,
+      // 9-E17: kartu di dalam kartu tidak mengambang lagi di atasnya.
+      aktif: context.findAncestorWidgetOfExactType<KartuKaca>() == null,
+      child: Card(
+        color: color,
+        shape: shape,
+        margin: EdgeInsets.zero,
+        child: AlasKaca(
+          ragam: ragam,
+          warna: color ?? tema.color ?? bahan.kartu,
+          bentuk: bentuknya,
+          bertinta: true,
+          // Baris bertiga baris teks (ListTile) juga berjarak 12, bukan 8.
+          child: ListTileTheme.merge(
+            minVerticalPadding: AppSizes.sm,
+            child: child,
+          ),
         ),
       ),
     );
+    // Jaraknya di luar bayangan, yang harus tepat selebar kartunya.
+    final jarak = margin;
+    return jarak == null || jarak == EdgeInsets.zero
+        ? kartu
+        : Padding(padding: jarak, child: kartu);
   }
 }
 
@@ -84,16 +96,24 @@ class WadahKaca extends StatelessWidget {
   Widget build(BuildContext context) {
     final bahan = context.kacaIsi;
     final bentuknya = bentuk ?? bahan.bentuk();
-    // P5: Container berhias. Padding-nya di dalam alas, agar alasnya selebar
-    // hiasannya.
-    return Container(
-      decoration: bahan.hiasan(warna: warna, bentuk: bentuknya),
-      child: AlasKaca(
-        ragam: ragam,
-        warna: warna ?? bahan.kartu,
-        bentuk: bentuknya,
-        gambarTepi: true,
-        child: Padding(padding: padding, child: child),
+    return BayanganKaca(
+      bentuk: bentuknya,
+      // 9-J18: pil berbayangan tombol; wadah tab & kolom tanpa bayangan.
+      ragam: ragam == RagamKaca.sekunder
+          ? RagamBayangan.tombol
+          : RagamBayangan.kartu,
+      aktif: ragam != RagamKaca.isian,
+      // P5: Container berhias. Padding-nya di dalam alas, agar alasnya selebar
+      // hiasannya.
+      child: Container(
+        decoration: bahan.hiasan(warna: warna, bentuk: bentuknya),
+        child: AlasKaca(
+          ragam: ragam,
+          warna: warna ?? bahan.kartu,
+          bentuk: bentuknya,
+          gambarTepi: true,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
@@ -175,19 +195,27 @@ abstract final class AlasTombol {
     bool sibuk = false,
   }) {
     final isi = child ?? const SizedBox.shrink();
-    if (!KacaIsi.diizinkan) return isi;
     // SnackBar punya latarnya sendiri di atas halaman.
     if (context.findAncestorWidgetOfExactType<SnackBar>() != null) return isi;
-    return AlasKaca(
-      ragam: ragam,
-      warna: warna,
-      bentuk: bentuk ?? context.kacaIsi.kapsul,
-      aktif: sibuk || !keadaan.contains(WidgetState.disabled),
-      gambarTepi: true,
-      // Lapisan tekan bawaan tombol tergambar di balik alas ini.
-      lapisan:
-          gaya?.overlayColor?.resolve(keadaan) ?? warna.withValues(alpha: 0),
-      child: isi,
+    // P7: Builder. Konteksnya di dalam badan tombol, jadi latarnya terbaca:
+    // tombol tanpa latar (di dalam dialog & menu) tidak berkilau.
+    return Builder(
+      builder: (dalam) {
+        final latar = dalam.findAncestorWidgetOfExactType<Material>()?.color;
+        return AlasKaca(
+          ragam: ragam,
+          warna: warna,
+          bentuk: bentuk ?? dalam.kacaIsi.kapsul,
+          aktif: sibuk || !keadaan.contains(WidgetState.disabled),
+          berkilau: latar != null && latar.a > 0,
+          gambarTepi: true,
+          // Lapisan tekan bawaan tombol tergambar di balik alas ini.
+          lapisan:
+              gaya?.overlayColor?.resolve(keadaan) ??
+              warna.withValues(alpha: 0),
+          child: isi,
+        );
+      },
     );
   }
 }

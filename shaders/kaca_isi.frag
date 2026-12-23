@@ -5,6 +5,9 @@
 // sendiri sebagai tekstur: tanpa BackdropFilter, tanpa lapisan tambahan, dan tanpa
 // membaca layar. Dipakai lewat Paint.shader (lib/shared/widgets/kaca_isi.dart);
 // semua nilai optik, warna, dan cahaya dikirim dari sana. Hasilnya pekat.
+//
+// 9-J18: lebih halus: geseran & kepekatannya naik perlahan tanpa batas yang
+// terlihat, dan tepinya hanya satu garis cahaya tipis.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -18,12 +21,12 @@ uniform vec4 uSudut;      // sudut kiri atas, kanan atas, kanan bawah, kiri bawa
 uniform vec4 uIsi;        // warna isi, dan kepekatannya di tengah
 uniform vec4 uOptik;      // lebar tepi melengkung, geseran terjauh, jarak dari
                           // tepi sampai isinya penuh, kepekatan isi di tepi
-uniform vec4 uTerang;     // garis tepi yang menghadap cahaya
-uniform vec4 uRedup;      // garis tepi yang tidak menghadap cahaya
-uniform vec4 uCahaya;     // arah datang cahaya (x, y), garis sisa, garis pantulan
-uniform vec4 uKilau;      // lebar kilau, kuat kilau, letak gelap, kuat gelap
+uniform vec4 uTerang;     // warna cahaya, dan kuat garis tepinya
+uniform vec4 uCahaya;     // arah datang cahaya (x, y), garis dasar, garis di sisi
+                          // yang membelakangi cahaya
+uniform vec4 uKilau;      // letak garis, lebar garis, lebar kilau, kuat kilau
 uniform vec4 uLapis;      // lapisan tekan di atas semuanya
-uniform vec4 uKeadaan;    // hadir (0-1), gambar tepi (0/1), balik y (0/1),
+uniform vec4 uKeadaan;    // hadir (0-1), gambar garis tepi (0/1), balik y (0/1),
                           // periksa (0 = tidak, 1 = warnai tepi, 2 = uji arah)
 
 uniform sampler2D uTajam;   // latar seperti yang tampil di layar
@@ -32,16 +35,18 @@ uniform sampler2D uLembut;  // latar yang sama, diburamkan
 out vec4 fragColor;
 
 // Pisah warna: merah dibelokkan sedikit kurang, biru sedikit lebih.
-const float PISAH = 0.14;
+const float PISAH = 0.05;
 
 // Gambar tajam menggantikan yang lembut mulai dari sini ke arah tepi.
-const float TAJAM = 1.5;
+const float TAJAM = 1.25;
 
-// Garis pantulan sejajar tepi di sisi yang menghadap cahaya: letaknya (bagian
-// lebar tepi), setengah lebarnya, dan kuatnya.
-const float LETAK_PANTULAN = 0.42;
-const float LEBAR_PANTULAN = 1.6;
-const float KUAT_PANTULAN = 0.18;
+// Bentuk peralihan kepekatan isi; < 1 = lebih cepat penuh.
+const float PANGKAT_ISI = 0.62;
+
+// Peralihan yang awal & akhirnya rata (smootherstep).
+float halus5(float t) {
+  return t * t * t * (t * (6.0 * t - 15.0) + 10.0);
+}
 
 // Jarak bertanda ke tepi kotak membulat; negatif = di dalam.
 float jarakTepi(vec2 p, vec2 setengah) {
@@ -82,25 +87,14 @@ void main() {
   float panjang = length(arah);
   vec2 n = panjang > 0.001 ? arah / panjang : vec2(0.0);
 
-  // t: 1 tepat di tepi, 0 mulai lebar tepi ke arah dalam.
+  // t: 1 tepat di tepi, 0 mulai lebar tepi ke arah dalam. Geserannya t^3: tidak
+  // curam di tepi dan hilang tanpa bekas di sisi dalam, jadi bentuk di baliknya
+  // melengkung, tidak patah.
   float t = clamp(1.0 + d / max(uOptik.x, 1.0), 0.0, 1.0);
-  vec2 geser = vec2(0.0);
-  if (t > 0.0) {
-    // Sama dengan kaca_cair.frag: permukaan melengkung (squircle), dan sinarnya
-    // dibelokkan menurut hukum Snell (kaca 1,5).
-    float s = clamp(1.0 - t, 0.001, 1.0);
-    float a = 1.0 - s;
-    float a3 = a * a * a;
-    float h = pow(max(1.0 - a3 * a, 0.0), 0.25);
-    float miring = a3 / max(h * h * h, 0.02);
-    float masuk = atan(miring * 0.9);
-    float bias = asin(sin(masuk) / 1.5);
-    float porsi = clamp(tan(masuk - bias) / 0.62, 0.0, 1.0);
-    geser = n * porsi * uOptik.y;
-  }
+  vec2 geser = n * (t * t * t * uOptik.y);
 
   // Tengah lembut seperti di balik kaca es, tepi tajam dan tertekuk.
-  float g = clamp(t * TAJAM, 0.0, 1.0);
+  float g = halus5(clamp(t * TAJAM, 0.0, 1.0));
   vec3 warna = texture(uLembut, diLatar(titik - geser)).rgb;
   if (g > 0.0) {
     vec3 tajam = vec3(
@@ -111,31 +105,23 @@ void main() {
     warna = mix(warna, tajam, g);
   }
 
-  // Warna kartu: tipis di tepi, penuh di tengah.
-  float dalam = smoothstep(0.0, max(uOptik.z, 0.001), -d);
-  warna = mix(warna, uIsi.rgb, mix(uOptik.w, uIsi.a, dalam));
+  // Warna kartu: lebih tipis di tepi, penuh di tengah, tanpa batas yang terlihat.
+  float dalam = clamp(-d / max(uOptik.z, 0.001), 0.0, 1.0);
+  float penuh = halus5(pow(dalam, PANGKAT_ISI));
+  warna = mix(warna, uIsi.rgb, mix(uOptik.w, uIsi.a, penuh));
 
-  // Cahaya dari kiri atas: rumus yang sama dengan PelukisTepiCahaya.
+  // Cahaya dari kiri atas (CahayaKaca): kilau yang meluruh ke dalam di sisi yang
+  // menghadapnya, dan satu garis tipis di tepi.
   float hadap = dot(n, uCahaya.xy);
-  float depan = max(hadap, 0.0) * max(hadap, 0.0);
-  float balik = max(-hadap, 0.0) * max(-hadap, 0.0);
-  float letak = d + LETAK_PANTULAN * uOptik.x;
-  float pantulan = (1.0 - smoothstep(0.0, LEBAR_PANTULAN, abs(letak))) *
-    depan * KUAT_PANTULAN;
-  warna = mix(warna, uTerang.rgb, pantulan * uTerang.a);
+  float depan = smoothstep(0.0, 1.0, hadap);
+  float balik = smoothstep(0.0, 1.0, -hadap);
+  float kilau = exp(min(d, 0.0) / uKilau.z) * depan * uKilau.w;
+  warna = mix(warna, uTerang.rgb, kilau);
   if (uKeadaan.y > 0.5) {
-    float turun = clamp(1.0 + d / uKilau.x, 0.0, 1.0);
-    float kilau = turun * turun * (depan + 0.5 * balik) * uKilau.y;
-    float gelap = clamp(1.0 - abs(d + uKilau.z) * 0.5, 0.0, 1.0) *
-      balik * uKilau.w;
-    vec4 bayang = vec4(uTerang.rgb, uTerang.a * (uCahaya.z + uCahaya.w));
-    vec4 garis = hadap > 0.0
-      ? mix(uRedup, uTerang, clamp(depan, 0.0, 1.0))
-      : mix(uRedup, bayang, clamp(balik, 0.0, 1.0));
-    float diGaris = 1.0 - smoothstep(0.5, 1.0, abs(d + 0.5));
-    warna = mix(warna, vec3(0.0), gelap);
-    warna = mix(warna, uTerang.rgb, kilau * uTerang.a);
-    warna = mix(warna, garis.rgb, garis.a * diGaris);
+    float letak = (d + uKilau.x) / uKilau.y;
+    float garis = exp(-letak * letak) *
+      (uCahaya.z + (1.0 - uCahaya.z) * depan + uCahaya.w * balik);
+    warna = mix(warna, uTerang.rgb, garis * uTerang.a);
   }
 
   warna = mix(warna, uLapis.rgb, uLapis.a);

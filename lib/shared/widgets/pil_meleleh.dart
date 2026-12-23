@@ -5,6 +5,7 @@ import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'kaca_buram.dart';
+import 'kaca_cair.dart';
 
 /// 9-C8: gerak pil penanda yang "meleleh": tepi depan berangkat lebih dulu ke
 /// arah tujuan sehingga pil melebar, lalu tepi belakang menyusul dan pil
@@ -256,42 +257,30 @@ class _PilTerukurState extends State<PilTerukur> {
 }
 
 /// 9-C8: indikator TabBar berbahan kaca: pil berwarna [warna] dengan tepi
-/// cahaya ([terang], [redup], [gelap]; lihat [PelukisTepiCahaya]). Dipakai bersama
+/// cahaya [terang] ([CahayaKaca]). Dipakai bersama
 /// `TabIndicatorAnimation.elastic`, sehingga pil meluncur sambil meregang.
 class IndikatorKaca extends Decoration {
-  const IndikatorKaca({
-    required this.warna,
-    required this.terang,
-    required this.redup,
-    required this.gelap,
-  });
+  const IndikatorKaca({required this.warna, required this.terang});
 
   /// Indikator TabBar aplikasi: primaryContainer (teks onPrimaryContainer dari
   /// tema) dengan tepi cahaya [TepiCahaya].
   /// 9-J15: [solid] (Kurangi transparansi) = pekat tanpa tepi cahaya.
   factory IndikatorKaca.untuk(ColorScheme scheme, {bool solid = false}) {
-    final (terang, redup) = TepiCahaya.warna(scheme);
+    final (terang, _) = CahayaKaca.warna(scheme.brightness);
     if (solid) {
-      final tanpa = scheme.scrim.withValues(alpha: 0);
       return IndikatorKaca(
         warna: scheme.primaryContainer,
-        terang: tanpa,
-        redup: tanpa,
-        gelap: tanpa,
+        terang: terang.withValues(alpha: 0),
       );
     }
     return IndikatorKaca(
       warna: scheme.primaryContainer.withValues(alpha: BahanIsi.alfaWarna),
       terang: terang,
-      redup: redup,
-      gelap: scheme.scrim,
     );
   }
 
   final Color warna;
   final Color terang;
-  final Color redup;
-  final Color gelap;
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
@@ -299,14 +288,10 @@ class IndikatorKaca extends Decoration {
 
   @override
   bool operator ==(Object other) =>
-      other is IndikatorKaca &&
-      other.warna == warna &&
-      other.terang == terang &&
-      other.redup == redup &&
-      other.gelap == gelap;
+      other is IndikatorKaca && other.warna == warna && other.terang == terang;
 
   @override
-  int get hashCode => Object.hash(warna, terang, redup, gelap);
+  int get hashCode => Object.hash(warna, terang);
 }
 
 class _PelukisIndikator extends BoxPainter {
@@ -323,11 +308,7 @@ class _PelukisIndikator extends BoxPainter {
     );
     canvas.drawRRect(pil, Paint()..color = hias.warna);
     // 9-J15: tepi cahaya yang sama dengan kaca isi lainnya.
-    BentukKaca.kapsul(
-      terang: hias.terang,
-      redup: hias.redup,
-      gelap: hias.gelap,
-    ).paint(canvas, kotak);
+    BentukKaca.kapsul(terang: hias.terang).paint(canvas, kotak);
   }
 }
 

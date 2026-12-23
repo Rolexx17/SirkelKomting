@@ -4,58 +4,96 @@ import 'dart:ui' as ui show FragmentProgram, FragmentShader, ImageFilter;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/theme/warna_sirkel.dart';
 import 'kaca_buram.dart';
 
 /// 9-J13: cahaya di tepi kaca, seolah lampunya di kiri atas. Satu sumber untuk
-/// shader ([KacaCair]) dan pelukis tepi ([PelukisTepiCahaya]), sehingga kaca
-/// cair, cadangannya, dan kaca biasa bertepi sama.
+/// kedua shader ([KacaCair], KacaIsi) dan pelukis tepi ([PelukisTepiCahaya]),
+/// sehingga kaca cair, kaca isi, cadangannya, dan kaca biasa bertepi sama.
+///
+/// 9-J18: hanya SATU garis tipis di tepi, dan kilau yang meluruh ke dalam di sisi
+/// yang menghadap cahaya. Garis kedua, garis abu-abu, dan gelap di dalam tepi
+/// dihapus, karena bersama-sama tampak seperti bingkai timbul; kartu terpisah
+/// dari latarnya lewat bayangan lembut ([PelukisBayanganKaca]).
 abstract final class CahayaKaca {
   /// Arah ke sumber cahaya (kiri atas).
   static const arah = Offset(-0.55, -0.83);
 
-  /// Terang garis tepi yang tidak menghadap cahaya, dan tambahannya di sisi yang
-  /// membelakangi cahaya (kanan bawah).
-  static const sisa = 0.16;
-  static const pantulan = 0.42;
+  /// Garis tepi: letaknya di dalam tepi dan lebarnya (px). Terangnya mengikuti
+  /// kurva lonceng, jadi tidak bertepi tegas.
+  static const letakGaris = 0.45;
+  static const lebarGaris = 0.42;
 
-  /// Kilau di sisi dalam tepi: lebarnya (px) dan kuatnya di kiri atas; di kanan
-  /// bawah separuhnya.
-  static const lebarKilau = 5.0;
-  static const kuatKilau = 0.40;
-  static const porsiBalik = 0.5;
+  /// Tebal garis pelukis yang jumlah cahayanya sama dengan kurva itu
+  /// ([lebarGaris] × √π).
+  static const tebalGaris = 0.74;
 
-  /// Gelap tipis di dalam tepi kanan bawah: jaraknya dari tepi (px) & kuatnya.
-  static const letakGelap = 2.5;
-  static const kuatGelap = 0.12;
+  /// Terang garis di semua sisi, dan tambahannya di sisi yang membelakangi
+  /// cahaya; sisi yang menghadapnya 1.
+  static const dasar = 0.30;
+  static const balik = 0.18;
+
+  /// Jarak luruh kilau ke arah dalam (px).
+  static const lebarKilau = 7.0;
+
+  /// Kuat garis & kilau di tema terang dan gelap.
+  static const garisTerang = 0.95;
+  static const garisGelap = 0.42;
+  static const kilauTerang = 0.22;
+  static const kilauGelap = 0.10;
+
+  /// Di atas warna primary cahaya putih jauh lebih menonjol, jadi diredupkan:
+  /// garisnya di tema terang, kilaunya di kedua tema.
+  static const porsiGarisUtama = 0.60;
+  static const porsiKilauUtama = 0.55;
+
+  /// Warna garis tepi & kilau; kepekatannya = kuatnya. [utama]: kaca berwarna
+  /// primary.
+  static (Color garis, Color kilau) warna(
+    Brightness kecerahan, {
+    bool utama = false,
+  }) {
+    final gelap = kecerahan == Brightness.dark;
+    return (
+      warnaCahayaKaca.withValues(
+        alpha: gelap ? garisGelap : garisTerang * (utama ? porsiGarisUtama : 1),
+      ),
+      warnaCahayaKaca.withValues(
+        alpha:
+            (gelap ? kilauGelap : kilauTerang) * (utama ? porsiKilauUtama : 1),
+      ),
+    );
+  }
 
   /// Seberapa jauh tepi berarah keluar [normal] menghadap cahaya (`depan`) atau
   /// membelakanginya (`balik`), 0–1.
   static ({double depan, double balik}) hadap(Offset normal) {
     final h = normal.dx * arah.dx + normal.dy * arah.dy;
-    return (depan: h > 0 ? h * h : 0, balik: h < 0 ? h * h : 0);
+    double halus(double x) {
+      final t = x.clamp(0.0, 1.0);
+      return t * t * (3 - 2 * t);
+    }
+
+    return (depan: halus(h), balik: halus(-h));
   }
 
-  /// Kepekatan kilau & gelap sejauh [dalam] px dari tepi yang mengarah ke
-  /// [normal].
-  static ({double kilau, double gelap}) diDalam(Offset normal, double dalam) {
-    final (:depan, :balik) = hadap(normal);
-    final turun = (1 - dalam / lebarKilau).clamp(0.0, 1.0);
-    return (
-      kilau: turun * turun * (depan + porsiBalik * balik) * kuatKilau,
-      gelap:
-          (1 - (dalam - letakGelap).abs() / 2).clamp(0.0, 1.0) *
-          balik *
-          kuatGelap,
-    );
+  /// Terang garis (0–1) di tepi yang mengarah ke [normal].
+  static double garis(Offset normal) {
+    final h = hadap(normal);
+    return dasar + (1 - dasar) * h.depan + balik * h.balik;
   }
+
+  /// Terang kilau (0–1) sejauh [dalam] px dari tepi yang mengarah ke [normal].
+  static double kilau(Offset normal, double dalam) =>
+      math.exp(-dalam / lebarKilau) * hadap(normal).depan;
 }
 
 /// 9-J11: "kaca cair": kaca membelokkan gambar di belakangnya seperti lensa,
 /// lewat shader buatan sendiri (`shaders/kaca_cair.frag`).
 ///
 /// 9-J15: lebih cair: tepinya lebih lebar, gambarnya tertarik lebih jauh dan
-/// lebih tajam, pinggiran warnanya lebih terasa, dan ada garis pantulan kedua di
-/// sisi dalam lengkungannya. Nadanya tidak berubah, jadi kontras teksnya sama.
+/// lebih tajam, dan pinggiran warnanya lebih terasa. Nadanya tidak berubah, jadi
+/// kontras teksnya sama.
 ///
 /// 9-J13: kacanya pekat. Tepinya selebar [lebarTepi] melengkung seperti kaca
 /// tebal (hukum Snell, indeks 1,5) dan menarik gambar sejauh [geseranTerjauh];
@@ -161,12 +199,12 @@ abstract final class KacaCair {
     }
   }
 
-  /// Buram ringan → shader (pembelokan, perataan tengah, [nada], cahaya tepi
-  /// [terang]), untuk kaca di [kotak] pada layar berukuran [layar] (keduanya
-  /// piksel fisik). [rasio] = piksel fisik per piksel logis; [radiusKiri] &
-  /// [radiusKanan] piksel logis; [hadir] seperti KacaBuram.kekuatan; [belok]
-  /// 0 = tanpa pembelokan, 1 = penuh, lebih dari 1 = ditekan. Hanya dipanggil
-  /// bila [aktif].
+  /// Buram ringan → shader (pembelokan, perataan tengah, [nada], garis tepi
+  /// [terang], dan kilau sekuat [kilau]), untuk kaca di [kotak] pada layar
+  /// berukuran [layar] (keduanya piksel fisik). [rasio] = piksel fisik per
+  /// piksel logis; [radiusKiri] & [radiusKanan] piksel logis; [hadir] seperti
+  /// KacaBuram.kekuatan; [belok] 0 = tanpa pembelokan, 1 = penuh, lebih dari
+  /// 1 = ditekan. Hanya dipanggil bila [aktif].
   static ui.ImageFilter saringan({
     required Rect kotak,
     required Size layar,
@@ -175,6 +213,7 @@ abstract final class KacaCair {
     required double radiusKanan,
     required NadaKaca nada,
     required Color terang,
+    required double kilau,
     required double hadir,
     required double belok,
   }) {
@@ -192,9 +231,9 @@ abstract final class KacaCair {
       nada.rentang, nada.angkat, nada.kejenuhan, hadir, //
       terang.r, terang.g, terang.b, terang.a, //
       CahayaKaca.arah.dx, CahayaKaca.arah.dy, //
-      CahayaKaca.sisa, CahayaKaca.pantulan, //
-      CahayaKaca.lebarKilau, CahayaKaca.kuatKilau, //
-      CahayaKaca.letakGelap, CahayaKaca.kuatGelap, //
+      CahayaKaca.dasar, CahayaKaca.balik, //
+      CahayaKaca.letakGaris, CahayaKaca.lebarGaris, //
+      CahayaKaca.lebarKilau, kilau, //
       belok * hadir,
       periksa ? 1.0 : 0.0,
     ];

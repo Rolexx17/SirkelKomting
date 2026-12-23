@@ -139,7 +139,7 @@ class HariIniCard extends StatelessWidget {
     return WadahKaca(
       ragam: RagamKaca.utama,
       warna: bahan.pekat(warna.sorotan),
-      bentuk: bahan.bentuk(AppSizes.radiusSorotan),
+      bentuk: bahan.bentukUtama(AppSizes.radiusSorotan),
       padding: const EdgeInsets.all(AppSizes.l),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

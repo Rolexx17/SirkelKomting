@@ -209,10 +209,10 @@ class LatarHalaman extends StatefulWidget {
   static const alfaTerang = 0.68;
   static const alfaGelap = 0.86;
 
-  /// 9-J17: kepekatan busur cincin; tidak boleh lebih kuat, agar halamannya
-  /// bersih.
-  static const alfaCincinTerang = 0.165;
-  static const alfaCincinGelap = 0.11;
+  /// 9-J17: kepekatan busur cincin. 9-J18: 0,165 → 0,20 dan 0,11 → 0,12, karena
+  /// warnanya kini lebih terang; tidak boleh lebih kuat, agar halamannya bersih.
+  static const alfaCincinTerang = 0.20;
+  static const alfaCincinGelap = 0.12;
 
   /// Gambarnya 1,7 kali lebih berwarna; terang-gelapnya tidak ditekan, karena
   /// lapisan surface-nya yang menjaga keterbacaan teks.
@@ -230,11 +230,12 @@ class LatarHalaman extends StatefulWidget {
   static const porsiGulir = 0.25;
   static const geserMaks = 96.0;
 
-  /// Cincin dengan warna logo: kuning aksen, indigo primary, dan ungu lembut.
+  /// Cincin dengan warna logo yang dilembutkan (9-J18: peran sendiri di
+  /// [WarnaSirkel]): kuning, indigo, dan ungu.
   static CincinLatar cincinUntuk(ColorScheme scheme, WarnaSirkel warna) => (
-    kuning: warna.aksen,
-    indigo: scheme.primary,
-    ungu: warna.lembut,
+    kuning: warna.cincinKuning,
+    indigo: warna.cincinIndigo,
+    ungu: warna.cincinUngu,
     alfa: scheme.brightness == Brightness.dark
         ? alfaCincinGelap
         : alfaCincinTerang,
@@ -380,7 +381,7 @@ class _LatarHalamanState extends State<LatarHalaman>
   }
 }
 
-/// 9-J8: panel kaca di atas gambarnya sendiri: [LatarBuram] + tepi cahaya +
+/// 9-J8: panel kaca di atas gambarnya sendiri: [LatarBuram] + cahaya kaca +
 /// [child]. Tampak seperti kaca di atas gambar tanpa biaya BackdropFilter.
 /// Dipakai kartu identitas Profil (avatar) dan pratinjau Buat sirkel (sampul yang
 /// sedang dipilih): gambarnya berbeda dari LatarHalaman di belakangnya.
@@ -425,25 +426,33 @@ class PanelKacaGambar extends StatelessWidget {
         pekat: pekat,
       ),
     );
-    return ClipPath(
-      clipper: ShapeBorderClipper(shape: bentuk),
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          Positioned.fill(
-            child: hanyut
-                ? GerakDiam(ragam: RagamDiam.hanyut, child: latar)
-                : latar,
-          ),
-          // Lapisan tekan ListTile/InkWell di dalam panel tergambar di sini,
-          // di atas gambar. 9-E16: tombolnya berada di atas gambar panel ini,
-          // bukan di atas latar halaman, jadi tidak membelokkan latar itu.
-          Material(
-            type: MaterialType.transparency,
-            child: LingkupLatar.tanpa(child),
-          ),
-          Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
-        ],
+    // 9-J18: bayangannya di luar potongannya, seperti kartu lainnya.
+    return BayanganKaca(
+      bentuk: bentuk,
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: bentuk),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: hanyut
+                  ? GerakDiam(ragam: RagamDiam.hanyut, child: latar)
+                  : latar,
+            ),
+            // Lapisan tekan ListTile/InkWell di dalam panel tergambar di sini,
+            // di atas gambar. 9-E16: tombolnya berada di atas gambar panel ini,
+            // bukan di atas latar halaman, jadi tidak membelokkan latar itu.
+            // 9-J18: kilaunya di atas gambar, di belakang isinya.
+            KilauKaca(
+              bentuk: bentuk,
+              child: Material(
+                type: MaterialType.transparency,
+                child: LingkupLatar.tanpa(child),
+              ),
+            ),
+            Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
+          ],
+        ),
       ),
     );
   }

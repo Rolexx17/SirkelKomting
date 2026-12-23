@@ -5,6 +5,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../state/pengaturan_provider.dart';
 import 'kaca_buram.dart';
+import 'kaca_cair.dart';
 import 'masuk_bertahap.dart';
 import 'sheet_form.dart' show alfaTirai;
 
@@ -152,7 +153,7 @@ class _TemaDialog extends StatelessWidget {
     final tema = Theme.of(context);
     final scheme = tema.colorScheme;
     final solid = context.kurangiTransparansi;
-    final (terang, redup) = TepiCahaya.warna(scheme);
+    final (terang, _) = CahayaKaca.warna(scheme.brightness);
     final kepekatan = KacaDialog.kartu(scheme.brightness);
     return Theme(
       data: tema.copyWith(
@@ -163,8 +164,6 @@ class _TemaDialog extends StatelessWidget {
                 shape: BentukKaca(
                   borderRadius: BorderRadius.circular(AppSizes.radiusXL),
                   terang: terang,
-                  redup: redup,
-                  gelap: scheme.scrim,
                 ),
               ),
         // Tombol teks di dalam dialog tetap tanpa pil: kartunya sendiri kaca.

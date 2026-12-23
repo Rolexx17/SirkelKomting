@@ -125,7 +125,7 @@ class TombolProsesState extends State<TombolProses>
     final pendek = AppMotion.durasi(context, AppMotion.pendek);
     final sibuk = _sibuk;
     final bahan = context.kacaIsi;
-    final kapsul = bahan.kapsul;
+    final kapsul = bahan.kapsulUtama;
     final tepi = kapsul is BentukKaca ? kapsul : null;
     final isi = Semantics(
       liveRegion: sibuk,
@@ -172,19 +172,23 @@ class TombolProsesState extends State<TombolProses>
         animation: _bentuk,
         builder: (context, isi) {
           final bentuk = BentukProses(_bentuk.value, tepi: tepi);
-          return FilledButton(
-            onPressed: sibuk ? null : widget.onPressed,
-            style: FilledButton.styleFrom(
-              shape: bentuk,
-              // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
-              animationDuration: Duration.zero,
-              // Selama proses warnanya tetap aktif: ini bukan tombol nonaktif.
-              disabledBackgroundColor: sibuk ? bahan.utama : null,
-              disabledForegroundColor: sibuk ? scheme.onPrimary : null,
-              // 9-E16: alas kacanya ikut menyusut bersama tombolnya.
-              backgroundBuilder: AlasTombol.proses(bentuk, sibuk: sibuk),
+          return BayanganTombol(
+            aktif: sibuk || widget.onPressed != null,
+            child: FilledButton(
+              onPressed: sibuk ? null : widget.onPressed,
+              style: FilledButton.styleFrom(
+                shape: bentuk,
+                // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
+                animationDuration: Duration.zero,
+                // Selama proses warnanya tetap aktif: ini bukan tombol
+                // nonaktif.
+                disabledBackgroundColor: sibuk ? bahan.utama : null,
+                disabledForegroundColor: sibuk ? scheme.onPrimary : null,
+                // 9-E16: alas kacanya ikut menyusut bersama tombolnya.
+                backgroundBuilder: AlasTombol.proses(bentuk, sibuk: sibuk),
+              ),
+              child: isi,
             ),
-            child: isi,
           );
         },
         child: isi,

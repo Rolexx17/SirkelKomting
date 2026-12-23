@@ -14,6 +14,7 @@ import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pil_kaca.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/sirkel_provider.dart';
@@ -390,6 +391,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       // Umpan balik: judul tanggal + daftar sesi berganti dengan geser + fade
       // sesuai arah (tanggal maju → masuk dari kanan).
       ClipRect(
+        clipper: const PotongBayangan(),
         child: AnimatedSwitcher(
           duration: AppMotion.durasi(context, AppMotion.sedang),
           switchInCurve: AppMotion.kurva,
@@ -717,7 +719,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               onBuka: bukaDetailSirkel,
             ),
             if (!mentor && !dibatalkan) ...[
-              const SizedBox(height: AppSizes.s),
+              const SizedBox(height: AppSizes.sm),
               // Umpan balik: kartu penilaian berganti menjadi bintang setelah dinilai.
               AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.sedang),

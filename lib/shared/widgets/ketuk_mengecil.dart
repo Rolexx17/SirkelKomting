@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'alas_kaca.dart';
+import 'kaca_buram.dart';
 import 'kaca_isi.dart';
 
 /// 9-J9: seberapa dalam elemen ditekan dan setinggi apa pantulannya. Makin
@@ -224,7 +225,15 @@ class KetukMengecilState extends State<KetukMengecil>
   /// 9-E16: semua chip dibungkus widget ini, jadi alas kacanya dipasang di
   /// sini, di satu tempat.
   Widget _berkaca(BuildContext context) {
-    if (!KacaIsi.diizinkan) return widget.child;
+    // 9-J18: semua tombol juga dibungkus widget ini, jadi bayangannya di sini.
+    final isi = switch (widget.child) {
+      final ButtonStyleButton tombol => BayanganTombol(
+        aktif: tombol.enabled,
+        child: tombol,
+      ),
+      final lain => lain,
+    };
+    if (!KacaIsi.diizinkan) return isi;
     return LingkupKetuk(
       skala: _skala,
       ditekan: _ukuran.tekan,
@@ -232,9 +241,9 @@ class KetukMengecilState extends State<KetukMengecil>
           ? AlasBelakang(
               sasaran: SasaranAlas.badanChip,
               bentuk: context.kacaIsi.kapsul,
-              child: widget.child,
+              child: isi,
             )
-          : widget.child,
+          : isi,
     );
   }
 }

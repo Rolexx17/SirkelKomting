@@ -30,25 +30,53 @@ abstract final class KacaIsi {
   /// bersama pemeriksa kaca cair: `--dart-define=KACA_PERIKSA=true`.
   static bool periksa = const bool.fromEnvironment('KACA_PERIKSA');
 
-  /// Lebar tepi yang melengkung; pada alas kecil paling lebar
-  /// [KacaCair.porsiTepi] dari setengah sisi terpendeknya.
-  static const lebarTepi = 22.0;
+  /// Lebar tepi yang melengkung; pada alas kecil paling lebar [porsiTepi] dari
+  /// setengah sisi terpendeknya. 9-J18: lebih lebar & geserannya lebih pendek,
+  /// sehingga tekukannya landai.
+  static const lebarTepi = 28.0;
+  static const porsiTepi = 0.95;
 
   /// Geseran gambar terjauh, tepat di tepi, untuk tepi selebar [lebarTepi].
-  static const geseranTerjauh = 40.0;
+  static const geseranTerjauh = 30.0;
 
   /// Isi kartu mencapai kepekatan penuhnya sejauh ini dari tepi.
-  static const kedalaman = 18.0;
+  static const kedalaman = 22.0;
+
+  /// Bentuk naiknya kepekatan isi (PANGKAT_ISI di shader).
+  static const pangkatIsi = 0.62;
 
   /// Lebar tepi, geseran terjauh, dan kedalaman isi untuk alas seukuran [alas].
   static ({double tepi, double geser, double dalam}) optik(Size alas) {
     final setengah = alas.shortestSide / 2;
-    final tepi = math.min(lebarTepi, KacaCair.porsiTepi * setengah);
+    final tepi = math.min(lebarTepi, porsiTepi * setengah);
     return (
       tepi: tepi,
       geser: geseranTerjauh * tepi / lebarTepi,
       dalam: math.min(kedalaman, setengah),
     );
+  }
+
+  /// Geseran gambar sejauh [dalam] px dari tepi alas seukuran [alas]: rumus yang
+  /// sama dengan shadernya.
+  @visibleForTesting
+  static double geseran(double dalam, Size alas) {
+    final (:tepi, :geser, dalam: _) = optik(alas);
+    final t = (1 - dalam / tepi).clamp(0.0, 1.0);
+    return t * t * t * geser;
+  }
+
+  /// Kepekatan isi sejauh [dalam] px dari tepi alas seukuran [alas], antara
+  /// [tepi] dan [tengah]: rumus yang sama dengan shadernya.
+  @visibleForTesting
+  static double kepekatan(
+    double dalam,
+    Size alas, {
+    required double tengah,
+    required double tepi,
+  }) {
+    final penuh = optik(alas).dalam;
+    final t = math.pow((dalam / penuh).clamp(0.0, 1.0), pangkatIsi).toDouble();
+    return tepi + (tengah - tepi) * t * t * t * (t * (6 * t - 15) + 10);
   }
 
   static ui.FragmentProgram? _program;
@@ -159,7 +187,7 @@ abstract final class KacaIsi {
   }
 
   /// Banyak nilai float di shader, dan nilai terakhirnya untuk uji arah.
-  static const _banyakNilai = 44;
+  static const _banyakNilai = 40;
   static const _modeUjiArah = 2.0;
 
   static void _isiNilai(ui.FragmentShader shader, List<double> nilai) {
@@ -174,8 +202,8 @@ abstract final class KacaIsi {
   ///
   /// [tengah] & [diTepi]: kepekatan [isi]; [belok]: 1 = penuh, lebih dari 1 =
   /// ditekan; [lapisan]: warna tekan di atas semuanya; [hadir]: 0–1, untuk
-  /// memudar dari cadangannya; [gambarTepi] false = garis tepi & kilaunya
-  /// digambar BentukKaca milik kartunya.
+  /// memudar dari cadangannya; [terang] & [kilau]: lihat [CahayaKaca.warna];
+  /// [gambarTepi] false = garis tepinya digambar BentukKaca milik kartunya.
   static void isi(
     ui.FragmentShader shader, {
     required PasanganMatang gambar,
@@ -187,7 +215,7 @@ abstract final class KacaIsi {
     required double tengah,
     required double diTepi,
     required Color terang,
-    required Color redup,
+    required Color kilau,
     required bool gambarTepi,
     required double belok,
     required Color lapisan,
@@ -203,11 +231,10 @@ abstract final class KacaIsi {
       isi.r, isi.g, isi.b, tengah, //
       tepi, geser * belok, dalam, diTepi, //
       terang.r, terang.g, terang.b, terang.a, //
-      redup.r, redup.g, redup.b, redup.a, //
       CahayaKaca.arah.dx, CahayaKaca.arah.dy, //
-      CahayaKaca.sisa, CahayaKaca.pantulan, //
-      CahayaKaca.lebarKilau, CahayaKaca.kuatKilau, //
-      CahayaKaca.letakGelap, CahayaKaca.kuatGelap, //
+      CahayaKaca.dasar, CahayaKaca.balik, //
+      CahayaKaca.letakGaris, CahayaKaca.lebarGaris, //
+      CahayaKaca.lebarKilau, kilau.a, //
       lapisan.r, lapisan.g, lapisan.b, lapisan.a, //
       hadir, gambarTepi ? 1 : 0, _terbalik ? 1 : 0, periksa ? 1 : 0,
     ]);

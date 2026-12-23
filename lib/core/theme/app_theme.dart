@@ -9,12 +9,12 @@ import 'warna_sirkel.dart';
 /// Tema Material 3 aplikasi Sirkel: semua warna diturunkan dari satu seed color,
 /// ditambah [WarnaSirkel] (warna aksen dari logo) sebagai ThemeExtension.
 ///
-/// 8-J1 (gaya clean-playful): tanpa gradasi dan tanpa bayangan (elevation 0);
+/// 8-J1 (gaya clean-playful): tanpa gradasi dan tanpa elevation;
 /// daya tarik dari blok warna, tipografi ExtraBold, sudut 24–28, dan bentuk pil.
 ///
 /// 9-J15: kartu, tombol, chip, kolom isian, dan pesan singkat berbahan "kaca isi"
 /// ([BahanIsi]) di atas LatarHalaman. Parameter `solid` (Kurangi transparansi)
-/// mengembalikan semuanya ke lapisan solid tanpa tepi cahaya.
+/// mengembalikan semuanya ke lapisan solid tanpa cahaya tepi & bayangan.
 ///
 /// 9-E16: alas kaca semua tombol dipasang di sini lewat `backgroundBuilder`
 /// ([AlasTombol]).
@@ -117,7 +117,7 @@ class AppTheme {
             FilledButton.styleFrom(
               minimumSize: const Size(AppSizes.xxl * 2, AppSizes.buttonHeight),
               padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
-              shape: isi.kapsul,
+              shape: isi.kapsulUtama,
               textStyle: tt.labelLarge,
               backgroundBuilder: isi.solid ? null : AlasTombol.utama,
             ).copyWith(

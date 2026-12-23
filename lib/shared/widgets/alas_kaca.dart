@@ -20,8 +20,8 @@ import 'lingkup_latar.dart';
 /// Memakai cadangannya, dengan pudar [AppMotion.latarMuncul], bila: shader atau
 /// gambar latarnya belum siap, "Kurangi transparansi" menyala, [aktif] false,
 /// atau bar judul tempatnya berada sudah menjadi kaca (halaman digulir). Tanpa
-/// [LingkupLatar] (sheet, dialog, di dalam kartu lain, test) [child]
-/// dikembalikan apa adanya.
+/// [LingkupLatar] (sheet, dialog, di dalam kartu lain, test) tidak ada lensa,
+/// hanya kilaunya ([KilauKaca]), yang selalu berada di belakang [child].
 class AlasKaca extends StatelessWidget {
   const AlasKaca({
     super.key,
@@ -31,6 +31,7 @@ class AlasKaca extends StatelessWidget {
     this.aktif = true,
     this.gambarTepi = false,
     this.bertinta = false,
+    this.berkilau = true,
     this.lapisan,
     required this.child,
   });
@@ -43,13 +44,17 @@ class AlasKaca extends StatelessWidget {
   final ShapeBorder bentuk;
   final bool aktif;
 
-  /// true = garis tepi & kilaunya ikut digambar, karena yang asli (di latar
-  /// komponennya) tertutup alas ini. Card menggambarnya di depan: false.
+  /// true = garis tepinya ikut digambar, karena yang asli (di latar komponennya)
+  /// tertutup alas ini. Card menggambarnya di depan: false.
   final bool gambarTepi;
 
   /// true = lapisan tekan InkWell & ListTile di dalam [child] tergambar di atas
   /// alas ini, bukan di balik kartunya.
   final bool bertinta;
+
+  /// false = cadangannya tanpa kilau, untuk tombol tanpa latar (tombol teks di
+  /// dalam dialog & menu).
+  final bool berkilau;
 
   /// Warna lapisan tekan tombol; null = bukan tombol.
   final Color? lapisan;
@@ -57,9 +62,16 @@ class AlasKaca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!KacaIsi.diizinkan) return child;
-    final latar = LingkupLatar.maybeOf(context);
-    if (latar == null) return child;
+    final latar = KacaIsi.diizinkan ? LingkupLatar.maybeOf(context) : null;
+    final utama = ragam == RagamKaca.utama;
+    if (latar == null) {
+      return KilauKaca(
+        bentuk: bentuk,
+        utama: utama,
+        aktif: aktif && berkilau,
+        child: child,
+      );
+    }
     final gelap = Theme.of(context).brightness == Brightness.dark;
     final (tengah, tepi) = gelap ? ragam.gelap : ragam.terang;
     // P6: Stack. passthrough: ukurannya = ukuran child, seperti tanpa alas.
@@ -74,6 +86,8 @@ class AlasKaca extends StatelessWidget {
             isi: warna,
             tengah: tengah,
             tepi: tepi,
+            utama: utama,
+            berkilau: aktif && berkilau,
             gambarTepi: gambarTepi,
             aktif: aktif,
             lapisan: lapisan,
@@ -166,6 +180,8 @@ class _AlasMemudar extends StatelessWidget {
     required this.isi,
     required this.tengah,
     required this.tepi,
+    this.utama = false,
+    this.berkilau = true,
     required this.gambarTepi,
     required this.aktif,
     this.lapisan,
@@ -177,6 +193,12 @@ class _AlasMemudar extends StatelessWidget {
   final Color isi;
   final double tengah;
   final double tepi;
+
+  /// true = cahaya untuk kaca berwarna primary.
+  final bool utama;
+
+  /// Kilau cadangannya, selama lensanya belum menutupinya.
+  final bool berkilau;
   final bool gambarTepi;
   final bool aktif;
   final Color? lapisan;
@@ -198,8 +220,9 @@ class _AlasMemudar extends StatelessWidget {
       isi: isi,
       tengah: tengah,
       tepi: tepi,
-      terang: bahan.terang,
-      redup: bahan.redup,
+      terang: utama ? bahan.terangUtama : bahan.terang,
+      kilau: utama ? bahan.kilauUtama : bahan.kilau,
+      berkilau: berkilau && !bahan.solid,
       gambarTepi: gambarTepi,
       kuat: kuat,
       lapisan: lapis ?? isi.withValues(alpha: 0),
@@ -230,7 +253,8 @@ typedef _Aturan = ({
   double tengah,
   double tepi,
   Color terang,
-  Color redup,
+  Color kilau,
+  bool berkilau,
   bool gambarTepi,
   double kuat,
   Color lapisan,
@@ -246,7 +270,8 @@ class _Alas extends LeafRenderObjectWidget {
     required this.tengah,
     required this.tepi,
     required this.terang,
-    required this.redup,
+    required this.kilau,
+    required this.berkilau,
     required this.gambarTepi,
     required this.kuat,
     required this.lapisan,
@@ -259,7 +284,8 @@ class _Alas extends LeafRenderObjectWidget {
   final double tengah;
   final double tepi;
   final Color terang;
-  final Color redup;
+  final Color kilau;
+  final bool berkilau;
   final bool gambarTepi;
   final double kuat;
   final Color lapisan;
@@ -272,7 +298,8 @@ class _Alas extends LeafRenderObjectWidget {
     tengah: tengah,
     tepi: tepi,
     terang: terang,
-    redup: redup,
+    kilau: kilau,
+    berkilau: berkilau,
     gambarTepi: gambarTepi,
     kuat: kuat,
     lapisan: lapisan,
@@ -510,13 +537,20 @@ class RenderAlasKaca extends RenderBox implements PemantauLetak {
     _kotor = false;
     _jumlahGambar++;
     _letak = null;
-    final lapisan = _latar.lapisan;
-    final kuat = _aturan.kuat;
-    if (size.isEmpty || kuat == 0 || lapisan.isEmpty) return;
+    if (size.isEmpty) return;
     final kotak = _kotakAlas();
     if (kotak == null || kotak.isEmpty) return;
-    final letak = _hitungLetak(kotak);
-    final shader = _shader ??= KacaIsi.buat();
+    final lapisan = _latar.lapisan;
+    final kuat = _aturan.kuat;
+    final letak = kuat == 0 || lapisan.isEmpty ? null : _hitungLetak(kotak);
+    final shader = letak == null ? null : _shader ??= KacaIsi.buat();
+    // Lensa yang sudah penuh pekat dan berkilau sendiri; selain itu kilau
+    // cadangannya terlihat di baliknya.
+    final tertutup =
+        shader != null && lapisan.any((lapis) => lapis.$2 * kuat >= 1);
+    if (!tertutup && _aturan.berkilau) {
+      _lukisKilau(context.canvas, offset + kotak.topLeft, kotak.size);
+    }
     if (letak == null || shader == null) return;
     _letak = letak;
 
@@ -539,7 +573,7 @@ class RenderAlasKaca extends RenderBox implements PemantauLetak {
         tengah: _aturan.tengah,
         diTepi: _aturan.tepi,
         terang: _aturan.terang,
-        redup: _aturan.redup,
+        kilau: _aturan.kilau,
         gambarTepi: _aturan.gambarTepi,
         belok: belok,
         lapisan: _aturan.lapisan,
@@ -549,6 +583,21 @@ class RenderAlasKaca extends RenderBox implements PemantauLetak {
     }
     canvas.restore();
     _latar.pantau();
+  }
+
+  /// Kilau yang sama seperti di shadernya ([KilauKaca]).
+  void _lukisKilau(Canvas canvas, Offset asal, Size ukuran) {
+    canvas
+      ..save()
+      ..translate(asal.dx, asal.dy);
+    PelukisTepiCahaya(
+      bentuk: _aturan.bentuk,
+      terang: _aturan.terang,
+      kilau: _aturan.kilau,
+      arah: _aturan.arah,
+      garisTepi: false,
+    ).paint(canvas, ukuran);
+    canvas.restore();
   }
 }
 

@@ -22,6 +22,7 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/section_header.dart';
@@ -700,11 +701,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       switchInCurve: AppMotion.kurva,
       switchOutCurve: AppMotion.kurva,
-      transitionBuilder: (child, animasi) => SizeTransition(
-        sizeFactor: animasi,
-        alignment: Alignment.topLeft,
-        child: FadeTransition(opacity: animasi, child: child),
-      ),
+      transitionBuilder: (child, animasi) =>
+          MembukaHalus(animasi: animasi, child: child),
       child: isi,
     );
   }
@@ -742,12 +740,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       switchInCurve: AppMotion.kurva,
       switchOutCurve: AppMotion.kurva,
-      transitionBuilder: (child, animasi) => SizeTransition(
-        sizeFactor: animasi,
-        // Pengganti axisAlignment -1 (rata atas) sejak Flutter 3.41.
-        alignment: Alignment.topLeft,
-        child: FadeTransition(opacity: animasi, child: child),
-      ),
+      transitionBuilder: (child, animasi) =>
+          MembukaHalus(animasi: animasi, child: child),
       child: isi,
     );
   }
@@ -989,7 +983,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ).cari(sesi.sirkelId)
               case final sirkel?)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSizes.s),
+              padding: const EdgeInsets.only(bottom: AppSizes.sm),
               child: SesiCard(
                 sirkel: sirkel,
                 sesi: sesi,
