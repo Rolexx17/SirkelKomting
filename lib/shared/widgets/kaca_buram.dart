@@ -16,7 +16,8 @@ import 'lingkup_latar.dart';
 /// 9-J8: ketebalan bahan kaca.
 /// - [tipis]: panel kecil & tombol di atas gambar; paling bening. Isinya hanya
 ///   ikon & label onSurface/onSurfaceVariant (lihat [NadaKaca]).
-/// - [tebal]: rail, kartu info denah, dan pesan maskot.
+/// - [tebal]: rail dan kartu info denah. Pesan maskot memakai nadanya dengan
+///   kepekatan sendiri ([KacaBuram.pesan], 9-C21).
 /// - [lembar]: sheet, dialog, menu, Drawer, kartu tur, bar aksi, dan panel lantai
 ///   Denah; paling pekat karena berisi teks panjang dan tombol berwarna
 ///   primary/error.
@@ -220,7 +221,9 @@ class KacaBuram extends StatelessWidget {
     this.kekuatan = 1,
     this.tenang = true,
   }) : varian = VarianKaca.tipis,
-       abaikanHalangan = false;
+       abaikanHalangan = false,
+       garisTepi = true,
+       _pesan = false;
 
   /// Kaca tebal yang mengambang: kapsul navigasi, rail, kartu info denah.
   const KacaBuram.tebal({
@@ -236,7 +239,28 @@ class KacaBuram extends StatelessWidget {
     this.kekuatan = 1,
     this.tenang = true,
     this.abaikanHalangan = false,
-  });
+  }) : garisTepi = true,
+       _pesan = false;
+
+  /// 9-C21: pesan maskot: kaca buram biasa yang SAMA dari frame pertama sampai
+  /// terakhir, dan jauh lebih pekat ([alfaPesan]), karena pesannya hanya sebentar
+  /// dan harus terbaca dalam sekali lirik. Putih di tema terang,
+  /// surfaceContainerHigh di tema gelap; berbayangan lembut seperti kaca cair.
+  const KacaBuram.pesan({
+    super.key,
+    this.child,
+    this.kekuatan = 1,
+    this.garisTepi = true,
+  }) : varian = VarianKaca.tebal,
+       bentuk = bentukPesan,
+       bayangan = true,
+       cair = false,
+       tenang = true,
+       abaikanHalangan = false,
+       warna = null,
+       alfa = null,
+       sorotSentuh = false,
+       _pesan = true;
 
   /// 9-J16: permukaan besar yang berisi teks panjang (sheet, dialog, menu,
   /// Drawer, kartu tur, form Masuk & Daftar; 9-C18: bar aksi & panel lantai
@@ -254,6 +278,8 @@ class KacaBuram extends StatelessWidget {
     this.abaikanHalangan = false,
   }) : varian = VarianKaca.lembar,
        cair = true,
+       garisTepi = true,
+       _pesan = false,
        warna = null,
        alfa = null,
        sorotSentuh = false;
@@ -272,8 +298,7 @@ class KacaBuram extends StatelessWidget {
 
   /// 9-J11: true = kaca cair ([KacaCair]): gambar di baliknya terlihat jelas
   /// dan tertekuk di tepinya. 9-J13: untuk kapsul tab, info singkat, FAB, tombol
-  /// bulat, kapsul judul (9-C18), dan pesan maskot; teks & ikonnya hanya
-  /// onSurface.
+  /// bulat, dan kapsul judul (9-C18); teks & ikonnya hanya onSurface.
   final bool cair;
 
   /// 9-J13: kaca cair berbayangan lembut satu lapis ([PelukisBayanganKaca]).
@@ -299,9 +324,21 @@ class KacaBuram extends StatelessWidget {
   /// sendiri.
   final bool abaikanHalangan;
 
+  /// 9-R19: false = tanpa garis cahaya, karena tepinya sudah punya bingkai lain
+  /// (ruas cincin maskot).
+  final bool garisTepi;
+
+  /// Lihat [KacaBuram.pesan].
+  final bool _pesan;
+
   /// Sudut kaca lembar (sheet, dialog, kartu mengambang).
   static const bentukLembar = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusXL)),
+  );
+
+  /// Sudut pesan maskot: kapsul bila tingginya ≤ 64, dan kartu bersudut 32.
+  static const bentukPesan = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusMengambang)),
   );
 
   /// Kekuatan blur (sigma, piksel logis).
@@ -320,6 +357,18 @@ class KacaBuram extends StatelessWidget {
   /// [NadaKaca.untukCair].
   static const alfaCair = 0.04;
 
+  /// 9-C21: satu-satunya pengecualian dari batas kepekatan 0,55 (9-J10): pesan
+  /// maskot ([KacaBuram.pesan]) tampil 2–4 detik di atas halaman apa pun, jadi
+  /// keterbacaannya didahulukan daripada warna isi di baliknya.
+  static double alfaPesan(Brightness kecerahan) =>
+      kecerahan == Brightness.dark ? 0.88 : 0.84;
+
+  /// Warna dasar [KacaBuram.pesan].
+  static Color warnaPesan(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark
+      ? scheme.surfaceContainerHigh
+      : scheme.surfaceContainerLowest;
+
   /// Kepekatan [varian] (sama di tema terang & gelap).
   static double alfaVarian(VarianKaca varian) => switch (varian) {
     VarianKaca.tipis => alfaTipis,
@@ -331,10 +380,16 @@ class KacaBuram extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final solid = context.kurangiTransparansi;
-    final dasar = warna ?? scheme.surface;
+    final dasar = warna ?? (_pesan ? warnaPesan(scheme) : scheme.surface);
     // 9-J16: permukaan besar bernada & sepekat lembar; hanya tepinya yang cair.
     final besar = cair && varian == VarianKaca.lembar;
-    final kepekatan = alfa ?? (cair && !besar ? alfaCair : alfaVarian(varian));
+    final kepekatan =
+        alfa ??
+        (_pesan
+            ? alfaPesan(scheme.brightness)
+            : cair && !besar
+            ? alfaCair
+            : alfaVarian(varian));
     final hadir = kekuatan.clamp(0.0, 1.0);
     Color sekuat(Color warna) =>
         hadir == 1 ? warna : warna.withValues(alpha: warna.a * hadir);
@@ -425,7 +480,7 @@ class KacaBuram extends StatelessWidget {
         // 9-E16: di balik kaca ini bukan latar halaman, jadi tombol & kartu di
         // atasnya tidak membelokkan latar itu.
         if (child case final anak?) LingkupLatar.tanpa(anak),
-        if (!cairTampil)
+        if (!cairTampil && garisTepi)
           Positioned.fill(
             child: TepiCahaya(bentuk: tepi, kekuatan: hadir, solid: solid),
           ),
@@ -443,10 +498,11 @@ class KacaBuram extends StatelessWidget {
       clipper: ShapeBorderClipper(shape: tepi, textDirection: arah),
       child: isi,
     );
-    if (!cair) return kaca;
+    if (!cair && !_pesan) return kaca;
+    final mengambang = cairTampil || (_pesan && !solid && hadir > 0);
     final ragam = besar ? RagamBayangan.kartu : RagamBayangan.cair;
     return CustomPaint(
-      painter: cairTampil && bayangan
+      painter: mengambang && bayangan
           ? PelukisBayanganKaca(
               bentuk: tepi,
               warna: sekuat(ragam.warna(scheme)),

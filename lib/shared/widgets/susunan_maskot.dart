@@ -1,354 +1,43 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        BoxParentData,
+        ChildLayoutHelper,
+        ChildLayouter,
+        ClipRectLayer,
+        LayerHandle;
 
 import '../../core/constants/app_motion.dart';
-import '../../core/constants/app_sizes.dart';
-import 'kaca_buram.dart';
+import 'bingkai_maskot.dart';
+import 'gerak_pesan.dart';
+import 'kartu_maskot.dart';
+import 'maskot_sirkel.dart';
+import 'momen_sukses.dart' show PelukisCentang;
 
-/// 9-C16: letak pesan maskot di atas layar, satu sumber untuk tampilan & test:
-/// di tengah, di bawah area aman, dan tidak pernah menyentuh tepi layar.
-abstract final class LetakPesan {
-  /// Jarak kapsulnya ke area aman; maskot yang sedikit keluar dari tepinya
-  /// tetap di bawah status bar.
-  static const jarakAtas = 12.0;
+// ---- Isi pesan ----
 
-  /// Lebar terbesarnya, dan sisa lebar layar di kiri + kanannya.
-  static const lebarMaks = 400.0;
-  static const sisaLebar = 24.0;
-
-  /// Sisa di setiap sisi pada puncak pantulannya.
-  static const sisaPantul = 2.0;
-
-  /// Diameter maskot saat duduk di kapsul, dan sejauh apa ia keluar dari tepi
-  /// atas & kirinya.
-  static const maskot = 48.0;
-  static const tonjol = 6.0;
-
-  /// Tinggi terkecil kapsulnya: dua kali sudutnya.
-  static const tinggiMin = AppSizes.radiusXL * 2;
-
-  static double lebarUntuk(Size layar, EdgeInsets aman) => math.max(
-    maskot,
-    math.min(lebarMaks, layar.width - aman.horizontal - sisaLebar),
-  );
-
-  /// Lebar yang tidak boleh dilewati, juga saat memantul.
-  static double batasPantul(Size layar, EdgeInsets aman) =>
-      layar.width - aman.horizontal - sisaPantul * 2;
-
-  static double tengahX(double lebarLayar, EdgeInsets aman) =>
-      aman.left + (lebarLayar - aman.horizontal) / 2;
-
-  /// Tempat pesan muncul bila rumah maskot tidak terlihat: satu titik di tengah
-  /// atas, tepat di tempat kapsulnya.
-  static Rect asalAtas(Size layar, EdgeInsets aman) => Rect.fromCenter(
-    center: Offset(
-      tengahX(layar.width, aman),
-      aman.top + jarakAtas + tinggiMin / 2,
-    ),
-    width: 0,
-    height: 0,
-  );
-}
-
-/// 9-C16: keadaan pesan pada satu saat. Membuka ([TahapPesan.buka]) selama
-/// [AppMotion.pulau]:
-///
-/// 1. ancang-ancang 90 ms: maskot memipih ([pipih]);
-/// 2. ia melompat ([pindah]) sambil memanjang searah geraknya ([panjang]), dan
-///    kapsul menetes darinya: [lebar] memantul [pantulLebar], [tinggi] menyusul
-///    [AppMotion.jedaTinggiPulau] dan memantul [pantulTinggi];
-/// 3. ia mendarat (1,08 → 0,96 → 1), lalu kedua [baris] teks naik bergantian.
-///
-/// Menutup ([TahapPesan.tutup]) selama [AppMotion.pulauTutup]: teks hilang,
-/// kapsul menyusut menjadi maskot yang melompat pulang. Pantulan pulangnya milik
-/// rumahnya (RumahMaskot).
-///
-/// Yang memantul bentuk & skala, bukan opasitas.
-///
-/// Dasar: Apple HIG Motion (Dynamic Island) — isi yang tumbuh dari sumbernya
-/// menjelaskan sendiri dari mana ia datang dan ke mana ia pergi.
+/// 9-C21: isi satu pesan: teks di tengah kapsul, ikon di ujung kanannya, dan
+/// (hanya kabar) isi kartu yang terbuka saat ditarik.
 @immutable
-class TahapPesan {
-  const TahapPesan({
-    this.pipih = 0,
-    this.pindah = 1,
-    this.panjang = 0,
-    this.lebar = 1,
-    this.tinggi = 1,
-    this.hadir = 1,
-    this.mendarat = 1,
-    this.baris1 = 1,
-    this.baris2 = 1,
+class IsiPesan {
+  const IsiPesan({
+    required this.teks,
+    required this.ikon,
+    this.duaBaris = false,
+    this.kartu,
   });
 
-  /// Kemajuan [t] 0–1: 0 = maskot di rumahnya, 1 = [penuh].
-  factory TahapPesan.buka(double t) {
-    if (t >= 1) return penuh;
-    double bagian(int awal, int lama, [Curve kurva = Curves.linear]) =>
-        _bagian(t * AppMotion.pulau.inMilliseconds, awal, lama, kurva);
-    final lompat = bagian(_ancang, _lompat);
-    final jeda = AppMotion.jedaTinggiPulau.inMilliseconds;
-    return TahapPesan(
-      pipih: bagian(0, _ancang, AppMotion.kurva) - bagian(_ancang, 60),
-      pindah: Curves.easeInOutCubic.transform(lompat),
-      panjang: math.sin(math.pi * lompat),
-      lebar: bagian(120, 580, const KurvaMembal(pantulLebar)),
-      tinggi: bagian(120 + jeda, 580 - jeda, const KurvaMembal(pantulTinggi)),
-      hadir: bagian(110, 140, AppMotion.kurva),
-      mendarat: _pendaratan(bagian(_ancang + _lompat, 370)),
-      baris1: bagian(360, 180, AppMotion.kurva),
-      baris2: bagian(360 + _jedaBaris, 180, AppMotion.kurva),
-    );
-  }
+  final Widget teks;
 
-  /// Kemajuan [t] 0–1: 0 = [penuh], 1 = maskot kembali di rumahnya.
-  factory TahapPesan.tutup(double t) {
-    double sisa(int awal, int lama, [Curve kurva = Curves.linear]) =>
-        1 - _bagian(t * AppMotion.pulauTutup.inMilliseconds, awal, lama, kurva);
-    final lompat = 1 - sisa(180, 280);
-    final baris = sisa(0, 110);
-    final susut = sisa(60, 230, Curves.easeInOutCubic);
-    return TahapPesan(
-      pindah: 1 - Curves.easeInOutCubic.transform(lompat),
-      panjang: math.sin(math.pi * lompat),
-      lebar: susut,
-      tinggi: susut,
-      hadir: sisa(210, 110),
-      baris1: baris,
-      baris2: baris,
-    );
-  }
-
-  /// Di antara [a] dan [b], untuk gerak yang disela di tengah jalan.
-  factory TahapPesan.antara(TahapPesan a, TahapPesan b, double t) {
-    double di(double dari, double ke) => lerpDouble(dari, ke, t)!;
-    return TahapPesan(
-      pipih: di(a.pipih, b.pipih),
-      pindah: di(a.pindah, b.pindah),
-      panjang: di(a.panjang, b.panjang),
-      lebar: di(a.lebar, b.lebar),
-      tinggi: di(a.tinggi, b.tinggi),
-      hadir: di(a.hadir, b.hadir),
-      mendarat: di(a.mendarat, b.mendarat),
-      baris1: di(a.baris1, b.baris1),
-      baris2: di(a.baris2, b.baris2),
-    );
-  }
-
-  static const penuh = TahapPesan();
-
-  /// Lonjakan lebar & tinggi kapsul, terhadap ukuran penuhnya.
-  static const pantulLebar = 0.10;
-  static const pantulTinggi = 0.14;
-
-  /// Lama ancang-ancang, lompatan, dan jeda antarbaris teks (ms).
-  static const _ancang = 90;
-  static const _lompat = 240;
-  static const _jedaBaris = 40;
-
-  /// Maskot memipih menjadi 1,12 × 0,86 dan memanjang searah geraknya.
-  static const lebarPipih = 0.12;
-  static const tinggiPipih = 0.14;
-  static const tambahPanjang = 0.18;
-  static const kurangTebal = 0.10;
-
-  /// 0–1: maskot sedang memipih.
-  final double pipih;
-
-  /// 0 = di rumahnya, 1 = di kapsulnya.
-  final double pindah;
-
-  /// 0–1: maskot sedang memanjang searah lompatannya.
-  final double panjang;
-
-  /// 0 = sebesar maskot, 1 = penuh; melewati 1 sekali saat membuka.
-  final double lebar;
-  final double tinggi;
-
-  /// Seberapa jauh kacanya sudah hadir ([KacaBuram.kekuatan]).
-  final double hadir;
-
-  /// Skala maskot saat mendarat.
-  final double mendarat;
-
-  /// Kemunculan baris inti & baris tentang.
-  final double baris1;
-  final double baris2;
-
-  /// Kemunculan baris ke-[urutan].
-  double baris(int urutan) => urutan == 0 ? baris1 : baris2;
-
-  static double _bagian(double ms, int awal, int lama, Curve kurva) =>
-      kurva.transform(((ms - awal) / lama).clamp(0.0, 1.0));
-
-  static double _pendaratan(double t) {
-    if (t <= 0 || t >= 1) return 1;
-    double antara(double dari, double ke, double awal, double akhir) =>
-        lerpDouble(
-          dari,
-          ke,
-          Curves.easeInOut.transform(
-            ((t - awal) / (akhir - awal)).clamp(0.0, 1.0),
-          ),
-        )!;
-    return t < 0.25
-        ? antara(1, 1.08, 0, 0.25)
-        : t < 0.6
-        ? antara(1.08, 0.96, 0.25, 0.6)
-        : antara(0.96, 1, 0.6, 1);
-  }
-}
-
-/// 9-C16: penggerak satu pesan maskot: membuka, menutup, berganti isi, dan
-/// digeser jari. Setiap gerak bisa disela: yang baru berangkat dari bentuk saat
-/// itu, bukan dari awal.
-class GerakPesan {
-  GerakPesan(TickerProvider vsync, {this.saatTerbuka, this.saatTertutup})
-    : mekar = AnimationController(vsync: vsync),
-      ganti = AnimationController(vsync: vsync, value: 1),
-      geser = AnimationController.unbounded(vsync: vsync) {
-    mekar.addStatusListener(_saatStatus);
-  }
-
-  final VoidCallback? saatTerbuka;
-  final VoidCallback? saatTertutup;
-
-  /// 0–1 di sepanjang gerak yang sedang berjalan, membuka maupun menutup.
-  final AnimationController mekar;
-
-  /// 0–1: isi lama berganti isi baru; 1 = tidak sedang berganti.
-  final AnimationController ganti;
-
-  /// Geseran jari (px), negatif = ke atas.
-  final AnimationController geser;
-
-  late final Listenable semua = Listenable.merge([mekar, ganti, geser]);
-
-  /// Tempat maskot berangkat dan pulang (koordinat layar).
-  Rect asal = Rect.zero;
-
-  /// Ukuran penuh isi kapsul; diisi saat ia disusun.
-  Size isi = Size.zero;
-
-  /// Ukuran penuh isi sebelumnya, selama [ganti].
-  Size isiLama = Size.zero;
-
-  /// Ukuran penuh kapsulnya saat ini (tanpa pantulan) dan lebar layarnya; diisi
-  /// saat ia disusun.
-  Size bingkai = Size.zero;
-  double lebarLayar = 0;
-
-  /// Titik tengah maskot saat duduk di sudut kiri atas kapsul yang diam. Tidak
-  /// ikut melebar bersama pantulan kapsulnya, jadi tidak pernah keluar layar.
-  Offset dudukMaskot(EdgeInsets aman) {
-    const tengah = LetakPesan.maskot / 2 - LetakPesan.tonjol;
-    return Offset(
-      LetakPesan.tengahX(lebarLayar, aman) - bingkai.width / 2 + tengah,
-      aman.top + LetakPesan.jarakAtas + tengah,
-    );
-  }
-
-  bool _tampil = false;
-  bool _menutup = false;
-
-  /// Bentuk saat gerak sebelumnya disela; null = tidak disela.
-  TahapPesan? _sela;
-
-  /// Berbalik arah dimulai setelah lompatannya, dan bentuk yang disela melebur
-  /// selama porsi ini.
-  static const _mulaiBalik = 0.5;
-  static const _lebur = 0.35;
-
-  bool get menutup => _menutup;
-
-  /// true = tidak ada yang bergerak, jadi tepi kacanya boleh mengental.
-  bool get tenang =>
-      _tampil &&
-      !_menutup &&
-      mekar.isCompleted &&
-      ganti.isCompleted &&
-      geser.value == 0;
-
-  TahapPesan get tahap {
-    final t = mekar.value;
-    final kini = _menutup ? TahapPesan.tutup(t) : TahapPesan.buka(t);
-    final sela = _sela;
-    if (sela == null) return kini;
-    final awal = _menutup ? 0.0 : _mulaiBalik;
-    final maju = ((t - awal) / _lebur).clamp(0.0, 1.0);
-    return TahapPesan.antara(sela, kini, AppMotion.kurva.transform(maju));
-  }
-
-  /// Muncul dari [dari] selama [lama] (nol = langsung penuh). Sedang menutup →
-  /// berbalik arah.
-  void buka(Rect dari, Duration lama) {
-    final berbalik = _tampil && _menutup;
-    _sela = berbalik ? tahap : null;
-    if (!berbalik) {
-      asal = dari;
-      geser.value = 0;
-    }
-    _tampil = true;
-    _menutup = false;
-    mekar
-      ..duration = lama
-      ..forward(from: berbalik ? _mulaiBalik : 0);
-  }
-
-  /// Pulang ke [ke] selama [lama].
-  void tutup(Rect ke, Duration lama) {
-    if (!_tampil || _menutup) return;
-    _sela = mekar.isCompleted ? null : tahap;
-    asal = ke;
-    _menutup = true;
-    kembalikanGeser(lama);
-    mekar
-      ..duration = lama
-      ..forward(from: 0);
-  }
-
-  /// Isi kapsulnya berganti tanpa menutup.
-  void gantiIsi(Duration lama) {
-    isiLama = isi;
-    ganti
-      ..duration = lama
-      ..forward(from: 0);
-  }
-
-  /// Kapsul yang digeser jari kembali ke tempatnya.
-  void kembalikanGeser(Duration lama) {
-    if (geser.value == 0) return;
-    if (lama == Duration.zero) {
-      geser.value = 0;
-      return;
-    }
-    geser.animateTo(
-      0,
-      duration: AppMotion.sedang,
-      curve: AppMotion.kurvaMelambat,
-    );
-  }
-
-  void _saatStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    _sela = null;
-    if (!_menutup) {
-      saatTerbuka?.call();
-      return;
-    }
-    _tampil = false;
-    saatTertutup?.call();
-  }
-
-  void dispose() {
-    mekar.dispose();
-    ganti.dispose();
-    geser.dispose();
-  }
+  /// Sebuah [IkonPesan].
+  final Widget ikon;
+  final bool duaBaris;
+  final Widget? kartu;
 }
 
 /// 9-C16: [TahapPesan] & kemajuan pergantian isi untuk yang berada di dalam pesan.
@@ -357,123 +46,314 @@ class LingkupPesan extends InheritedWidget {
     super.key,
     required this.tahap,
     required this.ganti,
+    this.lama = false,
     required super.child,
   });
 
   final TahapPesan tahap;
   final double ganti;
 
+  /// true = isi sebelumnya, yang sedang pergi.
+  final bool lama;
+
   static LingkupPesan? _di(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LingkupPesan>();
 
-  /// Seberapa jauh baris ke-[urutan] sudah terlihat (0–1): mengikuti bukaan
-  /// kapsulnya, atau pergantian isinya.
-  static double hadirBaris(BuildContext context, int urutan) {
-    final lingkup = _di(context);
-    if (lingkup == null) return 1;
-    final g = lingkup.ganti;
-    final awal = _mulaiBaru + _jedaBaru * urutan;
-    final berganti = g >= 1
-        ? 1.0
-        : AppMotion.kurva.transform(((g - awal) / _lamaBaru).clamp(0.0, 1.0));
-    return math.min(lingkup.tahap.baris(urutan), berganti);
-  }
-
-  /// Isi lama habis pada porsi ini, dan isi baru mulai muncul sesudahnya.
-  static const habisLama = 0.25;
+  /// Isi lama habis pada porsi ini; isi baru mulai muncul setelah [_mulaiBaru].
+  static const habisLama = 0.32;
   static const _mulaiBaru = 0.3;
   static const _jedaBaru = 0.08;
-  static const _lamaBaru = 0.4;
+  static const _lamaBaru = 0.42;
+
+  /// Ikon lama mengecil sampai porsi ini, lalu yang baru membal.
+  static const gantiIkon = 0.35;
+  static const _membalIkon = KurvaMembal(0.15);
+
+  static const _geserMasuk = 10.0;
+  static const _geserGanti = 14.0;
+
+  static double _porsi(double t, double awal, double lama) =>
+      ((t - awal) / lama).clamp(0.0, 1.0);
+
+  /// Kepekatan & letak baris ke-[urutan]: datang dari kiri saat kapsulnya
+  /// membuka; saat berganti, yang lama naik & hilang dan yang baru naik dari
+  /// bawah.
+  static (double, Offset) baris(BuildContext context, int urutan) {
+    final lingkup = _di(context);
+    if (lingkup == null) return (1, Offset.zero);
+    final hadir = lingkup.tahap.baris(urutan);
+    final g = lingkup.ganti;
+    final masuk = Offset(-_geserMasuk * (1 - hadir), 0);
+    if (lingkup.lama) {
+      final pergi = AppMotion.kurva.transform(_porsi(g, 0, habisLama));
+      return (hadir * (1 - pergi), masuk.translate(0, -_geserGanti * pergi));
+    }
+    if (g >= 1) return (hadir, masuk);
+    final datang = AppMotion.kurva.transform(
+      _porsi(g, _mulaiBaru + _jedaBaru * urutan, _lamaBaru),
+    );
+    return (hadir * datang, masuk.translate(0, _geserGanti * (1 - datang)));
+  }
+
+  /// Skala ikon, dan seberapa jauh gambarnya tergores.
+  static (double, double) ikon(BuildContext context) {
+    final lingkup = _di(context);
+    if (lingkup == null) return (1, 1);
+    final LingkupPesan(:tahap, ganti: g) = lingkup;
+    final skala = g >= 1
+        ? 1.0
+        : g < gantiIkon
+        ? 1 - g / gantiIkon
+        : _membalIkon.transform(_porsi(g, gantiIkon, 1 - gantiIkon));
+    return (
+      math.max(0.0, tahap.ikon * skala),
+      tahap.gores * (g >= 1 || lingkup.lama ? 1 : _porsi(g, 0.4, 0.5)),
+    );
+  }
 
   @override
   bool updateShouldNotify(LingkupPesan lama) =>
-      !identical(lama.tahap, tahap) || lama.ganti != ganti;
+      !identical(lama.tahap, tahap) ||
+      lama.ganti != ganti ||
+      lama.lama != this.lama;
 }
 
-/// 9-C16: satu baris teks pesan yang naik sambil memudar masuk pada gilirannya.
+/// 9-C16: satu baris teks pesan yang datang & pergi pada gilirannya.
 class BarisPesan extends StatelessWidget {
   const BarisPesan({super.key, required this.urutan, required this.child});
 
   final int urutan;
   final Widget child;
 
-  static const _naik = 10.0;
+  @override
+  Widget build(BuildContext context) {
+    final (kuat, geser) = LingkupPesan.baris(context, urutan);
+    return Opacity(
+      opacity: kuat.clamp(0.0, 1.0),
+      child: Transform.translate(offset: geser, child: child),
+    );
+  }
+}
+
+/// 9-C21: teks pesan: [inti] tebal, lalu [tentang] bila ada. Tentangnya sedikit
+/// lebih besar dari keterangan biasa, karena harus terbaca dalam sekali lirik;
+/// inti yang lebih besar dari ini tidak lagi utuh di 360 px skala 1,3 (9-E13).
+class TeksPesan extends StatelessWidget {
+  const TeksPesan({
+    super.key,
+    required this.inti,
+    this.tentang = '',
+    this.maksBaris = 1,
+  });
+
+  final String inti;
+  final String tentang;
+
+  /// 1 = [inti] tidak pernah terpotong: ia mengecil bila huruf sistem sangat
+  /// besar.
+  final int maksBaris;
+
+  static const _ukuranTentang = 13.0;
 
   @override
   Widget build(BuildContext context) {
-    final hadir = LingkupPesan.hadirBaris(context, urutan);
-    return Opacity(
-      opacity: hadir,
-      child: Transform.translate(
-        offset: Offset(0, _naik * (1 - hadir)),
-        child: child,
+    final text = Theme.of(context).textTheme;
+    // 9-J13: kedua baris onSurface, dibedakan lewat ketebalan hurufnya.
+    final warna = Theme.of(context).colorScheme.onSurface;
+    final baris = Text(
+      inti,
+      maxLines: maksBaris,
+      overflow: maksBaris == 1 ? null : TextOverflow.ellipsis,
+      style: text.labelLarge?.copyWith(
+        color: warna,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BarisPesan(
+          urutan: 0,
+          child: maksBaris == 1
+              ? FittedBox(fit: BoxFit.scaleDown, child: baris)
+              : baris,
+        ),
+        if (tentang.isNotEmpty)
+          BarisPesan(
+            urutan: 1,
+            child: Text(
+              tentang,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(
+                color: warna,
+                fontSize: _ukuranTentang,
+                height: 18 / _ukuranTentang,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 9-C21: ikon di ujung kanan kapsul: lingkaran primary yang membal masuk, lalu
+/// gambarnya tergores. [ikon] null = centang (konfirmasi berhasil).
+class IkonPesan extends StatelessWidget {
+  const IkonPesan({super.key, this.ikon});
+
+  final IconData? ikon;
+
+  static const _ukuranGambar = 17.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (skala, gores) = LingkupPesan.ikon(context);
+    final gambar = ikon;
+    return ExcludeSemantics(
+      child: Transform.scale(
+        scale: skala,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            shape: BoxShape.circle,
+          ),
+          child: SizedBox.square(
+            dimension: LetakPesan.ikon,
+            child: gambar == null
+                ? CustomPaint(
+                    painter: _PelukisCentangPesan(gores, scheme.onPrimary),
+                  )
+                : Center(
+                    child: ClipRect(
+                      clipper: _Goresan(gores),
+                      child: Icon(
+                        gambar,
+                        size: _ukuranGambar,
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// 9-C16: tanda kecil di sudut maskot (ikon jenis kabar), yang membesar bersama
-/// baris pertama.
-class TandaPesan extends StatelessWidget {
-  const TandaPesan({super.key, required this.child});
+/// Centang yang sama dengan momen sukses lainnya, mengikuti waktu pesannya.
+class _PelukisCentangPesan extends CustomPainter {
+  const _PelukisCentangPesan(this.gores, this.warna);
 
-  final Widget child;
+  final double gores;
+  final Color warna;
 
   @override
-  Widget build(BuildContext context) =>
-      Transform.scale(scale: LingkupPesan.hadirBaris(context, 0), child: child);
+  void paint(Canvas canvas, Size size) =>
+      PelukisCentang.gariskan(canvas, size.shortestSide, gores, warna);
+
+  @override
+  bool shouldRepaint(_PelukisCentangPesan lama) =>
+      lama.gores != gores || lama.warna != warna;
 }
 
-/// 9-C16: maskot dan pesannya di atas halaman. [pesan] (sebuah [KapsulPesan])
-/// menetes dari [GerakPesan.asal] ke tengah atas, dan [maskot] melompat ke sudut
-/// kiri atasnya; null = pesan tanpa maskot. Selain di kapsulnya, sentuhan
-/// diteruskan ke halaman.
+/// Gambar yang terlihat dari kiri sejauh [maju].
+class _Goresan extends CustomClipper<Rect> {
+  const _Goresan(this.maju);
+
+  final double maju;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * maju.clamp(0.0, 1.0), size.height);
+
+  @override
+  bool shouldReclip(_Goresan lama) => lama.maju != maju;
+}
+
+// ---- Lapisan pesan ----
+
+/// 9-C16: pesan & maskotnya di atas halaman. [pesan] (berisi [KapsulPesan]) tumbuh
+/// di belakang maskot yang melompat dari [GerakPesan.asal] ke tengah atas, lalu
+/// memekar. Selain di kapsulnya, sentuhan diteruskan ke halaman.
+///
+/// 9-C21: maskotnya di DALAM kapsul dan mengikuti tepi kirinya; cincinnya menjadi
+/// bingkai kapsul itu (9-R19).
 class SusunanMaskot extends StatelessWidget {
   const SusunanMaskot({
     super.key,
     required this.gerak,
     required this.aman,
     required this.pesan,
-    this.maskot,
+    required this.raut,
+    this.kunciMaskot,
   });
 
   final GerakPesan gerak;
   final EdgeInsets aman;
   final Widget pesan;
-  final Widget? maskot;
+
+  /// Raut maskot untuk pesan ini; null = tanpa maskot & tanpa bingkainya.
+  final RautMaskot? raut;
+  final Key? kunciMaskot;
 
   @override
   Widget build(BuildContext context) {
-    final maskot = this.maskot;
-    return CustomMultiChildLayout(
-      delegate: _TataPesan(gerak, aman),
-      children: [
-        LayoutId(id: _Bagian.pesan, child: pesan),
-        if (maskot != null)
-          LayoutId(
-            id: _Bagian.maskot,
-            // Sentuhan menembus ke kapsulnya, yang juga dibacakan.
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: AnimatedBuilder(
-                  animation: gerak.semua,
-                  builder: (context, badan) {
-                    final tahap = gerak.tahap;
-                    return Transform(
-                      transform: _bentukMaskot(tahap),
-                      child: LingkupPesan(
-                        tahap: tahap,
-                        ganti: gerak.ganti.value,
-                        child: badan!,
-                      ),
-                    );
-                  },
-                  child: maskot,
+    final raut = this.raut;
+    final lebarLayar = MediaQuery.sizeOf(context).width;
+    return AnimatedBuilder(
+      animation: gerak.tekan,
+      // Kapsul, bingkai, dan maskotnya membesar bersama saat ditekan.
+      builder: (context, isi) => Transform.scale(
+        scale: gerak.skala,
+        alignment: Alignment.topLeft,
+        origin: Offset(
+          LetakPesan.tengahX(lebarLayar, aman),
+          aman.top + LetakPesan.jarakAtas,
+        ),
+        child: isi,
+      ),
+      child: CustomMultiChildLayout(
+        delegate: _TataPesan(gerak, aman),
+        children: [
+          LayoutId(id: _Bagian.pesan, child: pesan),
+          if (raut != null) ...[
+            LayoutId(
+              id: _Bagian.maskot,
+              // Sentuhan menembus ke kapsulnya, yang juga dibacakan.
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: AnimatedBuilder(
+                    animation: gerak.semua,
+                    builder: (context, _) {
+                      final tahap = gerak.tahap;
+                      return Transform(
+                        transform: _bentukMaskot(tahap),
+                        child: MaskotSirkel(
+                          key: kunciMaskot,
+                          raut: gerak.rautUntuk(raut),
+                          rautAwal: RautMaskot.diam,
+                          lirik: gerak.lirik,
+                          lepas: tahap.bingkai.clamp(0.0, 1.0),
+                          gulir: gerak.putar,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+            // Di atas maskotnya: selagi cincinnya terlepas atau kembali, alas maskot
+            // yang memudar tidak menutupi bingkainya.
+            LayoutId(
+              id: _Bagian.bingkai,
+              child: BingkaiMaskot(gerak: gerak),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -481,14 +361,15 @@ class SusunanMaskot extends StatelessWidget {
   /// sebesar [LetakPesan.maskot]; yang berubah hanya transformnya.
   Matrix4 _bentukMaskot(TahapPesan tahap) {
     const tengah = LetakPesan.maskot / 2;
-    final sisi = lerpDouble(
-      gerak.asal.shortestSide,
-      LetakPesan.maskot,
-      tahap.pindah,
-    )!;
-    final skala = sisi / LetakPesan.maskot * tahap.mendarat;
-    // Searah lompatannya: dari rumah ke tempat duduknya.
-    final arah = gerak.dudukMaskot(aman) - gerak.asal.center;
+    final sisi = gerak.sisiMaskot(tahap);
+    final skala = sisi / LetakPesan.maskot;
+    // Searah lompatannya: dari rumah ke tengah atas.
+    final arah =
+        Offset(
+          LetakPesan.tengahX(gerak.lebarLayar, aman),
+          aman.top + LetakPesan.jarakAtas + gerak.penuh.height / 2,
+        ) -
+        gerak.asal.center;
     final sudut = arah.distance == 0 ? 0.0 : arah.direction;
     final pipih = tahap.pipih;
     return Matrix4.identity()
@@ -517,7 +398,7 @@ class SusunanMaskot extends StatelessWidget {
   }
 }
 
-enum _Bagian { pesan, maskot }
+enum _Bagian { pesan, bingkai, maskot }
 
 class _TataPesan extends MultiChildLayoutDelegate {
   _TataPesan(this.gerak, this.aman) : super(relayout: gerak.semua);
@@ -528,69 +409,84 @@ class _TataPesan extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
     gerak.lebarLayar = size.width;
-    final tahap = gerak.tahap;
-    final pindah = tahap.pindah;
-    final bermaskot = hasChild(_Bagian.maskot);
-    final asal = gerak.asal.center;
-    final geser = Offset(0, gerak.geser.value);
     final atas = aman.top + LetakPesan.jarakAtas;
     final kapsul = layoutChild(
       _Bagian.pesan,
       BoxConstraints(
         maxWidth: size.width,
-        maxHeight: math.max(0, size.height - atas),
+        maxHeight: math.max(0, size.height - atas - LetakPesan.jarakAtas),
       ),
     );
     // Terisi setelah kapsulnya disusun.
-    final duduk = gerak.dudukMaskot(aman);
-    var diam = Offset(
-      LetakPesan.tengahX(size.width, aman) - kapsul.width / 2,
-      atas,
-    );
-    if (bermaskot) {
-      // Tumbuh dari maskotnya dan menyusut kembali ke sana, jadi keduanya tidak
-      // pernah terpisah.
-      diam = Offset.lerp(
-        duduk - kapsul.center(Offset.zero),
-        diam,
-        tahap.lebar.clamp(0.0, 1.0),
-      )!;
-    }
-    positionChild(
-      _Bagian.pesan,
-      Offset.lerp(asal - kapsul.center(Offset.zero), diam, pindah)! + geser,
-    );
+    final baris = gerak.tinggiBaris;
+    final tarik = gerak.tarik.value;
+    final turun = math.max(0.0, tarik) * porsiTurun;
 
-    if (!bermaskot) return;
-    layoutChild(
-      _Bagian.maskot,
-      BoxConstraints.tight(const Size.square(LetakPesan.maskot)),
-    );
     // Lompatannya melengkung: naik dulu, baru menyamping.
+    final asal = gerak.asal.center;
+    final duduk = Offset(
+      LetakPesan.tengahX(size.width, aman),
+      atas + gerak.penuh.height / 2,
+    );
     final puncak = Offset(lerpDouble(asal.dx, duduk.dx, 0.25)!, duduk.dy);
-    final letak = Offset.lerp(
+    final pindah = gerak.tahap.pindah;
+    final pusat = Offset.lerp(
       Offset.lerp(asal, puncak, pindah),
       Offset.lerp(puncak, duduk, pindah),
       pindah,
     )!;
+
+    // Digeser ke samping tidak pernah sampai keluar layar.
+    final sisa = math.max(
+      0.0,
+      (LetakPesan.batasPantul(size, aman) / gerak.skala - kapsul.width) / 2,
+    );
+    final letak = Offset(
+      pusat.dx - kapsul.width / 2 + gerak.samping.value.clamp(-sisa, sisa),
+      pusat.dy - baris / 2 + math.min(0.0, tarik),
+    );
+    positionChild(_Bagian.pesan, letak);
+    final maskot =
+        letak +
+        Offset(
+          LetakPesan.pusatMaskot(kapsul.width, baris),
+          math.min(baris, gerak.penuh.height) / 2 + turun,
+        );
+    gerak.bentuk.value = BentukPesan(kapsul: letak & kapsul, maskot: maskot);
+
+    if (!hasChild(_Bagian.maskot)) return;
+    layoutChild(_Bagian.bingkai, BoxConstraints.tight(size));
+    positionChild(_Bagian.bingkai, Offset.zero);
+    layoutChild(
+      _Bagian.maskot,
+      BoxConstraints.tight(const Size.square(LetakPesan.maskot)),
+    );
     positionChild(
       _Bagian.maskot,
-      letak.translate(-LetakPesan.maskot / 2, -LetakPesan.maskot / 2) + geser,
+      maskot.translate(-LetakPesan.maskot / 2, -LetakPesan.maskot / 2),
     );
   }
+
+  /// Baris atasnya ikut turun sejauh porsi ini dari tarikannya.
+  static const porsiTurun = 0.12;
 
   @override
   bool shouldRelayout(_TataPesan lama) =>
       lama.gerak != gerak || lama.aman != aman;
 }
 
-/// 9-C16: kapsul kaca pesan maskot. Tumbuh dari lingkaran sebesar maskot di
-/// rumahnya sampai sebesar isinya; [child] di sebelah kanan maskot. Berganti isi
-/// ([isiLama] → [child]): kapsulnya meregang ke ukuran baru, tidak menutup dulu.
+// ---- Kapsul ----
+
+/// 9-C16: kapsul kaca pesan maskot. Tumbuh dari lingkaran di belakang maskot
+/// sampai sebesar isinya. Berganti isi ([isiLama] → [isi]): kapsulnya mengecil
+/// sedikit lalu memekar ke ukuran barunya, tidak menutup dulu.
+///
+/// 9-C21: bahannya kaca buram yang sama di setiap frame ([KerangkaPesan]), bukan
+/// kaca cair yang baru menyala setelah diam. Ditarik ke bawah ia menjadi kartu
+/// ([IsiPesan.kartu]).
 ///
 /// Yang dianimasikan bentuknya, bukan skala teksnya, jadi teks tidak pernah
-/// gepeng. Kacanya hadir lewat [KacaBuram.kekuatan], bukan opasitas (9-R11), dan
-/// memakai satu jatah kaca cair; bila habis, cadangannya.
+/// gepeng. Kacanya hadir lewat kekuatannya, bukan opasitas (9-R11).
 class KapsulPesan extends StatelessWidget {
   const KapsulPesan({
     super.key,
@@ -598,233 +494,444 @@ class KapsulPesan extends StatelessWidget {
     required this.aman,
     this.bermaskot = true,
     this.isiLama,
-    required this.child,
+    required this.isi,
   });
 
   final GerakPesan gerak;
   final EdgeInsets aman;
 
-  /// false = tanpa tempat maskot di kirinya.
+  /// false = tanpa tempat maskot di kirinya, dan tepinya garis cahaya biasa.
   final bool bermaskot;
 
   /// Isi sebelumnya, yang menghilang di awal [GerakPesan.ganti].
-  final Widget? isiLama;
-  final Widget child;
-
-  static const _jarakIsi = LetakPesan.maskot - LetakPesan.tonjol + 10;
-
-  /// Isi dalam bingkainya; Material: gaya teks bawaan di atas Navigator.
-  Widget _berbingkai(Widget isi) => Material(
-    type: MaterialType.transparency,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: LetakPesan.tinggiMin),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          bermaskot ? _jarakIsi : AppSizes.m,
-          AppSizes.s,
-          AppSizes.l,
-          AppSizes.s,
-        ),
-        child: isi,
-      ),
-    ),
-  );
+  final IsiPesan? isiLama;
+  final IsiPesan isi;
 
   @override
   Widget build(BuildContext context) {
     final layar = MediaQuery.sizeOf(context);
     final maks = LetakPesan.lebarUntuk(layar, aman);
     final batas = LetakPesan.batasPantul(layar, aman);
-    final lama = isiLama == null ? null : _berbingkai(isiLama!);
     return AnimatedBuilder(
       animation: gerak.semua,
-      builder: (context, isi) {
+      builder: (context, _) {
         final tahap = gerak.tahap;
         final ganti = gerak.ganti.value;
-        return KacaBuram.tebal(
-          warna: Theme.of(context).colorScheme.surfaceContainer,
-          // 9-J13: teks di atasnya hanya onSurface.
-          cair: true,
+        final lama = ganti < 1 ? isiLama : null;
+        final kartu = isi.kartu;
+        final mekar = math.max(0.0, gerak.kartu.value);
+        Widget lingkup(Widget child, {bool pergi = false}) => LingkupPesan(
+          tahap: tahap,
+          ganti: lama == null ? 1 : ganti,
+          lama: pergi,
+          child: child,
+        );
+        return KerangkaPesan(
           kekuatan: tahap.hadir,
-          // 9-J16: tepinya mengental setelah selesai bergerak.
-          tenang: gerak.tenang,
-          child: _Mekar(
+          garisTepi: !bermaskot || tahap.bingkai <= 0,
+          child: _TataKapsul(
             gerak: gerak,
-            lebar: tahap.lebar,
-            tinggi: tahap.tinggi,
-            ganti: ganti,
-            asal: gerak.asal.size,
-            maks: maks,
-            batas: batas,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                LingkupPesan(tahap: tahap, ganti: ganti, child: isi!),
-                if (lama != null && ganti < LingkupPesan.habisLama)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    width: gerak.isiLama.width,
-                    height: gerak.isiLama.height,
-                    child: IgnorePointer(
-                      child: ExcludeSemantics(
-                        child: Opacity(
-                          opacity: 1 - ganti / LingkupPesan.habisLama,
-                          child: lama,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            atur: (
+              lebar: tahap.lebar,
+              kaca: tahap.kaca,
+              tegang: tahap.tegang,
+              sisi: bermaskot ? gerak.sisiMaskot(tahap) : 0,
+              ganti: lama == null ? 1 : ganti,
+              tarik: math.max(0, gerak.tarik.value),
+              mekar: mekar,
+              kiri: LetakPesan.awalTeks(bermaskot: bermaskot),
+              maks: maks,
+              batas: batas / gerak.skala,
+              tinggiMin: isi.duaBaris
+                  ? LetakPesan.tinggiDuaBaris
+                  : LetakPesan.tinggiSatuBaris,
             ),
+            teks: lingkup(isi.teks),
+            teksLama: lama != null && ganti < LingkupPesan.habisLama
+                ? ExcludeSemantics(child: lingkup(lama.teks, pergi: true))
+                : null,
+            ikon: lama != null && ganti < LingkupPesan.gantiIkon
+                ? lingkup(lama.ikon, pergi: true)
+                : lingkup(isi.ikon),
+            // Baru dibangun saat dibuka, jadi tidak dibacakan & tidak bisa
+            // diketuk sebelumnya.
+            kartu: kartu != null && (gerak.kartuTerbuka || mekar > 0)
+                ? IgnorePointer(
+                    ignoring: !gerak.kartuTerbuka,
+                    child: Opacity(
+                      opacity: ((mekar - 0.35) / 0.5).clamp(0.0, 1.0),
+                      child: kartu,
+                    ),
+                  )
+                : null,
           ),
         );
       },
-      child: _berbingkai(child),
     );
   }
 }
 
-/// Bingkai yang ukurannya di antara [asal] dan ukuran penuh [child] (paling lebar
-/// [maks]), dan tidak pernah lebih lebar dari [batas] di puncak pantulannya.
-/// [child] disusun tepat sekali pada ukuran penuhnya, rata kiri & di tengah
-/// vertikal.
-class _Mekar extends SingleChildRenderObjectWidget {
-  const _Mekar({
+enum _Slot { teks, teksLama, ikon, kartu }
+
+/// Yang menentukan ukuran kapsul pada satu saat.
+typedef _Atur = ({
+  double lebar,
+  double kaca,
+  double tegang,
+  double sisi,
+  double ganti,
+  double tarik,
+  double mekar,
+  double kiri,
+  double maks,
+  double batas,
+  double tinggiMin,
+});
+
+/// Menyusun isi kapsul: setiap child disusun tepat sekali pada ukuran penuhnya,
+/// lalu kapsulnya mengambil ukuran di antara lingkaran, kapsul, dan kartunya.
+class _TataKapsul
+    extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> {
+  const _TataKapsul({
     required this.gerak,
-    required this.lebar,
-    required this.tinggi,
-    required this.ganti,
-    required this.asal,
-    required this.maks,
-    required this.batas,
-    required super.child,
+    required this.atur,
+    required this.teks,
+    required this.teksLama,
+    required this.ikon,
+    required this.kartu,
   });
 
   /// Tempat mencatat ukuran penuhnya.
   final GerakPesan gerak;
-  final double lebar;
-  final double tinggi;
-  final double ganti;
-  final Size asal;
-  final double maks;
-  final double batas;
+  final _Atur atur;
+  final Widget teks;
+  final Widget? teksLama;
+  final Widget ikon;
+  final Widget? kartu;
 
   @override
-  _RenderMekar createRenderObject(BuildContext context) => _RenderMekar(this);
+  Iterable<_Slot> get slots => _Slot.values;
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMekar renderObject) =>
-      renderObject.atur(this);
+  Widget? childForSlot(_Slot slot) => switch (slot) {
+    _Slot.teks => teks,
+    _Slot.teksLama => teksLama,
+    _Slot.ikon => ikon,
+    _Slot.kartu => kartu,
+  };
+
+  @override
+  _RenderTataKapsul createRenderObject(BuildContext context) =>
+      _RenderTataKapsul(gerak, atur);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderTataKapsul renderObject,
+  ) => renderObject
+    ..gerak = gerak
+    ..atur = atur;
 }
 
-class _RenderMekar extends RenderShiftedBox {
-  _RenderMekar(this._atur) : super(null);
+class _RenderTataKapsul extends RenderBox
+    with SlottedContainerRenderObjectMixin<_Slot, RenderBox> {
+  _RenderTataKapsul(this.gerak, this._atur);
 
-  _Mekar _atur;
+  GerakPesan gerak;
 
-  void atur(_Mekar baru) {
-    final lama = _atur;
+  _Atur _atur;
+  set atur(_Atur baru) {
+    if (baru == _atur) return;
     _atur = baru;
-    if (lama.gerak != baru.gerak ||
-        lama.lebar != baru.lebar ||
-        lama.tinggi != baru.tinggi ||
-        lama.ganti != baru.ganti ||
-        lama.asal != baru.asal ||
-        lama.maks != baru.maks ||
-        lama.batas != baru.batas) {
-      markNeedsLayout();
-    }
+    markNeedsLayout();
   }
 
-  static const _membalGanti = KurvaMembal(0.08);
-  static const _regang = 0.05;
+  static const _pantulGanti = KurvaMembal(TahapPesan.pantul);
 
-  /// Ukuran penuh untuk isi seukuran [baru]; selama berganti, dari ukuran isi
-  /// lama sambil meregang sebentar.
-  Size _penuh(Size baru) {
-    final lama = _atur.gerak.isiLama;
-    final t = _atur.ganti;
-    if (t >= 1 || lama.isEmpty) return baru;
-    final maju = _membalGanti.transform(t);
-    final regang = 1 + _regang * math.sin(math.pi * math.min(1.0, t * 1.6));
-    return Size(
-      lerpDouble(lama.width, baru.width, maju)! * regang,
-      lerpDouble(lama.height, baru.height, maju)!,
+  /// Selagi berganti isi, kapsulnya mengecil dulu sejauh ini.
+  static const _kecilGanti = 0.05;
+  static const _lamaKecil = 0.42;
+
+  /// Lebarnya menyusut sejauh porsi ini dari tarikannya ke bawah.
+  static const _susutTarik = 0.12;
+
+  /// Isi kartu naik sejauh ini selama kartunya mekar.
+  static const _naikKartu = 12.0;
+
+  /// Ukuran kapsul, ukuran penuhnya, dan tinggi baris atasnya saat ini.
+  (Size, Size, double) _hitung(BoxConstraints luar, ChildLayouter susun) {
+    final a = _atur;
+    Size ukur(_Slot slot, BoxConstraints batas) {
+      final anak = childForSlot(slot);
+      return anak == null ? Size.zero : susun(anak, batas);
+    }
+
+    final batasTeks = BoxConstraints(
+      maxWidth: math.max(0, a.maks - a.kiri - LetakPesan.akhirTeks),
+    );
+    final teks = ukur(_Slot.teks, batasTeks);
+    ukur(_Slot.teksLama, batasTeks);
+    ukur(
+      _Slot.ikon,
+      const BoxConstraints.tightFor(
+        width: LetakPesan.ikon,
+        height: LetakPesan.ikon,
+      ),
+    );
+
+    var penuh = Size(
+      math.min(a.maks, a.kiri + teks.width + LetakPesan.akhirTeks),
+      math.max(a.tinggiMin, teks.height + LetakPesan.ruangTeks * 2),
+    );
+    final lama = gerak.isiLama;
+    if (a.ganti < 1 && !lama.isEmpty) {
+      final kecil = math.sin(math.pi * math.min(1, a.ganti / _lamaKecil));
+      penuh = Size(
+        lerpDouble(lama.width, penuh.width, _pantulGanti.transform(a.ganti))! *
+            (1 - _kecilGanti * kecil),
+        lerpDouble(
+          lama.height,
+          penuh.height,
+          Curves.easeInOutCubic.transform(a.ganti),
+        )!,
+      );
+    }
+
+    // Lingkaran di belakang maskot → kapsul.
+    final lingkaran = lerpDouble(a.sisi, penuh.height, a.kaca)!;
+    final baris = lingkaran * (1 + a.tegang);
+    var lebar = lerpDouble(lingkaran, penuh.width, a.lebar)!;
+    var tinggi = baris;
+    // Kapsul → kartu.
+    if (childForSlot(_Slot.kartu) != null) {
+      final atas = penuh.height + KartuMaskot.jarakAtas;
+      final isi = ukur(
+        _Slot.kartu,
+        BoxConstraints(
+          minWidth: math.max(0, a.maks - KartuMaskot.tepi * 2),
+          maxWidth: math.max(0, a.maks - KartuMaskot.tepi * 2),
+          maxHeight: math.max(0, luar.maxHeight - atas - KartuMaskot.tepi),
+        ),
+      );
+      lebar = lerpDouble(lebar, a.maks, a.mekar)!;
+      tinggi = lerpDouble(
+        tinggi,
+        atas + isi.height + KartuMaskot.tepi,
+        a.mekar,
+      )!;
+    }
+    // Melar seperti karet.
+    lebar -= a.tarik * _susutTarik;
+    tinggi += a.tarik;
+    return (
+      luar.constrain(
+        Size(math.max(0, math.min(lebar, a.batas)), math.max(0, tinggi)),
+      ),
+      penuh,
+      baris,
     );
   }
-
-  /// [f] ≤ 1: di antara [awal] dan [penuh]; di atasnya pantulan sejauh porsi
-  /// [pantul] dari [penuh], paling banyak [ruang] px.
-  static double _tumbuh(
-    double f,
-    double awal,
-    double penuh, {
-    required double pantul,
-    required double ruang,
-  }) {
-    if (f <= 1) return lerpDouble(awal, penuh, f)!;
-    final lebih = math.max(0.0, math.min(penuh * pantul, ruang));
-    return penuh + (f - 1) / pantul * lebih;
-  }
-
-  Size _ukuranDari(Size penuh, BoxConstraints luar) => luar.constrain(
-    Size(
-      math.max(
-        0,
-        math.min(
-          _atur.batas,
-          _tumbuh(
-            _atur.lebar,
-            _atur.asal.width,
-            penuh.width,
-            pantul: TahapPesan.pantulLebar,
-            ruang: _atur.batas - penuh.width,
-          ),
-        ),
-      ),
-      math.max(
-        0,
-        _tumbuh(
-          _atur.tinggi,
-          _atur.asal.height,
-          penuh.height,
-          pantul: TahapPesan.pantulTinggi,
-          ruang: double.infinity,
-        ),
-      ),
-    ),
-  );
-
-  BoxConstraints _batasAnak(BoxConstraints luar) =>
-      BoxConstraints(maxWidth: _atur.maks, maxHeight: luar.maxHeight);
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final anak = child;
-    if (anak == null) return constraints.smallest;
-    return _ukuranDari(
-      _penuh(anak.getDryLayout(_batasAnak(constraints))),
-      constraints,
-    );
-  }
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      _hitung(constraints, ChildLayoutHelper.dryLayoutChild).$1;
 
   @override
   void performLayout() {
-    final anak = child;
-    if (anak == null) {
-      size = constraints.smallest;
-      return;
+    final (ukuran, penuh, baris) = _hitung(
+      constraints,
+      ChildLayoutHelper.layoutChild,
+    );
+    size = ukuran;
+    gerak
+      ..penuh = penuh
+      ..tinggiBaris = baris;
+    final tengah =
+        math.min(baris, penuh.height) / 2 + _atur.tarik * _TataPesan.porsiTurun;
+    void letakkan(_Slot slot, Offset Function(Size) letak) {
+      final anak = childForSlot(slot);
+      if (anak == null) return;
+      (anak.parentData! as BoxParentData).offset = letak(anak.size);
     }
-    anak.layout(_batasAnak(constraints), parentUsesSize: true);
-    final penuh = _penuh(anak.size);
-    _atur.gerak
-      ..isi = anak.size
-      ..bingkai = Size(math.min(penuh.width, _atur.maks), penuh.height);
-    size = _ukuranDari(penuh, constraints);
-    (anak.parentData! as BoxParentData).offset = Offset(
-      0,
-      (size.height - anak.size.height) / 2,
+
+    Offset diTeks(Size s) => Offset(_atur.kiri, tengah - s.height / 2);
+    letakkan(_Slot.teks, diTeks);
+    letakkan(_Slot.teksLama, diTeks);
+    letakkan(
+      _Slot.ikon,
+      (s) => Offset(
+        size.width - LetakPesan.tepiKanan - s.width,
+        tengah - s.height / 2,
+      ),
+    );
+    letakkan(
+      _Slot.kartu,
+      (_) => Offset(
+        (size.width - (_atur.maks - KartuMaskot.tepi * 2)) / 2,
+        penuh.height +
+            KartuMaskot.jarakAtas +
+            _naikKartu * (1 - math.min(1, _atur.mekar)),
+      ),
     );
   }
+
+  /// Teksnya hanya terlihat sampai tepat sebelum ikonnya, juga selagi kapsulnya
+  /// masih sempit. Saat ditarik penuh kapsulnya menyusut 8,4 px, jadi teksnya
+  /// masih utuh.
+  static const _sebelumIkon = LetakPesan.ikon + LetakPesan.tepiKanan + 2;
+  Rect get _areaTeks =>
+      Rect.fromLTRB(0, 0, math.max(0, size.width - _sebelumIkon), size.height);
+
+  final _potongan = LayerHandle<ClipRectLayer>();
+
+  void _lukis(PaintingContext context, Offset offset, _Slot slot) {
+    final anak = childForSlot(slot);
+    if (anak == null) return;
+    context.paintChild(
+      anak,
+      offset + (anak.parentData! as BoxParentData).offset,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _potongan.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      _areaTeks,
+      (context, offset) {
+        _lukis(context, offset, _Slot.teksLama);
+        _lukis(context, offset, _Slot.teks);
+      },
+      oldLayer: _potongan.layer,
+    );
+    _lukis(context, offset, _Slot.ikon);
+    _lukis(context, offset, _Slot.kartu);
+  }
+
+  @override
+  Rect? describeApproximatePaintClip(RenderObject child) =>
+      identical(child, childForSlot(_Slot.teks)) ||
+          identical(child, childForSlot(_Slot.teksLama))
+      ? _areaTeks
+      : null;
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final slot in const [_Slot.kartu, _Slot.ikon, _Slot.teks]) {
+      final anak = childForSlot(slot);
+      if (anak == null) continue;
+      final kena = result.addWithPaintOffset(
+        offset: (anak.parentData! as BoxParentData).offset,
+        position: position,
+        hitTest: (hasil, letak) => anak.hitTest(hasil, position: letak),
+      );
+      if (kena) return true;
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _potongan.layer = null;
+    super.dispose();
+  }
+}
+
+// ---- Sentuhan ----
+
+/// 9-C21: kapsul yang terasa di jari, seperti Dynamic Island: membesar saat
+/// ditekan, ikut sedikit ke samping, melar ke bawah, dan pulang bila digeser atau
+/// dilempar ke atas. Ketukannya tetap milik [child].
+///
+/// Memakai Listener, jadi jawabannya terlihat sejak jari menempel, bukan setelah
+/// gesturnya dikenali.
+class SentuhPesan extends StatefulWidget {
+  const SentuhPesan({
+    super.key,
+    required this.gerak,
+    required this.saatDitekan,
+    required this.saatDilepas,
+    required this.saatDitutup,
+    this.saatDitarik,
+    required this.child,
+  });
+
+  final GerakPesan gerak;
+  final VoidCallback saatDitekan;
+  final VoidCallback saatDilepas;
+
+  /// Digeser atau dilempar ke atas.
+  final VoidCallback saatDitutup;
+
+  /// Ditarik melewati [LetakPesan.ambangKartu]; null = pesannya tidak punya
+  /// kartu.
+  final VoidCallback? saatDitarik;
+  final Widget child;
+
+  @override
+  State<SentuhPesan> createState() => _SentuhPesanState();
+}
+
+class _SentuhPesanState extends State<SentuhPesan> {
+  /// Hanya jari pertama yang diikuti.
+  int? _jari;
+  VelocityTracker? _laju;
+
+  void _turun(PointerDownEvent e) {
+    if (_jari != null || widget.gerak.menutup) return;
+    _jari = e.pointer;
+    _laju = VelocityTracker.withKind(e.kind)
+      ..addPosition(e.timeStamp, e.position);
+    widget.gerak.sentuh(e.position);
+    widget.saatDitekan();
+  }
+
+  void _geser(PointerMoveEvent e) {
+    if (e.pointer != _jari) return;
+    _laju?.addPosition(e.timeStamp, e.position);
+    final gerak = widget.gerak..seret(e.position);
+    final tarik = widget.saatDitarik;
+    if (tarik == null ||
+        gerak.menutup ||
+        gerak.kartuTerbuka ||
+        gerak.turunJari <= LetakPesan.ambangKartu) {
+      return;
+    }
+    // Setelah menjadi kartu, sisa tarikannya tidak diikuti lagi.
+    tarik();
+    _selesai();
+  }
+
+  void _naik(PointerUpEvent e) {
+    if (e.pointer != _jari) return;
+    final gerak = widget.gerak;
+    final laju = _laju?.getVelocity().pixelsPerSecond.dy ?? 0;
+    final tutup =
+        gerak.tarik.value < -LetakPesan.ambangTutup ||
+        (laju < -LetakPesan.lemparan && gerak.turunJari < 0);
+    _selesai();
+    if (tutup && !gerak.menutup) widget.saatDitutup();
+  }
+
+  void _batal(PointerCancelEvent e) {
+    if (e.pointer == _jari) _selesai();
+  }
+
+  void _selesai() {
+    _jari = null;
+    _laju = null;
+    widget.gerak.lepas();
+    widget.saatDilepas();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: _turun,
+    onPointerMove: _geser,
+    onPointerUp: _naik,
+    onPointerCancel: _batal,
+    child: widget.child,
+  );
 }

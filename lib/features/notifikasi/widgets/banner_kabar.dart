@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_haptik.dart';
@@ -10,7 +10,10 @@ import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/notifikasi.dart';
 import '../../../routes/app_routes.dart';
+import '../../../shared/widgets/gerak_pesan.dart';
+import '../../../shared/widgets/kartu_maskot.dart';
 import '../../../shared/widgets/kendali_maskot.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/maskot_sirkel.dart';
 import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../shared/widgets/susunan_maskot.dart';
@@ -32,8 +35,12 @@ import '../notifikasi_strings.dart';
 /// 3. sapaan saat maskotnya diketuk: jumlah kabar yang belum dibaca.
 ///
 /// Hanya satu yang tampil pada satu waktu; yang lain menunggu. Pesan berikutnya
-/// mengganti isi kapsul yang sama tanpa menutupnya dulu. Kabar & sapaan digeser
-/// ke atas untuk menutup.
+/// mengganti isi kapsul yang sama tanpa menutupnya dulu.
+///
+/// 9-C21: semuanya bisa disentuh ([SentuhPesan]): ditekan, waktunya berhenti;
+/// digeser atau dilempar ke atas, ia langsung pulang (yang mengantre tampil
+/// setelahnya). Kabar yang ditarik ke bawah mekar menjadi kartu berisi teks
+/// lengkapnya & satu tombol ke tujuannya; kartu tidak menutup sendiri.
 ///
 /// Rumahnya tidak terlihat (tergulir, atau tertutup dialog, sheet, dan Drawer) →
 /// pesannya muncul dari tengah atas dan menutup ke sana. Pindah halaman atau tab
@@ -64,6 +71,10 @@ class BannerKabar extends StatefulWidget {
   static const kunciAksi = ValueKey('pulau-aksi');
   static const kunciSapaan = ValueKey('sapaan-maskot');
   static const kunciMaskot = ValueKey('maskot-sirkel');
+
+  /// 9-C21: tombol di kartu kabar, dan area di luar kartunya.
+  static const kunciTombol = ValueKey('tombol-kartu-kabar');
+  static const kunciLuar = ValueKey('luar-kartu-kabar');
 
   /// Lama kabar & sapaan tampil sebelum menutup sendiri.
   static const lamaTampil = Duration(seconds: 4);
@@ -111,9 +122,12 @@ class _Isi {
   final ({int nomor, String teks, bool bukaNotifikasi})? sapaan;
   final String kunci;
 
-  RautMaskot get raut => kabar != null || (sapaan?.bukaNotifikasi ?? false)
-      ? RautMaskot.kabar
-      : RautMaskot.senang;
+  RautMaskot get raut => switch (kabar?.jenis) {
+    JenisNotifikasi.mentor => RautMaskot.bangga,
+    JenisNotifikasi.lencana => RautMaskot.senang,
+    null when !(sapaan?.bukaNotifikasi ?? false) => RautMaskot.senang,
+    _ => RautMaskot.kabar,
+  };
 }
 
 /// Publik agar Splash bisa menyerahkan logonya ([terbangkan]).
@@ -125,11 +139,8 @@ class BannerKabarState extends State<BannerKabar>
   late final NotifikasiProvider _notifikasi;
   late final AuthProvider _auth;
 
-  late final GerakPesan _gerak = GerakPesan(
-    this,
-    saatTerbuka: _saatTerbuka,
-    saatTertutup: _saatTertutup,
-  );
+  late final GerakPesan _gerak = GerakPesan(this, saatTertutup: _saatTertutup);
+  late final WaktuPesan _waktu = WaktuPesan(_habis);
 
   /// 9-R14: logo Splash terbang ke rumah maskot di Onboarding.
   late final AnimationController _terbang;
@@ -141,10 +152,10 @@ class BannerKabarState extends State<BannerKabar>
   /// sebelumnya selama kapsulnya berganti isi.
   _Isi? _isi;
   _Isi? _isiLama;
-  Timer? _timer;
 
-  /// Maskot melirik ke pesannya hanya selama membuka, lalu kembali ke tengah.
-  bool _melirik = false;
+  /// 9-C21: true sejak pesannya digeser ke atas sampai ia pulang: yang mengantre
+  /// menunggu, bukan mengganti isinya.
+  bool _dipulangkan = false;
 
   /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas.
   bool _keRumah = false;
@@ -152,11 +163,6 @@ class BannerKabarState extends State<BannerKabar>
   ({int nomor, String teks, bool bukaNotifikasi})? _sapaan;
   int _nomorSapaan = 0;
   bool _nyala = true;
-
-  /// Jarak geser ke atas yang dianggap "tutup" (selain kecepatan lemparan), dan
-  /// sejauh apa kapsulnya mengikuti jari.
-  static const _ambangGeser = 20.0;
-  static const _geserMaks = 40.0;
 
   @override
   void initState() {
@@ -183,14 +189,22 @@ class BannerKabarState extends State<BannerKabar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _nyala = context.watch<PengaturanProvider?>()?.maskot ?? true;
+    // 9-C21: pembaca layar butuh waktu untuk sampai ke pesannya.
+    if (MediaQuery.maybeAccessibleNavigationOf(context) ?? false) {
+      _waktu.tahan(PenahanWaktu.pembacaLayar);
+    } else {
+      _waktu.lanjutkan(PenahanWaktu.pembacaLayar);
+    }
+    _gerak.langsung =
+        AppMotion.durasi(context, AppMotion.pulau) == Duration.zero;
     _pastikanKeluar();
   }
 
   @override
   void dispose() {
     if (identical(_terpasang, this)) _terpasang = null;
-    // Timer dibatalkan agar tidak menggantung (juga di test).
-    _timer?.cancel();
+    // Waktunya dibatalkan agar tidak ada Timer yang menggantung (juga di test).
+    _waktu.batal();
     _auth.removeListener(_cek);
     _notifikasi
       ..pulauTerpasang = false
@@ -287,6 +301,7 @@ class BannerKabarState extends State<BannerKabar>
       });
       return;
     }
+    if (_dipulangkan) return;
     final baru = _kandidat;
     final lama = _isi;
     if (baru == null) {
@@ -307,27 +322,31 @@ class BannerKabarState extends State<BannerKabar>
     setState(() {
       _isi = isi;
       _isiLama = null;
-      _melirik = true;
     });
     if (_bermaskot) _kendali.keluar(this);
     _gerak.buka(
       rumah ?? _tengahAtas,
       // Animasi mati → durasi 0: langsung penuh, lama tampilnya tetap.
       AppMotion.durasi(context, AppMotion.pulau),
+      bermaskot: _bermaskot,
     );
     _saatTampil(isi);
   }
 
-  /// Kapsulnya meregang ke isi yang baru tanpa menutup dulu.
+  /// Kapsulnya memekar ke isi yang baru tanpa menutup dulu.
   void _ganti(_Isi lama, _Isi baru) {
-    final lamanya = AppMotion.durasi(context, AppMotion.lamaMembal);
+    final lamanya = AppMotion.durasi(context, AppMotion.gantiPesan);
     setState(() {
       _isi = baru;
       _isiLama = lamanya == Duration.zero ? null : lama;
     });
     _gerak.gantiIsi(lamanya);
     if (_gerak.menutup) {
-      _gerak.buka(_tengahAtas, AppMotion.durasi(context, AppMotion.pulau));
+      _gerak.buka(
+        _tengahAtas,
+        AppMotion.durasi(context, AppMotion.pulau),
+        bermaskot: _bermaskot,
+      );
     }
     _saatTampil(baru);
     // Konfirmasi & sapaan yang disela sudah sempat terbaca: tidak diulang.
@@ -341,20 +360,32 @@ class BannerKabarState extends State<BannerKabar>
     // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
     // dobel dengan getar gabung (peak–end rule).
     if (isi.kabar?.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
-    _timer?.cancel();
-    _timer = Timer(
+    _waktu.mulai(
       isi.aksi == null ? BannerKabar.lamaTampil : AppMotion.pulauAksi,
-      _habis,
     );
   }
 
-  /// Waktunya habis atau digeser ke atas: antreannya maju, lalu [_cek] mengganti
-  /// isinya atau menutup.
-  void _habis() {
-    _timer?.cancel();
-    _timer = null;
+  /// Digeser atau dilempar ke atas (juga oleh pembaca layar): langsung pulang,
+  /// 1,25× lebih cepat. Yang mengantre tampil setelah maskotnya sampai.
+  void _pulangkan() {
     final isi = _isi;
     if (isi == null || _gerak.menutup) return;
+    _dipulangkan = true;
+    _majukan(isi);
+    _tutup(lama: AppMotion.pulauLempar);
+  }
+
+  /// Waktunya habis, atau kartunya ditutup dari luar: antreannya maju, lalu
+  /// [_cek] mengganti isinya atau menutup.
+  void _habis() {
+    _waktu.batal();
+    final isi = _isi;
+    if (isi == null || _gerak.menutup) return;
+    _majukan(isi);
+  }
+
+  /// Melepas [isi] dari antreannya.
+  void _majukan(_Isi isi) {
     final aksi = isi.aksi;
     if (isi.kabar != null) {
       _notifikasi.tutupKabar();
@@ -366,32 +397,41 @@ class BannerKabarState extends State<BannerKabar>
     }
   }
 
-  void _tutup() {
+  void _tutup({Duration lama = AppMotion.pulauTutup}) {
     if (_gerak.menutup) return;
-    _timer?.cancel();
-    _timer = null;
+    _waktu.batal();
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
     _keRumah = rumah != null;
-    _gerak.tutup(
-      rumah ?? _tengahAtas,
-      AppMotion.durasi(context, AppMotion.pulauTutup),
-    );
+    _gerak.tutup(rumah ?? _tengahAtas, AppMotion.durasi(context, lama));
+    // Kartunya (bila terbuka) tidak lagi menutupi halaman.
+    if (mounted) setState(() {});
   }
 
   /// Selama pulang, rumahnya bisa ikut bergerak (halaman bergeser, tergulir).
   void _ikutiRumah() {
     if (!_gerak.menutup || !_keRumah) return;
-    _gerak.asal = _kendali.kotakRumah ?? _gerak.asal;
-  }
-
-  void _saatTerbuka() {
-    if (mounted && _melirik) setState(() => _melirik = false);
+    final rumah = _kendali.kotakRumah;
+    if (rumah != null) _gerak.asal = rumah;
   }
 
   void _saatTertutup() {
     if (!mounted) return;
     setState(() => _isi = _isiLama = null);
     _kendali.pulang(this, memantul: _keRumah);
+    if (!_dipulangkan) return;
+    // Setelah frame ini, sehingga pesan berikutnya berangkat dari rumahnya.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dipulangkan = false;
+      if (mounted) _cek();
+    });
+  }
+
+  /// 9-C21: kabar ditarik ke bawah (atau dibuka pembaca layar) → kartu.
+  void _mekarkan() {
+    if (_gerak.menutup || _gerak.kartuTerbuka) return;
+    AppHaptik.ringan();
+    _waktu.tahan(PenahanWaktu.kartu);
+    setState(_gerak.mekarkanKartu);
   }
 
   /// Ketuk = aksi yang sama dengan mengetuk item di layar Notifikasi.
@@ -433,28 +473,6 @@ class BannerKabarState extends State<BannerKabar>
     }
   }
 
-  // ---- Geser ----
-
-  /// Pesan digeser: hanya bisa ke atas.
-  void _geserPesan(DragUpdateDetails d) {
-    if (_gerak.menutup) return;
-    _gerak.geser.value = (_gerak.geser.value + d.delta.dy).clamp(
-      -_geserMaks,
-      0.0,
-    );
-  }
-
-  void _lepasPesan(DragEndDetails d) {
-    final geser = _gerak.geser.value;
-    if (geser < -_ambangGeser || ((d.primaryVelocity ?? 0) < 0 && geser < 0)) {
-      _habis();
-    }
-    _kembalikanPesan();
-  }
-
-  void _kembalikanPesan() =>
-      _gerak.kembalikanGeser(AppMotion.durasi(context, AppMotion.sedang));
-
   // ---- Tampilan ----
 
   @override
@@ -469,6 +487,16 @@ class BannerKabarState extends State<BannerKabar>
           Positioned.fill(
             child: IgnorePointer(child: ExcludeSemantics(child: _logo(dari))),
           ),
+        // 9-C21: ketukan di luar kartu hanya menutupnya, tidak sampai ke halaman.
+        if (isi != null && _gerak.kartuTerbuka)
+          Positioned.fill(
+            child: GestureDetector(
+              key: BannerKabar.kunciLuar,
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _habis,
+            ),
+          ),
         if (isi != null)
           Positioned.fill(
             child: RepaintBoundary(
@@ -476,7 +504,8 @@ class BannerKabarState extends State<BannerKabar>
                 gerak: _gerak,
                 aman: aman,
                 pesan: _pesan(isi, aman),
-                maskot: _bermaskot ? _maskot(isi) : null,
+                raut: _bermaskot ? isi.raut : null,
+                kunciMaskot: BannerKabar.kunciMaskot,
               ),
             ),
           ),
@@ -505,60 +534,34 @@ class BannerKabarState extends State<BannerKabar>
     },
   );
 
-  Widget _maskot(_Isi isi) {
-    final kabar = isi.kabar;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: MaskotSirkel(
-            key: BannerKabar.kunciMaskot,
-            raut: isi.raut,
-            rautAwal: RautMaskot.diam,
-            lirik: _melirik ? const Offset(1, 0) : Offset.zero,
-          ),
-        ),
-        if (kabar != null)
-          Positioned(
-            right: -_keluarIkon,
-            bottom: -_keluarIkon,
-            width: _ukuranIkon,
-            height: _ukuranIkon,
-            child: TandaPesan(
-              child: FittedBox(
-                child: IkonNotifikasi(kabar.jenis, ukuran: _ukuranIkon * 2),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  static const _ukuranIkon = 20.0;
-  static const _keluarIkon = 2.0;
-
   Widget _pesan(_Isi isi, EdgeInsets aman) {
+    final lama = _isiLama;
     final kapsul = KapsulPesan(
       gerak: _gerak,
       aman: aman,
       bermaskot: _bermaskot,
-      isiLama: _isiLama == null ? null : _teks(_isiLama!),
-      child: _teks(isi),
+      isiLama: lama == null ? null : _isiPesan(lama),
+      isi: _isiPesan(isi),
     );
-    if (isi.aksi != null) {
-      // Konfirmasi tidak menangkap sentuhan: tidak ada yang bisa ditekan.
-      return IgnorePointer(key: BannerKabar.kunciAksi, child: kapsul);
-    }
-    return GestureDetector(
-      key: isi.kabar == null ? BannerKabar.kunciSapaan : BannerKabar.kunciKartu,
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: _aksiKetuk(isi),
-      onVerticalDragStart: (_) => _gerak.geser.stop(),
-      onVerticalDragUpdate: _geserPesan,
-      onVerticalDragEnd: _lepasPesan,
-      onVerticalDragCancel: _kembalikanPesan,
-      child: kapsul,
+    return SentuhPesan(
+      gerak: _gerak,
+      saatDitekan: () => _waktu.tahan(PenahanWaktu.jari),
+      saatDilepas: () =>
+          _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
+      saatDitutup: _pulangkan,
+      saatDitarik: isi.kabar == null ? null : _mekarkan,
+      // Konfirmasi tidak punya tujuan, jadi tidak bisa diketuk.
+      child: isi.aksi != null
+          ? KeyedSubtree(key: BannerKabar.kunciAksi, child: kapsul)
+          : GestureDetector(
+              key: isi.kabar == null
+                  ? BannerKabar.kunciSapaan
+                  : BannerKabar.kunciKartu,
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _aksiKetuk(isi),
+              child: kapsul,
+            ),
     );
   }
 
@@ -567,96 +570,118 @@ class BannerKabarState extends State<BannerKabar>
     return kabar == null ? _ketukSapaan : () => _ketukKabar(kabar);
   }
 
-  Widget _teks(_Isi isi) {
+  IsiPesan _isiPesan(_Isi isi) {
     final kabar = isi.kabar;
-    final aksi = isi.aksi;
     if (kabar != null) {
-      return _IsiKabar(
-        kabar: kabar,
-        berikon: !_bermaskot,
-        onTap: _aksiKetuk(isi),
+      return IsiPesan(
+        teks: _IsiKabar(
+          kabar: kabar,
+          onTap: _aksiKetuk(isi),
+          onTutup: _pulangkan,
+          onLengkap: _gerak.kartuTerbuka ? null : _mekarkan,
+        ),
+        ikon: IkonPesan(ikon: ikonJenis(kabar.jenis)),
+        duaBaris: kabar.tentang.isNotEmpty,
+        kartu: _KartuKabar(kabar: kabar, onBuka: _aksiKetuk(isi)),
       );
     }
-    return aksi != null
-        ? IsiPulauAksi(aksi.teks)
-        : _IsiSapaan(teks: isi.sapaan!.teks, onTap: _aksiKetuk(isi));
+    final aksi = isi.aksi;
+    if (aksi != null) {
+      return IsiPesan(
+        teks: IsiPulauAksi(aksi.teks, onTutup: _pulangkan),
+        ikon: const IkonPesan(),
+      );
+    }
+    final sapaan = isi.sapaan!;
+    return IsiPesan(
+      teks: _IsiSapaan(
+        teks: sapaan.teks,
+        onTap: _aksiKetuk(isi),
+        onTutup: _pulangkan,
+      ),
+      ikon: IkonPesan(
+        ikon: sapaan.bukaNotifikasi
+            ? Icons.notifications_none
+            : _auth.sudahMasuk
+            ? null
+            : Icons.waving_hand_outlined,
+      ),
+    );
   }
 }
 
 /// Isi kabar: dua baris pendeknya (9-E13): intinya tebal dan selalu utuh, lalu
-/// tentang apa. Teks panjangnya di layar Notifikasi. Ikon jenisnya di sudut
-/// maskot; tanpa maskot, di kiri teksnya ([berikon]).
+/// tentang apa. Teks lengkapnya di kartunya & di layar Notifikasi.
 class _IsiKabar extends StatelessWidget {
   const _IsiKabar({
     required this.kabar,
-    required this.berikon,
     required this.onTap,
+    required this.onTutup,
+    required this.onLengkap,
   });
 
   final Notifikasi kabar;
-  final bool berikon;
   final VoidCallback onTap;
+  final VoidCallback onTutup;
 
-  static const _ukuranIkon = 32.0;
+  /// Membuka kartunya; null = sudah terbuka.
+  final VoidCallback? onLengkap;
 
   @override
   Widget build(BuildContext context) {
     final teksPolos = kabar.teks.replaceAll(NotifikasiStrings.penandaTebal, '');
-    final text = Theme.of(context).textTheme;
-    // 9-J13: di atas kaca cair hanya onSurface yang cukup kontras; kedua baris
-    // dibedakan lewat ketebalan hurufnya.
-    final warna = Theme.of(context).colorScheme.onSurface;
-
-    // Pembaca layar langsung membacakan kabar (liveRegion) beserta teks lengkap.
+    final lengkap = onLengkap;
+    // Pembaca layar langsung membacakan kabar (liveRegion) beserta teks lengkap,
+    // dan bisa membuka kartunya tanpa menarik.
     return Semantics(
       container: true,
       liveRegion: true,
       button: true,
       label: NotifikasiStrings.labelBanner(teksPolos),
       onTap: onTap,
+      onDismiss: onTutup,
+      customSemanticsActions: lengkap == null
+          ? null
+          : {
+              const CustomSemanticsAction(label: NotifikasiStrings.bacaLengkap):
+                  lengkap,
+            },
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (berikon) ...[
-            IkonNotifikasi(kabar.jenis, ukuran: _ukuranIkon),
-            const SizedBox(width: AppSizes.s),
-          ],
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Intinya mengecil sedikit bila huruf sistem sangat besar,
-                // tidak pernah terpotong.
-                BarisPesan(
-                  urutan: 0,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      kabar.inti,
-                      maxLines: 1,
-                      style: text.labelLarge?.copyWith(
-                        color: warna,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-                if (kabar.tentang.isNotEmpty)
-                  BarisPesan(
-                    urutan: 1,
-                    child: Text(
-                      kabar.tentang,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: warna),
-                    ),
-                  ),
-              ],
-            ),
+      child: TeksPesan(inti: kabar.inti, tentang: kabar.tentang),
+    );
+  }
+}
+
+/// 9-C21: kartu kabar: teks lengkapnya dan satu tombol ke tujuannya.
+class _KartuKabar extends StatelessWidget {
+  const _KartuKabar({required this.kabar, required this.onBuka});
+
+  final Notifikasi kabar;
+  final VoidCallback onBuka;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final warna = Theme.of(context).colorScheme.onSurface;
+    return KartuMaskot(
+      isi: Text.rich(
+        TextSpan(
+          children: NotifikasiScreen.uraiTebal(
+            kabar.teks,
+            const TextStyle(fontWeight: FontWeight.w700),
           ),
-        ],
+        ),
+        style: text.bodyMedium?.copyWith(color: warna),
+      ),
+      aksi: SizedBox(
+        height: AppSizes.buttonHeight,
+        child: KetukMengecil(
+          child: FilledButton(
+            key: BannerKabar.kunciTombol,
+            onPressed: onBuka,
+            child: Text(labelTujuan(kabar)),
+          ),
+        ),
       ),
     );
   }
@@ -664,10 +689,15 @@ class _IsiKabar extends StatelessWidget {
 
 /// Isi sapaan maskot; sama dengan konfirmasi, tetapi bisa diketuk.
 class _IsiSapaan extends StatelessWidget {
-  const _IsiSapaan({required this.teks, required this.onTap});
+  const _IsiSapaan({
+    required this.teks,
+    required this.onTap,
+    required this.onTutup,
+  });
 
   final String teks;
   final VoidCallback onTap;
+  final VoidCallback onTutup;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -676,7 +706,8 @@ class _IsiSapaan extends StatelessWidget {
     button: true,
     label: teks,
     onTap: onTap,
+    onDismiss: onTutup,
     excludeSemantics: true,
-    child: IsiPulauAksi(teks),
+    child: TeksPesan(inti: teks, maksBaris: 2),
   );
 }

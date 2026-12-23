@@ -129,8 +129,36 @@ class AppMotion {
 
   /// 9-C16: maskot melompat dari rumahnya dan pesannya memekar di atas
   /// (tahapannya di TahapPesan); pulangnya lebih cepat ([pulauTutup]).
-  static const pulau = Duration(milliseconds: 700);
+  /// 9-C21: 700 → 900, dan isinya berganti selama [gantiPesan].
+  static const pulau = Duration(milliseconds: 900);
   static const pulauTutup = Duration(milliseconds: 460);
+  static const gantiPesan = Duration(milliseconds: 480);
+
+  /// Digeser atau dilempar ke atas: pulangnya 1,25× lebih cepat.
+  static const pulauLempar = Duration(milliseconds: 368);
+
+  /// 9-C21: pegas pesan maskot di bawah jari: ditekan (rasio redam 0,62), ditarik
+  /// ke bawah (0,55), digeser ke samping (0,5), dan mekar menjadi kartu (0,74).
+  static const pegasTekan = SpringDescription(
+    mass: 1,
+    stiffness: 420,
+    damping: 25.4,
+  );
+  static const pegasTarik = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 19.05,
+  );
+  static const pegasSamping = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 17.3,
+  );
+  static const pegasKartu = SpringDescription(
+    mass: 1,
+    stiffness: 230,
+    damping: 22.45,
+  );
 
   /// Kapsul navigasi mengecil/membesar saat isi digulir.
   static const kapsul = Duration(milliseconds: 280);
@@ -181,11 +209,13 @@ class AppMotion {
   static const kurvaMembalTipis = KurvaMembal(0.07);
   static const lamaMembal = Duration(milliseconds: 520);
 
-  /// Pesan maskot: lebar mendahului, tinggi menyusul sejauh ini.
-  static const jedaTinggiPulau = Duration(milliseconds: 60);
-
   /// Konfirmasi singkat (PulauAksi) bertahan sebelum menyusut.
   static const pulauAksi = Duration(milliseconds: 2000);
+
+  /// 9-C21: waktu tampil pesan dihitung per langkah ini agar bisa berhenti selama
+  /// ditekan; setelah dilepas tersisa paling sedikit [sisaPesan].
+  static const langkahWaktu = Duration(milliseconds: 100);
+  static const sisaPesan = Duration(milliseconds: 1200);
 
   /// TombolProses: tombol menyusut menjadi lingkaran, lalu centangnya
   /// tergambar. Proses simulasi gabung = [prosesSingkat]; bersama centangnya

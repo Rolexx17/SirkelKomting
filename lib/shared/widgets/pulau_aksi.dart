@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/pengaturan_provider.dart';
+import 'gerak_pesan.dart';
 import 'kendali_maskot.dart';
 import 'maskot_sirkel.dart';
 import 'susunan_maskot.dart';
@@ -75,37 +74,27 @@ class PulauAksi {
   }
 }
 
-/// Isi konfirmasi: satu kalimat; rautnya sudah menandakan berhasil.
+/// Isi konfirmasi: satu kalimat. Dibacakan sebagai kabar, bukan tombol, karena
+/// tidak punya tujuan.
 class IsiPulauAksi extends StatelessWidget {
-  const IsiPulauAksi(this.teks, {super.key});
+  const IsiPulauAksi(this.teks, {super.key, this.onTutup});
 
   final String teks;
+
+  /// Menutupnya lewat pembaca layar.
+  final VoidCallback? onTutup;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: true,
-    // widthFactor 1: kapsulnya selebar teksnya.
-    child: Align(
-      alignment: Alignment.centerLeft,
-      widthFactor: 1,
-      heightFactor: 1,
-      child: BarisPesan(
-        urutan: 0,
-        child: Text(
-          teks,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ),
-    ),
+    onDismiss: onTutup,
+    child: TeksPesan(inti: teks, maksBaris: 2),
   );
 }
 
 /// Konfirmasi yang berdiri sendiri di Overlay (lihat [PulauAksi.tampilkan]):
-/// gerak & tempatnya sama dengan pesan BannerKabar, tanpa antrean.
+/// bahan, gerak, dan sentuhannya sama dengan pesan BannerKabar, tanpa antrean.
 class _PesanLepas extends StatefulWidget {
   const _PesanLepas({required this.teks, required this.saatSelesai});
 
@@ -121,21 +110,34 @@ class _PesanLepasState extends State<_PesanLepas>
   static final _kendali = KendaliMaskot.bersama;
 
   late final GerakPesan _gerak = GerakPesan(this, saatTertutup: _selesai);
-  Timer? _timer;
+  late final WaktuPesan _waktu = WaktuPesan(_tutup);
+  bool _dimulai = false;
   bool _bermaskot = true;
   bool _keRumah = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_timer != null) return;
+    _gerak.langsung =
+        AppMotion.durasi(context, AppMotion.pulau) == Duration.zero;
+    if (MediaQuery.maybeAccessibleNavigationOf(context) ?? false) {
+      _waktu.tahan(PenahanWaktu.pembacaLayar);
+    } else {
+      _waktu.lanjutkan(PenahanWaktu.pembacaLayar);
+    }
+    if (_dimulai) return;
+    _dimulai = true;
     _bermaskot =
         (context.read<PengaturanProvider?>()?.maskot ?? true) &&
         !_kendali.tersembunyi;
     final dari = _tempatMaskot();
     if (_bermaskot) _kendali.keluar(this);
-    _gerak.buka(dari, AppMotion.durasi(context, AppMotion.pulau));
-    _timer = Timer(AppMotion.pulauAksi, _tutup);
+    _gerak.buka(
+      dari,
+      AppMotion.durasi(context, AppMotion.pulau),
+      bermaskot: _bermaskot,
+    );
+    _waktu.mulai(AppMotion.pulauAksi);
   }
 
   /// Rumah maskot yang terlihat, atau tengah atas layar.
@@ -149,10 +151,12 @@ class _PesanLepasState extends State<_PesanLepas>
         );
   }
 
-  void _tutup() => _gerak.tutup(
-    _tempatMaskot(),
-    AppMotion.durasi(context, AppMotion.pulauTutup),
-  );
+  void _tutup() => _pulang(AppMotion.pulauTutup);
+
+  void _pulang(Duration lama) {
+    _waktu.batal();
+    _gerak.tutup(_tempatMaskot(), AppMotion.durasi(context, lama));
+  }
 
   void _selesai() {
     _kendali.pulang(this, memantul: _keRumah);
@@ -161,7 +165,7 @@ class _PesanLepasState extends State<_PesanLepas>
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _waktu.batal();
     _kendali.pulang(this);
     _gerak.dispose();
     super.dispose();
@@ -170,22 +174,28 @@ class _PesanLepasState extends State<_PesanLepas>
   @override
   Widget build(BuildContext context) {
     final aman = MediaQuery.viewPaddingOf(context);
-    return IgnorePointer(
-      child: SusunanMaskot(
+    return SusunanMaskot(
+      gerak: _gerak,
+      aman: aman,
+      raut: _bermaskot ? RautMaskot.senang : null,
+      pesan: SentuhPesan(
         gerak: _gerak,
-        aman: aman,
-        pesan: KapsulPesan(
+        saatDitekan: () => _waktu.tahan(PenahanWaktu.jari),
+        saatDilepas: () =>
+            _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
+        saatDitutup: () => _pulang(AppMotion.pulauLempar),
+        child: KapsulPesan(
           gerak: _gerak,
           aman: aman,
           bermaskot: _bermaskot,
-          child: IsiPulauAksi(widget.teks),
+          isi: IsiPesan(
+            teks: IsiPulauAksi(
+              widget.teks,
+              onTutup: () => _pulang(AppMotion.pulauLempar),
+            ),
+            ikon: const IkonPesan(),
+          ),
         ),
-        maskot: _bermaskot
-            ? const MaskotSirkel(
-                raut: RautMaskot.senang,
-                rautAwal: RautMaskot.diam,
-              )
-            : null,
       ),
     );
   }

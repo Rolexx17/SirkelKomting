@@ -86,6 +86,13 @@ void ketukNotifikasi(
   }
 }
 
+/// 9-C21: label tombol kartu kabar [n], sesuai tujuan [ketukNotifikasi].
+String labelTujuan(Notifikasi n) => n.sirkelId != null
+    ? NotifikasiStrings.lihatSirkel
+    : n.jenis == JenisNotifikasi.lencana || n.jenis == JenisNotifikasi.mentor
+    ? NotifikasiStrings.bukaProfil
+    : NotifikasiStrings.bukaNotifikasi;
+
 /// Layar Notifikasi: daftar kabar per grup ("Hari ini", "Minggu ini")
 /// dengan status belum dibaca dari NotifikasiProvider (badge ikut berubah).
 class NotifikasiScreen extends StatefulWidget {
@@ -514,7 +521,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 /// 8-C3: ikon jenis notifikasi dalam lingkaran tonal; warnanya per kategori
 /// (Sesi = primaryContainer, Sirkel = aksenContainer, Akun =
 /// lembutContainer), sehingga kategori langsung terlihat tanpa dibaca.
-/// 9-C1: widget publik, dipakai juga BannerKabar.
 class IkonNotifikasi extends StatelessWidget {
   const IkonNotifikasi(this.jenis, {super.key, this.ukuran = AppSizes.avatarM});
 

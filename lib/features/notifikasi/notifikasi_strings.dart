@@ -17,6 +17,13 @@ class NotifikasiStrings {
   // 9-C1: kabar baru yang disampaikan maskot
   static String labelBanner(String teks) => 'Kabar baru: $teks';
 
+  // 9-C21: kartu kabar yang ditarik ke bawah: tombolnya menurut tujuannya, dan
+  // nama aksinya bagi pembaca layar
+  static const lihatSirkel = 'Lihat sirkel';
+  static const bukaProfil = 'Buka Profil';
+  static const bukaNotifikasi = 'Buka Notifikasi';
+  static const bacaLengkap = 'Baca kabar lengkap';
+
   // 9-C16: maskot di judul halaman & sapaannya saat diketuk
   static const maskot = 'Maskot Sirkel';
   static const sapaanMaskot = 'Hai, aku teman belajarmu di Sirkel';
