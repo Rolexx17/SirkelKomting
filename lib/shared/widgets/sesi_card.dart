@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
@@ -157,8 +158,8 @@ class SesiCard extends StatelessWidget {
       ),
     );
 
-    // Warna latar kartu dari CardTheme (surfaceContainerLow), sama dengan
-    // bingkai AvatarStack di atas.
+    // 9-E15: kaca isi dari CardTheme. Kartu ini tidak bersampul; blok tanggalnya
+    // sudah berjarak 12 dari tepi.
     return KetukMengecil(
       enabled: onTap != null,
       child: Card(
@@ -312,7 +313,7 @@ class TombolAksiSesi extends StatelessWidget {
   final DateTime sekarang;
   final VoidCallback onBukaSesi;
 
-  /// Gaya tambahan, misalnya latar surface di atas kartu primary Beranda.
+  /// Pengganti gaya tonal bawaan, misalnya di atas kartu primary Beranda.
   final ButtonStyle? style;
 
   @override
@@ -324,9 +325,19 @@ class TombolAksiSesi extends StatelessWidget {
         ? (SirkelSayaStrings.masukSesi, Icons.videocam)
         : (SirkelSayaStrings.detailSesi, Icons.info_outline);
 
+    // 9-J15: tema FilledButton berlaku juga untuk varian tonal, jadi warna
+    // tonalnya ditulis di sini.
+    final scheme = Theme.of(context).colorScheme;
     return KetukMengecil(
       child: FilledButton.tonalIcon(
-        style: style,
+        style:
+            style ??
+            FilledButton.styleFrom(
+              backgroundColor: context.kacaIsi.berwarna(
+                scheme.secondaryContainer,
+              ),
+              foregroundColor: scheme.onSecondaryContainer,
+            ),
         onPressed: online ? onBukaSesi : () => bukaDenah(context, sirkel),
         icon: Icon(ikon),
         // Umpan balik: label berganti halus (misalnya "Detail sesi" →

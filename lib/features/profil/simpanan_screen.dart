@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
@@ -134,7 +135,10 @@ class _SimpananScreenState extends State<SimpananScreen> {
         bisaDigeser: false,
         tabBar: TabBar(
           // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-          indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+          indicator: IndikatorKaca.untuk(
+            Theme.of(context).colorScheme,
+            solid: context.kacaIsi.solid,
+          ),
           indicatorAnimation: TabIndicatorAnimation.elastic,
           onTap: getarTab,
           tabs: [

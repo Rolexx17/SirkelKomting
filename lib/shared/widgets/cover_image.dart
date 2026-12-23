@@ -19,7 +19,7 @@ class CoverImage extends StatelessWidget {
 
   /// Radius sudut; isi 0 bila sudut sudah dipotong oleh induknya (misalnya Card).
   /// 8-E2: bawaan 16 (gambar di dalam isi); sejak radiusM naik ke 24 sampul
-  /// di dalam kartu memakai 0 dan ikut sudut kartu.
+  /// di dalam kartu memakai 0 dan ikut sudut pembungkusnya ([SampulSisipan]).
   final double radius;
 
   @override
@@ -46,4 +46,35 @@ class CoverImage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 9-E15: sampul ([child]) yang disisipkan [AppSizes.sisipanSampul] dari tepi atas,
+/// kiri, dan kanan kartu kaca, sehingga kartunya terlihat seperti bingkai kaca.
+///
+/// Dasar: sudut konsentris (Apple HIG) — sudut sampul = sudut kartu − jaraknya,
+/// jadi lebar bingkainya sama di sisi maupun di pojok.
+class SampulSisipan extends StatelessWidget {
+  const SampulSisipan({
+    super.key,
+    this.radiusKartu = AppSizes.radiusM,
+    required this.child,
+  });
+
+  /// Sudut kartu pembungkusnya.
+  final double radiusKartu;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSizes.sisipanSampul,
+      AppSizes.sisipanSampul,
+      AppSizes.sisipanSampul,
+      0,
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(radiusKartu - AppSizes.sisipanSampul),
+      child: child,
+    ),
+  );
 }

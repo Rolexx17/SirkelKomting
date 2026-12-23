@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/theme/bahan_isi.dart';
 import '../../../data/models/bagian_materi.dart';
 import '../materi_strings.dart';
 
@@ -63,7 +64,7 @@ class IsiBagianMateri extends StatelessWidget {
   }
 }
 
-/// Kotak rumus: latar secondaryContainer, satu rumus per baris.
+/// Kotak rumus: kaca isi secondaryContainer, satu rumus per baris.
 class KotakRumus extends StatelessWidget {
   const KotakRumus({super.key, required this.rumus});
 
@@ -74,12 +75,13 @@ class KotakRumus extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final warna = scheme.onSecondaryContainer;
+    final bahan = context.kacaIsi;
 
     return Container(
       padding: const EdgeInsets.all(AppSizes.m),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppSizes.radiusS),
+      decoration: bahan.hiasan(
+        warna: bahan.berwarna(scheme.secondaryContainer),
+        bentuk: bahan.bentuk(AppSizes.radiusInput),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,12 +129,12 @@ class KotakKode extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final bahan = context.kacaIsi;
 
     return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppSizes.radiusS),
-        border: Border.all(color: scheme.outlineVariant),
+      decoration: bahan.hiasan(
+        warna: bahan.berwarna(scheme.surfaceContainerHighest),
+        bentuk: bahan.bentuk(AppSizes.radiusInput),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +229,7 @@ class TabelMateriView extends StatelessWidget {
   }
 }
 
-/// Contoh soal (soal → pembahasan) dalam kartu bergaris tepi.
+/// Contoh soal (soal → pembahasan) dalam kotak kaca isi.
 class KartuContohSoal extends StatelessWidget {
   const KartuContohSoal({super.key, required this.contoh});
 
@@ -238,12 +240,13 @@ class KartuContohSoal extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final label = text.labelLarge?.copyWith(color: scheme.primary);
+    final bahan = context.kacaIsi;
 
     return Container(
       padding: const EdgeInsets.all(AppSizes.m),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSizes.radiusS),
-        border: Border.all(color: scheme.outlineVariant),
+      decoration: bahan.hiasan(
+        warna: bahan.isian,
+        bentuk: bahan.bentuk(AppSizes.radiusInput),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,14 +280,14 @@ class RingkasanMateri extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final bahan = context.kacaIsi;
 
     return Container(
       padding: const EdgeInsets.all(AppSizes.m),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        // 8-E2: kotak di dalam kertas memakai sudut 16 (radiusM kini 24,
-        // terlalu bulat untuk kotak isi).
-        borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+      // 8-E2: kotak di dalam lembar bacaan memakai sudut 16.
+      decoration: bahan.hiasan(
+        warna: bahan.berwarna(scheme.primaryContainer),
+        bentuk: bahan.bentuk(AppSizes.radiusInput),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

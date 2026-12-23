@@ -25,6 +25,9 @@ import 'user_avatar.dart';
 
 /// Kartu ringkasan satu sirkel. Dipakai di Beranda, Jelajah, Sirkel Saya, dan Simpanan.
 ///
+/// 9-E15: kartu kaca isi (warna & tepi cahaya dari tema) dengan sampul yang
+/// disisipkan di dalamnya ([SampulSisipan]).
+///
 /// 8-J2 (clean-playful): sampul berpil (kiri atas mode + lokasi singkat,
 /// kanan atas status/sisa kursi kritis + penanda simpan), badan dengan eyebrow
 /// mata kuliah, judul ExtraBold maks 2 baris, dan mentor.
@@ -118,7 +121,11 @@ class SirkelCard extends StatelessWidget {
   /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
   /// Sirkel).
   Widget _sampul(BuildContext context) {
-    final tinggi = compact ? AppSizes.coverCardCompact : AppSizes.coverCard;
+    // 9-E15: jarak tepi atas diambil dari tinggi sampul, jadi tinggi kartu (dan
+    // sel grid yang menghitungnya) tidak berubah.
+    final tinggi =
+        (compact ? AppSizes.coverCardCompact : AppSizes.coverCard) -
+        AppSizes.sisipanSampul;
     final gambar = AnimatedSwitcher(
       duration: AppMotion.durasi(context, AppMotion.sedang),
       child: sirkel.cover.isEmpty
@@ -438,27 +445,31 @@ class SirkelCard extends StatelessWidget {
             children: [
               // P6: Stack menumpuk pil mode/lokasi di kiri atas dan status +
               // penanda simpan di kanan atas sampul.
-              Stack(
-                children: [
-                  _sampul(context),
-                  Positioned(
-                    left: AppSizes.sm,
-                    top: AppSizes.sm,
-                    right: AppSizes.sm,
-                    // 8.2b: lebar pil dibaca agar baris tidak pernah
-                    // overflow. Prioritas: status kanan (data asli) tetap
-                    // terbaca; lokasi di pil mode disembunyikan lebih dulu
-                    // saat sempit; semua teks pil satu baris + elipsis.
-                    child: LayoutBuilder(
-                      builder: (context, batas) => _barisPil(
-                        context,
-                        lebar: batas.maxWidth,
-                        status: statusSampul,
-                        disimpan: disimpan,
+              // 9-E15: sampul disisipkan 8 px di dalam kartu kaca; sudutnya
+              // sepusat dengan sudut kartu, dan pilnya sepusat dengan sampul.
+              SampulSisipan(
+                child: Stack(
+                  children: [
+                    _sampul(context),
+                    Positioned(
+                      left: AppSizes.xs,
+                      top: AppSizes.xs,
+                      right: AppSizes.xs,
+                      // 8.2b: lebar pil dibaca agar baris tidak pernah
+                      // overflow. Prioritas: status kanan (data asli) tetap
+                      // terbaca; lokasi di pil mode disembunyikan lebih dulu
+                      // saat sempit; semua teks pil satu baris + elipsis.
+                      child: LayoutBuilder(
+                        builder: (context, batas) => _barisPil(
+                          context,
+                          lebar: batas.maxWidth,
+                          status: statusSampul,
+                          disimpan: disimpan,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(

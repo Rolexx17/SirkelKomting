@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/theme/bahan_isi.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
@@ -54,8 +55,9 @@ class HariIniCard extends StatelessWidget {
   /// Cincin tidak pernah benar-benar kosong agar tetap terbaca sebagai cincin.
   static const _nilaiMinimum = 0.1;
 
-  /// Opasitas teks sekunder & lingkaran latar cincin di atas sorotan.
-  static const _opasitasLembut = 0.85;
+  /// Opasitas teks sekunder & lingkaran latar cincin di atas sorotan. 9-E15:
+  /// 0,85 → 0,92, karena latarnya kini sedikit tembus pandang (tetap ≥ 4,5:1).
+  static const _opasitasLembut = 0.92;
   static const _opasitasLatarCincin = 0.24;
 
   /// Nilai cincin hitung mundur: 1 − selisihHari ÷ 7, dijepit 0,1–1.
@@ -70,6 +72,7 @@ class HariIniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = context.warna;
+    final bahan = context.kacaIsi;
     final text = Theme.of(context).textTheme;
     final teks = warna.onSorotan;
     final teksLembut = teks.withValues(alpha: _opasitasLembut);
@@ -130,12 +133,13 @@ class HariIniCard extends StatelessWidget {
       ],
     );
 
-    // P5: Container berhias (warna sorotan, sudut 28) menjadi latar kartu.
+    // P5: Container berhias (kaca isi berwarna sorotan, sudut 28) menjadi latar
+    // kartu (9-E15).
     return Container(
       padding: const EdgeInsets.all(AppSizes.l),
-      decoration: BoxDecoration(
-        color: warna.sorotan,
-        borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
+      decoration: bahan.hiasan(
+        warna: bahan.pekat(warna.sorotan),
+        bentuk: bahan.bentuk(AppSizes.radiusSorotan),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +183,7 @@ class HariIniCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSizes.sm),
               // 9-R14: tanpa GerakDiam napas lagi. Beranda paling banyak dua
-              // gerak diam: latar kepala yang hanyut dan maskot.
+              // gerak diam; latar halamannya sendiri diam (9-J15).
               _CincinHitungMundur(sesi: sesi, sekarang: sekarang),
             ],
           ),

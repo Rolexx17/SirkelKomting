@@ -95,7 +95,6 @@ class _LaporanSheetState extends State<_LaporanSheet> {
           // RadioGroup (Flutter ≥ 3.35) memegang pilihan; RadioListTile cukup value.
           // 8-J3: pilihan alasan dalam kartu bergrup dengan pemisah.
           Card(
-            color: scheme.surfaceContainerHigh,
             child: RadioGroup<String>(
               groupValue: _alasan,
               onChanged: (a) => setState(() => _alasan = a),

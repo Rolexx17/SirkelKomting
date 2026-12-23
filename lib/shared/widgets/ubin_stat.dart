@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
-import 'kaca_buram.dart';
+import '../../core/theme/bahan_isi.dart';
 import 'ketuk_mengecil.dart';
 
 /// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
@@ -33,7 +33,8 @@ class UbinStat extends StatelessWidget {
   /// Keterangan kecil di bawah nilai.
   final String? keterangan;
 
-  /// Latar ubin (WarnaSirkel/colorScheme); null = surfaceContainerLow.
+  /// Warna ubin (WarnaSirkel/colorScheme), dijadikan kaca isi berwarna; null =
+  /// kaca kartu biasa.
   final Color? warnaLatar;
 
   /// Warna semua teks; null = onSurface. Harus berkontras ≥ 4,5 terhadap
@@ -53,7 +54,9 @@ class UbinStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final latar = warnaLatar ?? scheme.surfaceContainerLow;
+    final bahan = context.kacaIsi;
+    final warna = warnaLatar;
+    final latar = warna == null ? bahan.kartu : bahan.berwarna(warna);
     final teks = warnaTeks ?? scheme.onSurface;
     final gayaNilai = (besar ? text.displaySmall : text.headlineMedium)
         ?.copyWith(color: teks, fontWeight: FontWeight.w800);
@@ -103,25 +106,15 @@ class UbinStat extends StatelessWidget {
       ),
     );
 
-    final bentuk = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppSizes.radiusM),
-    );
-    // 9-R9: tepi cahaya kaca. Latarnya tetap pekat: tidak ada gambar di
-    // baliknya, dan warna ubin dipilih berkontras ≥ 4,5 dengan teksnya.
-    final isi = Stack(
-      fit: StackFit.passthrough,
-      children: [
-        teksUbin,
-        Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
-      ],
-    );
+    // 9-E15: kaca isi; tepi cahayanya digambar bentuknya sendiri.
+    final bentuk = bahan.bentuk();
     final ketuk = onTap;
     if (ketuk == null) {
       return Material(
         color: latar,
         shape: bentuk,
         clipBehavior: Clip.antiAlias,
-        child: isi,
+        child: teksUbin,
       );
     }
     return Semantics(
@@ -131,7 +124,7 @@ class UbinStat extends StatelessWidget {
           color: latar,
           shape: bentuk,
           clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: ketuk, child: isi),
+          child: InkWell(onTap: ketuk, child: teksUbin),
         ),
       ),
     );

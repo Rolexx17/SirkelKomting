@@ -551,8 +551,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                         if (_tanggal case final tanggal?)
                           KetukMengecil(
                             child: InputChip(
-                              avatar: const Icon(Icons.event),
+                              avatar: Icon(
+                                Icons.event,
+                                color: scheme.onPrimary,
+                              ),
                               label: Text(formatTanggalSingkat(tanggal)),
+                              deleteIconColor: scheme.onPrimary,
                               selected: true,
                               showCheckmark: false,
                               onPressed: _pilihTanggal,

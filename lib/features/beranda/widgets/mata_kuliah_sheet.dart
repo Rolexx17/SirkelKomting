@@ -122,12 +122,7 @@ class _MataKuliahSheet extends StatelessWidget {
               ] else ...[
                 // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
                 // dalam lingkaran tonal.
-                Material(
-                  color: scheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                Card(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

@@ -61,6 +61,7 @@ class MateriCard extends StatelessWidget {
   /// konteks dan gerak zoom ke Detail materi.
   MateriCard get gambar => MateriCard(materi: materi, parallax: parallax);
 
+  /// Tinggi bagian sampul termasuk jarak tepi atasnya ([SampulSisipan]).
   static const tinggiSampul = 92.0;
 
   /// Perkiraan tinggi bagian teks (padding + overline 2 baris + judul 3 baris +
@@ -79,9 +80,13 @@ class MateriCard extends StatelessWidget {
     return tinggiSampul + tinggiIsi * skalaTeks;
   }
 
-  /// 8-E2: tinggi bar progres baca di tepi bawah sampul (menumpuk di sampul,
+  /// 8-E2: tinggi bar progres baca di dekat tepi bawah sampul (menumpuk di sampul,
   /// tidak menambah tinggi kartu).
   static const tinggiBarProgres = 4.0;
+
+  /// Ruang penanda simpan di kanan atas: ikon 16 + padding 4 + 4, dan jarak 4
+  /// di kedua sisinya.
+  static const _lebarTanda = AppSizes.iconS + AppSizes.xs * 4;
 
   /// Opasitas latar pil di atas sampul.
   static const _opasitasLatar = 0.92;
@@ -91,7 +96,7 @@ class MateriCard extends StatelessWidget {
     final gambar = CoverImage(
       path: materi.cover,
       width: double.infinity,
-      height: tinggiSampul,
+      height: tinggiSampul - AppSizes.sisipanSampul,
       radius: 0,
     );
     final tag = heroTag;
@@ -123,7 +128,7 @@ class MateriCard extends StatelessWidget {
     final ketuk =
         onTap ?? (dariKartu == null ? null : () => dariKartu(context));
 
-    // P4: Card warna surfaceContainerLow, elevation 0, sudut 24 (dari cardTheme).
+    // P4: Card kaca isi, elevation 0, sudut 24 (dari cardTheme).
     // KetukMengecil (Listener) hanya menambah efek tekan.
     final kartu = KetukMengecil(
       enabled: ketuk != null,
@@ -136,80 +141,94 @@ class MateriCard extends StatelessWidget {
             children: [
               // P6: Stack menumpuk penanda "tersimpan" di pojok kanan atas sampul
               // dan label "Selesai dibaca" di pojok kiri atas.
-              Stack(
-                children: [
-                  _sampul(),
-                  // 7.1b: label selesai di atas sampul (bukan di baris info),
-                  // karena di grid 2 kolom 360 px baris info + label tidak muat
-                  // tanpa memotong teks. Tinggi dan hierarki kartu tetap.
-                  if (selesai)
-                    Positioned(
-                      top: AppSizes.s,
-                      left: AppSizes.s,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSizes.xs,
-                          AppSizes.xs,
-                          AppSizes.s,
-                          AppSizes.xs,
-                        ),
-                        // 8-E2: pil kuning lembut (aksenContainer) agar capaian
-                        // terlihat menonjol.
-                        decoration: ShapeDecoration(
-                          color: warna.aksenContainer,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: LabelStatus(
-                          JenisStatus.selesaiBaca,
-                          gaya: text.labelSmall,
-                          warna: warna.onAksenContainer,
-                        ),
-                      ),
-                    ),
-                  if (disimpan)
-                    Positioned(
-                      top: AppSizes.s,
-                      right: AppSizes.s,
-                      child: Tooltip(
-                        message: MateriStrings.tersimpan,
-                        // P5: gaya sama seperti ModeBadge (latar surface 92%, sudut 8).
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSizes.xs),
-                          decoration: BoxDecoration(
-                            color: scheme.surface.withValues(
-                              alpha: _opasitasLatar,
+              // 9-E15: sampul disisipkan 8 px di dalam kartu kaca.
+              SampulSisipan(
+                child: Stack(
+                  children: [
+                    _sampul(),
+                    // 7.1b: label selesai di atas sampul (bukan di baris info),
+                    // karena di grid 2 kolom 360 px baris info + label tidak muat
+                    // tanpa memotong teks. Tinggi dan hierarki kartu tetap.
+                    if (selesai)
+                      Positioned(
+                        top: AppSizes.xs,
+                        left: AppSizes.xs,
+                        // Selebar sampul (dikurangi penanda simpan): di kartu sempit
+                        // atau huruf besar labelnya terlipat, bukan terpotong.
+                        right: disimpan ? _lebarTanda : AppSizes.xs,
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSizes.xs,
+                              AppSizes.xs,
+                              AppSizes.s,
+                              AppSizes.xs,
                             ),
-                            shape: BoxShape.circle,
-                          ),
-                          // Pola ikon simpan yang sama dengan Detail Materi.
-                          child: IkonSimpan(
-                            disimpan: true,
-                            ukuran: AppSizes.iconS,
-                            warna: scheme.primary,
+                            // 8-E2: pil kuning lembut (aksenContainer) agar capaian
+                            // terlihat menonjol.
+                            decoration: ShapeDecoration(
+                              color: warna.aksenContainer,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: LabelStatus(
+                              JenisStatus.selesaiBaca,
+                              gaya: text.labelSmall,
+                              warna: warna.onAksenContainer,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  // Dasar: show, don't tell — progres baca digambar sebagai bar
-                  // tipis (apa adanya: baru dibuka di bagian pertama = 0).
-                  if (rasioBaca != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: LinearProgressIndicator(
-                        value: rasioBaca,
-                        minHeight: tinggiBarProgres,
-                        color: scheme.primary,
-                        backgroundColor: scheme.surface.withValues(
-                          alpha: _opasitasLatar,
-                        ),
-                        semanticsLabel: MateriStrings.semantikProgresBaca(
-                          (rasioBaca * 100).round(),
+                    if (disimpan)
+                      Positioned(
+                        top: AppSizes.xs,
+                        right: AppSizes.xs,
+                        child: Tooltip(
+                          message: MateriStrings.tersimpan,
+                          // P5: gaya sama seperti ModeBadge (latar surface 92%, sudut 8).
+                          child: Container(
+                            padding: const EdgeInsets.all(AppSizes.xs),
+                            decoration: BoxDecoration(
+                              color: scheme.surface.withValues(
+                                alpha: _opasitasLatar,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            // Pola ikon simpan yang sama dengan Detail Materi.
+                            child: IkonSimpan(
+                              disimpan: true,
+                              ukuran: AppSizes.iconS,
+                              warna: scheme.primary,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                    // Dasar: show, don't tell — progres baca digambar sebagai bar
+                    // tipis (apa adanya: baru dibuka di bagian pertama = 0).
+                    if (rasioBaca != null)
+                      Positioned(
+                        // 9-E15: menjorok agar ujungnya tidak terpotong sudut
+                        // sampul.
+                        left: AppSizes.sm,
+                        right: AppSizes.sm,
+                        bottom: AppSizes.xs,
+                        child: LinearProgressIndicator(
+                          value: rasioBaca,
+                          minHeight: tinggiBarProgres,
+                          borderRadius: BorderRadius.circular(
+                            tinggiBarProgres / 2,
+                          ),
+                          color: scheme.primary,
+                          backgroundColor: scheme.surface.withValues(
+                            alpha: _opasitasLatar,
+                          ),
+                          semanticsLabel: MateriStrings.semantikProgresBaca(
+                            (rasioBaca * 100).round(),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(

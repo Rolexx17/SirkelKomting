@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
@@ -99,7 +100,10 @@ class DenahScreen extends StatelessWidget {
           title: Text(lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi),
           bottom: TabBar(
             // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya & Simpanan.
-            indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
+            indicator: IndikatorKaca.untuk(
+              Theme.of(context).colorScheme,
+              solid: context.kacaIsi.solid,
+            ),
             indicatorAnimation: TabIndicatorAnimation.elastic,
             onTap: getarTab,
             tabs: [

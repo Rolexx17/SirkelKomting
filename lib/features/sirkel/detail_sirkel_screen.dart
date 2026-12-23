@@ -17,16 +17,15 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
-import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/menu_kaca.dart';
 import '../../shared/widgets/mode_badge.dart';
+import '../../shared/widgets/pil_kaca.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -51,7 +50,7 @@ import 'sirkel_strings.dart';
 import 'sirkel_waktu.dart';
 import 'widgets/lingkaran_kursi.dart';
 
-/// 8-J2: tinggi tepi lembar isi yang menumpuk di atas sampul (sudut atas 28),
+/// 8-J2: tinggi tepi lembar isi yang menumpuk di atas sampul (sudut atas 24),
 /// sehingga isi Detail tampak seperti lembar yang ditarik ke atas sampul.
 const _tumpukLembar = AppSizes.xl;
 
@@ -708,18 +707,27 @@ class _AppBarSampul extends StatelessWidget {
         ],
         const SizedBox(width: AppSizes.s),
       ],
-      // 8-J2: tepi atas lembar isi (sudut 28) menumpuk 24 px di atas sampul.
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(_tumpukLembar),
-        child: _TepiLembar(tampil: !ciut),
+      // 8-J2: tepi atas lembar isi menumpuk 24 px di atas sampul. 9-E15:
+      // lembarnya LatarHalaman sendiri, jadi sampulnya yang dipotong
+      // ([_PotongLembar]) dan di sini cukup ruangnya.
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(_tumpukLembar),
+        child: SizedBox(height: _tumpukLembar),
       ),
       flexibleSpace: Stack(
         fit: StackFit.expand,
         children: [
-          KacaBuram(aktif: ciut, garisBawah: true),
-          FlexibleSpaceBar(
-            collapseMode: CollapseMode.parallax,
-            background: _SampulDetail(path: sirkel.cover),
+          KacaBuram(
+            aktif: ciut,
+            warnaDiam: scheme.surface.withValues(alpha: 0),
+            garisBawah: true,
+          ),
+          ClipPath(
+            clipper: const _PotongLembar(),
+            child: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: _SampulDetail(path: sirkel.cover),
+            ),
           ),
         ],
       ),
@@ -727,36 +735,39 @@ class _AppBarSampul extends StatelessWidget {
   }
 }
 
-/// Tepi atas lembar isi Detail: pita setinggi [_tumpukLembar] berwarna
-/// surface dengan sudut atas [AppSizes.radiusSorotan], diletakkan di bagian
-/// bawah SliverAppBar sehingga menumpuk di atas sampul. 9-J7: tembus pandang
-/// saat header menciut ([tampil] false), agar kaca bar terlihat utuh.
-class _TepiLembar extends StatelessWidget {
-  const _TepiLembar({required this.tampil});
-
-  final bool tampil;
+/// Memotong sampul header di tepi bawahnya: pita setinggi [_tumpukLembar] bersudut
+/// atas membulat dibiarkan kosong, sehingga isi Detail tampak seperti lembar yang
+/// ditarik ke atas sampul. Karena sampulnya yang dipotong (bukan ditutup warna),
+/// lembar itu menyatu dengan LatarHalaman.
+class _PotongLembar extends CustomClipper<Path> {
+  const _PotongLembar();
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: AppMotion.durasi(context, AppMotion.pendek),
-      height: _tumpukLembar,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface
-            .withValues(alpha: tampil ? 1 : 0),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppSizes.radiusSorotan),
-        ),
-      ),
-    );
+  Path getClip(Size size) {
+    const sudut = Radius.circular(_tumpukLembar);
+    final atas = size.height - _tumpukLembar;
+    return Path()
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..arcToPoint(
+        Offset(size.width - _tumpukLembar, atas),
+        radius: sudut,
+        clockwise: false,
+      )
+      ..lineTo(_tumpukLembar, atas)
+      ..arcToPoint(Offset(0, size.height), radius: sudut, clockwise: false)
+      ..close();
   }
+
+  @override
+  bool shouldReclip(_PotongLembar oldClipper) => false;
 }
 
 /// Isi header Detail. 9-J13: di HP sampulnya penuh dari tepi ke tepi sampai ke
 /// balik status bar, seperti sampul di kartu yang membesar menjadi halaman ini.
 ///
-/// 9-J8: di layar lebar (≥ 600 px) sampul yang diburamkan memenuhi header, dan
-/// sampul aslinya berupa kartu bersudut 24 di atasnya (maks 560 px).
+/// 9-J8: di layar lebar (≥ 600 px) sampulnya berupa kartu bersudut 24 (maks 560
+/// px). 9-E15: langsung di atas LatarHalaman, yang gambarnya sampul yang sama.
 ///
 /// Dasar: Apple HIG — gambar utama memenuhi lebar layar HP; bingkai di dalam
 /// bingkai membuatnya terlihat lebih kecil daripada di kartunya.
@@ -764,11 +775,6 @@ class _SampulDetail extends StatelessWidget {
   const _SampulDetail({required this.path});
 
   final String path;
-
-  /// Lapisan permukaan tipis saja: tidak ada teks langsung di atasnya, jadi
-  /// warna sampul boleh terlihat jelas.
-  static const _alfaTerang = 0.24;
-  static const _alfaGelap = 0.32;
 
   @override
   Widget build(BuildContext context) {
@@ -780,42 +786,24 @@ class _SampulDetail extends StatelessWidget {
         radius: 0,
       );
     }
-    final gelap = Theme.of(context).brightness == Brightness.dark;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // 9-J9: latar hanyut sangat pelan saat halaman diam.
-        ClipRect(
-          child: GerakDiam(
-            ragam: RagamDiam.hanyut,
-            child: LatarBuram(
-              path: path,
-              alfa: gelap ? _alfaGelap : _alfaTerang,
-            ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSizes.pagePadding,
+        MediaQuery.paddingOf(context).top + AppSizes.xs,
+        AppSizes.pagePadding,
+        _tumpukLembar + AppSizes.sm,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+          child: CoverImage(
+            path: path,
+            width: double.infinity,
+            height: double.infinity,
+            radius: AppSizes.radiusM,
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSizes.pagePadding,
-            MediaQuery.paddingOf(context).top + AppSizes.xs,
-            AppSizes.pagePadding,
-            _tumpukLembar + AppSizes.sm,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSizes.maxContentWidth,
-              ),
-              child: CoverImage(
-                path: path,
-                width: double.infinity,
-                height: double.infinity,
-                radius: AppSizes.radiusM,
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -892,7 +880,9 @@ class _Konten extends StatelessWidget {
           children: [
             Text(
               eyebrow.toUpperCase(),
-              style: text.labelSmall?.copyWith(color: scheme.primary),
+              // 9-E15: onSurfaceVariant, karena primary kurang kontras langsung di
+              // atas gambar latar.
+              style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSizes.xs),
             Text(
@@ -924,7 +914,12 @@ class _Konten extends StatelessWidget {
             // 9-J3: sirkel dibatalkan diberi label status error di header.
             if (sirkel.dibatalkan) ...[
               const SizedBox(height: AppSizes.sm),
-              LabelStatus(JenisStatus.dibatalkan, gaya: text.titleSmall),
+              PilKaca(
+                child: LabelStatus(
+                  JenisStatus.dibatalkan,
+                  gaya: text.titleSmall,
+                ),
+              ),
             ],
           ],
         ),
@@ -983,10 +978,9 @@ class _Konten extends StatelessWidget {
           onAction: onLihatAnggota,
         ),
         const SizedBox(height: AppSizes.sm),
-        // 9-J8: lingkaran kursi di atas panel kaca tipis; warna di baliknya
-        // sampul sirkel ini yang diburamkan.
-        PanelKacaGambar(
-          path: sirkel.cover,
+        // 9-J8: lingkaran kursi di atas panel kaca; warna di baliknya sampul
+        // sirkel ini (9-E15: dari LatarHalaman, tidak diburamkan dua kali).
+        Card(
           child: Padding(
             padding: const EdgeInsets.all(AppSizes.m),
             child: Center(
@@ -1070,11 +1064,7 @@ class _UbinInfo extends StatelessWidget {
     final keterangan = subtitle;
     final tombol = aksi;
 
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
-      ),
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(
@@ -1144,9 +1134,6 @@ class _KartuMentor extends StatelessWidget {
 
     return KetukMengecil(
       child: Card(
-        color: scheme.surfaceContainerHigh,
-        clipBehavior: Clip.antiAlias,
-        margin: EdgeInsets.zero,
         child: InkWell(
           onTap: onTap,
           child: Padding(

@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/kurikulum_data.dart';
@@ -19,7 +19,6 @@ import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
-import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
@@ -117,10 +116,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// 9-C7: avatar kecil di bar ringkas, dan baris maksimum ringkasan minggu.
   static const _ukuranAvatarRingkas = 28.0;
   static const _barisRingkasan = 2;
-
-  /// 9-C8: tinggi latar buram di bawah status bar: bar ringkas, sapaan, dan
-  /// bagian atas kartu sesi.
-  static const _tinggiLatar = 300.0;
 
   /// Tinggi bar progres lencana di ubin bento.
   static const _tinggiBarLencana = 6.0;
@@ -291,7 +286,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
           // 9-C7: sapaan + nama = judul besar ala iOS. Digulir, ia menyusut
           // menjadi bar kaca berisi avatar kecil, "Beranda", dan lonceng.
-          final halaman = CustomScrollView(
+          // 9-J15: latarnya LatarHalaman milik MainShell.
+          return CustomScrollView(
             slivers: [
               _judulBesar(context),
               SliverTarikSegarkan(onSegarkan: _segarkan),
@@ -341,26 +337,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ],
           );
-          // 9-C8: warna halaman datang dari gambar nyata yang sedang relevan:
-          // sampul sesi terdekat, diburamkan besar di belakang sapaan.
-          return LatarKepala(
-            path: _gambarLatar(context, sirkelSesi),
-            tinggi: MediaQuery.paddingOf(context).top + _tinggiLatar,
-            // 9-C9: latar hanyut sangat pelan saat Beranda diam.
-            hanyut: true,
-            child: halaman,
-          );
         },
       ),
     );
-  }
-
-  /// 9-C8: gambar latar kepala: sampul sesi terdekat, avatar pengguna bila
-  /// tidak ada sesi, atau ilustrasi aplikasi untuk akun tanpa foto.
-  String _gambarLatar(BuildContext context, Sirkel? sirkelSesi) {
-    if (sirkelSesi != null) return sirkelSesi.cover;
-    final avatar = context.watch<AuthProvider>().pengguna?.avatar ?? '';
-    return avatar.isEmpty ? AppAssets.onboarding1 : avatar;
   }
 
   /// 9-C7: tarik-untuk-segarkan. Pengingat sesi (N menit sebelum mulai) dan
@@ -476,7 +455,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
       judul: ShellStrings.beranda,
       halamanTab: true,
       bisaDisegarkan: true,
-      tembusDiPuncak: true,
       lebarIsi: double.infinity,
       // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
       // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
@@ -523,7 +501,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// Lonceng ber-badge titik di bar atas (tetap terlihat saat digulir).
   Widget _lonceng(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final bahan = context.kacaIsi;
     // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
     // dibaca berubah (bukan seluruh header/Beranda).
     return Selector<NotifikasiProvider, int>(
@@ -532,9 +510,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
         child: IconButton(
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
-          // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
+          // 8-C2: lonceng dalam lingkaran 44; 9-J15: kaca isi.
           style: IconButton.styleFrom(
-            backgroundColor: scheme.surfaceContainerHigh,
+            backgroundColor: bahan.isian,
+            shape: bahan.kapsul,
             fixedSize: const Size.square(AppSizes.circleButton),
           ),
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
@@ -822,10 +801,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
             child: CarouselView(
               itemExtent: lebarItem,
               shrinkExtent: lebarItem,
-              backgroundColor: scheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_radiusKartuMk),
-              ),
+              // 9-E15: kaca isi, sampulnya disisipkan di dalamnya.
+              backgroundColor: context.kacaIsi.kartu,
+              shape: context.kacaIsi.bentuk(_radiusKartuMk),
               // 7-C1: kartu membuka sheet "Lihat sirkel / Lihat materi"
               // (tanpa jalan buntu), bukan langsung Jelajah yang bisa kosong.
               onTap: (i) {
@@ -838,9 +816,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: CoverImage(
-                          path: KurikulumData.sampul(mk),
-                          radius: 0,
+                        child: SampulSisipan(
+                          radiusKartu: _radiusKartuMk,
+                          child: CoverImage(
+                            path: KurikulumData.sampul(mk),
+                            radius: 0,
+                          ),
                         ),
                       ),
                       Padding(
@@ -908,10 +889,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final warna = context.warna;
     final text = Theme.of(context).textTheme;
 
-    // 8-C2: latar aksenContainer (warna logo), sudut 24 dari tema kartu.
+    // 8-C2: latar aksenContainer (warna logo); bentuk kacanya dari tema kartu.
     return Card(
       margin: EdgeInsets.zero,
-      color: warna.aksenContainer,
+      color: context.kacaIsi.berwarna(warna.aksenContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSizes.m,
@@ -1027,7 +1008,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             title: BerandaStrings.rekomendasiKosongJudul,
             message: BerandaStrings.rekomendasiKosongPesan,
             ringkas: true,
-            // Latar kepala & cincin sesi sudah bergerak: paling banyak dua.
+            // Paling banyak dua gerak diam di Beranda.
             mengapung: false,
             action: KetukMengecil(
               child: OutlinedButton(

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import 'gerak_diam.dart';
 import 'ilustrasi_kursi.dart';
-import 'kaca_buram.dart';
 import 'masuk_bertahap.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
@@ -55,6 +55,7 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final bahan = context.kacaIsi;
     // Ringkas: judul tetap seukuran titleMedium (hanya lebih tebal), agar
     // aksi di area sempit (Sirkel Saya 360×800) tetap terlihat tanpa menggulir.
     final gayaJudul = ringkas ? text.titleMedium : text.headlineSmall;
@@ -70,15 +71,13 @@ class EmptyState extends StatelessWidget {
           child: child,
         ),
       ),
-      // 9-E8: ilustrasi berdiri di atas lingkaran kaca tipis. Tanpa blur
-      // (latarnya polos); versi ringkas tanpa lingkaran agar aksinya
-      // tetap terlihat tanpa menggulir.
+      // 9-E8: ilustrasi berdiri di atas lingkaran kaca (9-E15: kaca isi);
+      // versi ringkas tanpa lingkaran agar aksinya tetap terlihat tanpa
+      // menggulir.
       child: ringkas
           ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
-          : KacaBuram.tipis(
-              bentuk: const CircleBorder(),
-              warna: scheme.surfaceContainerHigh,
-              buram: false,
+          : DecoratedBox(
+              decoration: bahan.hiasan(bentuk: bahan.kapsul),
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.m),
                 child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),

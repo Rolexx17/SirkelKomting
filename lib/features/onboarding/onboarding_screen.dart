@@ -4,7 +4,6 @@ import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
-import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/page_indicator.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
@@ -83,7 +82,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     // 9-R13: di potret titik indikator rata kiri, sejajar judul & deskripsi.
     final potret = MediaQuery.orientationOf(context) == Orientation.portrait;
     return Scaffold(
@@ -149,30 +147,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     child: SizedBox(
                       width: double.infinity,
-                      // 9-R9: kapsul kaca bertint primary. Tanpa blur: tidak
-                      // ada gambar di baliknya.
+                      // 9-E15: kapsul kaca isi bertint primary dari tema.
                       // 9-R10: kapsulnya membal saat ditekan, dan sekali lagi
                       // saat berganti menjadi "Mulai sekarang".
                       child: PegasTerpilih(
                         terpilih: _slideTerakhir,
-                        child: KacaBuram.tipis(
-                          warna: scheme.primary,
-                          alfa: KacaBuram.alfaTint(scheme.brightness),
-                          buram: false,
-                          sorotSentuh: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                            ),
-                            onPressed: _lanjut,
-                            // 9-R8: "Lanjut" → "Mulai sekarang" berganti
-                            // halus.
-                            child: IsiTombolProses(
-                              memproses: false,
-                              label: _slideTerakhir
-                                  ? OnboardingStrings.mulaiSekarang
-                                  : OnboardingStrings.lanjut,
-                            ),
+                        child: FilledButton(
+                          onPressed: _lanjut,
+                          // 9-R8: "Lanjut" → "Mulai sekarang" berganti halus.
+                          child: IsiTombolProses(
+                            memproses: false,
+                            label: _slideTerakhir
+                                ? OnboardingStrings.mulaiSekarang
+                                : OnboardingStrings.lanjut,
                           ),
                         ),
                       ),

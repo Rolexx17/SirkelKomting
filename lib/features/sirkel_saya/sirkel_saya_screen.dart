@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
@@ -10,6 +11,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_kaca.dart';
 import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
@@ -192,47 +194,44 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     ]..sort((a, b) => b.sesi.waktu.compareTo(a.sesi.waktu));
 
     // P7: seluruh Scaffold (termasuk AppBar) dibatasi 560 px dan ditengahkan di atas
-    // latar surface, sehingga judul AppBar sejajar dengan isi di layar lebar.
-    return ColoredBox(
-      color: scheme.surface,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
-          // besar tergulir, TabBar menempel di bar kaca.
-          child: DefaultTabController(
-            length: 3,
-            animationDuration: AppMotion.durasi(context, AppMotion.panjang),
-            child: HalamanTabJudulBesar(
-              judul: SirkelSayaStrings.judul,
-              tabBar: _TabTersegmen(
-                tabBar: TabBar(
-                  // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-                  indicator: IndikatorKaca.untuk(scheme),
-                  indicatorAnimation: TabIndicatorAnimation.elastic,
-                  onTap: getarTab,
-                  tabs: [
-                    const Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.jadwal,
-                    ),
-                    Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.diikuti(diikuti.length),
-                    ),
-                    Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.riwayat(riwayat.length),
-                    ),
-                  ],
+    // LatarHalaman, sehingga judul AppBar sejajar dengan isi di layar lebar.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+        // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
+        // besar tergulir, TabBar menempel di bar kaca.
+        child: DefaultTabController(
+          length: 3,
+          animationDuration: AppMotion.durasi(context, AppMotion.panjang),
+          child: HalamanTabJudulBesar(
+            judul: SirkelSayaStrings.judul,
+            tabBar: _TabTersegmen(
+              tabBar: TabBar(
+                // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+                indicator: IndikatorKaca.untuk(
+                  scheme,
+                  solid: context.kacaIsi.solid,
                 ),
+                indicatorAnimation: TabIndicatorAnimation.elastic,
+                onTap: getarTab,
+                tabs: [
+                  const Tab(height: _tinggiTab, text: SirkelSayaStrings.jadwal),
+                  Tab(
+                    height: _tinggiTab,
+                    text: SirkelSayaStrings.diikuti(diikuti.length),
+                  ),
+                  Tab(
+                    height: _tinggiTab,
+                    text: SirkelSayaStrings.riwayat(riwayat.length),
+                  ),
+                ],
               ),
-              tab: [
-                _tabJadwal(context, sesi, terdekat, sekarang),
-                _tabDiikuti(diikuti),
-                _tabRiwayat(context, riwayat, sekarang),
-              ],
             ),
+            tab: [
+              _tabJadwal(context, sesi, terdekat, sekarang),
+              _tabDiikuti(diikuti),
+              _tabRiwayat(context, riwayat, sekarang),
+            ],
           ),
         ),
       ),
@@ -257,7 +256,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
 
     return Card.filled(
       margin: EdgeInsets.zero,
-      color: scheme.tertiaryContainer,
+      color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSizes.m,
@@ -752,26 +751,36 @@ class _NilaiDiberikan extends StatelessWidget {
     return Semantics(
       label: SirkelSayaStrings.nilaimuSemantik(bintang),
       excludeSemantics: true,
-      child: Row(
-        children: [
-          Text(
-            SirkelSayaStrings.nilaimu,
-            style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: PilKaca(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                SirkelSayaStrings.nilaimu,
+                style: text.labelLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: AppSizes.s),
+              for (var i = 1; i <= _jumlahBintang; i++)
+                Icon(
+                  i <= bintang
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: AppSizes.xl,
+                  color: scheme.tertiary,
+                ),
+            ],
           ),
-          const SizedBox(width: AppSizes.s),
-          for (var i = 1; i <= _jumlahBintang; i++)
-            Icon(
-              i <= bintang ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: AppSizes.xl,
-              color: scheme.tertiary,
-            ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// 8-C3: TabBar di dalam wadah pil (surfaceContainerHigh) sehingga tampak
+/// 8-C3: TabBar di dalam wadah pil (9-E15: kaca isi) sehingga tampak
 /// seperti tombol tersegmen; indikatornya pil kaca (9-C8).
 class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
   const _TabTersegmen({required this.tabBar});
@@ -791,7 +800,7 @@ class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final bahan = context.kacaIsi;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.pagePadding,
@@ -800,10 +809,7 @@ class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
         _jarakBawah,
       ),
       child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: scheme.surfaceContainerHigh,
-          shape: const StadiumBorder(),
-        ),
+        decoration: bahan.hiasan(warna: bahan.isian, bentuk: bahan.kapsul),
         child: Padding(
           padding: const EdgeInsets.all(_jarakDalam),
           child: tabBar,

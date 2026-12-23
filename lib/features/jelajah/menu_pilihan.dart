@@ -94,7 +94,11 @@ class ChipMenu extends StatelessWidget {
       pembuka: (context, ketuk) => PegasTerpilih(
         terpilih: aktif,
         child: FilterChip(
-          avatar: Icon(ikon),
+          // Terpilih: di atas latar primary (9-J15).
+          avatar: Icon(
+            ikon,
+            color: aktif ? Theme.of(context).colorScheme.onPrimary : null,
+          ),
           label: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
@@ -629,10 +630,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
     final sirkel = _sirkelPratinjau();
     // 9-E8: pratinjau berdiri di atas sampul terpilih yang diburamkan, seperti
-    // nanti di Detail sirkel (sebelum ada sampul: polos).
+    // nanti di Detail sirkel (sebelum ada sampul: kaca isi biasa).
     return PanelKacaGambar(
       path: sirkel.cover,
-      warna: sirkel.cover.isEmpty ? scheme.surfaceContainerLow : null,
+      warna: sirkel.cover.isEmpty ? context.kacaIsi.kartu : null,
       bentuk: KacaBuram.bentukLembar,
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.sm),
@@ -1136,8 +1137,7 @@ class _KolomPicker extends StatelessWidget {
 }
 
 /// 8-E3: satu bagian form Buat Sirkel dalam kartu bersudut 24: judul
-/// titleMedium ExtraBold berikon, lalu isinya. 9-E8: berbahan kaca tipis
-/// (tanpa blur, karena latar halaman polos).
+/// titleMedium ExtraBold berikon, lalu isinya. 9-E15: kaca isi dari tema kartu.
 class _KartuBagianForm extends StatelessWidget {
   const _KartuBagianForm({
     required this.judul,
@@ -1152,34 +1152,28 @@ class _KartuBagianForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return KacaBuram.tipis(
-      warna: scheme.surfaceContainerLow,
-      bentuk: PanelKacaGambar.bentukKartu,
-      buram: false,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(ikon, size: AppSizes.l, color: scheme.primary),
-                  const SizedBox(width: AppSizes.s),
-                  Expanded(
-                    child: Text(
-                      judul,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: Text(
+                    judul,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSizes.sm),
-              ...children,
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSizes.sm),
+            ...children,
+          ],
         ),
       ),
     );

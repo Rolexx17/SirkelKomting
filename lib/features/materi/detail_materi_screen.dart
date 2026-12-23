@@ -12,12 +12,10 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
-import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
-import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/tombol_kaca.dart';
@@ -257,8 +255,7 @@ class _TataLetakTegak extends StatelessWidget {
 /// - Digulir: pratinjau bergerak setengah kecepatan isi (parallax), masuk ke
 ///   balik bar, dan memudar; bar menjadi [KacaBuram] bergaris rambut begitu
 ///   isi berada di belakangnya.
-/// - 9-E8: di belakang semuanya, sampul yang sama diburamkan besar
-///   ([LatarBuram]) sampai ke balik status bar, dan memudar bersama pratinjau.
+/// - 9-E15: di belakang semuanya LatarHalaman bergambar sampul yang sama.
 /// Dasar: Apple HIG Motion — gerak mengikuti guliran & kedalaman lewat bahan.
 class _KepalaMateri extends StatelessWidget {
   const _KepalaMateri({required this.materi, required this.heroTag});
@@ -284,18 +281,6 @@ class _KepalaMateri extends StatelessWidget {
         final tarikan = math.max(0.0, ruang - penuh);
         return Stack(
           children: [
-            Positioned.fill(
-              child: Opacity(
-                opacity: math.max(0, 1 - tergulir / penuh),
-                // 9-E9: latar hanyut sangat pelan saat halaman diam.
-                child: ClipRect(
-                  child: GerakDiam(
-                    ragam: RagamDiam.hanyut,
-                    child: LatarBuram(path: materi.cover),
-                  ),
-                ),
-              ),
-            ),
             Positioned.fill(
               child: KacaBuram(
                 aktif: ukuran.isScrolledUnder ?? false,
@@ -456,20 +441,35 @@ class _Info extends StatelessWidget {
           child: Text(MateriStrings.daftarIsi, style: text.titleMedium),
         ),
         const SizedBox(height: AppSizes.xs),
-        for (final (i, bagian) in materi.bagian.indexed)
-          ItemMasukBertahap(
-            indeks: i + 3,
-            child: _BarisDaftarIsi(
-              nomor: i + 1,
-              judul: bagian.judul,
-              rentang: materi.rentangHalaman(i),
-              // Bagian sebelum yang terakhir dibuka dianggap sudah dibaca;
-              // materi yang selesai dibaca: semua bagian bercentang.
-              sudahDibaca: selesai || (dibuka && i < terakhir),
-              terakhirDibaca: !selesai && dibuka && i == terakhir,
-              onTap: () => onBukaBagian(i),
+        // 9-E15: seluruh daftar isi di satu kartu kaca, bukan satu per baris.
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.m,
+              vertical: AppSizes.s,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, bagian) in materi.bagian.indexed)
+                  ItemMasukBertahap(
+                    indeks: i + 3,
+                    child: _BarisDaftarIsi(
+                      nomor: i + 1,
+                      judul: bagian.judul,
+                      rentang: materi.rentangHalaman(i),
+                      // Bagian sebelum yang terakhir dibuka dianggap sudah
+                      // dibaca; materi yang selesai dibaca: semua bagian
+                      // bercentang.
+                      sudahDibaca: selesai || (dibuka && i < terakhir),
+                      terakhirDibaca: !selesai && dibuka && i == terakhir,
+                      onTap: () => onBukaBagian(i),
+                    ),
+                  ),
+              ],
             ),
           ),
+        ),
       ],
     );
   }
@@ -494,7 +494,11 @@ class _Info extends StatelessWidget {
             children: [
               Text(
                 materi.mataKuliah.toUpperCase(),
-                style: text.labelSmall?.copyWith(color: scheme.primary),
+                // 9-E15: onSurfaceVariant, karena primary kurang kontras
+                // langsung di atas gambar latar.
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: AppSizes.xs),
               Text(

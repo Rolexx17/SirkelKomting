@@ -5,6 +5,7 @@ import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
@@ -1067,11 +1068,9 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   Widget _bagianBelumMemenuhi(Map<String, SyaratMentor> gagal) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusM),
-        side: BorderSide(
-          color: scheme.error.withValues(alpha: _opasitasTepiGagal),
-        ),
+      shape: context.kacaIsi.bentuk(
+        AppSizes.radiusM,
+        BorderSide(color: scheme.error.withValues(alpha: _opasitasTepiGagal)),
       ),
       child: ExpansionTile(
         shape: const Border(),
@@ -1100,7 +1099,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     final text = Theme.of(context).textTheme
         .apply(bodyColor: warna.onAksenContainer);
     return Card(
-      color: warna.aksenContainer,
+      color: context.kacaIsi.berwarna(warna.aksenContainer),
       child: ExpansionTile(
         key: ValueKey('sk-$_versiSk'),
         initiallyExpanded: true,

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/akun.dart';
 import '../../data/models/data_akademik.dart';
@@ -346,7 +347,7 @@ class _RingkasAkademik extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSizes.s),
       child: Card.filled(
         margin: EdgeInsets.zero,
-        color: scheme.secondaryContainer,
+        color: context.kacaIsi.berwarna(scheme.secondaryContainer),
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.sm),
           child: Row(

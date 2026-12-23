@@ -209,29 +209,41 @@ class _MasukScreenState extends State<MasukScreen> {
             ),
           ),
         ),
-        bawah: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.s),
-            // P3: RichText = satu paragraf dengan beberapa TextSpan bergaya berbeda.
-            // Berbeda dengan Text.rich, RichText tidak mewarisi DefaultTextStyle dan
-            // skala teks, jadi gaya dasar dan textScaler diisi manual dari tema.
-            child: RichText(
-              textAlign: TextAlign.center,
-              textScaler: MediaQuery.textScalerOf(context),
-              text: TextSpan(
-                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-                children: [
-                  const TextSpan(text: AuthStrings.belumPunyaAkun),
-                  // Hanya span ini yang punya recognizer, jadi hanya "Daftar" yang bisa diketuk.
-                  TextSpan(
-                    text: AuthStrings.daftar,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary,
+        // 9-E15: tautannya berwarna primary, jadi berada di atas kaca, bukan
+        // langsung di atas gambar latar. IntrinsicWidth: selebar teksnya saja.
+        bawah: Align(
+          child: IntrinsicWidth(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSizes.m,
+                  vertical: AppSizes.sm,
+                ),
+                // P3: RichText = satu paragraf dengan beberapa TextSpan bergaya berbeda.
+                // Berbeda dengan Text.rich, RichText tidak mewarisi DefaultTextStyle dan
+                // skala teks, jadi gaya dasar dan textScaler diisi manual dari tema.
+                child: RichText(
+                  textAlign: TextAlign.center,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  text: TextSpan(
+                    style: text.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
-                    recognizer: _ketukDaftar,
+                    children: [
+                      const TextSpan(text: AuthStrings.belumPunyaAkun),
+                      // Hanya span ini yang punya recognizer, jadi hanya "Daftar"
+                      // yang bisa diketuk.
+                      TextSpan(
+                        text: AuthStrings.daftar,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary,
+                        ),
+                        recognizer: _ketukDaftar,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

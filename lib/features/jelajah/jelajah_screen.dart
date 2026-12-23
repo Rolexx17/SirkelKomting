@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
@@ -579,6 +580,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
   /// Kolom cari, tombol "Batal" (hanya saat mencari), dan tombol filter.
   Widget _barisCari(BuildContext context) {
+    final bahan = context.kacaIsi;
     // GlobalKey kolom cari & tombol filter dipakai tur pengenalan.
     final cari = SearchBar(
       key: TurKunci.cariJelajah,
@@ -607,6 +609,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             fixedSize: const Size.square(AppSizes.searchBarHeight),
+            // 9-J15: kaca isi, sama dengan kolom cari di sampingnya.
+            backgroundColor: bahan.isian,
+            shape: bahan.kapsul,
           ),
           onPressed: _bukaFilter,
         ),
@@ -869,7 +874,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 avatar: Icon(Icons.menu_book, color: scheme.onPrimary),
                 label: Text(mk),
                 labelStyle: TextStyle(color: scheme.onPrimary),
-                backgroundColor: scheme.primary,
+                backgroundColor: context.kacaIsi.utama,
                 deleteIconColor: scheme.onPrimary,
                 side: BorderSide.none,
                 onDeleted: () => _hapusMataKuliah(mk),
@@ -883,7 +888,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
           PegasTerpilih(
             terpilih: _filter.hanyaKrs,
             child: FilterChip(
-              avatar: const Icon(Icons.school_outlined),
+              avatar: Icon(
+                Icons.school_outlined,
+                color: _filter.hanyaKrs ? scheme.onPrimary : null,
+              ),
               label: const Text(JelajahStrings.chipKrs),
               selected: _filter.hanyaKrs,
               onSelected: _pilihKrs,

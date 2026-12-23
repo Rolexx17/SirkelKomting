@@ -24,8 +24,10 @@ class PengaturanScreen extends StatelessWidget {
     final pengaturan = context.watch<PengaturanProvider>();
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    // 9-E15: onSurface, karena primary kurang kontras langsung di atas gambar
+    // latar.
     final judulBagian = text.titleSmall?.copyWith(
-      color: scheme.primary,
+      color: scheme.onSurface,
       fontWeight: FontWeight.w800,
     );
     final pemisah = Divider(

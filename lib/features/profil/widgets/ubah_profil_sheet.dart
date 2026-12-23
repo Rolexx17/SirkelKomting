@@ -60,7 +60,6 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final auth = context.watch<AuthProvider>();
     final pengguna = auth.pengguna;
@@ -89,7 +88,6 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
             // 8-R3: dikumpulkan dalam satu kartu bergrup (sudut 24) agar
             // jelas terpisah dari kolom yang bisa diubah.
             Card(
-              color: scheme.surfaceContainerHigh,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
                 child: Column(

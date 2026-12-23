@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
@@ -333,7 +334,6 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
         MediaQuery.sizeOf(context).height < AppSizes.tinggiMaksHpLandscape;
 
     final halaman = Scaffold(
-      backgroundColor: scheme.surfaceContainer,
       // 9-E6: isi terbentang di belakang kedua bar, sehingga posisi teks tidak
       // melompat saat bar menyingkir. Tinggi bar masuk ke padding MediaQuery
       // dan dipakai kertas sebagai ruang atas & bawah.
@@ -466,8 +466,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                   ),
                 ),
               ),
-            // 6-E5: bar aksi bawah bersama (latar surfaceContainer sama dengan
-            // latar pembaca).
+            // 6-E5: bar aksi bawah bersama.
             BarAksiBawah(
               child: Row(
                 children: [
@@ -611,7 +610,10 @@ class _KepalaPembaca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final latar = Theme.of(context).colorScheme.surfaceContainer;
+    // 9-E15: sedikit tembus pandang, senada dengan LatarHalaman.
+    final latar = context.kacaIsi.pekat(
+      Theme.of(context).colorScheme.surfaceContainer,
+    );
     final atas = MediaQuery.paddingOf(context).top;
     return Stack(
       children: [
@@ -787,7 +789,7 @@ class _HalamanKertas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final bahan = context.kacaIsi;
     final bagian = materi.bagian;
     final terakhir = indeks == materi.jumlahBagian - 1;
 
@@ -809,12 +811,9 @@ class _HalamanKertas extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
           child: Container(
             padding: const EdgeInsets.all(AppSizes.l),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              // 8-E2: kertas bersudut 16 (selaras kartu, tetap terasa kertas).
-              borderRadius: BorderRadius.circular(AppSizes.radiusInput),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
+            // 9-E15: satu lembar kaca isi yang lebih pekat dari kartu biasa, agar
+            // teks panjang tenang dibaca.
+            decoration: bahan.hiasan(warna: bahan.bacaan),
             child: indeks < bagian.length
                 ? IsiBagianMateri(
                     bagian: bagian[indeks],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/theme/bahan_isi.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
@@ -42,7 +43,7 @@ class AjakanPenilaianCard extends StatelessWidget {
     // Warna sama dengan kartu penilaian di Sirkel saya (tertiaryContainer).
     return Card.filled(
       margin: EdgeInsets.zero,
-      color: scheme.tertiaryContainer,
+      color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSizes.m,

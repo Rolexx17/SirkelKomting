@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/theme/bahan_isi.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../shared/widgets/cincin_progres.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
@@ -26,21 +27,23 @@ class AjakanSesiCard extends StatelessWidget {
 
   /// Opasitas teks sekunder & lingkaran latar cincin di atas sorotan
   /// (sama dengan HariIniCard).
-  static const _opasitasLembut = 0.85;
+  static const _opasitasLembut = 0.92;
   static const _opasitasLatarCincin = 0.24;
 
   @override
   Widget build(BuildContext context) {
     final warna = context.warna;
+    final bahan = context.kacaIsi;
     final text = Theme.of(context).textTheme;
     final teks = warna.onSorotan;
 
-    // P5: Container berhias (warna sorotan, sudut 28), sama dengan kartu sesi.
+    // P5: Container berhias (kaca isi berwarna sorotan, sudut 28), sama dengan
+    // kartu sesi.
     return Container(
       padding: const EdgeInsets.all(AppSizes.l),
-      decoration: BoxDecoration(
-        color: warna.sorotan,
-        borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
+      decoration: bahan.hiasan(
+        warna: bahan.pekat(warna.sorotan),
+        bentuk: bahan.bentuk(AppSizes.radiusSorotan),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

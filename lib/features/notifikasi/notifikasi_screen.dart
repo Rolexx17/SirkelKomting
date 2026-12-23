@@ -112,6 +112,9 @@ class NotifikasiScreen extends StatefulWidget {
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
   static const _ukuranTitik = 8.0;
 
+  /// 9-E15: kepekatan lapisan primaryContainer di baris yang belum dibaca.
+  static const _alfaBelumDibaca = 0.5;
+
   KategoriNotifikasi _kategori = KategoriNotifikasi.semua;
 
   /// Disimpan agar bisa dipakai di dispose (context tidak boleh dibaca di sana).
@@ -181,92 +184,86 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     }
 
     // P7: seluruh Scaffold (termasuk AppBar) dibatasi 560 px dan ditengahkan di atas
-    // latar surface, sehingga judul & "Tandai dibaca" sejajar dengan isi di layar lebar.
-    return ColoredBox(
-      color: scheme.surface,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Scaffold(
-            // 9-C6: judul besar gaya iOS yang menciut menjadi bar kaca.
-            body: CustomScrollView(
-              slivers: [
-                SliverJudulBesar(
-                  judul: NotifikasiStrings.judul,
-                  bisaDisegarkan: true,
-                  actions: [
-                    // Ikon + tooltip agar bar tidak sesak di 360 px;
-                    // nonaktif bila semua sudah dibaca.
-                    KetukMengecil(
-                      child: IconButton(
-                        icon: const Icon(Icons.done_all),
-                        tooltip: NotifikasiStrings.tandaiSemuaDibaca,
-                        onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
-                      ),
+    // LatarHalaman, sehingga judul & "Tandai dibaca" sejajar dengan isi di layar lebar.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+        child: Scaffold(
+          // 9-C6: judul besar gaya iOS yang menciut menjadi bar kaca.
+          body: CustomScrollView(
+            slivers: [
+              SliverJudulBesar(
+                judul: NotifikasiStrings.judul,
+                bisaDisegarkan: true,
+                actions: [
+                  // Ikon + tooltip agar bar tidak sesak di 360 px;
+                  // nonaktif bila semua sudah dibaca.
+                  KetukMengecil(
+                    child: IconButton(
+                      icon: const Icon(Icons.done_all),
+                      tooltip: NotifikasiStrings.tandaiSemuaDibaca,
+                      onPressed: adaBelumDibaca ? _tandaiSemuaDibaca : null,
                     ),
-                    const SizedBox(width: AppSizes.xs),
-                  ],
-                ),
-                // 9-C7: pengingat sesi & kabar mentor dihitung ulang dari jam
-                // sekarang.
-                SliverTarikSegarkan(
-                  onSegarkan: () =>
-                      context.read<NotifikasiProvider>().segarkan(),
-                ),
-                // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
-                // utama OutlinedButton). Sisa layar diisi EmptyState di tengah;
-                // bila tidak muat (HP landscape) halaman bisa digulir.
-                if (semua.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSizes.pagePadding),
-                        child: ItemMasukBertahap(
-                          indeks: 0,
-                          child: EmptyState(
-                            ikon: Icons.notifications_none,
-                            title: NotifikasiStrings.kosongJudul,
-                            message: NotifikasiStrings.kosongPesan,
-                            action: KetukMengecil(
-                              child: OutlinedButton(
-                                onPressed: _jelajahiSirkel,
-                                child: const Text(
-                                  NotifikasiStrings.jelajahiSirkel,
-                                ),
+                  ),
+                  const SizedBox(width: AppSizes.xs),
+                ],
+              ),
+              // 9-C7: pengingat sesi & kabar mentor dihitung ulang dari jam
+              // sekarang.
+              SliverTarikSegarkan(
+                onSegarkan: () => context.read<NotifikasiProvider>().segarkan(),
+              ),
+              // 7.3b: kedua keadaan kosong selalu punya aksi lanjutan (aksi
+              // utama OutlinedButton). Sisa layar diisi EmptyState di tengah;
+              // bila tidak muat (HP landscape) halaman bisa digulir.
+              if (semua.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSizes.pagePadding),
+                      child: ItemMasukBertahap(
+                        indeks: 0,
+                        child: EmptyState(
+                          ikon: Icons.notifications_none,
+                          title: NotifikasiStrings.kosongJudul,
+                          message: NotifikasiStrings.kosongPesan,
+                          action: KetukMengecil(
+                            child: OutlinedButton(
+                              onPressed: _jelajahiSirkel,
+                              child: const Text(
+                                NotifikasiStrings.jelajahiSirkel,
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  )
-                else
-                  SliverSafeArea(
-                    top: false,
-                    minimum: const EdgeInsets.only(
-                      bottom: AppSizes.pagePadding,
-                    ),
-                    // P6: SliverList vertikal berisi chip, judul grup, dan item.
-                    sliver: SliverList.list(
-                      children: [
-                        for (final (i, isi) in _isiDaftar(
-                          daftar,
-                          grup,
-                          scheme,
-                          text,
-                        ).indexed)
-                          // Isi pertama masuk bertahap; sisanya langsung agar
-                          // tidak terlambat muncul saat digulir.
-                          if (i < AppMotion.maksBertahap)
-                            ItemMasukBertahap(indeks: i, child: isi)
-                          else
-                            isi,
-                      ],
-                    ),
                   ),
-              ],
-            ),
+                )
+              else
+                SliverSafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: AppSizes.pagePadding),
+                  // P6: SliverList vertikal berisi chip, judul grup, dan item.
+                  sliver: SliverList.list(
+                    children: [
+                      for (final (i, isi) in _isiDaftar(
+                        daftar,
+                        grup,
+                        scheme,
+                        text,
+                      ).indexed)
+                        // Isi pertama masuk bertahap; sisanya langsung agar
+                        // tidak terlambat muncul saat digulir.
+                        if (i < AppMotion.maksBertahap)
+                          ItemMasukBertahap(indeks: i, child: isi)
+                        else
+                          isi,
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -318,8 +315,18 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           ),
         ),
       ),
-      for (final n in daftar.where((x) => x.grup == g))
-        _itemBisaDigeser(context, n),
+      // 9-E15: satu kartu kaca per grup, bukan satu per baris.
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+        child: Card(
+          child: Column(
+            children: [
+              for (final n in daftar.where((x) => x.grup == g))
+                _itemBisaDigeser(context, n),
+            ],
+          ),
+        ),
+      ),
     ],
   ];
 
@@ -395,16 +402,22 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       background: Container(
         color: scheme.primaryContainer,
         alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.done_all, color: scheme.onPrimaryContainer),
             const SizedBox(width: AppSizes.s),
-            Text(
-              NotifikasiStrings.geserDibaca,
-              style: text.labelLarge?.copyWith(
-                color: scheme.onPrimaryContainer,
+            // Kartu grup lebih sempit dari layar: teksnya yang mengalah, ikonnya
+            // tetap utuh.
+            Flexible(
+              child: Text(
+                NotifikasiStrings.geserDibaca,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
               ),
             ),
           ],
@@ -423,7 +436,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         onTap: () => _ketuk(n),
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pagePadding,
+            horizontal: AppSizes.m,
             vertical: AppSizes.sm,
           ),
           child: Row(
@@ -477,7 +490,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       ),
     );
 
-    // Latar surfaceContainerLow hanya untuk notifikasi yang belum dibaca.
+    // Lapisan primaryContainer tipis hanya untuk notifikasi yang belum dibaca
+    // (kacanya sendiri dari kartu grup).
     // Umpan balik: latar memudar ke transparan saat ditandai dibaca.
     // Material transparan di dalamnya menjaga efek ketuk InkWell tetap terlihat.
     // 8-C3: item yang membuka sesuatu mengecil sekilas saat ditekan.
@@ -486,9 +500,9 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       child: AnimatedContainer(
         duration: AppMotion.durasi(context, AppMotion.sedang),
         curve: AppMotion.kurva,
-        color: n.belumDibaca
-            ? scheme.surfaceContainerLow
-            : scheme.surfaceContainerLow.withValues(alpha: 0),
+        color: scheme.primaryContainer.withValues(
+          alpha: n.belumDibaca ? _alfaBelumDibaca : 0,
+        ),
         child: Material(type: MaterialType.transparency, child: isi),
       ),
     );
