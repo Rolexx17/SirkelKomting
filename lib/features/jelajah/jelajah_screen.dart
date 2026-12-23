@@ -18,6 +18,7 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
@@ -29,6 +30,9 @@ import '../../state/auth_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
+import '../shell/main_shell.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../sirkel/sirkel_strings.dart';
@@ -143,6 +147,7 @@ class JelajahScreen extends StatefulWidget {
     super.key,
     this.kataKunciAwal = '',
     this.mataKuliahAwal,
+    this.krsAwal = false,
     this.hariIni,
   });
 
@@ -152,6 +157,9 @@ class JelajahScreen extends StatefulWidget {
   /// Filter mata kuliah awal, misalnya saat kartu "Mata kuliahmu" di Beranda
   /// diketuk (7-J2). Tampil sebagai InputChip; kolom cari tetap kosong.
   final String? mataKuliahAwal;
+
+  /// 9-E14: true = chip "KRS saya" menyala sejak awal.
+  final bool krsAwal;
 
   /// Tanggal acuan waktu "Hari ini" & "Minggu ini". null = hari ini; diisi
   /// tanggal tetap saat test.
@@ -214,6 +222,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     if (mataKuliah != null) {
       _filter = FilterSirkel(mataKuliah: {mataKuliah});
     }
+    if (widget.krsAwal) _filter = _filter.denganKrs(true, _krs);
   }
 
   @override
@@ -337,12 +346,63 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// 9-J3: chip "KRS saya" — KRS dibaca saat diketuk, jadi selalu milik
   /// pengguna yang sedang masuk.
   void _pilihKrs(bool aktif) {
-    final krs = context.read<AuthProvider>().akademik.krs.toSet();
+    final krs = _krs;
     _ubahHasil(() => _filter = _filter.denganKrs(aktif, krs));
   }
 
+  Set<String> get _krs => context.read<AuthProvider>().akademik.krs.toSet();
+
+  /// 9-E14: false = daftarnya kosong; "Atur ulang filter" sudah ada di sana.
+  bool _adaHasil = false;
+
+  /// 9-E14: yang dikatakan maskot saat diketuk di Jelajah.
+  PintasanMaskot _pintasan() {
+    final sirkel = context.read<SirkelProvider>();
+    final sekarang = DateTime.now();
+    return pintasanJelajah(
+      muat: hitungSirkelMuat(
+        sirkel.mendatang(sekarang),
+        krs: _krs,
+        sekarang: sekarang,
+        diikuti: sirkel.sudahGabung,
+        bentrok: sirkel.cariBentrok,
+      ),
+      sudahDitampilkan: _filter.hanyaKrs && _filter.hanyaAdaKursi,
+      bisaAturUlang:
+          _adaHasil && (_filter.aktif || _cari.text.trim().isNotEmpty),
+      sirkelTersimpan: sirkel.tersimpan.length,
+    );
+  }
+
+  void _jalankanPintasan(TujuanPintasan tujuan) {
+    switch (tujuan.jenis) {
+      case JenisTujuan.tampilkanMuat:
+        final krs = _krs;
+        _ubahHasil(() {
+          _cari.clear();
+          _filter = FilterSirkel(
+            hanyaAdaKursi: true,
+            hanyaKrs: true,
+            krs: krs,
+            urutan: _filter.urutan,
+          );
+        });
+      case JenisTujuan.aturUlangFilter:
+        _aturUlangSemua();
+      case _:
+        jalankanTujuan(context, tujuan);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: _jalankanPintasan,
+    sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final sirkelProvider = context.watch<SirkelProvider>();
     // Sirkel yang sudah selesai tidak tampil di Jelajah.
     final mendatang = sirkelProvider.mendatang();
@@ -352,6 +412,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
       filter: _filter,
       hariIni: widget.hariIni,
     );
+    _adaHasil = hasil.isNotEmpty;
 
     // Bila waktu cepat sendiri sudah membuat hasil kosong (misalnya malam hari
     // atau hari Minggu), tampilkan pesan khusus, bukan pesan pencarian biasa.

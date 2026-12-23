@@ -24,9 +24,13 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../state/auth_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/maskot_strings.dart';
+import '../maskot/pintasan_maskot.dart';
 import 'profil_strings.dart';
 
 /// Membuka halaman pengajuan mentor (route [AppRoutes.pengajuanMentor]).
@@ -162,6 +166,9 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   bool _kelola = false;
   bool _argumenDibaca = false;
 
+  /// 9-E14: letak setiap isian, untuk digulir dari pintasan maskot.
+  final _kunciIsian = {for (final i in IsianPengajuan.values) i: GlobalKey()};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -240,6 +247,45 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       _validasiAlasan(_alasan.text) == null &&
       _terunggah &&
       _setujuData;
+
+  /// 9-E14: yang dikatakan maskot saat diketuk: isian tahap ini yang belum.
+  PintasanMaskot _pintasan() {
+    if (_kelola) return const PintasanMaskot(MaskotStrings.kelolaMataKuliah);
+    return switch (_tahap) {
+      _Tahap.data => pintasanPengajuan({
+        if (_hari.isEmpty || !_jamValid) IsianPengajuan.hari,
+        if (_validasiAlasan(_alasan.text) != null) IsianPengajuan.alasan,
+        if (!_terunggah) IsianPengajuan.transkrip,
+        if (!_setujuData) IsianPengajuan.setujuData,
+      }),
+      _Tahap.tidakMemenuhi => const PintasanMaskot(MaskotStrings.belumMemenuhi),
+      _Tahap.pilih => pintasanPengajuan({
+        if (_dipilih.isEmpty) IsianPengajuan.mataKuliah,
+        if (!_setujuSk) IsianPengajuan.setujuSk,
+      }),
+    };
+  }
+
+  void _jalankanPintasan(TujuanPintasan tujuan) {
+    if (tujuan.jenis != JenisTujuan.isian) {
+      jalankanTujuan(context, tujuan);
+      return;
+    }
+    final isian = IsianPengajuan.values.asNameMap()[tujuan.id];
+    // Centangnya di dalam kartu S&K, yang bisa saja sedang ditutup.
+    if (isian == IsianPengajuan.setujuSk && !_skTerbuka) {
+      setState(() {
+        _skTerbuka = true;
+        _versiSk++;
+      });
+    }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final letak = _kunciIsian[isian]?.currentContext;
+        if (letak != null && letak.mounted) gulirKeBagian(letak);
+      })
+      ..ensureVisualUpdate();
+  }
 
   Future<void> _pilihJam({required bool mulai}) async {
     final hasil = await showTimePicker(
@@ -445,7 +491,13 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: _jalankanPintasan,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final akademik = auth.akademik;
 
@@ -659,6 +711,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
 
           // P11: FilterChip hari (pilih banyak) + dua TimePicker.
           _KartuBagian(
+            key: _kunciIsian[IsianPengajuan.hari],
             judul: ProfilStrings.bagianKetersediaan,
             ikon: Icons.event_available_outlined,
             child: Column(
@@ -757,6 +810,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           // Kolom alasan sudah berlabel, jadi kartunya tanpa judul.
           _KartuBagian(
             child: AppTextField(
+              key: _kunciIsian[IsianPengajuan.alasan],
               label: ProfilStrings.labelAlasan,
               icon: Icons.edit_note,
               controller: _alasan,
@@ -773,6 +827,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           const SizedBox(height: AppSizes.m),
 
           _KartuBagian(
+            key: _kunciIsian[IsianPengajuan.transkrip],
             judul: ProfilStrings.bagianTranskrip,
             ikon: Icons.description_outlined,
             child: Column(
@@ -783,6 +838,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                 const SizedBox(height: AppSizes.s),
                 // P11: Checkbox persetujuan.
                 CentangWajib(
+                  key: _kunciIsian[IsianPengajuan.setujuData],
                   nilai: _setujuData,
                   judul: const Text(ProfilStrings.setujuData),
                   galat: _sudahKirimData && !_setujuData
@@ -940,6 +996,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       children: [
         // 8-R3: daftar mata kuliah dalam satu kartu; centang berbentuk bulat.
         _KartuBagian(
+          key: _kunciIsian[IsianPengajuan.mataKuliah],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1158,6 +1215,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
             ),
           if (denganCentang)
             CentangWajib(
+              key: _kunciIsian[IsianPengajuan.setujuSk],
               nilai: _setujuSk,
               judul: Text(ProfilStrings.setujuSk, style: text.bodyLarge),
               galat: _sudahAjukan && !_setujuSk
@@ -1317,7 +1375,7 @@ class _DialogVerifikasiState extends State<_DialogVerifikasi> {
 /// 8-R3: satu bagian form dalam kartu bersudut 24 (CardTheme): judul
 /// titleMedium ExtraBold dengan ikon kecil (opsional), lalu isinya.
 class _KartuBagian extends StatelessWidget {
-  const _KartuBagian({this.judul, this.ikon, required this.child});
+  const _KartuBagian({super.key, this.judul, this.ikon, required this.child});
 
   final String? judul;
   final IconData? ikon;

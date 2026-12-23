@@ -52,16 +52,18 @@ void gulirKeGalatPertama(BuildContext akar) {
     ..addPostFrameCallback((_) {
       if (!akar.mounted) return;
       final galat = _galatPertama(akar);
-      if (galat == null) return;
-      Scrollable.ensureVisible(
-        galat,
-        alignment: _posisiGalat,
-        duration: AppMotion.durasi(akar, AppMotion.sedang),
-        curve: AppMotion.kurva,
-      );
+      if (galat != null) gulirKeBagian(galat);
     })
     ..ensureVisualUpdate();
 }
+
+/// 9-E14: menggulir ke [bagian] sebuah form, di letak yang sama dengan galat.
+void gulirKeBagian(BuildContext bagian) => Scrollable.ensureVisible(
+  bagian,
+  alignment: _posisiGalat,
+  duration: AppMotion.durasi(bagian, AppMotion.sedang),
+  curve: AppMotion.kurva,
+);
 
 Element? _galatPertama(BuildContext akar) {
   Element? hasil;

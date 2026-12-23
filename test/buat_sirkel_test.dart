@@ -41,17 +41,23 @@ import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/sampul_picker_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
+import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/maskot/maskot_strings.dart';
+import 'package:sirkel_mobile/features/maskot/pintasan_maskot.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/widgets/isi_bagian_materi.dart';
 import 'package:sirkel_mobile/features/materi/widgets/materi_tuntas_sheet.dart';
+import 'package:sirkel_mobile/features/notifikasi/notifikasi_screen.dart';
 import 'package:sirkel_mobile/features/notifikasi/notifikasi_strings.dart';
 import 'package:sirkel_mobile/features/notifikasi/widgets/banner_kabar.dart';
 import 'package:sirkel_mobile/features/profil/pengajuan_mentor_screen.dart';
 import 'package:sirkel_mobile/features/profil/lencana_progres.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
+import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
+import 'package:sirkel_mobile/features/profil/widgets/semua_lencana_sheet.dart';
 import 'package:sirkel_mobile/features/shell/info_singkat.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
@@ -84,9 +90,12 @@ import 'package:sirkel_mobile/shared/widgets/kata_utuh.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
+import 'package:sirkel_mobile/shared/widgets/lingkup_pintasan.dart';
+import 'package:sirkel_mobile/shared/widgets/maskot_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/materi_card.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
+import 'package:sirkel_mobile/shared/widgets/rumah_maskot.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
 import 'package:sirkel_mobile/shared/widgets/tombol_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/tombol_proses.dart';
@@ -8351,6 +8360,476 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('Iterasi 9 (9-E14): isi pintasan maskot', () {
+    final sekarang = DateTime(2026, 12, 23, 18);
+    Sirkel sirkelE14({
+      String id = 'x1',
+      String judul = 'Normalisasi',
+      Duration lagi = const Duration(days: 1),
+      int kuota = 6,
+      bool dibatalkan = false,
+    }) => DummyData.cariSirkel('s1')!.copyWith(
+      id: id,
+      judul: judul,
+      mataKuliah: 'Basis Data',
+      waktuMulai: sekarang.add(lagi),
+      anggota: const [],
+      kuota: kuota,
+      dibatalkan: dibatalkan,
+    );
+    List<JenisTujuan> tujuan(PintasanMaskot p) => [
+      for (final a in p.aksi) a.tujuan.jenis,
+    ];
+    SumberPintasan sumberE14(WidgetTester tester) =>
+        LingkupPintasan.cari(tester.element(find.byType(RumahMaskot).first))!;
+
+    Future<void> pasangE14(WidgetTester tester, Widget halaman) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+            home: halaman,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('Beranda: hanya yang berguna; angka 0 tidak pernah ditulis', () {
+      final penuh = pintasanBeranda(
+        belumDibaca: 3,
+        adaSirkelKrs: true,
+        sirkelTersimpan: 2,
+        materiTersimpan: 1,
+      );
+      expect(penuh.kalimat, NotifikasiStrings.kabarBelumDibaca(3));
+      expect(tujuan(penuh), [
+        JenisTujuan.notifikasi,
+        JenisTujuan.sirkelKrs,
+        JenisTujuan.simpananSirkel,
+      ]);
+      expect(
+        tujuan(
+          pintasanBeranda(
+            belumDibaca: 0,
+            adaSirkelKrs: false,
+            sirkelTersimpan: 0,
+            materiTersimpan: 1,
+          ),
+        ),
+        [JenisTujuan.simpananMateri],
+      );
+      final kosong = pintasanBeranda(
+        belumDibaca: 0,
+        adaSirkelKrs: false,
+        sirkelTersimpan: 0,
+        materiTersimpan: 0,
+      );
+      expect(kosong.kalimat, MaskotStrings.beranda);
+      expect(kosong.aksi, isEmpty);
+      expect(kosong.sapaan, isNull);
+    });
+
+    test('Jelajah: yang masih muat = KRS, belum mulai, ada kursi, belum '
+        'diikuti, tidak bentrok; aksinya tidak mengulang yang tampil', () {
+      final semua = [
+        sirkelE14(id: 'muat'),
+        sirkelE14(id: 'mulai', lagi: Duration.zero),
+        sirkelE14(id: 'penuh', kuota: 0),
+        sirkelE14(id: 'batal', dibatalkan: true),
+        sirkelE14(id: 'ikut'),
+        sirkelE14(id: 'bentrok'),
+        sirkelE14(id: 'lain').copyWith(mataKuliah: 'Statistika'),
+      ];
+      int muat(Set<String> krs) => hitungSirkelMuat(
+        semua,
+        krs: krs,
+        sekarang: sekarang,
+        diikuti: (id) => id == 'ikut',
+        bentrok: (s) => s.id == 'bentrok' ? semua.first : null,
+      );
+      expect(muat({'Basis Data'}), 1);
+      expect(muat({'Basis Data', 'Statistika'}), 2);
+      expect(muat(const {}), 0);
+
+      PintasanMaskot jelajah({
+        int muat = 5,
+        bool tampil = false,
+        bool ulang = false,
+        int simpan = 0,
+      }) => pintasanJelajah(
+        muat: muat,
+        sudahDitampilkan: tampil,
+        bisaAturUlang: ulang,
+        sirkelTersimpan: simpan,
+      );
+      expect(jelajah().kalimat, MaskotStrings.sirkelMuat(5));
+      expect(tujuan(jelajah(ulang: true, simpan: 1)), [
+        JenisTujuan.tampilkanMuat,
+        JenisTujuan.aturUlangFilter,
+        JenisTujuan.simpananSirkel,
+      ]);
+      expect(tujuan(jelajah(tampil: true)), isEmpty);
+      expect(jelajah(muat: 0).kalimat, MaskotStrings.jelajah);
+      expect(jelajah(muat: 0).aksi, isEmpty);
+    });
+
+    test('Detail sirkel: BENTROK hanya selama masih bisa diikuti; hanya itu '
+        'yang disapa sendiri; "Baca materinya" hanya bila ada', () {
+      final lain = sirkelE14(id: 'x2', lagi: const Duration(hours: 1));
+      PintasanMaskot detail(
+        Sirkel s, {
+        bool diikuti = false,
+        Sirkel? bentrok,
+        String? materiId = 'm1',
+      }) => pintasanDetailSirkel(
+        s,
+        sekarang: sekarang,
+        diikuti: diikuti,
+        bentrok: bentrok,
+        materiId: materiId,
+      );
+      final bentrok = detail(sirkelE14(), bentrok: lain);
+      expect(bentrok.kalimat, MaskotStrings.bentrok('Normalisasi', '19.00'));
+      expect(bentrok.raut, RautMaskot.cemas);
+      expect(bentrok.sapaan, 'bentrok-x1');
+      expect(
+        bentrok.aksi.first.tujuan,
+        const TujuanPintasan(JenisTujuan.detailSirkel, 'x2'),
+      );
+      expect(
+        bentrok.aksi.last.tujuan,
+        const TujuanPintasan(JenisTujuan.detailMateri, 'm1'),
+      );
+
+      final aman = detail(sirkelE14());
+      expect(aman.kalimat, MaskotStrings.jadwalKosong);
+      expect(tujuan(aman), [JenisTujuan.detailMateri]);
+      expect(detail(sirkelE14(), materiId: null).aksi, isEmpty);
+
+      for (final (s, diikuti) in [
+        (sirkelE14(), true),
+        (sirkelE14(dibatalkan: true), false),
+        (sirkelE14(lagi: const Duration(minutes: -5)), false),
+      ]) {
+        final p = detail(s, diikuti: diikuti, bentrok: lain);
+        expect(p.sapaan, isNull);
+        expect(p.kalimat, isNot(startsWith('Bentrok')));
+        expect(p.kalimat, isNot(MaskotStrings.jadwalKosong));
+      }
+      // Penuh & tidak bentrok: jangan menjanjikan jadwalnya cocok.
+      expect(
+        detail(sirkelE14(kuota: 0)).kalimat,
+        isNot(MaskotStrings.jadwalKosong),
+      );
+      // Judul panjang dipotong, bukan jamnya.
+      final panjang = detail(
+        sirkelE14(),
+        bentrok: sirkelE14(judul: 'Judul sirkel ' * 6),
+      );
+      expect(panjang.kalimat, endsWith('…, 18.00'));
+    });
+
+    test('materi: sisa menit makin kecil di bagian berikutnya; materi mata '
+        'kuliah yang belum selesai didahulukan', () {
+      final m = DummyData.semuaMateri.firstWhere((m) => m.jumlahBagian >= 3);
+      final sisa = [
+        for (var i = 0; i < m.jumlahBagian; i++) menitSisaBaca(m, i),
+      ];
+      expect(sisa.first, m.menitBaca);
+      for (var i = 1; i < sisa.length; i++) {
+        expect(sisa[i], lessThanOrEqualTo(sisa[i - 1]));
+      }
+      expect(sisa.last, greaterThanOrEqualTo(1));
+      PintasanMaskot bacaan({
+        bool dibuka = true,
+        bool selesai = false,
+        bool ada = true,
+      }) => pintasanBacaan(
+        m,
+        bagian: 1,
+        dibuka: dibuka,
+        selesai: selesai,
+        adaSirkel: ada,
+      );
+      expect(
+        bacaan().kalimat,
+        MaskotStrings.sisaBaca(2, m.jumlahBagian, sisa[1]),
+      );
+      expect(bacaan(dibuka: false).kalimat, MaskotStrings.belumDibaca);
+      expect(bacaan(selesai: true).kalimat, MaskotStrings.sudahTuntas);
+      expect(
+        bacaan().aksi.single.tujuan,
+        TujuanPintasan(JenisTujuan.cariSirkel, m.mataKuliah),
+      );
+      expect(bacaan(ada: false).aksi, isEmpty);
+
+      final ruang = pintasanRuangMateri(
+        bacaan: m,
+        bagian: 1,
+        materiTersimpan: 0,
+      );
+      expect(ruang.kalimat, MaskotStrings.sampaiBagian(2, m.judul));
+      expect(tujuan(ruang), [JenisTujuan.bacaMateri]);
+      expect(pintasanRuangMateri(materiTersimpan: 0).aksi, isEmpty);
+
+      final kembar = [
+        for (final (i, x) in DummyData.semuaMateri.take(2).indexed)
+          Materi(
+            id: 'k$i',
+            judul: x.judul,
+            mataKuliah: 'Kembar',
+            prodi: x.prodi,
+            format: x.format,
+            halaman: x.halaman,
+            cover: x.cover,
+            bagian: x.bagian,
+            ringkasan: x.ringkasan,
+          ),
+      ];
+      String? untuk(Set<String> selesai) =>
+          materiUntuk('Kembar', kembar, selesai: selesai.contains);
+      expect(untuk(const {}), 'k0');
+      expect(untuk(const {'k0'}), 'k1');
+      expect(untuk(const {'k0', 'k1'}), 'k0');
+      expect(materiUntuk('Tidak ada', kembar, selesai: (_) => false), isNull);
+    });
+
+    test('form: kalimat menurut banyaknya; tanggal & jam = satu jadwal; hanya '
+        'tepat satu isian yang disapa sendiri', () {
+      PintasanMaskot form(Set<IsianSirkel> kurang) =>
+          pintasanBuatSirkel(kurang, pembukaan: '7');
+      final dua = form({
+        IsianSirkel.lokasi,
+        IsianSirkel.tanggal,
+        IsianSirkel.jam,
+      });
+      expect(dua.kalimat, 'Tinggal lokasi dan jadwal');
+      expect([for (final a in dua.aksi) a.label], ['Isi lokasi', 'Isi jadwal']);
+      expect(dua.sapaan, isNull);
+      expect(
+        form({IsianSirkel.jam, IsianSirkel.judul, IsianSirkel.lokasi}).kalimat,
+        'Tinggal judul, lokasi, dan jam mulai',
+      );
+      expect(form({IsianSirkel.jam}).kalimat, 'Tinggal jam mulai');
+      expect(form({IsianSirkel.jam}).sapaan, 'form-7');
+      expect(form({IsianSirkel.tanggal, IsianSirkel.jam}).sapaan, isNull);
+      final semua = form(IsianSirkel.values.toSet());
+      expect(semua.kalimat, MaskotStrings.masihKosong(5));
+      expect(semua.aksi, hasLength(PintasanMaskot.maksAksi));
+      expect(form(const {}).kalimat, MaskotStrings.formLengkap);
+      expect(form(const {}).aksi, isEmpty);
+      expect(
+        pintasanPengajuan({IsianPengajuan.hari}).aksi.single.tujuan,
+        const TujuanPintasan(JenisTujuan.isian, 'hari'),
+      );
+    });
+
+    test('Profil: lencana terdekat yang sudah dimulai; semua didapat → '
+        'sapaan', () {
+      List<ProgresLencana> lencana({int diikuti = 3, int simpan = 0}) =>
+          hitungProgresLencana(
+            sirkelDiikuti: diikuti,
+            jamBelajar: 0,
+            materiTersimpan: simpan,
+            sirkelTersimpan: 0,
+            mentor: false,
+          );
+      final p = pintasanProfil(lencana(), StatusMentor.peserta);
+      expect(
+        p.kalimat,
+        MaskotStrings.menujuLencana(1, ProfilStrings.lencanaAnggotaAktif),
+      );
+      expect(
+        p.aksi.single.tujuan,
+        const TujuanPintasan(JenisTujuan.lencana, IdLencana.anggotaAktif),
+      );
+      // Belum ada yang dimulai: tidak ada "Tinggal 1 lagi".
+      final baru = pintasanProfil(lencana(diikuti: 0), StatusMentor.peserta);
+      expect(baru.kalimat, MaskotStrings.profil);
+      expect(baru.aksi, isEmpty);
+    });
+
+    test('sesi segera: paling lama 60 menit lagi, dan tidak bila sudah '
+        'terlihat di layarnya', () {
+      PintasanMaskot? segera(Duration lagi, {bool tampil = false}) =>
+          pintasanSesiSegera(
+            [Sesi(sirkelId: 'x1', waktu: sekarang.add(lagi))],
+            sekarang: sekarang,
+            cariSirkel: (id) => sirkelE14(id: id),
+            sudahTampil: (_) => tampil,
+          );
+      final p = segera(const Duration(minutes: 19, seconds: 30))!;
+      expect(p.kalimat, MaskotStrings.sesiSegera('Normalisasi', 20));
+      expect(p.sapaan, 'sesi-x1');
+      expect(segera(const Duration(minutes: 60)), isNotNull);
+      expect(segera(const Duration(minutes: 61)), isNull);
+      expect(segera(Duration.zero), isNull);
+      expect(segera(const Duration(minutes: 5), tampil: true), isNull);
+    });
+
+    testWidgets('semua layar: paling banyak tiga aksi, kalimat tanpa titik & '
+        'tanpa angka 0, dan setiap aksinya sampai ke tujuannya', (
+      tester,
+    ) async {
+      DummyData.aturSirkelDisimpan(['s4']);
+      DummyData.aturMateriDisimpan([DummyData.semuaMateri.first.id]);
+      DummyData.catatBagianMateri(DummyData.semuaMateri.first.id, 1);
+      final layar = <Widget Function()>[
+        for (final tab in const [
+          MainShell.tabBeranda,
+          MainShell.tabJelajah,
+          MainShell.tabMateri,
+          MainShell.tabProfil,
+        ])
+          () => MainShell(initialIndex: tab),
+        () => const DetailSirkelScreen(sirkelId: 's7'),
+        () => const DetailSirkelScreen(sirkelId: 's1'),
+        () => DetailMateriScreen(materiId: DummyData.semuaMateri.first.id),
+        () => PembacaMateriScreen(materi: DummyData.semuaMateri.first),
+      ];
+      final jenis = <JenisTujuan>{};
+      for (final (i, bangun) in layar.indexed) {
+        for (var ke = 0; ke < PintasanMaskot.maksAksi; ke++) {
+          await pasangE14(tester, bangun());
+          final sumber = sumberE14(tester);
+          final p = sumber.hitung();
+          final alasan = 'layar $i, aksi $ke: ${p.kalimat}';
+          expect(
+            p.aksi.length,
+            lessThanOrEqualTo(PintasanMaskot.maksAksi),
+            reason: alasan,
+          );
+          expect(p.kalimat, isNot(endsWith('.')), reason: alasan);
+          expect(p.kalimat, isNot(matches(r'(^|\s)0\s')), reason: alasan);
+          if (ke >= p.aksi.length) break;
+          final t = p.aksi[ke].tujuan;
+          jenis.add(t.jenis);
+          sumber.jalankan(t);
+          await tester.pumpAndSettle();
+          final shell = MainShell.terpasang?.indexAktif;
+          final sampai = switch (t.jenis) {
+            JenisTujuan.notifikasi =>
+              find.byType(NotifikasiScreen).evaluate().isNotEmpty,
+            JenisTujuan.simpananSirkel || JenisTujuan.simpananMateri =>
+              find.byType(SimpananScreen).evaluate().isNotEmpty,
+            JenisTujuan.bacaMateri =>
+              find.byType(PembacaMateriScreen).evaluate().isNotEmpty,
+            JenisTujuan.detailMateri =>
+              find.byType(DetailMateriScreen).evaluate().isNotEmpty,
+            JenisTujuan.detailSirkel =>
+              find
+                  .text(DummyData.cariSirkel(t.id!)!.judul)
+                  .evaluate()
+                  .isNotEmpty,
+            JenisTujuan.lencana =>
+              tabAksiLencana(t.id!) == null || shell == tabAksiLencana(t.id!),
+            // Tanpa MainShell di bawahnya, halamannya diganti tab Jelajah.
+            _ => shell == MainShell.tabJelajah,
+          };
+          expect(sampai, isTrue, reason: '$alasan, $t');
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      }
+      expect(
+        jenis,
+        containsAll([
+          JenisTujuan.notifikasi,
+          JenisTujuan.sirkelKrs,
+          JenisTujuan.simpananSirkel,
+          JenisTujuan.simpananMateri,
+          JenisTujuan.bacaMateri,
+          JenisTujuan.detailSirkel,
+          JenisTujuan.detailMateri,
+        ]),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('Jelajah: Tampilkan = KRS saya + ada kursi; Atur ulang filter '
+        'hanya saat ada filter; dari Beranda chip KRS sudah menyala', (
+      tester,
+    ) async {
+      await pasangE14(tester, const MainShell());
+      FilterChip krs() => tester.widget<FilterChip>(
+        find.widgetWithText(FilterChip, JelajahStrings.chipKrs),
+      );
+      sumberE14(tester).jalankan(const TujuanPintasan(JenisTujuan.sirkelKrs));
+      await tester.pumpAndSettle();
+      expect(krs().selected, isTrue);
+
+      await pasangE14(tester, const JelajahScreen());
+      expect(krs().selected, isFalse);
+      final sumber = sumberE14(tester);
+      List<JenisTujuan> aksi() => tujuan(sumber.hitung());
+      expect(aksi(), contains(JenisTujuan.tampilkanMuat));
+      expect(aksi(), isNot(contains(JenisTujuan.aturUlangFilter)));
+
+      sumber.jalankan(const TujuanPintasan(JenisTujuan.tampilkanMuat));
+      await tester.pumpAndSettle();
+      expect(krs().selected, isTrue);
+      final daftarKrs = DummyData.mataKuliahKrs;
+      final tampil = tester.widgetList<SirkelCard>(find.byType(SirkelCard));
+      expect(tampil, isNotEmpty);
+      for (final kartu in tampil) {
+        expect(daftarKrs, contains(kartu.sirkel.mataKuliah));
+        expect(kartu.sirkel.penuh, isFalse);
+      }
+      expect(aksi(), isNot(contains(JenisTujuan.tampilkanMuat)));
+      expect(aksi(), contains(JenisTujuan.aturUlangFilter));
+
+      sumber.jalankan(const TujuanPintasan(JenisTujuan.aturUlangFilter));
+      await tester.pumpAndSettle();
+      expect(krs().selected, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('Buat sirkel & Pengajuan mentor: aksinya menggulir ke isian '
+        'yang belum', (tester) async {
+      _jadikanMentor();
+      await pasangE14(tester, const BuatSirkelScreen());
+      final sumber = sumberE14(tester);
+      expect(sumber.hitung().kalimat, MaskotStrings.masihKosong(5));
+      for (final (isian, label) in const [
+        (IsianSirkel.tanggal, BuatSirkelStrings.tanggal),
+        (IsianSirkel.deskripsi, BuatSirkelStrings.deskripsi),
+      ]) {
+        sumber.jalankan(TujuanPintasan(JenisTujuan.isian, isian.name));
+        await tester.pumpAndSettle();
+        final letak = tester.getCenter(find.text(label).first).dy;
+        expect(letak, inExclusiveRange(80, 420), reason: label);
+      }
+      await tester.enterText(
+        find.widgetWithText(AppTextField, BuatSirkelStrings.judulSirkel),
+        'Latihan',
+      );
+      await tester.pumpAndSettle();
+      expect(sumber.hitung().kalimat, MaskotStrings.masihKosong(4));
+
+      masukSebagaiKakakTingkat();
+      await pasangE14(tester, const PengajuanMentorScreen());
+      final pengajuan = sumberE14(tester);
+      expect(pengajuan.hitung().kalimat, MaskotStrings.masihKosong(4));
+      pengajuan.jalankan(
+        TujuanPintasan(JenisTujuan.isian, IsianPengajuan.transkrip.name),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.text(ProfilStrings.unggahTranskrip)).dy,
+        inExclusiveRange(80, 640),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
   });
 
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font

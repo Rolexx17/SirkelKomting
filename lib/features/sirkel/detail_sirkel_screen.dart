@@ -25,6 +25,7 @@ import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/menu_kaca.dart';
 import '../../shared/widgets/mode_badge.dart';
@@ -37,9 +38,13 @@ import '../../shared/widgets/tombol_kaca.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
+import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/maskot_strings.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../shell/main_shell.dart';
 import '../sirkel_saya/widgets/sesi_sheet.dart';
 import 'ajak_teman.dart';
@@ -267,8 +272,37 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
     tabCadangan: MainShell.tabJelajah,
   );
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di sini; bentrok disampaikan
+  /// sendiri sekali (9-J14), sebelum "Gabung sirkel" ditekan.
+  PintasanMaskot _pintasan() {
+    final provider = context.read<SirkelProvider>();
+    final id = _id;
+    final sirkel = id == null ? null : provider.cari(id);
+    if (sirkel == null) return const PintasanMaskot(MaskotStrings.sirkelLain);
+    final materi = context.read<MateriProvider>();
+    return pintasanDetailSirkel(
+      sirkel,
+      sekarang: DateTime.now(),
+      // Termasuk sirkel yang ia pandu sendiri.
+      diikuti: provider.sudahGabung(sirkel.id),
+      bentrok: provider.cariBentrok(sirkel),
+      materiId: materiUntuk(
+        sirkel.mataKuliah,
+        materi.semua,
+        selesai: materi.selesaiDibaca,
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    sesiTerlihat: (id) => id == _id,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     // 7-J3: build utama tidak lagi memakai context.watch<SirkelProvider>().
     // Data yang tetap selama halaman terbuka (judul, mentor, jadwal) dibaca
     // tanpa mendengarkan; bagian yang berubah saat gabung/keluar memakai

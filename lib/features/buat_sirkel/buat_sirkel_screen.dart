@@ -26,6 +26,7 @@ import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/pulau_aksi.dart';
@@ -35,6 +36,8 @@ import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
@@ -130,6 +133,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   Sirkel? _sirkelAwal;
 
   bool _sudahDisiapkan = false;
+
+  /// 9-E14: letak setiap isian wajib, untuk digulir dari pintasan maskot.
+  final _kunciIsian = {for (final i in IsianSirkel.values) i: GlobalKey()};
+
+  /// 9-J14: maskot menyapa paling banyak sekali untuk setiap pembukaan form.
+  static int _jumlahPembukaan = 0;
+  final _pembukaan = '${++_jumlahPembukaan}';
 
   bool get _modeUbah => _idUbah != null;
 
@@ -339,6 +349,26 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// 9-E14: isian wajib yang belum benar (aturannya sama dengan validatornya).
+  Set<IsianSirkel> get _isianKurang => {
+    if (_mataKuliah == null) IsianSirkel.mataKuliah,
+    if (_judul.text.trim().isEmpty) IsianSirkel.judul,
+    if (_deskripsi.text.trim().length < _deskripsiMin) IsianSirkel.deskripsi,
+    if (_lokasi == null) IsianSirkel.lokasi,
+    if (_tanggal == null) IsianSirkel.tanggal,
+    if (_jam == null) IsianSirkel.jam,
+  };
+
+  void _jalankanPintasan(TujuanPintasan tujuan) {
+    if (tujuan.jenis != JenisTujuan.isian) {
+      jalankanTujuan(context, tujuan);
+      return;
+    }
+    final isian = IsianSirkel.values.asNameMap()[tujuan.id];
+    final letak = _kunciIsian[isian]?.currentContext;
+    if (letak != null) gulirKeBagian(letak);
+  }
+
   /// Tombol utama: terbitkan (buat baru) atau simpan perubahan (mode ubah).
   void _kirim() => _modeUbah ? _simpanPerubahan() : _terbitkan();
 
@@ -526,7 +556,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
         ? AppSizes.maxContentWidth * 2
         : AppSizes.maxContentWidth;
 
-    return Scaffold(
+    final halaman = Scaffold(
       // 9-E7: form tergulir di belakang bar aksi kaca.
       extendBody: true,
       // P6/P7: scroll agar form tetap bisa diisi di landscape 800×360.
@@ -575,6 +605,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           onPressed: _kirim,
         ),
       ),
+    );
+    return LingkupPintasan(
+      hitung: () => pintasanBuatSirkel(_isianKurang, pembukaan: _pembukaan),
+      jalankan: _jalankanPintasan,
+      child: halaman,
     );
   }
 
@@ -702,6 +737,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           children: [
             // DropdownMenu bukan FormField, jadi dibungkus FormField agar ikut divalidasi Form.
             FormField<String>(
+              key: _kunciIsian[IsianSirkel.mataKuliah],
               validator: (_) => _mataKuliah == null
                   ? BuatSirkelStrings.mataKuliahWajib
                   : null,
@@ -738,6 +774,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             ),
             const SizedBox(height: AppSizes.m),
             AppTextField(
+              key: _kunciIsian[IsianSirkel.judul],
               label: BuatSirkelStrings.judulSirkel,
               icon: Icons.edit,
               controller: _judul,
@@ -756,6 +793,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // 9-E5: AppTextField (ikon sejajar baris pertama) + aturan panjang
             // sejak awal (V2).
             AppTextField(
+              key: _kunciIsian[IsianSirkel.deskripsi],
               label: BuatSirkelStrings.deskripsi,
               icon: Icons.notes,
               controller: _deskripsi,
@@ -807,6 +845,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus)
             // dengan fade, dan tingginya menyesuaikan halus, saat mode diganti.
             UkuranHalus(
+              key: _kunciIsian[IsianSirkel.lokasi],
               alignment: Alignment.topCenter,
               child: AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.sedang),
@@ -830,6 +869,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               children: [
                 Expanded(
                   child: _KolomPicker(
+                    key: _kunciIsian[IsianSirkel.tanggal],
                     label: BuatSirkelStrings.tanggal,
                     icon: Icons.event,
                     controller: _tanggalTeks,
@@ -842,6 +882,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: _KolomPicker(
+                    key: _kunciIsian[IsianSirkel.jam],
                     label: BuatSirkelStrings.jam,
                     icon: Icons.schedule,
                     controller: _jamTeks,
@@ -1090,6 +1131,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 /// seperti tombol.
 class _KolomPicker extends StatelessWidget {
   const _KolomPicker({
+    super.key,
     required this.label,
     required this.icon,
     required this.controller,

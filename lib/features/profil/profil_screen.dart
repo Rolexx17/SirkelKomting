@@ -21,6 +21,7 @@ import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/section_header.dart';
@@ -29,6 +30,9 @@ import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
+import '../shell/main_shell.dart';
 import '../tur/tur_kunci.dart';
 import 'lencana_progres.dart';
 import 'keluar_akun.dart';
@@ -126,8 +130,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // 6-R5: dialog Keluar yang sama dengan Drawer.
   Future<void> _keluar() => konfirmasiKeluarAkun(context);
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di Profil.
+  PintasanMaskot _pintasan() => pintasanProfil(
+    progresLencanaSaatIni(),
+    context.read<AuthProvider>().statusMentor,
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     // Didengarkan agar statistik (sirkel, jam belajar) dan jumlah simpanan ikut berubah.
     context.watch<SirkelProvider>();

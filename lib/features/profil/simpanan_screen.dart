@@ -57,6 +57,9 @@ List<String> sisipkanKembali(List<String> daftar, String id, int posisi) {
 class SimpananScreen extends StatefulWidget {
   const SimpananScreen({super.key});
 
+  /// Argumen route: langsung membuka tab Materi (9-E14).
+  static const tabMateri = 1;
+
   @override
   State<SimpananScreen> createState() => _SimpananScreenState();
 }
@@ -127,6 +130,10 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
     return DefaultTabController(
       length: 2,
+      initialIndex: switch (ModalRoute.settingsOf(context)?.arguments) {
+        SimpananScreen.tabMateri => SimpananScreen.tabMateri,
+        _ => 0,
+      },
       animationDuration: AppMotion.durasi(context, AppMotion.panjang),
       // 9-R8: judul besar tergulir, TabBar menempel di kepala halaman.
       child: HalamanTabJudulBesar(

@@ -15,11 +15,14 @@ import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/kata_utuh.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../shell/main_shell.dart';
 import 'materi_strings.dart';
 import 'widgets/isi_bagian_materi.dart';
@@ -336,8 +339,25 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     }
   }
 
+  /// 9-E14: yang dikatakan maskot saat diketuk selagi membaca.
+  PintasanMaskot _pintasan() => pintasanBacaan(
+    _materi,
+    bagian: _bagian,
+    dibuka: true,
+    selesai: context.read<MateriProvider>().selesaiDibaca(_materi.id),
+    adaSirkel: context.read<SirkelProvider>().mendatang().any(
+      (s) => s.mataKuliah == _materi.mataKuliah,
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final rentang = _materi.rentangHalaman(_bagian);

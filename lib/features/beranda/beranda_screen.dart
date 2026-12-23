@@ -22,6 +22,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/pulau_aksi.dart';
@@ -39,6 +40,8 @@ import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../jelajah/aksi_mata_kuliah.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../materi/pembaca_materi_screen.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../profil/lencana_progres.dart';
@@ -222,8 +225,28 @@ class _BerandaScreenState extends State<BerandaScreen> {
     PulauAksi.dari(context).tampilkan(BerandaStrings.aturTersimpan);
   }
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di Beranda.
+  PintasanMaskot _pintasan() {
+    final krs = context.read<AuthProvider>().akademik.krs;
+    final sirkel = context.read<SirkelProvider>();
+    return pintasanBeranda(
+      belumDibaca: context.read<NotifikasiProvider>().jumlahBelumDibaca,
+      adaSirkelKrs: sirkel.mendatang().any((s) => krs.contains(s.mataKuliah)),
+      sirkelTersimpan: sirkel.tersimpan.length,
+      materiTersimpan: context.read<MateriProvider>().tersimpan.length,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    // Kartu sesinya sudah di halaman ini.
+    sesiTerlihat: (_) => true,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     // Jadwal dihitung sekali per build dari waktu sekarang (data milik Ethan).
     final sirkelProvider = context.watch<SirkelProvider>();
     final sekarang = DateTime.now();

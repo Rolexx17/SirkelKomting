@@ -19,11 +19,16 @@ import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/materi_provider.dart';
+import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/maskot_strings.dart';
+import '../maskot/pintasan_maskot.dart';
 import 'materi_strings.dart';
 import 'pembaca_materi_screen.dart';
 import 'simpan_materi.dart';
@@ -74,17 +79,43 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
   void _buka(Materi materi, {int? bagian}) =>
       bukaPembacaMateri(context, materi.id, bagianAwal: bagian);
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di sini.
+  PintasanMaskot _pintasan() {
+    final provider = context.read<MateriProvider>();
+    final id = _id;
+    final materi = id == null ? null : provider.cari(id);
+    if (materi == null) return const PintasanMaskot(MaskotStrings.ruangMateri);
+    return pintasanBacaan(
+      materi,
+      bagian: provider.bagianTerakhir(materi.id),
+      dibuka: provider.pernahDibuka(materi.id),
+      selesai: provider.selesaiDibaca(materi.id),
+      adaSirkel: context.read<SirkelProvider>().mendatang().any(
+        (s) => s.mataKuliah == materi.mataKuliah,
+      ),
+    );
+  }
+
+  // Navigasi dengan argumen: id dikirim RuangMateriScreen lewat pushNamed.
+  Object? get _argumen => ModalRoute.of(context)?.settings.arguments;
+  String? get _id =>
+      widget.materiId ??
+      switch (_argumen) {
+        final String teks => teks,
+        final DetailMateriArgumen a => a.materiId,
+        _ => null,
+      };
+
   @override
-  Widget build(BuildContext context) {
-    // Navigasi dengan argumen: id dikirim RuangMateriScreen lewat pushNamed.
-    final arg = ModalRoute.of(context)?.settings.arguments;
-    final id =
-        widget.materiId ??
-        switch (arg) {
-          final String teks => teks,
-          final DetailMateriArgumen a => a.materiId,
-          _ => null,
-        };
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
+    final arg = _argumen;
+    final id = _id;
     final materiProvider = context.watch<MateriProvider>();
     final materi = id == null ? null : materiProvider.cari(id);
 
