@@ -37,7 +37,6 @@ class SliverJudulBesar extends StatefulWidget {
     this.bisaDisegarkan = false,
     this.paksaKaca = false,
     this.tinggiBar = kToolbarHeight,
-    this.tembusDiPuncak = false,
   });
 
   final String judul;
@@ -80,10 +79,6 @@ class SliverJudulBesar extends StatefulWidget {
   /// 9-J7: kaca aktif walau judul belum lewat batasnya (NestedScrollView:
   /// isi tab sudah tergulir di belakang bar).
   final bool paksaKaca;
-
-  /// 9-C8: true = di puncak bar tanpa latar sama sekali, sehingga gambar buram
-  /// di belakang halaman (Beranda, Profil) terlihat; kaca muncul saat digulir.
-  final bool tembusDiPuncak;
 
   /// Penanda judul besar & judul kecil di bar ringkas (dipakai test).
   static const kunciJudulBesar = ValueKey('judul-besar');
@@ -211,7 +206,6 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         gayaSubjudul: ukuran.gayaSubjudul,
         padding: padding,
         tinggiBawah: tinggiBawah,
-        tembusDiPuncak: widget.tembusDiPuncak,
       ),
     );
   }
@@ -438,7 +432,6 @@ class _KepalaJudul extends StatelessWidget {
     required this.gayaSubjudul,
     required this.padding,
     required this.tinggiBawah,
-    required this.tembusDiPuncak,
   });
 
   final String judul;
@@ -450,7 +443,6 @@ class _KepalaJudul extends StatelessWidget {
   final TextStyle gayaSubjudul;
   final EdgeInsets padding;
   final double tinggiBawah;
-  final bool tembusDiPuncak;
 
   /// Ruang di bawah judul besar (sebelum isi halaman).
   static const jarakBawah = AppSizes.s;
@@ -495,9 +487,10 @@ class _KepalaJudul extends StatelessWidget {
             Positioned.fill(
               child: KacaBuram(
                 aktif: ukuran.isScrolledUnder ?? false,
-                warnaDiam: tembusDiPuncak
-                    ? Theme.of(context).colorScheme.surface.withValues(alpha: 0)
-                    : null,
+                // 9-J15: di puncak tanpa latar, sehingga LatarHalaman terlihat;
+                // kacanya muncul saat digulir.
+                warnaDiam: Theme.of(context).colorScheme.surface
+                    .withValues(alpha: 0),
                 garisBawah: true,
               ),
             ),

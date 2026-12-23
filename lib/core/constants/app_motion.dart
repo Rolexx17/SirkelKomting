@@ -244,6 +244,11 @@ class AppMotion {
   /// Guliran berhenti selama ini → maskot yang menyingkir kembali.
   static const maskotKembali = Duration(milliseconds: 600);
 
+  // ---- 9.14 ----
+
+  /// Latar halaman muncul dari warna polos setelah gambarnya matang.
+  static const latarMuncul = Duration(milliseconds: 200);
+
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
   /// [puncak] satu kali, lalu berhenti persis di [akhir] (≤ 600 ms).
   ///

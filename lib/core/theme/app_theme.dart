@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
+import 'bahan_isi.dart';
 import 'transisi_halaman.dart';
 import 'warna_sirkel.dart';
 
@@ -9,6 +10,10 @@ import 'warna_sirkel.dart';
 ///
 /// 8-J1 (gaya clean-playful): tanpa gradasi dan tanpa bayangan (elevation 0);
 /// daya tarik dari blok warna, tipografi ExtraBold, sudut 24–28, dan bentuk pil.
+///
+/// 9-J15: kartu, tombol, chip, kolom isian, dan pesan singkat berbahan "kaca isi"
+/// ([BahanIsi]) di atas LatarHalaman. Parameter `solid` (Kurangi transparansi)
+/// mengembalikan semuanya ke lapisan solid tanpa tepi cahaya.
 class AppTheme {
   AppTheme._();
 
@@ -30,25 +35,33 @@ class AppTheme {
   /// 9-J12: ruang di atas & bawah isi menu.
   static const jarakMenu = EdgeInsets.symmetric(vertical: AppSizes.s);
 
-  static ThemeData light() {
+  static ThemeData light({bool solid = false}) {
     // P4: fromSeed menurunkan seluruh peran warna (primary, container, surface, dst.)
     // dari satu warna dasar, sehingga widget cukup membaca colorScheme.
     final scheme = ColorScheme.fromSeed(seedColor: seedColor);
-    return _build(scheme, WarnaSirkel.terang(scheme));
+    return _build(
+      scheme,
+      WarnaSirkel.terang(scheme),
+      BahanIsi.dari(scheme, solid: solid),
+    );
   }
 
   /// Tema gelap: seed yang sama dengan brightness gelap, tema komponen sama
   /// dengan [light]. Karena widget hanya membaca colorScheme, semua layar ikut
   /// berganti warna tanpa perubahan di widget.
-  static ThemeData dark() {
+  static ThemeData dark({bool solid = false}) {
     final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: Brightness.dark,
     );
-    return _build(scheme, WarnaSirkel.gelap(scheme));
+    return _build(
+      scheme,
+      WarnaSirkel.gelap(scheme),
+      BahanIsi.dari(scheme, solid: solid),
+    );
   }
 
-  static ThemeData _build(ColorScheme scheme, WarnaSirkel warna) {
+  static ThemeData _build(ColorScheme scheme, WarnaSirkel warna, BahanIsi isi) {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -66,6 +79,10 @@ class AppTheme {
       padding: const WidgetStatePropertyAll(jarakMenu),
       visualDensity: VisualDensity.standard,
     );
+    final mati = scheme.onSurface.withValues(alpha: _alfaLatarMati);
+    final onMati = scheme.onSurface.withValues(alpha: _alfaIsiMati);
+    // 9-J15: latar halaman digambar LatarHalaman di belakang Scaffold.
+    final tembus = scheme.surface.withValues(alpha: 0);
 
     return ThemeData(
       useMaterial3: true,
@@ -73,8 +90,8 @@ class AppTheme {
       fontFamily: fontFamily,
       textTheme: tt,
       // 8-J1: warna tambahan dari logo, dibaca widget lewat `context.warna`.
-      extensions: <ThemeExtension<dynamic>>[warna],
-      scaffoldBackgroundColor: scheme.surface,
+      extensions: <ThemeExtension<dynamic>>[warna, isi],
+      scaffoldBackgroundColor: tembus,
       // 9-J6: transisi halaman gaya iOS di semua platform.
       pageTransitionsTheme: temaTransisiHalaman,
       // 9-J6: tanpa riak Material. Tanda "sedang ditekan" adalah lapisan warna
@@ -84,7 +101,7 @@ class AppTheme {
       splashFactory: NoSplash.splashFactory,
       highlightColor: scheme.onSurface.withValues(alpha: _alfaTekan),
       appBarTheme: AppBarThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: tembus,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -96,9 +113,13 @@ class AppTheme {
             FilledButton.styleFrom(
               minimumSize: const Size(AppSizes.xxl * 2, AppSizes.buttonHeight),
               padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
-              shape: const StadiumBorder(),
+              shape: isi.kapsul,
               textStyle: tt.labelLarge,
             ).copyWith(
+              backgroundColor: WidgetStateProperty<Color?>.fromMap({
+                WidgetState.disabled: mati,
+                WidgetState.any: isi.utama,
+              }),
               // Tombol berisi warna meredup saat ditekan (scrim), sehingga tetap
               // terlihat di varian primary maupun tonal, terang maupun gelap.
               overlayColor: _lapisanTekan(scheme.scrim, alfa: _alfaTekanIsi),
@@ -108,23 +129,44 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(AppSizes.xxl * 2, AppSizes.buttonHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppSizes.xl),
-          shape: const StadiumBorder(),
-          side: BorderSide(color: scheme.outline),
+          shape: isi.kapsul,
+          // Tepi cahaya [BentukKaca] menggantikan garis tepinya.
+          backgroundColor: isi.solid ? null : isi.kartu,
+          side: isi.solid ? BorderSide(color: scheme.outline) : BorderSide.none,
           textStyle: tt.labelLarge,
         ).copyWith(overlayColor: _lapisanTekan(scheme.primary)),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(AppSizes.buttonHeight, AppSizes.buttonHeight),
-          shape: const StadiumBorder(),
-          textStyle: tt.labelLarge,
-        ).copyWith(overlayColor: _lapisanTekan(scheme.primary)),
+        // 9-J15: teks primary langsung di atas latar bergambar hanya ±3,3:1, jadi
+        // tombol teks menjadi pil kaca setinggi 36; area ketuknya tetap 48.
+        style:
+            TextButton.styleFrom(
+              minimumSize: const Size(
+                AppSizes.buttonHeight,
+                AppSizes.tinggiPil,
+              ),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              shape: isi.kapsul,
+              textStyle: tt.labelLarge,
+            ).copyWith(
+              backgroundColor: isi.solid
+                  ? null
+                  : WidgetStateProperty<Color?>.fromMap({
+                      WidgetState.disabled: isi.isian,
+                      WidgetState.any: isi.kartu,
+                    }),
+              overlayColor: _lapisanTekan(scheme.primary),
+            ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(overlayColor: _lapisanTekan(scheme.onSurface)),
       ),
       // Input tetap outlined berikon awalan; sudut 16 (lebih lembut dari 8).
+      // 9-J15: berlatar kaca isi; garis tepinya tetap outline agar batas kolomnya
+      // jelas (WCAG 1.4.11).
       inputDecorationTheme: InputDecorationThemeData(
+        filled: !isi.solid,
+        fillColor: isi.isian,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusInput),
           borderSide: BorderSide(color: scheme.outline),
@@ -142,16 +184,33 @@ class AppTheme {
           vertical: AppSizes.m,
         ),
       ),
-      // Chip berbentuk pil (StadiumBorder) seperti tombol.
-      chipTheme: const ChipThemeData(shape: StadiumBorder()),
+      // Chip berbentuk pil seperti tombol. 9-J15: yang tidak terpilih = kaca
+      // kolom isian; yang terpilih = primary.
+      chipTheme: ChipThemeData(
+        shape: isi.kapsul,
+        side: isi.solid
+            ? BorderSide(color: scheme.outlineVariant)
+            : BorderSide.none,
+        backgroundColor: isi.isian,
+        selectedColor: isi.utama,
+        secondarySelectedColor: isi.utama,
+        disabledColor: mati,
+        checkmarkColor: scheme.onPrimary,
+        labelStyle: tt.labelLarge?.copyWith(
+          color: WarnaLabelChip(
+            biasa: scheme.onSurfaceVariant,
+            terpilih: scheme.onPrimary,
+            mati: onMati,
+          ),
+        ),
+        secondaryLabelStyle: tt.labelLarge?.copyWith(color: scheme.onPrimary),
+      ),
       cardTheme: CardThemeData(
-        color: scheme.surfaceContainerLow,
+        color: isi.kartu,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusM),
-        ),
+        shape: isi.bentuk(),
       ),
       // Indikator tab terpilih = pil primary dengan ikon onPrimary dan label
       // tebal, sehingga posisi pengguna terlihat jelas (8-J1).
@@ -197,8 +256,8 @@ class AppTheme {
       // Kolom cari berbentuk pil.
       searchBarTheme: SearchBarThemeData(
         elevation: const WidgetStatePropertyAll(0),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+        shape: WidgetStatePropertyAll(isi.kapsul),
+        backgroundColor: WidgetStatePropertyAll(isi.isian),
         constraints: const BoxConstraints(minHeight: AppSizes.searchBarHeight),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: AppSizes.m),
@@ -220,7 +279,25 @@ class AppTheme {
         extendedTextStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(shape: const StadiumBorder()),
+        // Garis tipisnya sekaligus pemisah antar-segmen.
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(isi.kapsul),
+          side: WidgetStatePropertyAll(
+            BorderSide(
+              color: isi.solid ? scheme.outline : scheme.outlineVariant,
+            ),
+          ),
+          backgroundColor: WidgetStateProperty<Color?>.fromMap({
+            WidgetState.disabled: mati,
+            WidgetState.selected: isi.utama,
+            WidgetState.any: isi.isian,
+          }),
+          foregroundColor: WidgetStateProperty<Color?>.fromMap({
+            WidgetState.disabled: onMati,
+            WidgetState.selected: scheme.onPrimary,
+            WidgetState.any: scheme.onSurface,
+          }),
+        ),
       ),
       // TabBar pil: indikator tab terpilih berupa pil primaryContainer.
       tabBarTheme: TabBarThemeData(
@@ -232,8 +309,8 @@ class AppTheme {
         labelStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800),
         unselectedLabelStyle: tt.titleSmall,
         indicator: ShapeDecoration(
-          color: scheme.primaryContainer,
-          shape: const StadiumBorder(),
+          color: isi.berwarna(scheme.primaryContainer),
+          shape: isi.kapsul,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -265,13 +342,28 @@ class AppTheme {
         menuPadding: jarakMenu,
       ),
       menuTheme: MenuThemeData(style: gayaMenu),
-      dropdownMenuTheme: DropdownMenuThemeData(menuStyle: gayaMenu),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: gayaMenu,
+        // Tanpa ini DropdownMenu memakai kolom tanpa isi, walau tema kolomnya
+        // berisi. Garis tepinya tetap dari inputDecorationTheme.
+        inputDecorationTheme: InputDecorationThemeData(
+          filled: !isi.solid,
+          fillColor: isi.isian,
+          border: const OutlineInputBorder(),
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusInput),
+        backgroundColor: isi.pekat(scheme.inverseSurface),
+        shape: isi.bentuk(AppSizes.radiusInput),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: isi.hiasan(
+          warna: isi.pekat(scheme.inverseSurface),
+          bentuk: isi.bentuk(AppSizes.radiusS),
         ),
+        textStyle: tt.bodySmall?.copyWith(color: scheme.onInverseSurface),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
     );
@@ -285,6 +377,10 @@ class AppTheme {
   static const _alfaTekanIsi = 0.24;
   static const _alfaKursor = 0.08;
   static const _alfaFokus = 0.10;
+
+  /// Tombol, chip, dan segmen nonaktif (nilai Material 3).
+  static const _alfaLatarMati = 0.12;
+  static const _alfaIsiMati = 0.38;
 
   /// Lapisan umpan balik tekan ala iOS (pengganti riak). fromMap, bukan
   /// resolveWith, agar tema yang dibuat ulang tetap setara (pelajaran 8.1c).

@@ -26,7 +26,15 @@ class AppSizes {
   /// Kolom input outlined (dan SnackBar).
   static const radiusInput = 16.0;
 
+  /// 9-J15: sampul disisipkan sejauh ini di dalam kartu kaca (SampulSisipan); sudutnya
+  /// konsentris dengan sudut kartu (24 − 8 = 16).
+  static const sisipanSampul = 8.0;
+
   static const buttonHeight = 48.0;
+
+  /// 9-J15: tinggi pil tombol teks yang tampak; area ketuknya tetap
+  /// [buttonHeight].
+  static const tinggiPil = 36.0;
   static const avatarS = 24.0, avatarM = 44.0, avatarL = 96.0;
 
   // P7: batas lebar konten layar formulir & detail di layar lebar.

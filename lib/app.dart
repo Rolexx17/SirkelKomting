@@ -37,7 +37,8 @@ class SirkelApp extends StatelessWidget {
   }
 }
 
-/// MaterialApp yang dibangun ulang hanya bila mode tema di PengaturanProvider berubah.
+/// MaterialApp yang dibangun ulang hanya bila mode tema atau "Kurangi
+/// transparansi" di PengaturanProvider berubah.
 class _AplikasiBertema extends StatelessWidget {
   const _AplikasiBertema();
 
@@ -60,11 +61,15 @@ class _AplikasiBertema extends StatelessWidget {
     final modeTema = context.select<PengaturanProvider, ThemeMode>(
       (p) => p.modeTema,
     );
+    // 9-J15: kartu, tombol, dan kolom solid tanpa tepi cahaya.
+    final solid = context.select<PengaturanProvider, bool>(
+      (p) => p.kurangiTransparansi,
+    );
     return MaterialApp(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(solid: solid),
+      darkTheme: AppTheme.dark(solid: solid),
       themeMode: modeTema,
       // 9-C9: warnanya langsung berganti; geraknya dari LingkaranTema.
       themeAnimationStyle: AnimationStyle.noAnimation,

@@ -53,6 +53,10 @@ abstract final class CahayaKaca {
 /// 9-J11: "kaca cair": kaca membelokkan gambar di belakangnya seperti lensa,
 /// lewat shader buatan sendiri (`shaders/kaca_cair.frag`).
 ///
+/// 9-J15: lebih cair: tepinya lebih lebar, gambarnya tertarik lebih jauh dan
+/// lebih tajam, pinggiran warnanya lebih terasa, dan ada garis pantulan kedua di
+/// sisi dalam lengkungannya. Nadanya tidak berubah, jadi kontras teksnya sama.
+///
 /// 9-J13: kacanya pekat. Tepinya selebar [lebarTepi] melengkung seperti kaca
 /// tebal (hukum Snell, indeks 1,5) dan menarik gambar sejauh [geseranTerjauh];
 /// gambarnya tajam di tepi dan lembut di tengah, dan nadanya
@@ -81,22 +85,22 @@ abstract final class KacaCair {
 
   /// Buram dasar yang sangat ringan (tepi tetap tajam); di tengah kaca shader
   /// menambah perataan 12 titik berjari [jariRata].
-  static const sigma = 1.4;
-  static const jariRata = 6.0;
+  static const sigma = 1.0;
+  static const jariRata = 5.5;
 
   /// Buram kaca cadangan (tanpa shader).
   static const sigmaCadangan = 6.0;
 
   /// Lebar tepi yang melengkung; pada kaca kecil paling lebar [porsiTepi] dari
   /// setengah sisi terpendeknya (piksel logis).
-  static const lebarTepi = 26.0;
+  static const lebarTepi = 30.0;
   static const porsiTepi = 0.9;
 
   /// Geseran gambar terjauh, tepat di tepi, untuk tepi selebar [lebarTepi].
-  static const geseranTerjauh = 34.0;
+  static const geseranTerjauh = 46.0;
 
   /// Tambahan geseran saat kacanya ditekan.
-  static const tambahTekan = 0.2;
+  static const tambahTekan = 0.35;
 
   /// Paling banyak sekian kaca cair ber-shader sekaligus; berikutnya memakai
   /// cadangan sampai ada yang pergi.

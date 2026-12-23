@@ -274,7 +274,7 @@ class KacaBuram extends StatelessWidget {
   /// Bentuk kaca yang mengambang; null = persegi penuh (bar).
   final ShapeBorder? bentuk;
 
-  /// Kepekatan khusus, misalnya kaca bertint primary; null = dari [varian].
+  /// Kepekatan khusus; null = dari [varian].
   final double? alfa;
 
   /// false = tanpa blur, untuk kaca di atas latar polos atau di atas gambar
@@ -329,21 +329,12 @@ class KacaBuram extends StatelessWidget {
   /// [NadaKaca.untukCair].
   static const alfaCair = 0.04;
 
-  /// Kaca bertint primary dengan isi onPrimary (tombol Lanjut). Tetap
-  /// pekat: warnanya sendiri yang membuat teks onPrimary terbaca.
-  static const alfaTintTerang = 0.88;
-  static const alfaTintGelap = 0.80;
-
   /// Kepekatan [varian] (sama di tema terang & gelap).
   static double alfaVarian(VarianKaca varian) => switch (varian) {
     VarianKaca.tipis => alfaTipis,
     VarianKaca.tebal => alfaTebal,
     VarianKaca.lembar => alfaLembar,
   };
-
-  /// Kepekatan kaca bertint primary pada tema [kecerahan].
-  static double alfaTint(Brightness kecerahan) =>
-      kecerahan == Brightness.dark ? alfaTintGelap : alfaTintTerang;
 
   @override
   Widget build(BuildContext context) {
@@ -773,10 +764,13 @@ class _GrupKacaState extends State<GrupKaca> {
 /// sisi terpendeknya. Selain persegi membulat dianggap kapsul/lingkaran.
 BorderRadius sudutKaca(ShapeBorder bentuk, Size ukuran, {TextDirection? arah}) {
   final maks = ukuran.shortestSide / 2;
-  if (bentuk is! RoundedRectangleBorder) {
-    return BorderRadius.all(Radius.circular(maks));
-  }
-  final sudut = bentuk.borderRadius.resolve(arah ?? TextDirection.ltr);
+  final asal = switch (bentuk) {
+    RoundedRectangleBorder(:final borderRadius) => borderRadius,
+    BentukKaca(:final borderRadius) => borderRadius,
+    _ => null,
+  };
+  if (asal == null) return BorderRadius.all(Radius.circular(maks));
+  final sudut = asal.resolve(arah ?? TextDirection.ltr);
   Radius batasi(Radius r) => Radius.circular(math.min(r.x, maks));
   return BorderRadius.only(
     topLeft: batasi(sudut.topLeft),
@@ -858,6 +852,7 @@ class PelukisTepiCahaya extends CustomPainter {
     required this.redup,
     required this.gelap,
     this.arah,
+    this.garisTepi = true,
   });
 
   final ShapeBorder bentuk;
@@ -867,6 +862,9 @@ class PelukisTepiCahaya extends CustomPainter {
   /// Warna gelap di dalam tepi kanan bawah; kepekatannya dari [CahayaKaca].
   final Color gelap;
   final TextDirection? arah;
+
+  /// false = hanya kilau di sisi dalamnya; garis tepinya digambar yang lain.
+  final bool garisTepi;
 
   static const tebal = 1.0;
 
@@ -937,14 +935,46 @@ class PelukisTepiCahaya extends CustomPainter {
       ..shader = ui.Gradient.sweep(kotak.center, warna, henti);
   }
 
+  /// 9-J15: garis & kuas yang sudah dibuat, menurut ukuran, sudut, dan warnanya.
+  /// Kartu sejenis di satu daftar berukuran sama, jadi sapuan warnanya cukup
+  /// dibuat sekali. Yang paling lama dibuang setelah [maksTersimpan].
+  static final _tersimpan = <Object, List<(RRect, Paint)>>{};
+  static const maksTersimpan = 64;
+
+  /// Banyak susunan garis yang sedang disimpan (untuk test).
+  static int get jumlahTersimpan => _tersimpan.length;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide <= tebal) return;
+    final kunci = (
+      size,
+      sudutKaca(bentuk, size, arah: arah),
+      terang,
+      redup,
+      gelap,
+      garisTepi,
+    );
+    var daftar = _tersimpan[kunci];
+    if (daftar == null) {
+      daftar = _garis(size);
+      if (_tersimpan.length >= maksTersimpan) {
+        _tersimpan.remove(_tersimpan.keys.first);
+      }
+      _tersimpan[kunci] = daftar;
+    }
+    for (final (kotak, kuas) in daftar) {
+      canvas.drawRRect(kotak, kuas);
+    }
+  }
+
+  List<(RRect, Paint)> _garis(Size size) {
+    final daftar = <(RRect, Paint)>[];
     void garis(double dalam, Color Function(Offset normal) warnaPada) {
       final kotak = (Offset.zero & size).deflate(dalam);
       if (kotak.shortestSide <= tebal * 2) return;
       final sudut = _sudutDi(size, dalam);
-      canvas.drawRRect(sudut.toRRect(kotak), _kuas(kotak, sudut, warnaPada));
+      daftar.add((sudut.toRRect(kotak), _kuas(kotak, sudut, warnaPada)));
     }
 
     // Kilau: garis-garis 1 px yang makin redup ke arah dalam.
@@ -952,7 +982,8 @@ class PelukisTepiCahaya extends CustomPainter {
       final dalam = i + tebal / 2;
       garis(dalam, (normal) => dalamPada(normal, dalam));
     }
-    garis(tebal / 2, garisPada);
+    if (garisTepi) garis(tebal / 2, garisPada);
+    return daftar;
   }
 
   /// Sudut [bentuk] seukuran [luar] setelah disusutkan [dalam] px, sehingga
@@ -974,7 +1005,8 @@ class PelukisTepiCahaya extends CustomPainter {
       lama.terang != terang ||
       lama.redup != redup ||
       lama.gelap != gelap ||
-      lama.arah != arah;
+      lama.arah != arah ||
+      lama.garisTepi != garisTepi;
 }
 
 /// 9-J13: kilau [CahayaKaca] untuk bar kaca selebar layar, hanya di tepi yang
@@ -1020,38 +1052,99 @@ class PelukisKilauBar extends CustomPainter {
       lama.gelap != gelap;
 }
 
-/// 9-R9: bentuk kartu bertepi cahaya untuk widget Material yang menggambar
-/// latarnya sendiri (AlertDialog), lihat [TepiCahaya].
-class BentukKaca extends RoundedRectangleBorder {
+/// Bentuk bertepi cahaya untuk widget Material yang menggambar latarnya sendiri
+/// (9-R9: AlertDialog; 9-J15: kartu, tombol, chip, dan pil "kaca isi").
+///
+/// Garis tepi & kilaunya digambar [paint] dengan pelukis yang sama seperti kaca
+/// lainnya ([PelukisTepiCahaya]), jadi tidak ada widget, filter, atau lapisan
+/// tambahan: aman dipakai di item daftar.
+class BentukKaca extends OutlinedBorder {
+  /// Persegi membulat bersudut [borderRadius].
   const BentukKaca({
-    super.borderRadius,
+    super.side,
+    required BorderRadiusGeometry this.borderRadius,
     required this.terang,
     required this.redup,
     required this.gelap,
   });
+
+  /// Kapsul (lingkaran bila sisinya sama panjang).
+  const BentukKaca.kapsul({
+    super.side,
+    required this.terang,
+    required this.redup,
+    required this.gelap,
+  }) : borderRadius = null;
+
+  const BentukKaca._({
+    super.side,
+    required this.borderRadius,
+    required this.terang,
+    required this.redup,
+    required this.gelap,
+  });
+
+  /// null = kapsul.
+  final BorderRadiusGeometry? borderRadius;
 
   /// Lihat [PelukisTepiCahaya].
   final Color terang;
   final Color redup;
   final Color gelap;
 
+  bool get _bergaris => side.style != BorderStyle.none && side.width > 0;
+
+  RRect _kotak(Rect rect, TextDirection? arah) =>
+      sudutKaca(this, rect.size, arah: arah).toRRect(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(_kotak(rect, textDirection));
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()
+    ..addRRect(
+      _kotak(rect, textDirection).deflate(math.max(side.strokeInset, 0)),
+    );
+
+  @override
+  bool get preferPaintInterior => true;
+
+  @override
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) => canvas.drawRRect(_kotak(rect, textDirection), paint);
+
+  /// Dengan [side] (misalnya kartu galat), garis itulah tepinya dan cahaya hanya
+  /// menambah kilau di dalamnya.
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
     canvas.save();
     canvas.translate(rect.left, rect.top);
     PelukisTepiCahaya(
-      bentuk: RoundedRectangleBorder(borderRadius: borderRadius),
+      bentuk: this,
       terang: terang,
       redup: redup,
       gelap: gelap,
       arah: textDirection,
+      garisTepi: !_bergaris,
     ).paint(canvas, rect.size);
     canvas.restore();
+    if (_bergaris) {
+      canvas.drawRRect(
+        _kotak(rect, textDirection).deflate(side.width / 2),
+        side.toPaint(),
+      );
+    }
   }
 
   @override
   BentukKaca copyWith({BorderSide? side, BorderRadiusGeometry? borderRadius}) =>
-      BentukKaca(
+      BentukKaca._(
+        side: side ?? this.side,
         borderRadius: borderRadius ?? this.borderRadius,
         terang: terang,
         redup: redup,
@@ -1059,15 +1152,45 @@ class BentukKaca extends RoundedRectangleBorder {
       );
 
   @override
+  BentukKaca scale(double t) => BentukKaca._(
+    side: side.scale(t),
+    borderRadius: borderRadius == null ? null : borderRadius! * t,
+    terang: terang,
+    redup: redup,
+    gelap: gelap,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      a is BentukKaca ? _antara(a, this, t) : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      b is BentukKaca ? _antara(this, b, t) : super.lerpTo(b, t);
+
+  /// Kapsul ↔ persegi membulat tidak punya bentuk antara: berganti di tengah.
+  static BentukKaca _antara(BentukKaca a, BentukKaca b, double t) =>
+      BentukKaca._(
+        side: BorderSide.lerp(a.side, b.side, t),
+        borderRadius: a.borderRadius == null || b.borderRadius == null
+            ? (t < 0.5 ? a : b).borderRadius
+            : BorderRadiusGeometry.lerp(a.borderRadius, b.borderRadius, t),
+        terang: Color.lerp(a.terang, b.terang, t)!,
+        redup: Color.lerp(a.redup, b.redup, t)!,
+        gelap: Color.lerp(a.gelap, b.gelap, t)!,
+      );
+
+  @override
   bool operator ==(Object other) =>
       other is BentukKaca &&
+      other.side == side &&
       other.borderRadius == borderRadius &&
       other.terang == terang &&
       other.redup == redup &&
       other.gelap == gelap;
 
   @override
-  int get hashCode => Object.hash(borderRadius, terang, redup, gelap);
+  int get hashCode => Object.hash(side, borderRadius, terang, redup, gelap);
 }
 
 /// 9-J8: cahaya lembut di titik jari saat [child] ditekan, memudar dalam

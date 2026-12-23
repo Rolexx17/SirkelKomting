@@ -2,7 +2,8 @@
 
 // 9-J11: tepi kaca membelokkan gambar di belakangnya, seperti tepi lensa.
 // 9-J13: optik kaca tebal (hukum Snell), tengah lembut & tepi tajam, nada warna,
-// dan cahaya tepi. Dipakai lewat ImageFilter.shader
+// dan cahaya tepi. 9-J15: garis pantulan kedua di sisi dalam
+// lengkungan. Dipakai lewat ImageFilter.shader
 // (lib/shared/widgets/kaca_cair.dart); hanya berjalan di Impeller. Semua nilai
 // optik, nada, dan cahaya dikirim dari sana.
 
@@ -38,7 +39,14 @@ const float SAMA = 3.0;
 const float BATAS_LAYAR = 1.25;
 
 // Pisah warna: merah dibelokkan sedikit kurang, biru sedikit lebih.
-const float PISAH = 0.07;
+const float PISAH = 0.11;
+
+// 9-J15: garis pantulan kedua, sejajar tepi di sisi dalam lengkungannya, hanya di
+// sisi yang menghadap cahaya: letaknya (bagian lebar tepi), setengah lebarnya
+// (piksel logis), dan kuatnya.
+const float LETAK_PANTULAN = 0.35;
+const float LEBAR_PANTULAN = 1.6;
+const float KUAT_PANTULAN = 0.18;
 
 // Banyak titik perataan di tengah kaca, dan sudut di antara dua titiknya.
 const int TITIK_RATA = 12;
@@ -162,9 +170,13 @@ void main() {
       balik * uKilau.w;
     float garis = (1.0 - smoothstep(0.5, 1.0, abs(dl + 0.5))) *
       (uCahaya.z + (1.0 - uCahaya.z) * depan + uCahaya.w * balik);
+    float letak = dl + LETAK_PANTULAN * uOptik.x / uOptik.w;
+    float pantulan = (1.0 - smoothstep(0.0, LEBAR_PANTULAN, abs(letak))) *
+      depan * KUAT_PANTULAN;
     float tampak = uTerang.a * hadir;
     warna = mix(warna, vec3(0.0), gelap * hadir);
     warna = mix(warna, uTerang.rgb, kilau * tampak);
+    warna = mix(warna, uTerang.rgb, pantulan * tampak);
     warna = mix(warna, uTerang.rgb, min(garis, 1.0) * tampak);
   }
 

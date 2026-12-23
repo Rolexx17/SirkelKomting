@@ -167,6 +167,13 @@ class _TemaDialog extends StatelessWidget {
                   gelap: scheme.scrim,
                 ),
               ),
+        // Tombol teks di dalam dialog tetap tanpa pil: kartunya sendiri kaca.
+        textButtonTheme: TextButtonThemeData(
+          style: tema.textButtonTheme.style?.copyWith(
+            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+            shape: const WidgetStatePropertyAll(StadiumBorder()),
+          ),
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: tema.filledButtonTheme.style?.copyWith(
             textStyle: WidgetStatePropertyAll(

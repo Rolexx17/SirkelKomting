@@ -8,10 +8,12 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
+import '../../routes/gambar_latar.dart';
 import '../../shared/widgets/isi_dari_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kaca_cair.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
@@ -495,6 +497,22 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final kerangka = _kerangka(context);
+    // 9-J15: satu latar untuk keempat tab, mengikuti tab yang tampil: Beranda =
+    // sampul sesi terdekat, tab lain = sampul mata kuliah pertama. Builder:
+    // hanya latarnya yang dibangun ulang saat gambarnya berganti.
+    return Builder(
+      builder: (context) => LatarHalaman(
+        path: _index == MainShell.tabBeranda
+            ? gambarLatarBeranda(context)
+            : gambarLatarUmum(context),
+        kunci: _index,
+        child: kerangka,
+      ),
+    );
+  }
+
+  Widget _kerangka(BuildContext context) {
     // P6: IndexedStack membangun keempat tab sekali dan hanya menampilkan satu,
     // sehingga posisi scroll dan isian setiap tab tetap terjaga saat berpindah.
     final tumpukan = IndexedStack(
@@ -518,7 +536,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     // 9-R11: isinya tidak dipudarkan dengan FadeTransition, karena bar & FAB
     // kaca di dalamnya kehilangan blur selama gerak. Selubung sewarna latar
     // yang menghilang memberi kesan yang sama.
-    final latar = Theme.of(context).scaffoldBackgroundColor;
+    final latar = Theme.of(context).colorScheme.surface;
     final isi = Stack(
       fit: StackFit.expand,
       children: [
