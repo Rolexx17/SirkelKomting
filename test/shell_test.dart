@@ -12,12 +12,14 @@ import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_sizes.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/bahan_isi.dart';
 import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
 import 'package:sirkel_mobile/core/theme/rute_zoom.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/core/utils/binding_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
+import 'package:sirkel_mobile/data/dummy/kurikulum_data.dart';
 import 'package:sirkel_mobile/data/models/akun.dart';
 import 'package:sirkel_mobile/data/models/materi.dart';
 import 'package:sirkel_mobile/data/models/notifikasi.dart';
@@ -3804,8 +3806,9 @@ void main() {
           )
           .first;
       expect(
-        (latar.decoration! as BoxDecoration).color,
-        AppTheme.light().colorScheme.primary,
+        // 9-E15: kaca isi primary 0,92.
+        (latar.decoration! as ShapeDecoration).color,
+        AppTheme.light().extension<BahanIsi>()!.utama,
       );
     });
 
@@ -4180,7 +4183,8 @@ void main() {
             (w) =>
                 w is DecoratedBox &&
                 w.decoration is ShapeDecoration &&
-                (w.decoration as ShapeDecoration).shape is StadiumBorder,
+                // 9-E15: wadahnya kapsul kaca isi.
+                (w.decoration as ShapeDecoration).shape is BentukKaca,
           ),
         ),
         findsOneWidget,
@@ -6262,33 +6266,40 @@ void main() {
       await bongkarC98(tester);
     });
 
-    testWidgets('Beranda: latar kepala = sampul sesi terdekat yang diburamkan; '
-        'akun baru tanpa sesi & foto → ilustrasi', (tester) async {
-      Finder latar() => find.descendant(
-        of: find.byType(LatarKepala),
-        matching: find.byType(LatarBuram),
-      );
-      await pasangC98(tester, const MainShell());
-      final sesi = sesiTerdekat(
-        providerDari<SirkelProvider>(tester).jadwal(),
-        DateTime.now(),
-      )!;
-      expect(
-        tester.widget<LatarBuram>(latar()).path,
-        DummyData.cariSirkel(sesi.sirkelId)!.cover,
-      );
-      expect(
-        find.descendant(of: latar(), matching: find.byType(ImageFiltered)),
-        findsOneWidget,
-      );
+    testWidgets(
+      'Beranda: latar halaman = sampul sesi terdekat yang diburamkan; '
+      'akun baru tanpa sesi → mata kuliah pertama (bukan foto)',
+      (tester) async {
+        Finder latar() => find.descendant(
+          of: find.byType(LatarHalaman),
+          matching: find.byType(LatarBuram),
+        );
+        await pasangC98(tester, const MainShell());
+        final sesi = sesiTerdekat(
+          providerDari<SirkelProvider>(tester).jadwal(),
+          DateTime.now(),
+        )!;
+        expect(
+          tester.widget<LatarBuram>(latar()).path,
+          DummyData.cariSirkel(sesi.sirkelId)!.cover,
+        );
+        expect(
+          find.descendant(of: latar(), matching: find.byType(ImageFiltered)),
+          findsOneWidget,
+        );
 
-      await bongkarC98(tester);
-      DummyData.resetUntukTes();
-      daftarAkunTi2024();
-      await pasangC98(tester, const MainShell());
-      expect(tester.widget<LatarBuram>(latar()).path, AppAssets.onboarding1);
-      await bongkarC98(tester);
-    });
+        await bongkarC98(tester);
+        DummyData.resetUntukTes();
+        daftarAkunTi2024();
+        await pasangC98(tester, const MainShell());
+        final krs = DummyData.mataKuliahKrs;
+        expect(
+          tester.widget<LatarBuram>(latar()).path,
+          krs.isEmpty ? AppAssets.onboarding1 : KurikulumData.sampul(krs.first),
+        );
+        await bongkarC98(tester);
+      },
+    );
 
     testWidgets('lonceng berayun sekali saat kabar bertambah, diam saat '
         'berkurang', (tester) async {

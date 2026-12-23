@@ -12,6 +12,7 @@ import 'package:sirkel_mobile/core/constants/app_motion.dart';
 import 'package:sirkel_mobile/core/constants/app_sizes.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
+import 'package:sirkel_mobile/core/theme/bahan_isi.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
@@ -2229,11 +2230,10 @@ void main() {
       expect(await bingkai(ThemeMode.light), isEmpty);
       final gelap = await bingkai(ThemeMode.dark);
       expect(gelap, hasLength(1));
-      final skema = AppTheme.dark().colorScheme;
-      expect(
-        (gelap.first.decoration as BoxDecoration).color,
-        skema.surfaceContainerHigh,
-      );
+      // 9-E15: bingkainya kaca isi.
+      final hias = gelap.first.decoration as ShapeDecoration;
+      expect(hias.color, AppTheme.dark().extension<BahanIsi>()!.kartu);
+      expect(hias.shape, isA<BentukKaca>());
     });
   });
 
@@ -5097,7 +5097,8 @@ void main() {
           expect(find.text(ProfilStrings.skWajibDibaca), findsOneWidget);
           expect(
             kartuBerisi(find.text(ProfilStrings.setujuSk)).color,
-            warna.aksenContainer,
+            // 9-E15: kaca isi berwarna aksenContainer.
+            layar.kacaIsi.berwarna(warna.aksenContainer),
           );
 
           // Kartu belum memenuhi: ikon & judul error.
@@ -6189,24 +6190,26 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Masuk & Daftar: form di kartu kaca tebal di atas ilustrasi '
+    testWidgets('Masuk & Daftar: form di kartu kaca isi di atas ilustrasi '
         'yang diburamkan (360×800 & 1280×800)', (tester) async {
       for (final ukuran in const [Size(360, 800), Size(1280, 800)]) {
-        for (final layar in const <Widget>[MasukScreen(), DaftarScreen()]) {
-          final alasan = '$layar $ukuran';
+        for (final rute in const [AppRoutes.masuk, AppRoutes.daftar]) {
+          final alasan = '$rute $ukuran';
           await tester.pumpWidget(const SizedBox.shrink());
-          await pasang(tester, layar, ukuran: ukuran);
+          // 9-E15: latarnya LatarHalaman dari AppRoutes, jadi layarnya dibangun
+          // lewat tabel route.
+          await pasang(
+            tester,
+            Builder(builder: AppRoutes.routes[rute]!),
+            ukuran: ukuran,
+          );
           await tester.pumpAndSettle();
-          final kaca = find.ancestor(
+          final kartu = find.ancestor(
             of: find.byType(Form),
-            matching: find.byType(KacaBuram),
+            matching: find.byType(Card),
           );
-          expect(kaca, findsOneWidget, reason: alasan);
-          expect(
-            tester.widget<KacaBuram>(kaca).varian,
-            VarianKaca.tebal,
-            reason: alasan,
-          );
+          expect(kartu, findsOneWidget, reason: alasan);
+          expect(tester.widget<Card>(kartu).color, isNull, reason: alasan);
           expect(
             tester.widget<LatarBuram>(find.byType(LatarBuram)).path,
             AppAssets.onboarding1,
@@ -6220,7 +6223,7 @@ void main() {
     });
 
     testWidgets('Onboarding: pil indikator meluncur meleleh ke titik '
-        'berikutnya; tombol Lanjut berupa kapsul kaca', (tester) async {
+        'berikutnya; tombol Lanjut berupa kapsul kaca isi', (tester) async {
       await pasang(tester, const OnboardingScreen());
       await tester.pumpAndSettle();
       Rect pil() => tester.getRect(find.byKey(PilMeleleh.kunciPil));
@@ -6230,9 +6233,16 @@ void main() {
         FilledButton,
         OnboardingStrings.lanjut,
       );
-      final kaca = find.ancestor(of: lanjut, matching: find.byType(KacaBuram));
-      expect(kaca, findsOneWidget);
-      expect(tester.widget<KacaBuram>(kaca).bentuk, isA<StadiumBorder>());
+      // 9-E15: kapsulnya dari tema, tanpa pembungkus kaca sendiri.
+      expect(
+        find.ancestor(of: lanjut, matching: find.byType(KacaBuram)),
+        findsNothing,
+      );
+      final bahan = tester.widget<Material>(
+        find.descendant(of: lanjut, matching: find.byType(Material)).first,
+      );
+      expect(bahan.shape, isA<BentukKaca>());
+      expect(bahan.color, tester.element(lanjut).kacaIsi.utama);
 
       await tester.tap(lanjut);
       var terlebar = 0.0;
