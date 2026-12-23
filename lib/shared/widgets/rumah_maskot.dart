@@ -42,6 +42,7 @@ class RumahMaskot extends StatefulWidget {
     super.key,
     this.ukuran = besar,
     this.tampil = true,
+    this.ruangTanda,
     this.warnaRuas,
   });
 
@@ -53,11 +54,19 @@ class RumahMaskot extends StatefulWidget {
   /// halaman yang sama.
   final bool tampil;
 
+  /// 9-R21: sejauh apa "z" boleh naik di atas rumahnya (px); null = tidak keluar
+  /// dari kapsul judulnya di rumah kecil, dan tidak sampai ke lingkaran kaca
+  /// tombol di rumah besar.
+  final double? ruangTanda;
+
   /// null = warna logo di atas permukaan.
   final List<Color>? warnaRuas;
 
   static const besar = MaskotSirkel.ukuran;
   static const kecil = KapsulJudul.ukuranAwalan;
+
+  /// Jarak rumah kecil ke tepi atas kapsulnya, dikurangi garis tepinya.
+  static const _ruangKapsul = (KapsulJudul.tinggi - kecil) / 2 - 1;
 
   @override
   State<RumahMaskot> createState() => RumahMaskotState();
@@ -261,6 +270,11 @@ class RumahMaskotState extends State<RumahMaskot>
                           efek: t.efek,
                           lirik: t.lirik,
                           hidup: _aktif,
+                          ruangTanda:
+                              widget.ruangTanda ??
+                              (widget.ukuran <= RumahMaskot.kecil
+                                  ? RumahMaskot._ruangKapsul
+                                  : MaskotSirkel.ruangTandaBawaan),
                           warnaRuas: widget.warnaRuas,
                         );
                       },

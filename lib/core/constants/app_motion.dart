@@ -241,6 +241,11 @@ class AppMotion {
   static const napas = Duration(milliseconds: 3600);
   static const batasDiam = Duration(seconds: 20);
 
+  /// 9-R21: maskot tidur setelah selama ini tanpa sentuhan; dan satu putaran "z"
+  /// selama tidurnya (GerakDiam ragam mendengkur).
+  static const tidurMaskot = Duration(seconds: 12);
+  static const mendengkur = Duration(seconds: 3);
+
   /// Lingkaran tema baru membesar dari titik sentuh (Pengaturan).
   static const gantiTema = Duration(milliseconds: 460);
 
@@ -290,8 +295,24 @@ class AppMotion {
   // ---- 9.17 ----
 
   /// 9-R16: tanda kecil di sekitar kepala maskot (hati, percikan, …), sekali
-  /// jalan.
+  /// jalan. 9-R21: diulang setelah [jedaEfek] selama rautnya masih tampil, paling
+  /// banyak [maksEfek] kali. Dua kali jalan tepat selama satu [reaksi], dan
+  /// selesai sebelum pesan [pulauAksi] menutup, jadi tidak pernah terputus di
+  /// tengah.
   static const efekMaskot = Duration(milliseconds: 560);
+  static const jedaEfek = Duration(milliseconds: 80);
+  static const maksEfek = 2;
+
+  /// 9-J20: maskot menyampaikan satu fakta selama [fakta] setelah layarnya
+  /// didiamkan selama [diamFakta].
+  static const fakta = Duration(seconds: 5);
+  static const diamFakta = Duration(seconds: 8);
+
+  /// 9-J20: jarak antarfakta: sejak masuk, sejak fakta sebelumnya pergi (acak,
+  /// paling sedikit & paling banyak), dan setelah digeser ke atas.
+  static const jedaFaktaPertama = Duration(seconds: 20);
+  static const jedaFakta = (Duration(seconds: 60), Duration(seconds: 150));
+  static const jedaFaktaDigeser = Duration(minutes: 5);
 
   /// 9-R16: satu reaksi maskot di rumahnya, sekaligus jarak terpendek ke reaksi
   /// berikutnya; paling lama ditahan selama rumahnya tertutup, diperiksa setiap

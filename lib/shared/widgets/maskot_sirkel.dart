@@ -50,7 +50,8 @@ enum RautMaskot {
 }
 
 /// 9-R16: tanda kecil di sekitar kepala, sekali jalan selama
-/// [AppMotion.efekMaskot].
+/// [AppMotion.efekMaskot]. 9-R21: diulang paling banyak [AppMotion.maksEfek] kali;
+/// [dengkur] berjalan terus selama tidurnya ([PelukisDengkur]).
 enum EfekMaskot { hati, percikan, dengkur, tanya, keringat }
 
 /// 9-R14: bentuk wajah pada satu saat, sehingga raut berpindah halus. Semua
@@ -622,7 +623,9 @@ class PelukisMaskot extends CustomPainter {
 /// 9-R16: [EfekMaskot] pada [kemajuan] 0–1 (0 dan 1 = tidak menggambar).
 ///
 /// Bergerak di atas kepala dan tidak pernah melewati sisi kiri & kanan
-/// kotaknya, jadi teks di samping maskot tidak pernah tertutup.
+/// kotaknya, jadi teks di samping maskot tidak pernah tertutup. 9-R21: naiknya
+/// juga tidak lebih dari [batasAtas], jadi tombol di atas judulnya tidak
+/// tersentuh, dan di kapsul judul tandanya tetap di dalam kapsulnya.
 class PelukisEfek extends CustomPainter {
   const PelukisEfek({
     required this.jenis,
@@ -633,6 +636,10 @@ class PelukisEfek extends CustomPainter {
   final EfekMaskot jenis;
   final double kemajuan;
   final Color warna;
+
+  /// Sejauh apa tanda boleh naik dari kotaknya, terhadap diameternya: 8 px di
+  /// rumah 44 px, yaitu jarak judul besar ke tombol di atasnya.
+  static const batasAtas = 8 / 44;
 
   /// Warna setiap tanda dari tema.
   static Color warnaUntuk(BuildContext context, EfekMaskot jenis) {
@@ -663,8 +670,8 @@ class PelukisEfek extends CustomPainter {
     switch (jenis) {
       case EfekMaskot.percikan:
         // Lima garis pendek yang memancar dari sisi atas cincin.
-        final dalam = d * (0.54 + 0.05 * naik);
-        final luar = dalam + d * 0.1 * math.sin(math.pi * t);
+        final dalam = d * (0.54 + 0.03 * naik);
+        final luar = dalam + d * 0.09 * math.sin(math.pi * t);
         for (final derajat in const [-130, -110, -90, -70, -50]) {
           final arah = Offset.fromDirection(derajat * math.pi / 180);
           final pusat = Offset(d / 2, d / 2);
@@ -691,9 +698,9 @@ class PelukisEfek extends CustomPainter {
             ),
           isi,
         );
-      case EfekMaskot.hati || EfekMaskot.dengkur || EfekMaskot.tanya:
+      case EfekMaskot.hati || EfekMaskot.tanya:
         canvas
-          ..translate(d * 0.82, d * lerpDouble(0.12, -0.2, naik)!)
+          ..translate(d * 0.82, d * lerpDouble(0.1, -0.04, naik)!)
           ..scale(d * lerpDouble(0.7, 1, naik)!);
         // Satuan: diameter maskot.
         final tipis = PelukisMaskot._garis(warnaKini, _tebal);
@@ -706,15 +713,6 @@ class PelukisEfek extends CustomPainter {
                 ..cubicTo(0.08, -0.12, 0.16, -0.02, 0, 0.09),
               isi,
             );
-          case EfekMaskot.dengkur:
-            canvas.drawPath(
-              Path()
-                ..moveTo(-0.055, -0.06)
-                ..lineTo(0.055, -0.06)
-                ..lineTo(-0.055, 0.06)
-                ..lineTo(0.055, 0.06),
-              tipis,
-            );
           case EfekMaskot.tanya:
             canvas
               ..drawPath(
@@ -725,9 +723,12 @@ class PelukisEfek extends CustomPainter {
                 tipis,
               )
               ..drawCircle(const Offset(0, 0.105), _tebal * 0.65, isi);
-          case EfekMaskot.percikan || EfekMaskot.keringat:
+          case EfekMaskot.percikan || EfekMaskot.keringat || EfekMaskot.dengkur:
             break;
         }
+      // Digambar PelukisDengkur.
+      case EfekMaskot.dengkur:
+        break;
     }
     canvas.restore();
   }
@@ -737,14 +738,120 @@ class PelukisEfek extends CustomPainter {
       lama.jenis != jenis || lama.kemajuan != kemajuan || lama.warna != warna;
 }
 
+/// 9-R21: "z" selama maskotnya tidur, pada [putaran] 0–1.
+///
+/// Dua z yang berangkat bergantian dengan jarak setengah putaran: muncul kecil di
+/// atas cincin, naik ke kanan sambil membesar dan makin miring, lalu memudar.
+/// Setiap z hidup tepat satu putaran, jadi gambar di 0 dan 1 sama persis dan
+/// selalu ada yang terlihat.
+class PelukisDengkur extends CustomPainter {
+  const PelukisDengkur({
+    required this.putaran,
+    required this.warna,
+    this.ruang = MaskotSirkel.ruangTandaBawaan,
+  });
+
+  final double putaran;
+  final Color warna;
+
+  /// Sejauh apa z boleh naik di atas kotak maskotnya (px). Ukuran z-nya tetap;
+  /// yang menyesuaikan jalannya: makin sempit, makin mendatar ke kanan.
+  final double ruang;
+
+  static const _banyak = 2;
+
+  /// Satu z terbesar, terhadap diameternya, di maskot kecil (28 px: ±7 px, muat
+  /// di kapsul judul) dan besar (44 px: ±9 px).
+  static const _kecil = 28.0;
+  static const _skalaKecil = 44 / _kecil;
+  static const _skalaBesar = 54 / MaskotSirkel.ukuran;
+
+  /// Titik tengahnya saat berangkat, dan jarak mendatarnya saat hilang; tingginya
+  /// saat hilang mengikuti [ruang].
+  static const _awal = Offset(0.68, -0.045);
+  static const _kananKecil = 1.11;
+  static const _kananBesar = 1.06;
+
+  /// Bentuk hurufnya: setengah lebar & setengah tingginya, dan setengah tinggi
+  /// seluruhnya saat paling miring, termasuk garisnya.
+  static const _lebar = 0.05;
+  static const _tinggi = 0.055;
+  static const _setengah = 0.0905;
+
+  static const _tumbuh = 0.5;
+  static const _miringAwal = -4 * math.pi / 180;
+  static const _miringAkhir = 14 * math.pi / 180;
+
+  /// Porsi hidupnya untuk muncul, saat ia mulai memudar, dan saat ia sudah
+  /// sebesar-besarnya.
+  static const _muncul = 0.2;
+  static const _memudar = 0.6;
+  static const _penuh = 0.7;
+
+  /// Umur (0–1) & kepekatan z ke-[i] pada [putaran].
+  static (double, double) z(int i, double putaran) {
+    final umur = (putaran + i / _banyak) % 1;
+    final kuat = umur < _muncul
+        ? umur / _muncul
+        : 1 - ((umur - _memudar) / (1 - _memudar)).clamp(0.0, 1.0);
+    return (umur, kuat);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final d = size.shortestSide;
+    final besar = ((d - _kecil) / (MaskotSirkel.ukuran - _kecil)).clamp(
+      0.0,
+      1.0,
+    );
+    final penuh = d * lerpDouble(_skalaKecil, _skalaBesar, besar)!;
+    final awal = _awal * d;
+    final akhir = Offset(
+      d * lerpDouble(_kananKecil, _kananBesar, besar)!,
+      penuh * _setengah - ruang,
+    );
+    canvas
+      ..save()
+      ..translate((size.width - d) / 2, (size.height - d) / 2);
+    for (var i = 0; i < _banyak; i++) {
+      final (umur, kuat) = z(i, putaran);
+      if (kuat <= 0) continue;
+      final letak = Offset.lerp(awal, akhir, umur)!;
+      canvas
+        ..save()
+        ..translate(letak.dx, letak.dy)
+        ..rotate(lerpDouble(_miringAwal, _miringAkhir, umur)!)
+        ..scale(penuh * lerpDouble(_tumbuh, 1, math.min(1, umur / _penuh))!)
+        ..drawPath(
+          Path()
+            ..moveTo(-_lebar, -_tinggi)
+            ..lineTo(_lebar, -_tinggi)
+            ..lineTo(-_lebar, _tinggi)
+            ..lineTo(_lebar, _tinggi),
+          PelukisMaskot._garis(
+            warna.withValues(alpha: warna.a * kuat),
+            PelukisEfek._tebal,
+          ),
+        )
+        ..restore();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PelukisDengkur lama) =>
+      lama.putaran != putaran || lama.warna != warna || lama.ruang != ruang;
+}
+
 /// 9-R14: maskot Sirkel yang hidup: rautnya berpindah halus, dan selama [hidup]
 /// ia berkedip sekali setiap 4–6 detik serta melirik ke sentuhan terakhir.
 /// Mengisi ukuran yang diberikan induknya (bawaan [ukuran]).
 ///
 /// 9-C16: kedip, lirik, dan tidurnya dari [KendaliMaskot], yang hanya melayani
 /// satu badan. Kedipannya dari Timer sekali-jalan, bukan ticker yang berjalan
-/// terus. Setelah [AppMotion.batasDiam] tanpa sentuhan ia TIDUR: tidak ada Timer
-/// kedip dan tidak ada frame yang digambar sampai layar disentuh. Semua itu juga
+/// terus. Setelah [AppMotion.tidurMaskot] tanpa sentuhan ia TIDUR: tidak ada
+/// Timer kedip sampai layar disentuh; yang bergerak hanya "z"-nya (9-R21), lewat
+/// [GerakDiam] dengan semua syarat berhentinya. Semua itu juga
 /// mati (raut dan pesannya tetap berjalan) bila [GerakDiam.diizinkan] false
 /// (test), gerak dikurangi, pembaca layar aktif, atau aplikasi tidak di depan.
 ///
@@ -762,6 +869,7 @@ class MaskotSirkel extends StatefulWidget {
     this.alas = 1,
     this.lepas = 0,
     this.gulir = 0,
+    this.ruangTanda = ruangTandaBawaan,
     this.warnaRuas,
   });
 
@@ -770,8 +878,9 @@ class MaskotSirkel extends StatefulWidget {
   /// Raut tempat ia berangkat saat pertama tampil; null = langsung [raut].
   final RautMaskot? rautAwal;
 
-  /// 9-R16: tanda di sekitar kepala, diputar sekali saat pertama tampil dan
-  /// setiap kali berganti; null = tanpa tanda.
+  /// 9-R16: tanda di sekitar kepala, mulai diputar saat pertama tampil dan setiap
+  /// kali berganti (9-R21: paling banyak [AppMotion.maksEfek] kali selama tetap
+  /// diisi); null = tanpa tanda. [EfekMaskot.dengkur] hanya tampil selama tidur.
   final EfekMaskot? efek;
 
   /// Arah lirikan tetap (ke arah pesannya); Offset.zero = ke sentuhan terakhir.
@@ -789,10 +898,16 @@ class MaskotSirkel extends StatefulWidget {
   final double lepas;
   final double gulir;
 
+  /// Lihat [PelukisDengkur.ruang].
+  final double ruangTanda;
+
   /// null = warna logo di atas permukaan (primary, lembut, aksen).
   final List<Color>? warnaRuas;
 
   static const ukuran = 44.0;
+
+  /// Tepat sampai lingkaran kaca tombol di bar atasnya.
+  static const ruangTandaBawaan = 6.0;
 
   /// Warna ruas maskot di atas permukaan.
   static List<Color> warnaBawaan(BuildContext context) => [
@@ -848,7 +963,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
     );
     _gerakEfek = AnimationController(
       vsync: this,
-      duration: AppMotion.efekMaskot,
+      duration: _langkahEfek * AppMotion.maksEfek - AppMotion.jedaEfek,
       value: 1,
     );
     _kedip = AnimationController(vsync: this, duration: AppMotion.kedip);
@@ -868,7 +983,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
       _aturRaut();
       _gerakkanCincin();
     }
-    if (widget.efek != null) _putarEfek();
+    _putarEfek();
   }
 
   @override
@@ -880,7 +995,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
       _gerakkanCincin();
     }
     if (oldWidget.lirik != widget.lirik) _aturLirik();
-    if (oldWidget.efek != widget.efek && widget.efek != null) _putarEfek();
+    if (oldWidget.efek != widget.efek) _putarEfek();
   }
 
   @override
@@ -960,8 +1075,27 @@ class MaskotSirkelState extends State<MaskotSirkel>
     _gerakCincin.forward(from: 0);
   }
 
+  /// Satu kali jalan & jedanya.
+  static final _langkahEfek = AppMotion.efekMaskot + AppMotion.jedaEfek;
+
   void _putarEfek() {
-    if (_gerakBoleh) _gerakEfek.forward(from: 0);
+    final efek = widget.efek;
+    if (efek == null || efek == EfekMaskot.dengkur || !_gerakBoleh) {
+      _gerakEfek.value = 1;
+    } else {
+      _gerakEfek.forward(from: 0);
+    }
+  }
+
+  /// Kemajuan tandanya (0–1) di pengulangan yang sedang berjalan; 1 = tidak ada.
+  double get _kemajuanEfek {
+    if (_gerakEfek.isCompleted) return 1;
+    final lewat = _gerakEfek.duration! * _gerakEfek.value;
+    final langkah = _langkahEfek.inMicroseconds;
+    return math.min(
+      1,
+      lewat.inMicroseconds % langkah / AppMotion.efekMaskot.inMicroseconds,
+    );
   }
 
   // ---- Hidup saat diam (KendaliMaskot) ----
@@ -1007,7 +1141,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
     final scheme = Theme.of(context).colorScheme;
     final ruas = widget.warnaRuas ?? MaskotSirkel.warnaBawaan(context);
     final efek = widget.efek;
-    return RepaintBoundary(
+    final maskot = RepaintBoundary(
       child: AnimatedBuilder(
         animation: Listenable.merge([
           _gerakRaut,
@@ -1019,7 +1153,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
         builder: (context, _) {
           final c = _gerakCincin.value;
           final k = _kedip.value;
-          final e = _gerakEfek.value;
+          final e = _kemajuanEfek;
           return CustomPaint(
             size: const Size.square(MaskotSirkel.ukuran),
             foregroundPainter: efek == null || e >= 1
@@ -1056,6 +1190,27 @@ class MaskotSirkelState extends State<MaskotSirkel>
           );
         },
       ),
+    );
+    final warnaDengkur = PelukisEfek.warnaUntuk(context, EfekMaskot.dengkur);
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        maskot,
+        if (efek == EfekMaskot.dengkur && rautKini == RautMaskot.tidur)
+          Positioned.fill(
+            child: GerakDiam.bangun(
+              ragam: RagamDiam.mendengkur,
+              builder: (context, putaran) => CustomPaint(
+                painter: PelukisDengkur(
+                  putaran: putaran,
+                  warna: warnaDengkur,
+                  ruang: widget.ruangTanda,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

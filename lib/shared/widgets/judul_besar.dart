@@ -260,6 +260,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         ruangBawah: ruangBawah,
         tinggiJudul: tinggiJudul,
         tinggiBawah: tinggiBawah,
+        berbar: widget.tinggiBar > 0,
         menyatu: menempel != null,
       ),
     );
@@ -494,6 +495,7 @@ class _KepalaJudul extends StatelessWidget {
     required this.ruangBawah,
     required this.tinggiJudul,
     required this.tinggiBawah,
+    required this.berbar,
     required this.menyatu,
   });
 
@@ -514,6 +516,9 @@ class _KepalaJudul extends StatelessWidget {
   final double ruangBawah;
   final double tinggiJudul;
   final double tinggiBawah;
+
+  /// true = ada bar ringkas berisi tombol di atas judul besarnya.
+  final bool berbar;
 
   /// Lihat [LingkupBar.menyatu].
   final bool menyatu;
@@ -617,7 +622,11 @@ class _KepalaJudul extends StatelessWidget {
                                 (tinggiJudul - RumahMaskot.besar) / 2,
                               ),
                               right: padding.right,
-                              child: _maskot(masuk, dihuni: !lewat),
+                              child: _maskot(
+                                masuk,
+                                dihuni: !lewat,
+                                tombolKaca: tergulir && !menyatu,
+                              ),
                             ),
                         ],
                       ),
@@ -632,18 +641,38 @@ class _KepalaJudul extends StatelessWidget {
   }
 
   /// Rumah maskot yang ikut mengecil & menghilang bersama judulnya.
-  Widget _maskot(double masuk, {required bool dihuni}) {
+  Widget _maskot(
+    double masuk, {
+    required bool dihuni,
+    required bool tombolKaca,
+  }) {
     final maju = tinggiJudul <= 0
         ? 0.0
         : (masuk / (tinggiJudul * _porsiHabis)).clamp(0.0, 1.0);
+    final skala = lerpDouble(1, RumahMaskot.kecil / RumahMaskot.besar, maju)!;
+    // 9-R21: "z"-nya boleh naik ke area sentuh kosong tombol di atasnya, tetapi
+    // tidak sampai ke ikonnya, juga selagi judulnya tergulir ke sana.
+    final keBar =
+        math.max(0.0, (tinggiJudul - RumahMaskot.besar) / 2) +
+        RumahMaskot.besar * (1 - skala) / 2 -
+        masuk;
     return Opacity(
       opacity: _pudar(masuk, tinggiJudul),
       child: Transform.scale(
-        scale: lerpDouble(1, RumahMaskot.kecil / RumahMaskot.besar, maju)!,
-        child: RumahMaskot(tampil: dihuni),
+        scale: skala,
+        child: RumahMaskot(
+          tampil: dihuni,
+          ruangTanda: berbar && !tombolKaca
+              ? ((keBar + _ruangTanda) / skala).clamp(0.0, _ruangTanda)
+              : null,
+        ),
       ),
     );
   }
+
+  /// Dari tepi bawah bar ke ikon tombolnya (24 px, di tengah), dikurangi sela
+  /// 2 px.
+  static const _ruangTanda = (kToolbarHeight - 24) / 2 - 2;
 
   /// Judul besar + subjudul, atau penggantinya.
   Widget _teks(

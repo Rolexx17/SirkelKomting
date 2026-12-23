@@ -361,16 +361,73 @@ const tabLangkahTurUji = [
   MainShell.tabProfil,
 ];
 
+/// Pelukis tirai tur yang sedang tampil.
+dynamic _pelukisSorotan(WidgetTester tester) => tester
+    .widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter.runtimeType.toString() == '_PelukisSorotan',
+      ),
+    )
+    .painter;
+
 /// 9-R1: kotak lubang sorotan tur yang sedang tampil (null = tanpa lubang).
-Rect? lubangSorotanTur(WidgetTester tester) {
-  final paint = tester.widget<CustomPaint>(
-    find.byWidgetPredicate(
-      (w) =>
-          w is CustomPaint &&
-          w.painter.runtimeType.toString() == '_PelukisSorotan',
-    ),
+Rect? lubangSorotanTur(WidgetTester tester) =>
+    _pelukisSorotan(tester).lubang as Rect?;
+
+/// 9-R20: kotak elemen yang disorot, sebelum dipotong di samping kartunya.
+Rect? sorotanAsliTur(WidgetTester tester) =>
+    _pelukisSorotan(tester).sorotan as Rect?;
+
+/// 9-R20: kotak kartu tur di langkah [ke].
+Rect kartuLangkahTur(WidgetTester tester, int ke) => tester.getRect(
+  find.ancestor(of: indikatorTur(ke), matching: find.byType(KacaBuram)),
+);
+
+/// 9-R20: letak kartu berukuran [kartu] sebelum 9-R20: di bawah [sorotan], di
+/// atasnya, di kanan, lalu di kirinya; null bila tidak muat di mana pun. [panah]:
+/// null = langkah lihat, vertical = tab di bar, horizontal = tab di rail.
+Offset? _letakKartuLama(
+  Rect sorotan,
+  Size kartu, {
+  required Size layar,
+  required Rect aman,
+  required Axis? panah,
+}) {
+  const jarak = AppSizes.m;
+  // Panah 40, celah, dan pantulannya.
+  final keKartu = panah == null ? jarak : 40 + AppSizes.xs + 10 + jarak / 2;
+  final daerah = aman.deflate(jarak);
+  double batasi(double nilai, double bawah, double atas) =>
+      atas < bawah ? bawah : nilai.clamp(bawah, atas);
+  final x = batasi(
+    sorotan.center.dx - kartu.width / 2,
+    jarak,
+    layar.width - kartu.width - jarak,
   );
-  return (paint.painter as dynamic).lubang as Rect?;
+  final y = batasi(
+    sorotan.center.dy - kartu.height / 2,
+    daerah.top,
+    daerah.bottom - kartu.height,
+  );
+  if (panah == Axis.horizontal &&
+      layar.width - sorotan.right - keKartu - jarak >= kartu.width) {
+    return Offset(sorotan.right + keKartu, y);
+  }
+  if (daerah.bottom - sorotan.bottom - jarak >= kartu.height) {
+    return Offset(x, sorotan.bottom + jarak);
+  }
+  if (sorotan.top - keKartu - daerah.top >= kartu.height) {
+    return Offset(x, sorotan.top - keKartu - kartu.height);
+  }
+  if (layar.width - sorotan.right - jarak * 2 >= kartu.width) {
+    return Offset(sorotan.right + jarak, y);
+  }
+  if (sorotan.left - jarak * 2 >= kartu.width) {
+    return Offset(sorotan.left - jarak - kartu.width, y);
+  }
+  return null;
 }
 
 /// 7-R2: nilai denyut sorotan tur (0 = diam), dibaca dari CustomPainter-nya.
@@ -7011,8 +7068,11 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
-    testWidgets('hidup saat diam: berkedip sekali-sekali, tidur setelah 20 '
+    testWidgets('hidup saat diam: berkedip sekali-sekali, tidur setelah 12 '
         'detik tanpa frame, dan bangun saat disentuh', (tester) async {
+      // 9-R21: batas gerak diam lainnya tidak ikut berubah.
+      expect(AppMotion.tidurMaskot, const Duration(seconds: 12));
+      expect(AppMotion.batasDiam, const Duration(seconds: 20));
       nyalakanGerakDiam();
       await pasangMaskotR14(tester, hidup: true);
       await tester.pumpAndSettle();
@@ -7030,7 +7090,7 @@ void main() {
       expect(pelukisR14(tester).kedip, 0);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      await tester.pump(AppMotion.batasDiam);
+      await tester.pump(AppMotion.tidurMaskot);
       expect(keadaan.rautKini, RautMaskot.tidur);
       await tester.pumpAndSettle();
       for (var i = 0; i < 3; i++) {
@@ -7039,10 +7099,16 @@ void main() {
       }
 
       await tester.tapAt(const Offset(700, 300));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       expect(keadaan.rautKini, RautMaskot.diam);
       // Melirik ke arah sentuhannya.
       expect(pelukisR14(tester).lirik.dx, closeTo(1, 0.01));
+      // Tepat 12 detik sejak sentuhan terakhir.
+      await tester.pump(const Duration(milliseconds: 10900));
+      expect(keadaan.rautKini, RautMaskot.diam);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(keadaan.rautKini, RautMaskot.tidur);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -7235,22 +7301,32 @@ void main() {
       }
     });
 
-    testWidgets('tanda kecil: sekali jalan ≤ 600 ms lalu hilang, tidak '
-        'melewati sisi kiri & kanan maskot; mode Kurangi tanpa tanda', (
-      tester,
-    ) async {
+    testWidgets('tanda kecil: ≤ 600 ms, diputar paling banyak dua kali lalu '
+        'berhenti sendiri; tidak melewati sisi kiri & kanan maskot maupun '
+        'jarak ke tombol di atasnya; mode Kurangi tanpa tanda', (tester) async {
       expect(AppMotion.efekMaskot.inMilliseconds, lessThanOrEqualTo(600));
-      for (final efek in EfekMaskot.values) {
+      expect(AppMotion.maksEfek, 2);
+      // "z" berjalan selama tidurnya: diuji di 9-R21.
+      for (final efek in [...EfekMaskot.values]..remove(EfekMaskot.dengkur)) {
         await tester.pumpWidget(const SizedBox.shrink());
         await pasangR16(tester, MaskotSirkel(efek: efek));
         await tester.pump();
-        await tester.pump(AppMotion.efekMaskot ~/ 2);
-        final tanda = lukisanR16(tester).foregroundPainter! as PelukisEfek;
-        expect(tanda.jenis, efek);
-        expect(tanda.kemajuan, inExclusiveRange(0, 1));
-        await tester.pump(AppMotion.efekMaskot);
-        expect(lukisanR16(tester).foregroundPainter, isNull, reason: '$efek');
-        await tester.pumpAndSettle();
+        for (var i = 0; i < AppMotion.maksEfek; i++) {
+          final alasan = '$efek, ke-$i';
+          await tester.pump(AppMotion.efekMaskot ~/ 2);
+          final tanda = lukisanR16(tester).foregroundPainter! as PelukisEfek;
+          expect(tanda.jenis, efek);
+          expect(tanda.kemajuan, closeTo(0.5, 0.01), reason: alasan);
+          await tester.pump(
+            AppMotion.efekMaskot ~/ 2 + AppMotion.jedaEfek ~/ 2,
+          );
+          expect(lukisanR16(tester).foregroundPainter, isNull, reason: alasan);
+          await tester.pump(AppMotion.jedaEfek ~/ 2);
+        }
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(AppMotion.efekMaskot ~/ 2);
+          expect(lukisanR16(tester).foregroundPainter, isNull, reason: '$efek');
+        }
         expect(tester.hasRunningAnimations, isFalse);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -7270,6 +7346,101 @@ void main() {
           expect(kotak, isNotNull, reason: '$efek, $t');
           expect(kotak!.left, greaterThanOrEqualTo(50), reason: '$efek, $t');
           expect(kotak.right, lessThanOrEqualTo(150), reason: '$efek, $t');
+          expect(
+            kotak.top,
+            greaterThanOrEqualTo((50 - 100 * PelukisEfek.batasAtas).floor()),
+            reason: '$efek, $t',
+          );
+        }
+      }
+    });
+
+    testWidgets('9-R21: rautnya kembali diam → tandanya langsung berhenti, '
+        'berapa pun sisa pengulangannya', (tester) async {
+      await pasangR16(
+        tester,
+        const MaskotSirkel(raut: RautMaskot.cemas, efek: EfekMaskot.keringat),
+      );
+      await tester.pump();
+      // Di tengah pengulangan kedua.
+      await tester.pump(AppMotion.efekMaskot * 1.5 + AppMotion.jedaEfek);
+      expect(lukisanR16(tester).foregroundPainter, isNotNull);
+      await pasangR16(tester, const MaskotSirkel());
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(AppMotion.efekMaskot ~/ 4);
+        expect(lukisanR16(tester).foregroundPainter, isNull, reason: '$i');
+      }
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      // Dua kali jalan muat tepat dalam satu reaksi.
+      expect(AppMotion.efekMaskot * 2 + AppMotion.jedaEfek, AppMotion.reaksi);
+    });
+
+    testWidgets('9-R21: "z" selalu ada yang terlihat, menyambung tanpa '
+        'lompatan, membesar ke kanan atas, dan tidak melewati batas tandanya', (
+      tester,
+    ) async {
+      for (var i = 0; i <= 100; i++) {
+        final kuat = [
+          for (var z = 0; z < 2; z++) PelukisDengkur.z(z, i / 100).$2,
+        ];
+        expect(kuat.reduce(math.max), greaterThan(0.6), reason: '$i');
+        for (final k in kuat) {
+          expect(k, inInclusiveRange(0, 1), reason: '$i');
+        }
+      }
+      // Ujung putarannya sama dengan awalnya; z yang berganti giliran tidak
+      // terlihat di saat itu.
+      final awal = [for (var z = 0; z < 2; z++) PelukisDengkur.z(z, 0)];
+      final akhir = [for (var z = 0; z < 2; z++) PelukisDengkur.z(z, 1)];
+      expect(akhir, awal);
+      expect(awal.first.$2, 0);
+
+      // Rumah besar di bawah ikon & di bawah lingkaran kaca tombol, dan rumah
+      // kecil di kapsul judul. Empat piksel gambar untuk satu piksel layar.
+      const zoom = 4.0;
+      const tepi = 25.0;
+      for (final (d, ruang, kanan, tinggi) in const [
+        (44.0, 14.0, 52.0, 7.8),
+        (44.0, 6.0, 52.0, 7.8),
+        // Judulnya mulai di 36 px.
+        (28.0, 5.0, 35.5, 6.3),
+      ]) {
+        for (final putaran in const [0.0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.49]) {
+          final alasan = '$d, ruang $ruang, putaran $putaran';
+          final piksel = await kotakPikselR16(tester, 400, (canvas) {
+            canvas
+              ..scale(zoom)
+              ..translate(tepi, tepi);
+            PelukisDengkur(
+              putaran: putaran,
+              warna: hijau,
+              ruang: ruang,
+            ).paint(canvas, Size.square(d));
+          }, (r, g, b, a) => a > 8);
+          final kotak = Rect.fromLTRB(
+            piksel!.left / zoom - tepi,
+            piksel.top / zoom - tepi,
+            piksel.right / zoom - tepi,
+            piksel.bottom / zoom - tepi,
+          );
+          // Dari kanan atas cincinnya, dan tidak lebih tinggi dari ruangnya.
+          expect(kotak.left, greaterThan(d / 2), reason: alasan);
+          expect(kotak.right, lessThanOrEqualTo(kanan), reason: alasan);
+          expect(
+            kotak.top,
+            greaterThanOrEqualTo(-ruang - 1 / zoom),
+            reason: alasan,
+          );
+          if (putaran > 0) continue;
+          // Hanya satu z, di tengah jalannya: sudah hampir sebesar-besarnya, dan
+          // di luar cincinnya.
+          expect(kotak.height, closeTo(tinggi, 0.5), reason: alasan);
+          expect(
+            (kotak.bottomLeft - Offset(d / 2, d / 2)).distance,
+            greaterThan(d / 2),
+            reason: alasan,
+          );
         }
       }
     });
@@ -8237,23 +8408,95 @@ void main() {
       await bongkar(tester);
     });
 
-    testWidgets('tidur + "z"; disentuh → kaget lalu bangun', (tester) async {
+    final dengkur = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is PelukisDengkur,
+    );
+    double putaran(WidgetTester tester) =>
+        (tester.widget<CustomPaint>(dengkur).painter! as PelukisDengkur)
+            .putaran;
+
+    testWidgets('9-R21: tidur setelah 12 detik, "z"-nya berjalan terus selama '
+        'tidur; disentuh → z berhenti, kaget, lalu bangun', (tester) async {
       nyalakanGerakDiam();
       nyalakanReaksi();
       await pasangReaksi(tester, halamanUji());
-      await tester.pump(AppMotion.batasDiam);
+      expect(dengkur, findsNothing);
+      await tester.pump(AppMotion.tidurMaskot);
       await duaFrame(tester);
       expect(tester.state<MaskotSirkelState>(badan).rautKini, RautMaskot.tidur);
       expect(kini().efek, EfekMaskot.dengkur);
-      await tester.pumpAndSettle();
-      expect(tester.hasRunningAnimations, isFalse);
+      final gerak = tester.state<GerakDiamState>(find.byType(GerakDiam));
+      expect(gerak.widget.ragam, RagamDiam.mendengkur);
+      // Juga jauh setelah batas gerak diam lainnya.
+      for (var i = 0; i < 12; i++) {
+        final sebelum = putaran(tester);
+        await tester.pump(AppMotion.mendengkur * 1.25);
+        expect(gerak.berjalan, isTrue, reason: '$i');
+        expect(putaran(tester), isNot(closeTo(sebelum, 0.1)), reason: '$i');
+      }
 
       await tester.tapAt(const Offset(60, 700));
       await duaFrame(tester);
+      expect(dengkur, findsNothing);
       expect(kini(), const TampilanMaskot(raut: RautMaskot.kaget));
       await tester.pump(AppMotion.reaksi);
       expect(kini(), TampilanMaskot.biasa);
       expect(tester.state<MaskotSirkelState>(badan).rautKini, RautMaskot.diam);
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      await bongkar(tester);
+    });
+
+    testWidgets('9-R21: "z" berhenti saat halamannya tertutup & aplikasinya '
+        'tidak di depan; mode Kurangi & pembaca layar tanpa z', (tester) async {
+      nyalakanGerakDiam();
+      nyalakanReaksi();
+      Future<void> keadaanAplikasi(AppLifecycleState keadaan) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            SystemChannels.lifecycle.name,
+            const StringCodec().encodeMessage('$keadaan'),
+            (_) {},
+          );
+      Future<void> tidurkan() async {
+        await tester.pump(AppMotion.tidurMaskot);
+        await duaFrame(tester);
+        await tester.pump(AppMotion.sedang);
+      }
+
+      await pasangReaksi(tester, halamanUji());
+      await tidurkan();
+      expect(dengkur, findsOneWidget);
+      navigator(tester).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('di atas')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(dengkur, findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+      navigator(tester).pop();
+      await tester.pumpAndSettle();
+
+      await tidurkan();
+      expect(dengkur, findsOneWidget);
+      await keadaanAplikasi(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      expect(dengkur, findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+      await keadaanAplikasi(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      for (final kurangi in const [true, false]) {
+        await pasangReaksi(
+          tester,
+          halamanUji(),
+          kurangi: kurangi,
+          pembacaLayar: !kurangi,
+        );
+        await tidurkan();
+        expect(dengkur, findsNothing, reason: 'kurangi $kurangi');
+        expect(tester.hasRunningAnimations, isFalse);
+      }
       await bongkar(tester);
     });
 
@@ -8353,6 +8596,115 @@ void main() {
         await tester.pumpAndSettle();
         expect(keluar, findsNothing);
       }
+      await bongkar(tester);
+    });
+
+    testWidgets('9-R21: hati di pesan "disimpan" tampil dua kali, dan yang '
+        'terakhir selesai sebelum pesannya menutup', (tester) async {
+      await pasangReaksi(tester, halamanUji());
+      PulauAksi.dari(tester.element(rumah)).tampilkan('uji', hati: true);
+      await tester.pump();
+      const langkah = Duration(milliseconds: 16);
+      final lukisan = find.descendant(
+        of: keluar,
+        matching: find.byType(CustomPaint),
+      );
+      var kali = 0;
+      var tadi = false;
+      var lewat = Duration.zero;
+      var terakhir = Duration.zero;
+      while (lewat + langkah < AppMotion.pulauAksi) {
+        await tester.pump(langkah);
+        lewat += langkah;
+        final ada =
+            tester.widget<CustomPaint>(lukisan.first).foregroundPainter
+                is PelukisEfek;
+        if (ada && !tadi) kali++;
+        if (ada) terakhir = lewat;
+        tadi = ada;
+      }
+      expect(kali, 2);
+      expect(
+        terakhir,
+        lessThan(AppMotion.pulauAksi - const Duration(milliseconds: 40)),
+      );
+      // Pesannya sendiri masih terbuka.
+      expect(tester.widget<MaskotSirkel>(keluar).efek, EfekMaskot.hati);
+      await tester.pump(langkah);
+      await tester.pumpAndSettle();
+      expect(keluar, findsNothing);
+      await bongkar(tester);
+    });
+
+    testWidgets('9-R21: ruang "z" di setiap halaman: tidak menyentuh ikon di '
+        'atasnya, juga saat tergulir sedikit; di Detail sirkel di bawah '
+        'lingkaran kaca tombol; di rumah kecil di dalam kapsulnya', (
+      tester,
+    ) async {
+      await pasangReaksi(tester, const Scaffold());
+      Future<ScrollPosition> buka(String rute, [Object? argumen]) async {
+        navigator(tester).pushNamed(rute, arguments: argumen);
+        await tester.pumpAndSettle();
+        return tester
+            .state<ScrollableState>(
+              find
+                  .byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  )
+                  .first,
+            )
+            .position;
+      }
+
+      Future<void> tutup() async {
+        navigator(tester).pop();
+        await tester.pumpAndSettle();
+      }
+
+      double ruang() => tester
+          .widget<MaskotSirkel>(find.descendant(of: rumah, matching: badan))
+          .ruangTanda;
+
+      var diperiksa = 0;
+      for (final rute in const [AppRoutes.home, AppRoutes.notifikasi]) {
+        final posisi = await buka(rute);
+        expect(ruang(), 14, reason: rute);
+        for (final gulir in const [0.0, 6.0, 12.0]) {
+          posisi.jumpTo(gulir);
+          await tester.pump();
+          final kotak = tester.getRect(rumah);
+          final puncak = kotak.top - ruang() * kotak.width / RumahMaskot.besar;
+          for (final e in find.byType(Icon).evaluate()) {
+            final kotakIkon = e.renderObject! as RenderBox;
+            final ikon = kotakIkon.localToGlobal(Offset.zero) & kotakIkon.size;
+            if (ikon.center.dy > kotak.top || ikon.right < kotak.center.dx) {
+              continue;
+            }
+            diperiksa++;
+            expect(
+              ikon.bottom,
+              lessThan(puncak),
+              reason: '$rute, $gulir, ${e.widget}',
+            );
+          }
+        }
+        await tutup();
+      }
+      expect(diperiksa, greaterThanOrEqualTo(6));
+
+      await buka(AppRoutes.detailSirkel, 's4');
+      expect(ruang(), (kToolbarHeight - TombolKaca.ukuran) / 2);
+      await tutup();
+
+      (await buka(AppRoutes.pengaturan)).jumpTo(300);
+      await tester.pumpAndSettle();
+      final kotak = tester.getRect(rumah);
+      expect(kotak.width, closeTo(RumahMaskot.kecil, 0.01));
+      final kapsul = tester.getRect(find.byKey(KapsulJudul.kunciKaca));
+      expect(ruang(), greaterThan(0));
+      expect(kotak.top - ruang(), greaterThan(kapsul.top));
       await bongkar(tester);
     });
 
@@ -8481,6 +8833,87 @@ void main() {
       expect(find.text(TurStrings.perkenalanMaskot), findsNothing);
       await ketuk(tester, find.text(TurStrings.mulaiBelajar));
       await bongkar(tester);
+    });
+  });
+
+  group('Iterasi 9 (9-R20): kartu tur tidak menutupi yang disorot', () {
+    final badan = find.byType(MaskotSirkel);
+
+    /// MainShell berukuran [ukuran] dengan tur di langkah 1.
+    Future<void> mulaiTurR20(WidgetTester tester, Size ukuran) async {
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const MainShell()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      // Tidak di-await: Future selesai saat tur ditutup.
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('HP landscape: kartu merapat ke kanan, lubangnya berhenti '
+        'sebelum kartu; yang bisa diketuk & dilirik hanya yang terlihat', (
+      tester,
+    ) async {
+      await mulaiTurR20(tester, _hpLandscape);
+      final asli = sorotanAsliTur(tester)!;
+      final lubang = lubangSorotanTur(tester)!;
+      final kartu = kartuLangkahTur(tester, 1);
+      expect(kartu.right, closeTo(915 - AppSizes.m, 0.01));
+      expect(kartu.center.dy, closeTo(412 / 2, 0.01));
+      expect(lubang.right, closeTo(kartu.left - AppSizes.m, 0.01));
+      expect(asli.right, greaterThan(lubang.right));
+      expect(lubang.left, asli.left);
+      expect(lubang.top, asli.top);
+      expect(lubang.bottom, asli.bottom);
+      final arah = lubang.center - tester.getCenter(badan);
+      final lirik = tester.widget<MaskotSirkel>(badan).lirik;
+      expect((lirik - arah / arah.distance).distance, lessThan(0.1));
+
+      // Bagian elemen yang tidak disorot lagi.
+      await tester.tapAt(lubang.centerRight + const Offset(8, 0));
+      await tester.pumpAndSettle();
+      expect(find.text(TurStrings.setelahTur), findsNothing);
+      await tester.tapAt(lubang.center);
+      await tester.pumpAndSettle();
+      expect(find.text(TurStrings.setelahTur), findsOneWidget);
+      expect(indikatorTur(1), findsOneWidget);
+      expect(
+        kartuLangkahTur(tester, 1).overlaps(lubangSorotanTur(tester)!),
+        isFalse,
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('potret yang pendek: kartu di dasar layar, elemennya naik, dan '
+        'lubangnya berhenti di atas kartu', (tester) async {
+      const layar = Size(360, 500);
+      await mulaiTurR20(tester, layar);
+      final asli = sorotanAsliTur(tester)!;
+      final lubang = lubangSorotanTur(tester)!;
+      final kartu = kartuLangkahTur(tester, 1);
+      expect(
+        kartu.bottom,
+        closeTo(layar.height - tester.view.padding.bottom - AppSizes.m, 0.01),
+      );
+      expect(lubang.bottom, closeTo(kartu.top - AppSizes.m, 0.01));
+      expect(asli.bottom, greaterThan(lubang.bottom));
+      expect(lubang.height, greaterThanOrEqualTo(48));
+      // Tepat di bawah bar yang menempel.
+      expect(
+        lubang.top,
+        lessThan(tester.view.padding.top + kToolbarHeight + AppSizes.xxl),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 
@@ -8710,60 +9143,143 @@ void main() {
       );
     });
 
-    // 9-R16: maskotnya menempati ruang kosong di kartu, jadi kartunya tidak lebih
-    // tinggi dan letaknya terhadap yang disorot tidak berubah.
-    testWidgets('kartu tur bermaskot: setinggi tanpa maskot, dan tidak pernah '
-        'menutupi sorotan yang sebelumnya terlihat', (tester) async {
+    // 9-R20: yang empat letaknya sudah cukup tidak berubah; selain itu lubangnya
+    // yang dipotong, bukan ditutupi.
+    testWidgets('kartu tur tidak pernah menutupi sorotannya: 8 langkah × 4 '
+        'ukuran × skala 1,0 & 1,3 × peserta & mentor', (tester) async {
       await _muatFontAplikasiR(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = _skalaFontBesarR;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       addTearDown(tester.view.reset);
-      for (final ukuran in _ukuranFontBesarR) {
-        final kartu = <bool, List<(double tinggi, bool menutupi)>>{
-          false: [],
-          true: [],
-        };
-        for (final maskot in const [false, true]) {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump();
-          DummyData.resetUntukTes();
-          _aturLayarUji(tester, ukuran);
-          await tester.pumpWidget(
-            pasangDenganProvider(
-              MaterialApp(theme: AppTheme.light(), home: const MainShell()),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final shell = tester.state<MainShellState>(find.byType(MainShell));
-          shell.context.read<PengaturanProvider>().aturMaskot(maskot);
-          await tester.pumpAndSettle();
-          mulaiTur(shell.context, shell: shell);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(TurStrings.mulaiTur));
-          await tester.pumpAndSettle();
-          for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
-            final kotak = tester.getRect(
-              find.ancestor(
-                of: indikatorTur(ke),
-                matching: find.byType(KacaBuram),
+      for (final ukuran in _ukuranRender) {
+        for (final skala in const [1.0, _skalaFontBesarR]) {
+          for (final mentor in const [false, true]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            DummyData.resetUntukTes();
+            if (mentor) {
+              DummyData.jadikanMentorUntukTes(mataKuliah: ['Kalkulus I']);
+            }
+            _aturLayarUji(tester, ukuran);
+            tester.platformDispatcher.textScaleFactorTestValue = skala;
+            await tester.pumpWidget(
+              pasangDenganProvider(
+                MaterialApp(theme: AppTheme.light(), home: const MainShell()),
               ),
             );
-            kartu[maskot]!.add((
-              kotak.height,
-              lubangSorotanTur(tester)?.overlaps(kotak) ?? false,
-            ));
-            await majuLangkahTur(tester, ke);
+            await tester.pumpAndSettle();
+            final shell = tester.state<MainShellState>(find.byType(MainShell));
+            mulaiTur(shell.context, shell: shell);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(TurStrings.mulaiTur));
+            await tester.pumpAndSettle();
+            final layar = Offset.zero & ukuran;
+            final padding = tester.view.padding;
+            final aman = Rect.fromLTRB(
+              0,
+              padding.top,
+              ukuran.width,
+              ukuran.height - padding.bottom,
+            );
+            bool memuat(Rect luar, Rect dalam) =>
+                luar.inflate(0.01).contains(dalam.topLeft) &&
+                luar.inflate(0.01).contains(dalam.bottomRight);
+
+            for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+              final alasan =
+                  '$ukuran, skala $skala, mentor $mentor, langkah $ke';
+              final asli = sorotanAsliTur(tester)!;
+              final lubang = lubangSorotanTur(tester)!;
+              final kartu = kartuLangkahTur(tester, ke);
+              expect(kartu.overlaps(lubang), isFalse, reason: alasan);
+              expect(memuat(layar, lubang), isTrue, reason: alasan);
+              expect(memuat(aman, kartu), isTrue, reason: alasan);
+              final tab = langkahTabTurUji.contains(ke);
+              final lama = _letakKartuLama(
+                asli,
+                kartu.size,
+                layar: ukuran,
+                aman: aman,
+                panah: !tab
+                    ? null
+                    : ukuran.width < 600
+                    ? Axis.vertical
+                    : Axis.horizontal,
+              );
+              if (tab) {
+                expect(lama, isNotNull, reason: alasan);
+              } else {
+                expect(lubang.width, greaterThanOrEqualTo(48), reason: alasan);
+                expect(lubang.height, greaterThanOrEqualTo(48), reason: alasan);
+              }
+              if (lama != null) {
+                expect(lubang, asli, reason: alasan);
+                expect(
+                  (kartu.topLeft - lama).distance,
+                  lessThan(0.01),
+                  reason: '$alasan: ${kartu.topLeft}, seharusnya $lama',
+                );
+              }
+              expect(tester.takeException(), isNull, reason: alasan);
+              await majuLangkahTur(tester, ke);
+            }
           }
         }
-        for (var i = 0; i < jumlahLangkahTur; i++) {
-          final (tinggiTanpa, menutupiTanpa) = kartu[false]![i];
-          final (tinggi, menutupi) = kartu[true]![i];
-          final alasan = '$ukuran, langkah ${i + 1}';
-          expect(tinggi, closeTo(tinggiTanpa, 0.5), reason: alasan);
-          expect(menutupi && !menutupiTanpa, isFalse, reason: alasan);
-        }
       }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
+
+    // 9-R16: maskotnya menempati ruang kosong di kartu, jadi kartunya tidak lebih
+    // tinggi. 9-R20: dengan maupun tanpa maskot tidak menutupi sorotannya.
+    testWidgets(
+      'kartu tur bermaskot: setinggi tanpa maskot, dan keduanya tidak '
+      'menutupi sorotannya',
+      (tester) async {
+        await _muatFontAplikasiR(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = _skalaFontBesarR;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(tester.view.reset);
+        for (final ukuran in _ukuranFontBesarR) {
+          final tinggi = <bool, List<double>>{false: [], true: []};
+          for (final maskot in const [false, true]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            DummyData.resetUntukTes();
+            _aturLayarUji(tester, ukuran);
+            await tester.pumpWidget(
+              pasangDenganProvider(
+                MaterialApp(theme: AppTheme.light(), home: const MainShell()),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final shell = tester.state<MainShellState>(find.byType(MainShell));
+            shell.context.read<PengaturanProvider>().aturMaskot(maskot);
+            await tester.pumpAndSettle();
+            mulaiTur(shell.context, shell: shell);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(TurStrings.mulaiTur));
+            await tester.pumpAndSettle();
+            for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+              final kartu = kartuLangkahTur(tester, ke);
+              tinggi[maskot]!.add(kartu.height);
+              expect(
+                kartu.overlaps(lubangSorotanTur(tester)!),
+                isFalse,
+                reason: '$ukuran, maskot $maskot, langkah $ke',
+              );
+              await majuLangkahTur(tester, ke);
+            }
+          }
+          for (var i = 0; i < jumlahLangkahTur; i++) {
+            expect(
+              tinggi[true]![i],
+              closeTo(tinggi[false]![i], 0.5),
+              reason: '$ukuran, langkah ${i + 1}',
+            );
+          }
+        }
+      },
+    );
 
     // 9-R6 (V3): teks penting tidak terpotong di huruf besar.
     // 9-R8: kartu mode & label jam ("Mulai", "Selesai") juga utuh.

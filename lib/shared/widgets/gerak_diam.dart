@@ -20,7 +20,12 @@ enum RagamDiam {
   /// 9-C15: digambar sendiri lewat [GerakDiam.bangun] (IkonJamPasir). Menandai
   /// proses yang sedang berjalan, jadi tidak berhenti setelah
   /// [AppMotion.batasDiam].
-  jamPasir(AppMotion.jamPasir, tanpaBatas: true);
+  jamPasir(AppMotion.jamPasir, tanpaBatas: true),
+
+  /// 9-R21: "z" di atas kepala maskot yang tidur, digambar sendiri lewat
+  /// [GerakDiam.bangun] (MaskotSirkel). Justru berjalan saat layarnya didiamkan,
+  /// jadi tidak berhenti setelah [AppMotion.batasDiam].
+  mendengkur(AppMotion.mendengkur, tanpaBatas: true);
 
   const RagamDiam(this.lama, {this.tanpaBatas = false});
 
@@ -33,8 +38,8 @@ enum RagamDiam {
 }
 
 /// 9-J9: SATU-SATUNYA gerak yang berulang saat layar diam (selain denyut tur).
-/// Paling banyak dua per layar (9-R14: maskot dihitung satu), dan tidak pernah
-/// di dalam isi daftar.
+/// Paling banyak dua per layar, ditambah "z" maskot selama ia tidur (9-R21), dan
+/// tidak pernah di dalam isi daftar.
 ///
 /// BERHENTI di posisi diamnya, tanpa ticker, bila salah satu benar:
 /// - gerak dikurangi, atau pembaca layar aktif;
@@ -258,7 +263,7 @@ class GerakDiamState extends State<GerakDiam>
       ),
       RagamDiam.apung => (Offset(0, -GerakDiam.tinggiApung * naik), 1.0),
       RagamDiam.napas => (Offset.zero, 1 + (GerakDiam.skalaNapas - 1) * naik),
-      RagamDiam.jamPasir => (Offset.zero, 1.0),
+      RagamDiam.jamPasir || RagamDiam.mendengkur => (Offset.zero, 1.0),
     };
   }
 

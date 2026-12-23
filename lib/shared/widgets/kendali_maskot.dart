@@ -172,7 +172,7 @@ class KendaliMaskot extends ChangeNotifier {
   Offset get lirik => _lirik;
 
   /// [badan] mulai berkedip, melirik ke sentuhan, dan tidur setelah
-  /// [AppMotion.batasDiam] tanpa sentuhan. Badan sebelumnya berhenti.
+  /// [AppMotion.tidurMaskot] tanpa sentuhan. Badan sebelumnya berhenti.
   void hidupkan(BadanMaskot badan) {
     if (_badan == null) {
       GestureBinding.instance.pointerRouter.addGlobalRoute(_saatDisentuh);
@@ -214,7 +214,7 @@ class KendaliMaskot extends ChangeNotifier {
   void _bangun() {
     _tidur = false;
     _tungguTidur?.cancel();
-    _tungguTidur = Timer(AppMotion.batasDiam, _tidurkan);
+    _tungguTidur = Timer(AppMotion.tidurMaskot, _tidurkan);
     if (_tungguKedip == null) _jadwalkanKedip();
   }
 
