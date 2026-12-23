@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui show Image, ImageFilter, PictureRecorder;
 import 'dart:ui' show PointerDeviceKind;
 
@@ -83,6 +84,8 @@ import 'package:sirkel_mobile/shared/widgets/masuk_bertahap.dart';
 import 'package:sirkel_mobile/shared/widgets/menu_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/mode_badge.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
+import 'package:sirkel_mobile/shared/widgets/pil_kaca.dart';
+import 'package:sirkel_mobile/shared/widgets/potong_bayangan.dart';
 import 'package:sirkel_mobile/shared/widgets/reaksi_gulir.dart';
 import 'package:sirkel_mobile/shared/widgets/sheet_form.dart';
 import 'package:sirkel_mobile/shared/widgets/sirkel_card.dart';
@@ -3341,6 +3344,7 @@ void main() {
       final beda = a.copyWith(aksen: a.onAksen);
       expect(beda, isNot(a));
       expect(a.copyWith(onSorotan: a.sorotan), isNot(a));
+      expect(a.copyWith(cincinIndigo: a.cincinUngu), isNot(a));
     });
 
     testWidgets('MaterialApp dipasang ulang dengan AppTheme.light() baru: '
@@ -4143,7 +4147,8 @@ void main() {
       expect(langgar, isEmpty, reason: langgar.join('\n'));
     });
 
-    // 9-J13: satu-satunya bayangan di aplikasi, dan hanya untuk kaca cair.
+    // 9-J13: satu-satunya pelukis bayangan di aplikasi (9-J18: kartu & tombol
+    // memakainya lewat BayanganKaca & BayanganTombol di berkas yang sama).
     // Teks di atas kaca cair hanya onSurface, jadi tempatnya didaftar di sini.
     test('kaca cair & bayangannya hanya di tempat yang terdaftar', () {
       const bahan = 'lib/shared/widgets/kaca_buram.dart';
@@ -5885,13 +5890,20 @@ void main() {
           );
           final garis =
               (wadah.foregroundDecoration! as BoxDecoration).border! as Border;
-          for (final sisi in [garis.top, garis.bottom]) {
+          // 9-J18: garis cahaya yang sama dengan tepi kaca lainnya.
+          final (terang, _) = CahayaKaca.warna(scheme.brightness);
+          for (final (sisi, normal) in [
+            (garis.top, const Offset(0, -1)),
+            (garis.bottom, const Offset(0, 1)),
+          ]) {
             expect(
               sisi.style,
               aktif ? BorderStyle.solid : BorderStyle.none,
               reason: alasan,
             );
-            if (aktif) expect(sisi.color, scheme.outlineVariant);
+            if (aktif) {
+              expect(sisi.color, PelukisTepiCahaya.garisPada(terang, normal));
+            }
           }
         }
         // Garis tidak menambah tinggi, jadi isi tidak bergeser saat berganti.
@@ -6598,15 +6610,25 @@ void main() {
             find.descendant(of: kaca, matching: find.byType(BackdropFilter)),
             findsOneWidget,
           );
-          // Tepi cahaya: ujung terang lebih terlihat dari ujung redupnya, dan
-          // tidak menambah ukuran kaca.
+          // Tepi cahaya: hanya garisnya (kilaunya di belakang isi), dan tidak
+          // menambah ukuran kaca.
           final tepi = find.descendant(
             of: kaca,
             matching: find.byType(TepiCahaya),
           );
           expect(tepi, findsOneWidget);
-          final (terang, redup) = TepiCahaya.warna(scheme);
-          expect(terang.a, greaterThan(redup.a));
+          final pelukis =
+              tester
+                      .widget<CustomPaint>(
+                        find.descendant(
+                          of: tepi,
+                          matching: find.byType(CustomPaint),
+                        ),
+                      )
+                      .painter!
+                  as PelukisTepiCahaya;
+          expect(pelukis.terang, CahayaKaca.warna(scheme.brightness).$1);
+          expect(pelukis.kilau, isNull);
           expect(tester.getSize(tepi), tester.getSize(kaca));
         }
         expect(tester.getSize(find.byKey(kunciTipis)), const Size(44, 44));
@@ -8083,37 +8105,34 @@ void main() {
       );
     });
 
-    test('cahaya tepi: paling terang di kiri atas, pantulan lebih redup di '
-        'kanan bawah, hampir hilang di antaranya; kilau habis di 5 px', () {
-      const kiriAtas = Offset(-0.7071, -0.7071);
-      const kananBawah = Offset(0.7071, 0.7071);
-      const kananAtas = Offset(0.7071, -0.7071);
-      final pelukis = PelukisTepiCahaya(
-        bentuk: const StadiumBorder(),
-        terang: putih,
-        redup: putih.withValues(alpha: CahayaKaca.sisa),
-        gelap: hitam,
-      );
-      final terang = pelukis.garisPada(kiriAtas).a;
-      final pantulan = pelukis.garisPada(kananBawah).a;
-      final samping = pelukis.garisPada(kananAtas).a;
-      expect(terang, greaterThan(0.9));
-      expect(pantulan, inExclusiveRange(samping, terang));
-      expect(samping, lessThan(0.25));
+    test(
+      'cahaya tepi (9-J18): satu garis yang paling terang di kiri atas dan '
+      'tidak pernah hilang; kilaunya hanya di sisi yang menghadap cahaya',
+      () {
+        const kiriAtas = Offset(-0.7071, -0.7071);
+        const kananBawah = Offset(0.7071, 0.7071);
+        const kananAtas = Offset(0.7071, -0.7071);
+        expect(CahayaKaca.garis(kiriAtas), greaterThan(0.95));
+        expect(CahayaKaca.garis(kananBawah), closeTo(0.48, 0.01));
+        expect(
+          CahayaKaca.garis(kananAtas),
+          inExclusiveRange(CahayaKaca.dasar, CahayaKaca.garis(kananBawah)),
+        );
+        expect(
+          PelukisTepiCahaya.garisPada(putih, kananBawah).a,
+          closeTo(CahayaKaca.garis(kananBawah), 1e-6),
+        );
 
-      expect(
-        CahayaKaca.diDalam(kiriAtas, 1).kilau,
-        greaterThan(CahayaKaca.diDalam(kananBawah, 1).kilau),
-      );
-      for (final arah in const [kiriAtas, kananBawah]) {
-        expect(CahayaKaca.diDalam(arah, CahayaKaca.lebarKilau).kilau, 0);
-      }
-      expect(CahayaKaca.diDalam(kiriAtas, CahayaKaca.letakGelap).gelap, 0);
-      expect(
-        CahayaKaca.diDalam(kananBawah, CahayaKaca.letakGelap).gelap,
-        greaterThan(0.1),
-      );
-    });
+        expect(CahayaKaca.kilau(kiriAtas, 0), greaterThan(0.95));
+        expect(
+          CahayaKaca.kilau(kiriAtas, CahayaKaca.lebarKilau),
+          closeTo(math.exp(-1), 0.02),
+        );
+        for (final bawah in const [kananBawah, Offset(0, 1), Offset(1, 0)]) {
+          expect(CahayaKaca.kilau(bawah, 0), 0);
+        }
+      },
+    );
 
     testWidgets('paling banyak enam kaca ber-shader sekaligus; yang ketujuh '
         'mendapat jatah setelah ada yang pergi', (tester) async {
@@ -8166,10 +8185,10 @@ void main() {
         tester.widget<BackdropFilter>(find.byType(BackdropFilter)).filter,
         NadaKaca.cairTerang.saringan(KacaCair.sigmaCadangan),
       );
-      expect(tester.widget<TepiCahaya>(find.byType(TepiCahaya)).cair, isTrue);
+      expect(tester.widget<TepiCahaya>(find.byType(TepiCahaya)).kilau, isTrue);
       expect(
         bayangan().single.warna.a,
-        closeTo(PelukisBayanganKaca.alfaTerang, 0.01),
+        closeTo(RagamBayangan.cair.alfaTerang, 0.01),
       );
       expect(tester.getSize(find.byKey(kunci)), const Size(200, 64));
       expect(tester.takeException(), isNull);
@@ -8474,7 +8493,7 @@ void main() {
         ]) {
           expect(bentuk, isA<BentukKaca>(), reason: nama);
         }
-        // Tanpa elevation: kartu tidak berbayangan.
+        // Bayangannya hanya dari BayanganKaca, bukan dari elevation.
         expect(tema.cardTheme.elevation, 0);
         expect(tema.scaffoldBackgroundColor.a, 0);
         // 8.1c: dibuat ulang tetap setara, dan mode solid berbeda.
@@ -8494,22 +8513,14 @@ void main() {
       const dasar = BentukKaca(
         borderRadius: BorderRadius.all(Radius.circular(24)),
         terang: Color(0xFFFFFFFF),
-        redup: Color(0x80000000),
-        gelap: Color(0xFF000000),
       );
       final sama = BentukKaca(
         borderRadius: BorderRadius.circular(24),
         terang: const Color(0xFFFFFFFF),
-        redup: const Color(0x80000000),
-        gelap: const Color(0xFF000000),
       );
       expect(sama, dasar);
       expect(sama.hashCode, dasar.hashCode);
-      const kapsul = BentukKaca.kapsul(
-        terang: Color(0xFFFFFFFF),
-        redup: Color(0x80000000),
-        gelap: Color(0xFF000000),
-      );
+      const kapsul = BentukKaca.kapsul(terang: Color(0xFFFFFFFF));
       expect(kapsul, isNot(dasar));
 
       const garis = BorderSide(color: Color(0xFFBA1A1A), width: 2);
@@ -8945,23 +8956,18 @@ void main() {
       },
     );
 
-    test(
-      'shader: pisah warna 0,11 dan garis pantulan kedua ≤ 0,18 di sisi yang '
-      'menghadap cahaya',
-      () {
-        final isi = File(KacaCair.aset).readAsStringSync();
-        double angka(String nama) => double.parse(
-          RegExp('const float $nama = ([0-9.]+);').firstMatch(isi)!.group(1)!,
-        );
-        expect(angka('PISAH'), 0.11);
-        expect(angka('LETAK_PANTULAN'), 0.35);
-        expect(angka('KUAT_PANTULAN'), lessThanOrEqualTo(0.18));
-        expect(isi, contains('depan * KUAT_PANTULAN'));
-        expect(KacaCair.sigma, 1.0);
-        expect(KacaCair.jariRata, 5.5);
-        expect(KacaCair.tambahTekan, 0.35);
-      },
-    );
+    test('shader kaca cair: pisah warna 0,11, dan tanpa garis pantulan kedua '
+        '(9-J18)', () {
+      final isi = File(KacaCair.aset).readAsStringSync();
+      double angka(String nama) => double.parse(
+        RegExp('const float $nama = ([0-9.]+);').firstMatch(isi)!.group(1)!,
+      );
+      expect(angka('PISAH'), 0.11);
+      expect(isi, isNot(contains('PANTULAN')));
+      expect(KacaCair.sigma, 1.0);
+      expect(KacaCair.jariRata, 5.5);
+      expect(KacaCair.tambahTekan, 0.35);
+    });
   });
 
   group('Iterasi 9 (9-J17): latar bercincin & kartu yang membelokkannya', () {
@@ -9052,24 +9058,30 @@ void main() {
       ];
     }))!;
 
-    test('kepekatan alas & optiknya: tepi 22, geseran 40, mengecil bersama di '
+    test('kepekatan alas & optiknya: tepi 28, geseran 30, mengecil bersama di '
         'alas kecil', () {
-      expect(RagamKaca.kartu.terang, (0.59, 0.16));
-      expect(RagamKaca.kartu.gelap, (0.52, 0.16));
-      expect(RagamKaca.utama.terang, (0.93, 0.60));
-      expect(RagamKaca.utama.gelap, (0.86, 0.60));
-      expect(RagamKaca.warna.terang, (0.62, 0.34));
-      expect(RagamKaca.sekunder.terang, (0.60, 0.45));
-      expect(RagamKaca.isian.terang, (0.45, 0.45));
-      expect(RagamKaca.bacaan.terang, (0.78, 0.40));
+      // 9-J18: selisih tepi & tengahnya kecil, jadi tidak ada pita pucat.
+      expect(RagamKaca.kartu.terang, (0.62, 0.34));
+      expect(RagamKaca.kartu.gelap, (0.54, 0.30));
+      expect(RagamKaca.utama.terang, (0.93, 0.84));
+      expect(RagamKaca.utama.gelap, (0.90, 0.80));
+      for (final (ragam, nilai) in const [
+        (RagamKaca.warna, (0.66, 0.48)),
+        (RagamKaca.sekunder, (0.66, 0.50)),
+        (RagamKaca.isian, (0.50, 0.50)),
+        (RagamKaca.bacaan, (0.80, 0.60)),
+      ]) {
+        expect(ragam.terang, nilai, reason: ragam.name);
+        expect(ragam.gelap, nilai, reason: ragam.name);
+      }
 
       final kartu = KacaIsi.optik(const Size(320, 150));
-      expect(kartu.tepi, 22);
-      expect(kartu.geser, 40);
-      expect(kartu.dalam, 18);
+      expect(kartu.tepi, 28);
+      expect(kartu.geser, 30);
+      expect(kartu.dalam, 22);
       final pil = KacaIsi.optik(const Size(80, AppSizes.tinggiPil));
-      expect(pil.tepi, closeTo(0.9 * AppSizes.tinggiPil / 2, 1e-9));
-      expect(pil.geser / pil.tepi, closeTo(40 / 22, 1e-9));
+      expect(pil.tepi, closeTo(0.95 * AppSizes.tinggiPil / 2, 1e-9));
+      expect(pil.geser / pil.tepi, closeTo(30 / 28, 1e-9));
       // Isinya mencapai kepekatan penuh tepat di tengah pil.
       expect(pil.dalam, AppSizes.tinggiPil / 2);
 
@@ -9077,9 +9089,10 @@ void main() {
       double angka(String nama) => double.parse(
         RegExp('const float $nama = ([0-9.]+);').firstMatch(isi)!.group(1)!,
       );
-      expect(angka('PISAH'), 0.14);
-      expect(angka('LETAK_PANTULAN'), 0.42);
-      expect(angka('TAJAM'), 1.5);
+      expect(angka('PISAH'), 0.05);
+      expect(angka('TAJAM'), 1.25);
+      expect(angka('PANGKAT_ISI'), KacaIsi.pangkatIsi);
+      expect(isi, isNot(contains('PANTULAN')));
     });
 
     testWidgets('dua cincin logo di tempatnya, bertepi tegas; di layar lebar '
@@ -9087,9 +9100,9 @@ void main() {
       final tema = AppTheme.light();
       final warna = tema.extension<WarnaSirkel>()!;
       final cincin = (
-        kuning: warna.aksen,
-        indigo: tema.colorScheme.primary,
-        ungu: warna.lembut,
+        kuning: warna.cincinKuning,
+        indigo: warna.cincinIndigo,
+        ungu: warna.cincinUngu,
         alfa: 1.0,
         ruangBawah: LatarHalaman.geserMaks,
       );
@@ -9138,8 +9151,8 @@ void main() {
 
       // Kepekatannya di aplikasi.
       for (final (t, alfa) in [
-        (AppTheme.light(), 0.165),
-        (AppTheme.dark(), 0.11),
+        (AppTheme.light(), 0.20),
+        (AppTheme.dark(), 0.12),
       ]) {
         expect(
           LatarHalaman.cincinUntuk(
@@ -9210,7 +9223,7 @@ void main() {
             tengah: tengah,
             diTepi: 0,
             terang: putih.withValues(alpha: 0),
-            redup: putih.withValues(alpha: 0),
+            kilau: putih.withValues(alpha: 0),
             gambarTepi: false,
             belok: 1,
             lapisan: putih.withValues(alpha: 0),
@@ -9467,9 +9480,6 @@ void main() {
 
     test('kontras teks ≥ 4,5 di atas alas kaca, di tengah dan 12 px dari tepi, '
         'untuk semua sampul & busur, dua tema', () {
-      // Peralihan kepekatan di shader: smoothstep sepanjang 18 px.
-      double halus(double x) => x * x * (3 - 2 * x);
-      final diTeks = halus(12 / KacaIsi.kedalaman);
       for (final tema in [AppTheme.light(), AppTheme.dark()]) {
         final s = tema.colorScheme;
         final w = tema.extension<WarnaSirkel>()!;
@@ -9483,14 +9493,32 @@ void main() {
           bool diTepi = true,
         }) {
           final (tengah, tepi) = gelap ? ragam.gelap : ragam.terang;
-          for (final (tempat, alfa) in [
-            ('tengah', tengah),
-            if (diTepi) ('12 px', tepi + (tengah - tepi) * diTeks),
+          // 9-J18: rumus shadernya; di sisi yang menghadap cahaya kilaunya
+          // masih tersisa di 12 px.
+          final di12 = KacaIsi.kepekatan(
+            12,
+            const Size(320, 150),
+            tengah: tengah,
+            tepi: tepi,
+          );
+          final (_, kilau) = CahayaKaca.warna(
+            s.brightness,
+            utama: ragam == RagamKaca.utama,
+          );
+          final sisa = kilau.withValues(
+            alpha: kilau.a * CahayaKaca.kilau(CahayaKaca.arah, 12),
+          );
+          for (final (tempat, alfa, cahaya) in [
+            ('tengah', tengah, sisa.withValues(alpha: 0)),
+            if (diTepi) ...[
+              ('12 px', di12, sisa.withValues(alpha: 0)),
+              ('12 px berkilau', di12, sisa),
+            ],
           ]) {
             for (final (nama, dasar) in latar) {
               final hasil = Color.alphaBlend(
-                isi.withValues(alpha: alfa),
-                dasar,
+                cahaya,
+                Color.alphaBlend(isi.withValues(alpha: alfa), dasar),
               );
               for (final t in teks) {
                 expect(
@@ -9527,6 +9555,416 @@ void main() {
         }
       }
     });
+  });
+
+  group('Iterasi 9 (9-J18): kaca lebih halus, bayangan lembut, latar mulus', () {
+    const putihJ18 = Color(0xFFFFFFFF);
+
+    /// [isi] di tengah halaman bertema terang; [solid] = Kurangi transparansi.
+    Future<void> pasangJ18(
+      WidgetTester tester,
+      Widget isi, {
+      bool solid = false,
+    }) async {
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(solid: solid),
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            home: Scaffold(body: Center(child: isi)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Semua pelukis berjenis [T] di dalam [induk].
+    List<T> pelukisJ18<T extends CustomPainter>(
+      WidgetTester tester,
+      Finder induk,
+    ) => [
+      for (final lukisan in tester.widgetList<CustomPaint>(
+        find.descendant(of: induk, matching: find.byType(CustomPaint)),
+      )) ...[
+        if (lukisan.painter case final T pelukis) pelukis,
+        if (lukisan.foregroundPainter case final T pelukis) pelukis,
+      ],
+    ];
+
+    test('geseran & kepekatan isi monoton dan tidak melompat: antar-1 px '
+        '≤ 5 px dan ≤ 0,08, di semua ragam & ukuran', () {
+      for (final alas in const [
+        Size(320, 150),
+        Size(360, 1200),
+        Size(80, AppSizes.tinggiPil),
+        Size.square(AppSizes.circleButton),
+      ]) {
+        final (:tepi, :geser, :dalam) = KacaIsi.optik(alas);
+        expect(KacaIsi.geseran(0, alas), closeTo(geser, 1e-9));
+        expect(KacaIsi.geseran(tepi, alas), 0);
+        for (var d = 0; d < 60; d++) {
+          final lompat =
+              KacaIsi.geseran(d.toDouble(), alas) -
+              KacaIsi.geseran(d + 1.0, alas);
+          expect(lompat, greaterThanOrEqualTo(0), reason: '$alas $d px');
+          // Selama ditekan geserannya lebih jauh.
+          expect(
+            lompat * (1 + KacaCair.tambahTekan),
+            lessThanOrEqualTo(5),
+            reason: '$alas $d px',
+          );
+        }
+        for (final ragam in RagamKaca.values) {
+          for (final (tengah, diTepi) in [ragam.terang, ragam.gelap]) {
+            double alfa(double d) =>
+                KacaIsi.kepekatan(d, alas, tengah: tengah, tepi: diTepi);
+            expect(alfa(0), closeTo(diTepi, 1e-9));
+            expect(alfa(dalam), closeTo(tengah, 1e-9));
+            for (var d = 0; d < 60; d++) {
+              final lompat = alfa(d + 1.0) - alfa(d.toDouble());
+              expect(
+                lompat,
+                inInclusiveRange(-1e-9, 0.08),
+                reason: '$alas ${ragam.name} $d px',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test(
+      'pelukis cadangan: hanya satu garis tepi, dan kilaunya meluruh seperti '
+      'di shader',
+      () {
+        const kaca = Rect.fromLTWH(0, 0, 200, 100);
+        const bentuk = RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        );
+        for (final kecerahan in Brightness.values) {
+          final (terang, kilau) = CahayaKaca.warna(kecerahan);
+          final gelap = kecerahan == Brightness.dark;
+          expect(terang.a, closeTo(gelap ? 0.42 : 0.95, 1e-6));
+          expect(kilau.a, closeTo(gelap ? 0.10 : 0.22, 1e-6));
+          final (terangUtama, kilauUtama) = CahayaKaca.warna(
+            kecerahan,
+            utama: true,
+          );
+          expect(terangUtama.a, closeTo(gelap ? 0.42 : 0.57, 1e-6));
+          expect(kilauUtama.a, closeTo(kilau.a * 0.55, 1e-6));
+
+          final garis = PelukisTepiCahaya(
+            bentuk: bentuk,
+            terang: terang,
+          ).susunan(kaca);
+          final (kotak, kuas) = garis.single;
+          expect(kuas.strokeWidth, closeTo(CahayaKaca.tebalGaris, 1e-6));
+          expect(kotak.left, closeTo(CahayaKaca.letakGaris, 1e-6));
+
+          final lengkap = PelukisTepiCahaya(
+            bentuk: bentuk,
+            terang: terang,
+            kilau: kilau,
+          ).susunan(kaca);
+          expect(lengkap, hasLength(PelukisTepiCahaya.banyakPita + 1));
+          expect(
+            PelukisTepiCahaya(
+              bentuk: bentuk,
+              terang: terang,
+              kilau: kilau,
+              garisTepi: false,
+            ).susunan(kaca),
+            hasLength(PelukisTepiCahaya.banyakPita),
+          );
+        }
+        for (var i = 0; i < PelukisTepiCahaya.banyakPita; i++) {
+          final pita = PelukisTepiCahaya.pita(i);
+          expect(
+            pita.terang,
+            closeTo(math.exp(-pita.tengah / CahayaKaca.lebarKilau), 0.02),
+            reason: 'pita $i',
+          );
+        }
+      },
+    );
+
+    testWidgets('kartu: satu bayangan di luar Card, satu kilau di belakang '
+        'isinya; kartu di dalam kartu & bahan solid tanpa bayangan', (
+      tester,
+    ) async {
+      const isi = SizedBox(width: 200, height: 100);
+      final kartu = find.byType(KartuKaca);
+      await pasangJ18(tester, const KartuKaca(child: isi));
+      final bayangan = pelukisJ18<PelukisBayanganKaca>(tester, kartu).single;
+      expect(bayangan.ragam, RagamBayangan.kartu);
+      expect(bayangan.warna.a, closeTo(0.10, 1e-6));
+      expect(
+        pelukisJ18<PelukisBayanganKaca>(tester, find.byType(Card)),
+        isEmpty,
+        reason: 'di dalam Card bayangannya terpotong',
+      );
+      final kilau = pelukisJ18<PelukisTepiCahaya>(tester, kartu).single;
+      expect(kilau.garisTepi, isFalse, reason: 'garisnya dari bentuk Card');
+      expect(tester.getSize(kartu), const Size(200, 100));
+
+      await pasangJ18(
+        tester,
+        const KartuKaca(
+          margin: EdgeInsets.all(20),
+          child: KartuKaca(child: isi),
+        ),
+      );
+      expect(
+        pelukisJ18<PelukisBayanganKaca>(tester, kartu.first),
+        hasLength(1),
+      );
+      expect(tester.getSize(kartu.first), const Size(240, 140));
+      expect(tester.getSize(find.byType(Card).first), const Size(200, 100));
+
+      await pasangJ18(tester, const KartuKaca(child: isi), solid: true);
+      expect(pelukisJ18<PelukisBayanganKaca>(tester, kartu), isEmpty);
+      expect(pelukisJ18<PelukisTepiCahaya>(tester, kartu), isEmpty);
+    });
+
+    testWidgets('tombol & pil berbayangan tombol; tombol nonaktif, chip, dan '
+        'wadah isian tidak', (tester) async {
+      Color? warnaBayangan() => tester
+          .renderObject<RenderBayanganTombol>(find.byType(BayanganTombol))
+          .warna;
+      for (final onPressed in <VoidCallback?>[() {}, null]) {
+        await pasangJ18(
+          tester,
+          KetukMengecil(
+            child: FilledButton(
+              onPressed: onPressed,
+              child: const Text('Simpan'),
+            ),
+          ),
+        );
+        expect(
+          warnaBayangan()?.a,
+          onPressed == null ? isNull : closeTo(0.05, 1e-6),
+        );
+      }
+      await pasangJ18(
+        tester,
+        TombolProses(label: 'Kirim', memproses: false, onPressed: () {}),
+      );
+      expect(warnaBayangan(), isNotNull);
+
+      await pasangJ18(
+        tester,
+        KetukMengecil(
+          child: FilterChip(label: const Text('chip'), onSelected: (_) {}),
+        ),
+      );
+      expect(find.byType(BayanganTombol), findsNothing);
+
+      await pasangJ18(tester, const PilKaca(child: Text('pil')));
+      expect(
+        pelukisJ18<PelukisBayanganKaca>(
+          tester,
+          find.byType(PilKaca),
+        ).single.ragam,
+        RagamBayangan.tombol,
+      );
+      await pasangJ18(
+        tester,
+        const WadahKaca(ragam: RagamKaca.isian, child: Text('wadah')),
+      );
+      expect(
+        pelukisJ18<PelukisBayanganKaca>(tester, find.byType(WadahKaca)),
+        isEmpty,
+      );
+    });
+
+    testWidgets('bayangan: tidak digambar di balik kacanya, lebih pekat di '
+        'bawah, dan habis di luar jangkauannya', (tester) async {
+      const kanvas = Size(200, 180);
+      const kaca = Rect.fromLTWH(50, 50, 100, 80);
+      final piksel = (await tester.runAsync(() async {
+        final perekam = ui.PictureRecorder();
+        PelukisBayanganKaca.lukis(
+          Canvas(perekam),
+          kaca,
+          bentuk: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+          ),
+          warna: const Color(0xFF000000),
+          ragam: RagamBayangan.kartu,
+        );
+        final rekaman = perekam.endRecording();
+        final gambar = await rekaman.toImage(
+          kanvas.width.round(),
+          kanvas.height.round(),
+        );
+        final data = (await gambar.toByteData())!.buffer.asUint8List();
+        gambar.dispose();
+        rekaman.dispose();
+        return data;
+      }))!;
+      int alfa(int x, int y) => piksel[(y * kanvas.width.round() + x) * 4 + 3];
+      expect(alfa(100, 90), 0, reason: 'di balik kaca');
+      final bawah = alfa(100, 132);
+      final atas = alfa(100, 47);
+      expect(atas, greaterThan(0));
+      expect(bawah, greaterThan(atas));
+      expect(alfa(100, 145), inExclusiveRange(0, bawah));
+      expect(alfa(100, 172), lessThanOrEqualTo(2), reason: 'di luar jangkauan');
+      expect(RagamBayangan.kartu.jangkauan, 38);
+    });
+
+    testWidgets('bar kaca: hanya bar bawah yang berkilau, di sisi atasnya', (
+      tester,
+    ) async {
+      const judul = ValueKey('bar judul');
+      const aksi = ValueKey('bar aksi');
+      await pasangJ18(
+        tester,
+        const Column(
+          children: [
+            KacaBuram(
+              key: judul,
+              garisBawah: true,
+              child: SizedBox(height: 56),
+            ),
+            KacaBuram(key: aksi, garisAtas: true, child: SizedBox(height: 56)),
+          ],
+        ),
+      );
+      expect(pelukisJ18<PelukisKilauBar>(tester, find.byKey(judul)), isEmpty);
+      expect(
+        pelukisJ18<PelukisKilauBar>(tester, find.byKey(aksi)),
+        hasLength(1),
+      );
+    });
+
+    test('warna cincin dari WarnaSirkel, dan bayangannya sesuai tema', () {
+      for (final (tema, kuning, indigo, ungu) in [
+        (
+          AppTheme.light(),
+          const Color(0xFFFFC454),
+          const Color(0xFF8492FF),
+          const Color(0xFFF092CE),
+        ),
+        (
+          AppTheme.dark(),
+          const Color(0xFFFFCD6E),
+          const Color(0xFF96A4FF),
+          const Color(0xFFF0A0D7),
+        ),
+      ]) {
+        final warna = tema.extension<WarnaSirkel>()!;
+        expect(warna.cincinKuning, kuning);
+        expect(warna.cincinIndigo, indigo);
+        expect(warna.cincinUngu, ungu);
+        final cincin = LatarHalaman.cincinUntuk(tema.colorScheme, warna);
+        expect(
+          (cincin.kuning, cincin.indigo, cincin.ungu),
+          (kuning, indigo, ungu),
+        );
+
+        final gelap = tema.brightness == Brightness.dark;
+        for (final (ragam, alfa) in [
+          (RagamBayangan.kartu, gelap ? 0.30 : 0.10),
+          (RagamBayangan.tombol, gelap ? 0.15 : 0.05),
+        ]) {
+          final bayangan = ragam.warna(tema.colorScheme);
+          expect(bayangan.a, closeTo(alfa, 1e-6), reason: ragam.name);
+          // Terang: kebiruan; gelap: hitam.
+          expect(
+            bayangan.b,
+            gelap ? 0 : greaterThan(bayangan.r),
+            reason: ragam.name,
+          );
+        }
+      }
+    });
+
+    testWidgets(
+      'latar matang: gambar yang tampil 2 px per piksel logis, paling '
+      'panjang 2048 px; versi lembutnya 1/4',
+      (tester) async {
+        expect(
+          GambarMatang.ukuranTajam(const Size(360, 896)),
+          const Size(720, 1792),
+        );
+        expect(
+          GambarMatang.ukuranTajam(const Size(800, 1376)).longestSide,
+          closeTo(GambarMatang.sisiMaks, 1e-6),
+        );
+
+        imageCache
+          ..clear()
+          ..clearLiveImages();
+        GambarMatang.kosongkan();
+        addTearDown(GambarMatang.kosongkan);
+        final resep = (
+          path: AppAssets.covers.first,
+          tema: Brightness.light,
+          warna: putihJ18,
+          alfa: LatarHalaman.alfaTerang,
+          nada: (rentang: 1.0, angkat: 0.0, kejenuhan: 1.7),
+          sigma: 28.0,
+          ukuran: const Size(80, 160),
+          cincin: LatarHalaman.cincinUntuk(
+            AppTheme.light().colorScheme,
+            AppTheme.light().extension<WarnaSirkel>()!,
+          ),
+          berpasangan: true,
+        );
+        expect(
+          await tester.runAsync(
+            () => GambarMatang.siapkan(resep, ImageConfiguration.empty),
+          ),
+          isTrue,
+        );
+        final gambar = GambarMatang.ambil(resep)!;
+        expect((gambar.tajam.width, gambar.tajam.height), (160, 320));
+        expect((gambar.lembut!.width, gambar.lembut!.height), (20, 40));
+        gambar.dispose();
+      },
+    );
+
+    testWidgets(
+      'MembukaHalus: tingginya mengikuti animasi, dan setelah terbuka '
+      'penuh ruang bayangannya tidak terpotong',
+      (tester) async {
+        final animasi = AnimationController(vsync: tester);
+        addTearDown(animasi.dispose);
+        await pasangJ18(
+          tester,
+          MembukaHalus(
+            animasi: animasi,
+            child: const SizedBox(width: 100, height: 80),
+          ),
+        );
+        final kotak = find.byType(MembukaHalus);
+        expect(tester.getSize(kotak).height, 0);
+        Rect potongan() => tester
+            .widget<ClipRect>(
+              find.descendant(of: kotak, matching: find.byType(ClipRect)),
+            )
+            .clipper!
+            .getClip(const Size(100, 80));
+        expect(potongan(), const Rect.fromLTWH(0, 0, 100, 80));
+        animasi.value = 0.5;
+        await tester.pump();
+        expect(tester.getSize(kotak).height, 40);
+        animasi.value = 1;
+        await tester.pump();
+        expect(tester.getSize(kotak).height, 80);
+        expect(
+          potongan(),
+          const Rect.fromLTWH(
+            0,
+            0,
+            100,
+            80,
+          ).inflate(RagamBayangan.kartu.jangkauan),
+        );
+      },
+    );
   });
 
   // 9-J4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang

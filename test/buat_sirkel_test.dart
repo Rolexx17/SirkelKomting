@@ -54,6 +54,7 @@ import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/shell/info_singkat.dart';
 import 'package:sirkel_mobile/features/shell/main_shell.dart';
 import 'package:sirkel_mobile/features/sirkel/detail_sirkel_screen.dart';
+import 'package:sirkel_mobile/features/sirkel/profil_mentor_sheet.dart';
 import 'package:sirkel_mobile/features/sirkel/sirkel_strings.dart';
 import 'package:sirkel_mobile/features/sirkel/widgets/lingkaran_kursi.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
@@ -8070,6 +8071,162 @@ void main() {
         isNot(contains('pushOpacity')),
       );
     });
+  });
+
+  group('Iterasi 9 (9-E17): kebersihan kartu di semua layar', () {
+    Future<NavigatorState> pasangE17(WidgetTester tester) async {
+      _jadikanMentor();
+      // Layar sangat tinggi: semua kartu terbangun tanpa digulir.
+      _aturLayarUji(tester, const Size(360, 2400));
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+            home: const Scaffold(body: Text('asal')),
+          ),
+        ),
+      );
+      return tester.state<NavigatorState>(find.byType(Navigator));
+    }
+
+    const layarE17 = <(String, Object?)>[
+      (AppRoutes.masuk, null),
+      (AppRoutes.daftar, null),
+      (AppRoutes.ketentuan, null),
+      (AppRoutes.home, MainShell.tabBeranda),
+      (AppRoutes.home, MainShell.tabJelajah),
+      (AppRoutes.home, MainShell.tabMateri),
+      (AppRoutes.home, MainShell.tabProfil),
+      (AppRoutes.detailSirkel, 's1'),
+      (AppRoutes.buatSirkel, null),
+      (AppRoutes.sirkelSaya, null),
+      (AppRoutes.detailMateri, 'm1'),
+      (AppRoutes.notifikasi, null),
+      (AppRoutes.simpanan, null),
+      (AppRoutes.pengajuanMentor, null),
+      (AppRoutes.pengaturan, null),
+      (AppRoutes.bantuan, null),
+      (AppRoutes.panduan, null),
+      (AppRoutes.tentang, null),
+    ];
+
+    bool kartuE17(Widget w) =>
+        w is KartuKaca || w is UbinStat || w is HariIniCard;
+
+    /// Kotak semua kartu yang tidak berada di dalam kartu lain, setelah skala &
+    /// geserannya.
+    List<Rect> kotakKartuE17(WidgetTester tester) {
+      final daftar = <Rect>[];
+      for (final e in find.byWidgetPredicate(kartuE17).evaluate()) {
+        var terluar = true;
+        e.visitAncestorElements((induk) {
+          terluar = !kartuE17(induk.widget);
+          return terluar;
+        });
+        final kotak = e.renderObject! as RenderBox;
+        if (!terluar || kotak.size.isEmpty) continue;
+        daftar.add(
+          MatrixUtils.transformRect(
+            kotak.getTransformTo(null),
+            Offset.zero & kotak.size,
+          ),
+        );
+      }
+      return daftar;
+    }
+
+    void periksaJarakE17(List<Rect> kartu, String alasan) {
+      for (final (i, a) in kartu.indexed) {
+        for (final b in kartu.skip(i + 1)) {
+          final mendatar = math.max(b.left - a.right, a.left - b.right);
+          final tegak = math.max(b.top - a.bottom, a.top - b.bottom);
+          expect(
+            math.max(mendatar, tegak),
+            greaterThanOrEqualTo(12 - 0.01),
+            reason: '$alasan: $a dan $b',
+          );
+        }
+      }
+    }
+
+    testWidgets('jarak antarkartu ≥ 12 px, dan tidak ada garis lain di tepi '
+        'kartu selain garis cahayanya', (tester) async {
+      final navigator = await pasangE17(tester);
+      final galat = AppTheme.light().colorScheme.error;
+      var terbanyak = 0;
+      for (final (rute, argumen) in layarE17) {
+        final alasan = '$rute $argumen';
+        navigator.pushNamed(rute, arguments: argumen);
+        await tester.pumpAndSettle();
+        final kartu = kotakKartuE17(tester);
+        terbanyak = math.max(terbanyak, kartu.length);
+        periksaJarakE17(kartu, alasan);
+
+        for (final e in find.byType(Card).evaluate()) {
+          final bentuk =
+              (e.widget as Card).shape ?? Theme.of(e).cardTheme.shape;
+          expect(bentuk, isA<BentukKaca>(), reason: alasan);
+          // Kartu "belum memenuhi syarat" bergaris error; itu satu-satunya.
+          final sisi = (bentuk! as BentukKaca).side;
+          expect(
+            sisi == BorderSide.none || sisi.color.withValues(alpha: 1) == galat,
+            isTrue,
+            reason: '$alasan: $sisi',
+          );
+        }
+        // Di dalam kartu tidak ada garis cahaya kedua yang sejajar tepinya.
+        for (final lukisan in tester.widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byWidgetPredicate(kartuE17),
+            matching: find.byType(CustomPaint),
+          ),
+        )) {
+          for (final pelukis in [lukisan.painter, lukisan.foregroundPainter]) {
+            if (pelukis is PelukisTepiCahaya) {
+              expect(pelukis.garisTepi, isFalse, reason: alasan);
+            }
+          }
+        }
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+      expect(terbanyak, greaterThan(3));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets(
+      'ubin di sheet Materi tuntas & profil mentor berjarak ≥ 12 px',
+      (tester) async {
+        final navigator = await pasangE17(tester);
+        Future<void> periksaSheet(String nama) async {
+          await tester.pumpAndSettle();
+          final ubin = [
+            for (final e in find.byType(UbinStat).evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+          ];
+          expect(ubin, hasLength(3), reason: nama);
+          periksaJarakE17(ubin, nama);
+          navigator.pop();
+          await tester.pumpAndSettle();
+          expect(find.byType(UbinStat), findsNothing);
+        }
+
+        final konteks = tester.element(find.text('asal'));
+        showMateriTuntasSheet(
+          konteks,
+          materi: DummyData.cariMateri('m1')!,
+          adaSirkel: true,
+        );
+        await periksaSheet('materi tuntas');
+        showProfilMentorSheet(konteks, DummyData.cariSirkel('s1')!.mentor);
+        await periksaSheet('profil mentor');
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
