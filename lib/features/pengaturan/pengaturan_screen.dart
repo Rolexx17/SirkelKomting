@@ -6,6 +6,7 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/pengaturan_provider.dart';
+import '../maskot/kenalan_sheet.dart';
 import 'pengaturan_strings.dart';
 import 'widgets/lingkaran_tema.dart';
 
@@ -132,6 +133,9 @@ class PengaturanScreen extends StatelessWidget {
                               : null,
                         ),
                       ),
+                      pemisah,
+                      // 9-C23: tetap ada selama maskotnya dimatikan.
+                      const BarisKenalanMaskot(),
                     ],
                   ),
                 ),

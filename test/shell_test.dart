@@ -39,6 +39,7 @@ import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/maskot/kenalan_sheet.dart';
 import 'package:sirkel_mobile/features/maskot/maskot_strings.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
@@ -8596,19 +8597,24 @@ void main() {
       await bongkarC16(tester);
     });
 
-    testWidgets('selama tur tidak ada maskot, juga di pesannya, dan tata '
-        'letaknya tidak berubah; kembali setelah tur', (tester) async {
+    testWidgets('selama tur tidak ada maskot di halaman & di pesannya, hanya '
+        'di kartu turnya (9-R16), dan tata letaknya tidak berubah; kembali '
+        'setelah tur', (tester) async {
       await _pasangC10(tester, const MainShell(), layar: _hpC10);
       final kotak = tester.getRect(rumah);
       mulaiTur(tester.element(find.byType(BerandaScreen)));
       await tester.pumpAndSettle();
-      expect(badan, findsNothing);
+      Finder diTempat(Finder tempat) =>
+          find.descendant(of: tempat, matching: badan);
+      expect(badan, findsOneWidget);
+      expect(diTempat(rumah), findsNothing);
       expect(tester.getRect(rumah), kotak);
 
       kabarC16(tester);
       await tester.pumpAndSettle();
       expect(kabar, findsOneWidget);
-      expect(badan, findsNothing);
+      expect(badan, findsOneWidget);
+      expect(keluar, findsNothing);
       // 9-R19: tanpa wajah & tanpa bingkai warna; ikonnya tetap di kanan.
       expect(find.byType(BingkaiMaskot), findsNothing);
       expect(
@@ -10657,6 +10663,153 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-C23): Kenalan dengan maskot', () {
+    final maskot = find.descendant(
+      of: find.byType(KenalanMaskot),
+      matching: find.byType(MaskotSirkel),
+    );
+    Finder diSheet(String teks) => find.descendant(
+      of: find.byType(KenalanMaskot),
+      matching: find.text(teks),
+    );
+
+    Future<void> tutupSheet(WidgetTester tester) async {
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(KenalanMaskot), findsNothing);
+    }
+
+    Future<void> bongkarC23(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    testWidgets('dibuka dari Bantuan (di bawah Panduan) dan Pengaturan (di '
+        'bawah sakelar sapaan): empat cara, sasaran ≥ 48, lengkap bagi '
+        'pembaca layar', (tester) async {
+      final semantik = tester.ensureSemantics();
+      for (final (halaman, diAtasnya) in const [
+        (BantuanScreen(), PengaturanStrings.panduanBaru),
+        (PengaturanScreen(), PengaturanStrings.sapaanMaskot),
+      ]) {
+        final alasan = '$halaman';
+        await _pasangC10(tester, halaman, layar: _hpC10);
+        final baris = find.widgetWithText(ListTile, MaskotStrings.kenalan);
+        expect(baris, findsOneWidget, reason: alasan);
+        expect(
+          find.descendant(
+            of: baris,
+            matching: find.text(MaskotStrings.kenalanSub),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: baris,
+            matching: find.byIcon(Icons.chevron_right),
+          ),
+          findsOneWidget,
+        );
+        final atas = find.ancestor(
+          of: find.text(diAtasnya),
+          matching: find.byType(ListTile),
+        );
+        expect(
+          tester.getTopLeft(baris).dy - tester.getBottomLeft(atas).dy,
+          inInclusiveRange(0, 24),
+          reason: alasan,
+        );
+        await _ketuk(tester, baris);
+        expect(maskot, findsOneWidget, reason: alasan);
+        expect(tester.getSize(maskot).width, greaterThan(44));
+        for (final cara in CaraMaskot.values) {
+          final (judul, kalimat) = cara.teks;
+          final tombol = find.ancestor(
+            of: diSheet(judul),
+            matching: find.byType(ListTile),
+          );
+          expect(tester.getSize(tombol).height, greaterThanOrEqualTo(48));
+          final data = tester.getSemantics(diSheet(judul)).getSemanticsData();
+          expect(data.label, contains(judul), reason: alasan);
+          expect(data.label, contains(kalimat), reason: alasan);
+          expect(tester.widget<ListTile>(tombol).onTap, isNotNull);
+        }
+        expect(diSheet(MaskotStrings.kenalanPenutup), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: alasan);
+        await tutupSheet(tester);
+      }
+      await bongkarC23(tester);
+      semantik.dispose();
+    });
+
+    testWidgets('setiap baris diperagakan sekali lalu maskotnya kembali diam; '
+        'mode Kurangi: rautnya langsung berganti', (tester) async {
+      for (final kurangi in const [false, true]) {
+        await _pasangC10(
+          tester,
+          const BantuanScreen(),
+          layar: _hpC10,
+          animasiMati: kurangi,
+        );
+        await _ketuk(tester, find.text(MaskotStrings.kenalan));
+        MaskotSirkel badan() => tester.widget<MaskotSirkel>(maskot);
+        expect(badan().raut, RautMaskot.diam);
+        final raut = <RautMaskot>{};
+        for (final cara in CaraMaskot.values) {
+          final alasan = '$cara, kurangi $kurangi';
+          await Scrollable.ensureVisible(tester.element(diSheet(cara.teks.$1)));
+          await tester.pumpAndSettle();
+          await tester.tap(diSheet(cara.teks.$1));
+          await tester.pump();
+          raut.add(badan().raut);
+          expect(badan().raut, isNot(RautMaskot.diam), reason: alasan);
+          expect(badan().lirik, cara.lirik, reason: alasan);
+          if (kurangi) {
+            final pelukis =
+                tester
+                        .widget<CustomPaint>(
+                          find.descendant(
+                            of: maskot,
+                            matching: find.byType(CustomPaint),
+                          ),
+                        )
+                        .painter!
+                    as PelukisMaskot;
+            expect(pelukis.raut, BentukRaut.untuk(cara.raut), reason: alasan);
+          }
+          await tester.pump(AppMotion.reaksi);
+          await tester.pumpAndSettle();
+          expect(badan().raut, RautMaskot.diam, reason: alasan);
+          expect(badan().lirik, Offset.zero, reason: alasan);
+          expect(tester.hasRunningAnimations, isFalse, reason: alasan);
+        }
+        // Peragaannya bisa dibedakan.
+        expect(raut, hasLength(CaraMaskot.values.length));
+
+        // Ditutup di tengah peragaan: tidak ada Timer yang tersisa.
+        await tester.tap(diSheet(CaraMaskot.values.last.teks.$1));
+        await tester.pump();
+        await tutupSheet(tester);
+      }
+      await bongkarC23(tester);
+    });
+
+    testWidgets('maskot dimatikan: kedua barisnya tetap ada, penutupnya '
+        'memberi tahu', (tester) async {
+      for (final halaman in const [BantuanScreen(), PengaturanScreen()]) {
+        await _pasangC10(tester, halaman, layar: _hpC10);
+        providerDari<PengaturanProvider>(tester).aturMaskot(false);
+        await tester.pumpAndSettle();
+        await _ketuk(tester, find.text(MaskotStrings.kenalan));
+        expect(diSheet(MaskotStrings.kenalanMati), findsOneWidget);
+        expect(diSheet(MaskotStrings.kenalanPenutup), findsNothing);
+        expect(diSheet(MaskotStrings.kenalanKetuk.$1), findsOneWidget);
+        await tutupSheet(tester);
+      }
+      await bongkarC23(tester);
+    });
+  });
+
   // 9-C4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-C4): font besar', () {
@@ -10854,6 +11007,25 @@ void main() {
         siapkan: (tester) async {
           await _ketuk(tester, find.text(PengaturanStrings.faq.first.$1));
           await _gulirSampaiUjungC(tester);
+        },
+      );
+    });
+
+    testWidgets('9-C23: sheet Kenalan dengan maskot; penutupnya bisa dicapai', (
+      tester,
+    ) async {
+      await _ujiFontBesarC(
+        tester,
+        'Kenalan dengan maskot',
+        () => const BantuanScreen(),
+        siapkan: (tester) async {
+          await _ketuk(tester, find.text(MaskotStrings.kenalan));
+          expect(find.byType(KenalanMaskot), findsOneWidget);
+          await _gulirSampaiUjungC(tester, terakhir: true);
+          expect(
+            tester.getRect(find.text(MaskotStrings.kenalanPenutup)).bottom,
+            lessThanOrEqualTo(tester.view.physicalSize.height),
+          );
         },
       );
     });
