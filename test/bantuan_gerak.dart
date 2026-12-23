@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sirkel_mobile/shared/widgets/alas_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 
@@ -52,3 +53,11 @@ void nyalakanGerakDiam() {
   GerakDiam.diizinkan = true;
   addTearDown(() => GerakDiam.diizinkan = false);
 }
+
+/// 9-J17: semua alas kaca yang terpasang, urut dari atas pohon widget, masing-
+/// masing satu kali.
+List<RenderAlasKaca> semuaAlasKaca(WidgetTester tester) => [
+  for (final elemen in tester.allElements)
+    if (elemen is RenderObjectElement)
+      if (elemen.renderObject case final RenderAlasKaca alas) alas,
+];

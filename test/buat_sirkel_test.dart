@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoContextMenuAction;
@@ -59,6 +60,7 @@ import 'package:sirkel_mobile/features/sirkel_saya/jadwal_util.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
+import 'package:sirkel_mobile/shared/widgets/alas_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/angka_berjalan.dart';
 import 'package:sirkel_mobile/shared/widgets/app_text_field.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
@@ -72,6 +74,8 @@ import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
+import 'package:sirkel_mobile/shared/widgets/kaca_isi.dart';
+import 'package:sirkel_mobile/shared/widgets/kartu_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
@@ -7788,6 +7792,283 @@ void main() {
       expect(jalur.contains(Offset(tengah, ukuran.height - 12)), isFalse);
       // Pojoknya membulat: di tepi layar sampulnya masih terlihat.
       expect(jalur.contains(Offset(1, ukuran.height - 12)), isTrue);
+    });
+  });
+
+  group('Iterasi 9 (9-E16): alas kaca di semua layar', () {
+    /// Susunan widget seperti di aplikasi. Shadernya tidak dimuat, jadi yang
+    /// tergambar tetap cadangannya.
+    void nyalakanSusunanE16() {
+      KacaIsi.diizinkan = true;
+      addTearDown(() => KacaIsi.diizinkan = false);
+    }
+
+    Future<NavigatorState> pasangE16(
+      WidgetTester tester, {
+      Size ukuran = const Size(360, 800),
+      ThemeMode mode = ThemeMode.light,
+    }) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+            home: const Scaffold(body: Text('asal')),
+          ),
+        ),
+      );
+      return tester.state<NavigatorState>(find.byType(Navigator));
+    }
+
+    Rect kotakE16(Element elemen) {
+      final kotak = elemen.renderObject! as RenderBox;
+      return kotak.localToGlobal(Offset.zero) & kotak.size;
+    }
+
+    const layarE16 = <(String, Object?)>[
+      (AppRoutes.masuk, null),
+      (AppRoutes.daftar, null),
+      (AppRoutes.ketentuan, null),
+      (AppRoutes.home, MainShell.tabBeranda),
+      (AppRoutes.home, MainShell.tabJelajah),
+      (AppRoutes.home, MainShell.tabMateri),
+      (AppRoutes.home, MainShell.tabProfil),
+      (AppRoutes.detailSirkel, 's1'),
+      (AppRoutes.buatSirkel, null),
+      (AppRoutes.sirkelSaya, null),
+      (AppRoutes.detailMateri, 'm1'),
+      (AppRoutes.pembacaMateri, PembacaMateriArgumen('m1')),
+      (AppRoutes.notifikasi, null),
+      (AppRoutes.simpanan, null),
+      (AppRoutes.pengajuanMentor, null),
+      (AppRoutes.pengaturan, null),
+      (AppRoutes.bantuan, null),
+      (AppRoutes.panduan, null),
+      (AppRoutes.tentang, null),
+    ];
+
+    /// Widget-widget yang membuat [alas], dari yang terdalam.
+    String rantaiE16(RenderObject alas) => switch (alas.debugCreator) {
+      final DebugCreator pembuat => pembuat.element.debugGetCreatorChain(24),
+      final lain => '$lain',
+    };
+
+    testWidgets('setiap layar beralas: tanpa overflow (4 ukuran × 2 tema), '
+        'tanpa blur di item kartu, dan tidak ada alas di dalam alas', (
+      tester,
+    ) async {
+      nyalakanSusunanE16();
+      _jadikanMentor();
+      for (final ukuran in _ukuranRender) {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          final navigator = await pasangE16(tester, ukuran: ukuran, mode: mode);
+          for (final (rute, argumen) in layarE16) {
+            final alasan =
+                '${ukuran.width.toInt()}×${ukuran.height.toInt()} ${mode.name} '
+                '$rute $argumen';
+            navigator.pushNamed(rute, arguments: argumen);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: alasan);
+            for (final blur in const [BackdropFilter, ImageFiltered]) {
+              expect(
+                find.descendant(
+                  of: find.byType(KartuKaca),
+                  matching: find.byType(blur),
+                ),
+                findsNothing,
+                reason: '$alasan: $blur',
+              );
+            }
+            final alas = semuaAlasKaca(tester);
+            expect(alas, isNotEmpty, reason: alasan);
+            for (final a in alas) {
+              // Leluhur mana pun yang beralas = Stack beranak pertama alas lain.
+              RenderObject? anak = a;
+              for (var o = a.parent; o != null; anak = o, o = o.parent) {
+                if (o is! RenderStack || o.firstChild is! RenderAlasKaca) {
+                  continue;
+                }
+                if (identical(o.firstChild, anak)) continue;
+                fail(
+                  '$alasan: alas di dalam alas\n'
+                  'terluar: ${rantaiE16(o.firstChild!)}\n'
+                  'terdalam: ${rantaiE16(a)}',
+                );
+              }
+            }
+            navigator.pop();
+            await tester.pumpAndSettle();
+          }
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('DropdownMenu Ruang materi: hanya kolomnya yang beralas, bukan '
+        'butir menunya, tertutup maupun terbuka', (tester) async {
+      nyalakanSusunanE16();
+      final navigator = await pasangE16(tester);
+      navigator.pushNamed(AppRoutes.home, arguments: MainShell.tabMateri);
+      await tester.pumpAndSettle();
+      final dropdown = find.byType(DropdownMenu<String>);
+      expect(dropdown, findsOneWidget);
+
+      Finder alasDi(Finder induk) => find.descendant(
+        of: induk,
+        matching: find.byElementPredicate(
+          (e) => e is RenderObjectElement && e.renderObject is RenderAlasKaca,
+          skipOffstage: false,
+        ),
+        skipOffstage: false,
+      );
+      void periksa(String keadaan) {
+        // Butirnya memang ikut tersusun, juga saat menunya tertutup.
+        expect(
+          find.descendant(
+            of: dropdown,
+            matching: find.byType(MenuItemButton, skipOffstage: false),
+            skipOffstage: false,
+          ),
+          findsWidgets,
+          reason: keadaan,
+        );
+        expect(alasDi(dropdown), findsNothing, reason: keadaan);
+        expect(
+          alasDi(
+            find.ancestor(of: dropdown, matching: find.byType(AlasBelakang)),
+          ),
+          findsOneWidget,
+          reason: keadaan,
+        );
+      }
+
+      final butirTampil = find.byType(MenuItemButton).hitTestable();
+      expect(butirTampil, findsNothing);
+      periksa('tertutup');
+      await tester.tap(
+        find.descendant(of: dropdown, matching: find.byType(TextField)).first,
+      );
+      await tester.pumpAndSettle();
+      expect(butirTampil, findsWidgets);
+      periksa('terbuka');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('susunan beralas tidak mengubah ukuran & letak: kartu, tombol, '
+        'dan chip sama dengan cadangannya', (tester) async {
+      Future<List<Rect>> kotak(String rute, Object? argumen) async {
+        final navigator = await pasangE16(tester);
+        navigator.pushNamed(rute, arguments: argumen);
+        await tester.pumpAndSettle();
+        return [
+          for (final e
+              in find
+                  .byWidgetPredicate(
+                    (w) =>
+                        w is KartuKaca ||
+                        w is ButtonStyleButton ||
+                        w is RawChip ||
+                        w is SearchBar ||
+                        w is Text,
+                  )
+                  .evaluate())
+            kotakE16(e),
+        ];
+      }
+
+      for (final (rute, argumen) in const <(String, Object?)>[
+        (AppRoutes.home, MainShell.tabBeranda),
+        (AppRoutes.home, MainShell.tabJelajah),
+        (AppRoutes.detailSirkel, 's1'),
+        (AppRoutes.sirkelSaya, null),
+        (AppRoutes.pengaturan, null),
+      ]) {
+        KacaIsi.diizinkan = false;
+        final biasa = await kotak(rute, argumen);
+        nyalakanSusunanE16();
+        final beralas = await kotak(rute, argumen);
+        expect(biasa, isNotEmpty);
+        expect(beralas, biasa, reason: '$rute $argumen');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('teks & ikon berjarak ≥ 12 px dari tepi kartu', (tester) async {
+      _jadikanMentor();
+      // Layar sangat tinggi: semua kartu terbangun tanpa digulir.
+      final navigator = await pasangE16(tester, ukuran: const Size(360, 2400));
+      for (final (rute, argumen) in layarE16) {
+        navigator.pushNamed(rute, arguments: argumen);
+        await tester.pumpAndSettle();
+        for (final kartu in find.byType(KartuKaca).evaluate()) {
+          final batas = kotakE16(kartu).deflate(12 - 0.01);
+          void periksa(Element e) {
+            // Sampul menutupi alasnya sendiri; pil di atasnya tidak dihitung.
+            if (e.widget is SampulSisipan) return;
+            final objek = e.renderObject;
+            if (e is RenderObjectElement &&
+                objek is RenderParagraph &&
+                objek.text.toPlainText().trim().isNotEmpty) {
+              final teks = kotakE16(e);
+              expect(
+                teks.intersect(batas),
+                teks,
+                reason:
+                    '$rute $argumen: "${objek.text.toPlainText()}" di $teks, '
+                    'batas $batas',
+              );
+            }
+            e.visitChildren(periksa);
+          }
+
+          kartu.visitChildren(periksa);
+        }
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    test('alas TombolProses menyusut bersama tombolnya; kartu hanya lewat '
+        'KartuKaca, dan ReaksiGulir tanpa opasitas', () {
+      const tombol = Rect.fromLTWH(0, 0, 320, 48);
+      expect(kotakKaca(const BentukProses(0), tombol), tombol);
+      final lingkaran = kotakKaca(const BentukProses(1), tombol);
+      expect(lingkaran.size, const Size.square(48));
+      expect(lingkaran.center, tombol.center);
+      expect(kotakKaca(const StadiumBorder(), tombol), tombol);
+
+      final langgar = <String>[];
+      for (final f
+          in Directory('lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart'))) {
+        final path = f.path.replaceAll(r'\', '/');
+        if (path == 'lib/shared/widgets/kartu_kaca.dart') continue;
+        final isi = f
+            .readAsLinesSync()
+            .where((b) => !b.trim().startsWith('//'))
+            .join('\n');
+        if (RegExp(r'\bCard(\.filled|\.outlined)?\(').hasMatch(isi)) {
+          langgar.add(path);
+        }
+      }
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      expect(
+        File('lib/shared/widgets/reaksi_gulir.dart').readAsStringSync(),
+        isNot(contains('pushOpacity')),
+      );
     });
   });
 

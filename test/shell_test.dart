@@ -1519,8 +1519,9 @@ void main() {
   });
   group('Iterasi 5 (5-C4, 5-C5): KRS, notifikasi, sesi offline, penilaian', () {
     // Lebar satu item carousel "Mata kuliahmu" (itemExtent di Beranda).
-    // 9-C5: 140 → 188 (teks 164 + padding 24) pada skala 1,0.
-    const geserItemCarousel = 188.0;
+    // 9-C5: 140 → 188 (teks 164 + padding 24) pada skala 1,0. 9-E16: 188 → 196
+    // (padding 32: teks berjarak ≥ 12 dari tepi kaca).
+    const geserItemCarousel = 196.0;
 
     testWidgets('carousel berisi mata kuliah KRS + keterangan "KRS …"', (
       tester,
