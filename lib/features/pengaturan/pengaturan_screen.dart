@@ -114,6 +114,24 @@ class PengaturanScreen extends StatelessWidget {
                               context.read<PengaturanProvider>().aturMaskot(v),
                         ),
                       ),
+                      pemisah,
+                      // P11: Switch sapaan otomatis (9-J14); nonaktif selama
+                      // maskotnya dimatikan.
+                      KetukMengecil(
+                        child: SwitchListTile(
+                          secondary: const Icon(Icons.chat_bubble_outline),
+                          title: const Text(PengaturanStrings.sapaanMaskot),
+                          subtitle: const Text(
+                            PengaturanStrings.sapaanMaskotSub,
+                          ),
+                          value: pengaturan.maskot && pengaturan.sapaanMaskot,
+                          onChanged: pengaturan.maskot
+                              ? (v) => context
+                                    .read<PengaturanProvider>()
+                                    .aturSapaanMaskot(v)
+                              : null,
+                        ),
+                      ),
                     ],
                   ),
                 ),

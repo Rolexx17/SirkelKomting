@@ -1,3 +1,4 @@
+import 'dart:async' show scheduleMicrotask;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../../../shared/widgets/susunan_maskot.dart';
 import '../../../state/auth_provider.dart';
 import '../../../state/notifikasi_provider.dart';
 import '../../../state/pengaturan_provider.dart';
+import '../../maskot/pintasan_maskot.dart';
 import '../notifikasi_screen.dart';
 import '../notifikasi_strings.dart';
 
@@ -32,7 +34,9 @@ import '../notifikasi_strings.dart';
 /// 1. kabar notifikasi baru ([NotifikasiProvider.kabarAktif]), [lamaTampil];
 ///    diketuk ia membuka tujuannya (9-C1);
 /// 2. konfirmasi singkat ([PulauAksi]), [AppMotion.pulauAksi] (9-C9);
-/// 3. sapaan saat maskotnya diketuk: jumlah kabar yang belum dibaca.
+/// 3. sapaan saat maskotnya diketuk: pintasan halamannya (9-E14) sebagai PANEL,
+///    atau satu kalimat bila tidak ada; dan sapaan otomatis (9-J14),
+///    [AppMotion.sapaan].
 ///
 /// Hanya satu yang tampil pada satu waktu; yang lain menunggu. Pesan berikutnya
 /// mengganti isi kapsul yang sama tanpa menutupnya dulu.
@@ -41,6 +45,10 @@ import '../notifikasi_strings.dart';
 /// digeser atau dilempar ke atas, ia langsung pulang (yang mengantre tampil
 /// setelahnya). Kabar yang ditarik ke bawah mekar menjadi kartu berisi teks
 /// lengkapnya & satu tombol ke tujuannya; kartu tidak menutup sendiri.
+///
+/// 9-J14: panel pintasan adalah kartu yang sama, langsung mekar saat maskotnya
+/// diketuk. Kabar & konfirmasi yang datang selama kartu mana pun terbuka menunggu
+/// sampai kartunya ditutup. 9-C22: tombol kembali menutup kartunya lebih dulu.
 ///
 /// Rumahnya tidak terlihat (tergulir, atau tertutup dialog, sheet, dan Drawer) →
 /// pesannya muncul dari tengah atas dan menutup ke sana. Pindah halaman atau tab
@@ -112,22 +120,74 @@ class _Isi {
       sapaan = null,
       kunci = 'aksi-${aksi.nomor}';
 
-  _Isi.sapaan(({int nomor, String teks, bool bukaNotifikasi}) this.sapaan)
+  _Isi.sapaan(_Sapaan this.sapaan)
     : kabar = null,
       aksi = null,
       kunci = 'sapaan-${sapaan.nomor}';
 
   final Notifikasi? kabar;
   final ({int nomor, String teks})? aksi;
-  final ({int nomor, String teks, bool bukaNotifikasi})? sapaan;
+  final _Sapaan? sapaan;
   final String kunci;
 
   RautMaskot get raut => switch (kabar?.jenis) {
     JenisNotifikasi.mentor => RautMaskot.bangga,
     JenisNotifikasi.lencana => RautMaskot.senang,
-    null when !(sapaan?.bukaNotifikasi ?? false) => RautMaskot.senang,
+    null => sapaan?.pintasan.raut ?? RautMaskot.senang,
     _ => RautMaskot.kabar,
   };
+
+  /// true = punya kartu: teks lengkap kabarnya, atau panel pintasannya.
+  bool get berkartu =>
+      kabar != null || (sapaan?.pintasan.aksi.isNotEmpty ?? false);
+}
+
+/// Yang dikatakan maskotnya sendiri: panel pintasan atau satu kalimat.
+@immutable
+class _Sapaan {
+  const _Sapaan({
+    required this.nomor,
+    required this.pintasan,
+    this.sumber,
+    this.bukaNotifikasi = false,
+    this.otomatis = false,
+  });
+
+  final int nomor;
+  final PintasanMaskot pintasan;
+
+  /// Halaman yang menjalankan aksinya.
+  final SumberPintasan? sumber;
+
+  /// true = tanpa pintasan, dan ketukannya membuka Notifikasi.
+  final bool bukaNotifikasi;
+
+  /// 9-J14: disampaikan tanpa diketuk.
+  final bool otomatis;
+}
+
+/// 9-C22: tombol atau gestur kembali Android selama kartu terbuka.
+///
+/// Lapisan pesan berada di atas Navigator, jadi PopScope di dalamnya tidak punya
+/// route. Penahan ini didaftarkan langsung ke route teratas dengan cara yang sama
+/// seperti PopScope (ModalRoute.registerPopEntry): route itu tidak bisa ditutup
+/// selama kartunya terbuka, dan Flutter memberi tahu Android bahwa tombol
+/// kembalinya ditangani aplikasi (juga gestur kembali prediktif).
+class _PenahanKembali extends PopEntry<Object?> {
+  _PenahanKembali(this.saatKembali);
+
+  final VoidCallback saatKembali;
+
+  /// Selalu false: selama terdaftar, route-nya tidak boleh ditutup.
+  @override
+  final ValueNotifier<bool> canPopNotifier = ValueNotifier(false);
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) saatKembali();
+  }
+
+  void dispose() => canPopNotifier.dispose();
 }
 
 /// Publik agar Splash bisa menyerahkan logonya ([terbangkan]).
@@ -160,7 +220,7 @@ class BannerKabarState extends State<BannerKabar>
   /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas.
   bool _keRumah = false;
 
-  ({int nomor, String teks, bool bukaNotifikasi})? _sapaan;
+  _Sapaan? _sapaan;
   int _nomorSapaan = 0;
   bool _nyala = true;
 
@@ -177,6 +237,7 @@ class BannerKabarState extends State<BannerKabar>
       ..addListener(_cek);
     _kendali
       ..saatDiketuk = _ketukMaskot
+      ..saatMenyapa = _sapaSendiri
       ..addListener(_saatKendaliBerubah);
     // Antrean yang sudah berisi diperiksa setelah frame pertama (setState
     // tidak boleh dipanggil di initState).
@@ -213,6 +274,9 @@ class BannerKabarState extends State<BannerKabar>
       ..removeListener(_saatKendaliBerubah)
       ..pulang(this);
     if (_kendali.saatDiketuk == _ketukMaskot) _kendali.saatDiketuk = null;
+    if (_kendali.saatMenyapa == _sapaSendiri) _kendali.saatMenyapa = null;
+    _lepasPenahan();
+    _penahan.dispose();
     _terbang.dispose();
     _gerak.dispose();
     super.dispose();
@@ -304,6 +368,9 @@ class BannerKabarState extends State<BannerKabar>
     if (_dipulangkan) return;
     final baru = _kandidat;
     final lama = _isi;
+    // 9-J14: panel pintasan yang terbuka tidak disela; yang datang menunggu.
+    final sapaan = lama?.sapaan;
+    if (sapaan != null && sapaan == _sapaan && _gerak.kartuTerbuka) return;
     if (baru == null) {
       if (lama != null) _tutup();
     } else if (lama == null) {
@@ -329,6 +396,7 @@ class BannerKabarState extends State<BannerKabar>
       // Animasi mati → durasi 0: langsung penuh, lama tampilnya tetap.
       AppMotion.durasi(context, AppMotion.pulau),
       bermaskot: _bermaskot,
+      kartu: isi.sapaan != null && isi.berkartu && !isi.sapaan!.otomatis,
     );
     _saatTampil(isi);
   }
@@ -361,8 +429,66 @@ class BannerKabarState extends State<BannerKabar>
     // dobel dengan getar gabung (peak–end rule).
     if (isi.kabar?.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
     _waktu.mulai(
-      isi.aksi == null ? BannerKabar.lamaTampil : AppMotion.pulauAksi,
+      isi.aksi != null
+          ? AppMotion.pulauAksi
+          : isi.sapaan?.otomatis ?? false
+          ? AppMotion.sapaan
+          : BannerKabar.lamaTampil,
     );
+    if (_gerak.kartuTerbuka) _waktu.tahan(PenahanWaktu.kartu);
+    _aturPenahan();
+  }
+
+  // ---- 9-C22: tombol kembali ----
+
+  late final _penahan = _PenahanKembali(_saatKembali);
+
+  /// Route yang sedang ditahan; null = kartunya tertutup.
+  ModalRoute<Object?>? _ruteDitahan;
+
+  /// Memasang penahan di route teratas selama kartunya terbuka, dan melepasnya
+  /// begitu mulai menutup.
+  void _aturPenahan() {
+    final terbuka = _isi != null && _gerak.kartuTerbuka;
+    _kendali.kartuTerbuka = terbuka;
+    if (!terbuka) {
+      _lepasPenahan();
+      return;
+    }
+    Route<Object?>? teratas;
+    widget.navigatorKey.currentState?.popUntil((rute) {
+      teratas = rute;
+      return true;
+    });
+    final rute = teratas;
+    if (identical(rute, _ruteDitahan)) return;
+    _lepasPenahan(terbuka: true);
+    if (rute is ModalRoute<Object?>) {
+      _ruteDitahan = rute..registerPopEntry(_penahan);
+    }
+  }
+
+  void _lepasPenahan({bool terbuka = false}) {
+    if (!terbuka) _kendali.kartuTerbuka = false;
+    _ruteDitahan?.unregisterPopEntry(_penahan);
+    _ruteDitahan = null;
+  }
+
+  /// Ditunda sampai semua PopScope halaman itu selesai diberi tahu: mereka
+  /// mengabaikannya karena [KendaliMaskot.kartuTerbuka] masih true.
+  void _saatKembali() => scheduleMicrotask(() {
+    if (mounted) _habis();
+  });
+
+  /// Halaman lain bisa terbuka sendiri di atasnya (dari Timer): penahannya ikut
+  /// pindah ke route teratas yang baru.
+  bool _saatNavigasi(NavigationNotification _) {
+    if (_gerak.kartuTerbuka) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _aturPenahan();
+      });
+    }
+    return false;
   }
 
   /// Digeser atau dilempar ke atas (juga oleh pembaca layar): langsung pulang,
@@ -403,6 +529,7 @@ class BannerKabarState extends State<BannerKabar>
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
     _keRumah = rumah != null;
     _gerak.tutup(rumah ?? _tengahAtas, AppMotion.durasi(context, lama));
+    _aturPenahan();
     // Kartunya (bila terbuka) tidak lagi menutupi halaman.
     if (mounted) setState(() {});
   }
@@ -426,12 +553,14 @@ class BannerKabarState extends State<BannerKabar>
     });
   }
 
-  /// 9-C21: kabar ditarik ke bawah (atau dibuka pembaca layar) → kartu.
+  /// 9-C21: kabar ditarik ke bawah (atau dibuka pembaca layar) → kartu. 9-J14:
+  /// sapaan otomatis yang punya pintasan juga.
   void _mekarkan() {
     if (_gerak.menutup || _gerak.kartuTerbuka) return;
     AppHaptik.ringan();
     _waktu.tahan(PenahanWaktu.kartu);
     setState(_gerak.mekarkanKartu);
+    _aturPenahan();
   }
 
   /// Ketuk = aksi yang sama dengan mengetuk item di layar Notifikasi.
@@ -444,27 +573,95 @@ class BannerKabarState extends State<BannerKabar>
     ketukNotifikasi(navigator, _notifikasi, kabar, dariLayarNotifikasi: false);
   }
 
-  /// Maskot diketuk: ia menyapa selama [BannerKabar.lamaTampil].
+  /// Maskot diketuk: pintasan halamannya, atau sapaan selama
+  /// [BannerKabar.lamaTampil].
   void _ketukMaskot() {
     if (_isi != null || _terbangDari != null) return;
     AppHaptik.ringan();
+    final rumah = _kendali.rumahAktif;
+    final sumber = _auth.sudahMasuk ? rumah?.sumberPintasan : null;
+    _sapaan = sumber == null
+        ? _sapaanUmum(rumah?.namaLayar)
+        : _Sapaan(
+            nomor: ++_nomorSapaan,
+            pintasan: sumber.hitung(),
+            sumber: sumber,
+          );
+    _cek();
+  }
+
+  /// Sapaan halaman tanpa pintasan: sesuai layarnya, atau jumlah kabar yang
+  /// belum dibaca.
+  _Sapaan _sapaanUmum(String? rute) {
     final masuk = _auth.sudahMasuk;
     final belum = masuk ? _notifikasi.jumlahBelumDibaca : 0;
-    _sapaan = (
+    final layar = masuk ? sapaanLayar(rute, belumDibaca: belum) : null;
+    final hitung = layar == null && belum > 0;
+    return _Sapaan(
       nomor: ++_nomorSapaan,
-      teks: !masuk
-          ? NotifikasiStrings.sapaanMaskot
-          : belum > 0
-          ? NotifikasiStrings.kabarBelumDibaca(belum)
-          : NotifikasiStrings.semuaSudahDibaca,
-      bukaNotifikasi: belum > 0,
+      pintasan: PintasanMaskot(
+        layar ??
+            (!masuk
+                ? NotifikasiStrings.sapaanMaskot
+                : hitung
+                ? NotifikasiStrings.kabarBelumDibaca(belum)
+                : NotifikasiStrings.semuaSudahDibaca),
+        ikon: hitung ? Icons.notifications_none : Icons.waving_hand_outlined,
+        raut: hitung ? RautMaskot.kabar : RautMaskot.senang,
+      ),
+      bukaNotifikasi: hitung,
+    );
+  }
+
+  /// 9-J14: sapaan otomatis dari halaman [sumber]; false = sekarang belum boleh.
+  /// Prioritasnya terendah: ia tidak pernah mengganti atau mengantre di belakang
+  /// pesan lain.
+  bool _sapaSendiri(PintasanMaskot pintasan, SumberPintasan sumber) {
+    final media = _media;
+    final boleh =
+        mounted &&
+        _isi == null &&
+        _terbangDari == null &&
+        !_dipulangkan &&
+        _kandidat == null &&
+        !_notifikasi.kabarDitahan &&
+        _auth.sudahMasuk &&
+        // Akun baru: setelah turnya selesai.
+        !_auth.akunBaru &&
+        _bermaskot &&
+        (context.read<PengaturanProvider?>()?.sapaanMaskot ?? true) &&
+        // null juga saat tertutup dialog, sheet, Drawer, atau tur.
+        _kendali.kotakRumah != null &&
+        media != null &&
+        media.viewInsets.bottom == 0 &&
+        !media.accessibleNavigation;
+    if (!boleh) return false;
+    _sapaan = _Sapaan(
+      nomor: ++_nomorSapaan,
+      pintasan: pintasan,
+      sumber: sumber,
+      otomatis: true,
     );
     _cek();
+    return true;
+  }
+
+  /// 9-J14: tombol di panel: dijalankan setelah kartunya mulai menutup.
+  void _pilihAksi(_Sapaan sapaan, AksiPintasan aksi) {
+    if (_sapaan != sapaan || _gerak.menutup) return;
+    _habis();
+    sapaan.sumber?.jalankan(aksi.tujuan);
   }
 
   void _ketukSapaan() {
     final sapaan = _sapaan;
     if (sapaan == null || _isi?.sapaan != sapaan) return;
+    // Sapaan otomatis yang diketuk membuka panelnya; panel yang sudah terbuka
+    // hanya punya tombol-tombolnya.
+    if (_isi!.berkartu) {
+      _mekarkan();
+      return;
+    }
     final buka = sapaan.bukaNotifikasi && !_notifikasi.layarNotifikasiTerbuka;
     _sapaan = null;
     _cek();
@@ -482,7 +679,10 @@ class BannerKabarState extends State<BannerKabar>
     final dari = _terbangDari;
     return Stack(
       children: [
-        widget.child,
+        NotificationListener<NavigationNotification>(
+          onNotification: _saatNavigasi,
+          child: widget.child,
+        ),
         if (dari != null)
           Positioned.fill(
             child: IgnorePointer(child: ExcludeSemantics(child: _logo(dari))),
@@ -549,7 +749,7 @@ class BannerKabarState extends State<BannerKabar>
       saatDilepas: () =>
           _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
       saatDitutup: _pulangkan,
-      saatDitarik: isi.kabar == null ? null : _mekarkan,
+      saatDitarik: isi.berkartu ? _mekarkan : null,
       // Konfirmasi tidak punya tujuan, jadi tidak bisa diketuk.
       child: isi.aksi != null
           ? KeyedSubtree(key: BannerKabar.kunciAksi, child: kapsul)
@@ -593,19 +793,21 @@ class BannerKabarState extends State<BannerKabar>
       );
     }
     final sapaan = isi.sapaan!;
+    final pintasan = sapaan.pintasan;
     return IsiPesan(
       teks: _IsiSapaan(
-        teks: sapaan.teks,
-        onTap: _aksiKetuk(isi),
+        teks: pintasan.kalimat,
+        // Panel yang terbuka: yang bisa diketuk hanya tombol-tombolnya.
+        onTap: isi.berkartu && _gerak.kartuTerbuka ? null : _aksiKetuk(isi),
         onTutup: _pulangkan,
       ),
-      ikon: IkonPesan(
-        ikon: sapaan.bukaNotifikasi
-            ? Icons.notifications_none
-            : _auth.sudahMasuk
-            ? null
-            : Icons.waving_hand_outlined,
-      ),
+      ikon: IkonPesan(ikon: pintasan.ikon),
+      kartu: isi.berkartu
+          ? _PanelPintasan(
+              aksi: pintasan.aksi,
+              onPilih: (aksi) => _pilihAksi(sapaan, aksi),
+            )
+          : null,
     );
   }
 }
@@ -687,6 +889,38 @@ class _KartuKabar extends StatelessWidget {
   }
 }
 
+/// 9-J14: panel pintasan: tombol pil kaca berikon, membungkus ke baris baru.
+/// Boleh lebih dari satu, dan tidak ada yang lebih menonjol dari yang lain.
+class _PanelPintasan extends StatelessWidget {
+  const _PanelPintasan({required this.aksi, required this.onPilih});
+
+  final List<AksiPintasan> aksi;
+  final ValueChanged<AksiPintasan> onPilih;
+
+  @override
+  Widget build(BuildContext context) => KartuMaskot(
+    isi: Wrap(
+      spacing: AppSizes.s,
+      runSpacing: AppSizes.s,
+      children: [
+        for (final a in aksi)
+          KetukMengecil(
+            child: OutlinedButton.icon(
+              // Bahan pil kacanya dari tema; hanya jaraknya yang lebih rapat.
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, AppSizes.buttonHeight),
+                padding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
+              ),
+              onPressed: () => onPilih(a),
+              icon: Icon(a.ikon),
+              label: Text(a.label),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// Isi sapaan maskot; sama dengan konfirmasi, tetapi bisa diketuk.
 class _IsiSapaan extends StatelessWidget {
   const _IsiSapaan({
@@ -696,14 +930,16 @@ class _IsiSapaan extends StatelessWidget {
   });
 
   final String teks;
-  final VoidCallback onTap;
+
+  /// null = panelnya terbuka: kalimat ini hanya dibacakan.
+  final VoidCallback? onTap;
   final VoidCallback onTutup;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: true,
-    button: true,
+    button: onTap != null,
     label: teks,
     onTap: onTap,
     onDismiss: onTutup,

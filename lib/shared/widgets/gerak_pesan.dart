@@ -318,7 +318,9 @@ class GerakPesan {
       tarik = AnimationController.unbounded(vsync: vsync),
       samping = AnimationController.unbounded(vsync: vsync),
       kartu = AnimationController.unbounded(vsync: vsync) {
-    mekar.addStatusListener(_saatStatus);
+    mekar
+      ..addListener(_saatMekar)
+      ..addStatusListener(_saatStatus);
   }
 
   final VoidCallback? saatTertutup;
@@ -383,6 +385,9 @@ class GerakPesan {
   bool _tampil = false;
   bool _menutup = false;
   bool _kartuTerbuka = false;
+
+  /// 9-J14: kartunya mekar begitu maskotnya sampai di tengah atas.
+  bool _tungguKartu = false;
 
   /// Bentuk saat gerak sebelumnya disela, dan kemajuan saat yang baru mulai.
   TahapPesan? _sela;
@@ -457,14 +462,20 @@ class GerakPesan {
 
   /// Muncul dari [dari] selama [lama] (nol = langsung penuh). Tanpa maskot
   /// ([bermaskot] false) tidak ada lompatannya. Sedang menutup → berbalik arah
-  /// dari bentuk saat itu.
-  void buka(Rect dari, Duration lama, {bool bermaskot = true}) {
+  /// dari bentuk saat itu. 9-J14: [kartu] = langsung menjadi kartu dalam gerak
+  /// yang sama.
+  void buka(
+    Rect dari,
+    Duration lama, {
+    bool bermaskot = true,
+    bool kartu = false,
+  }) {
     final sela = _tampil && _menutup ? tahap : null;
     if (sela == null) {
       _asal = dari;
       _asalSela = null;
       _mulai = bermaskot ? 0 : TahapPesan.mulaiKaca;
-      for (final gerak in [tekan, tarik, samping, kartu]) {
+      for (final gerak in [tekan, tarik, samping, this.kartu]) {
         gerak.value = 0;
       }
     } else {
@@ -475,6 +486,7 @@ class GerakPesan {
     _sela = sela;
     _tampil = true;
     _menutup = false;
+    _kartuTerbuka = _tungguKartu = kartu;
     mekar
       ..duration = lama
       ..forward(from: _mulai);
@@ -490,7 +502,7 @@ class GerakPesan {
     // Belum memekar: maskotnya langsung berbalik.
     _mulai = sela.lebar <= 0 && sela.bingkai <= 0 ? TahapPesan.mulaiPulang : 0;
     _menutup = true;
-    _kartuTerbuka = false;
+    _kartuTerbuka = _tungguKartu = false;
     lepas();
     _pegas(kartu, AppMotion.pegasKartu, 0);
     mekar
@@ -553,8 +565,14 @@ class GerakPesan {
     _pegas(kartu, AppMotion.pegasKartu, 1);
   }
 
+  void _saatMekar() {
+    if (!_tungguKartu || mekar.value < TahapPesan.mulaiMekar) return;
+    _tungguKartu = false;
+    _pegas(kartu, AppMotion.pegasKartu, 1);
+  }
+
   void ciutkanKartu() {
-    _kartuTerbuka = false;
+    _kartuTerbuka = _tungguKartu = false;
     _pegas(kartu, AppMotion.pegasKartu, 0);
   }
 

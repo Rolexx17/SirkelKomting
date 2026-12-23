@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
+import '../../features/maskot/pintasan_maskot.dart';
 import '../../features/notifikasi/notifikasi_strings.dart';
 import '../../state/pengaturan_provider.dart';
 import 'bar_mengambang.dart';
 import 'kendali_maskot.dart';
 import 'ketuk_mengecil.dart';
+import 'lingkup_pintasan.dart';
 import 'maskot_sirkel.dart';
 
 /// 9-C16: sakelar "Tampilkan maskot" di Pengaturan.
@@ -89,6 +91,14 @@ class RumahMaskotState extends State<RumahMaskot>
 
   @override
   List<Color>? get warnaRuas => widget.warnaRuas;
+
+  @override
+  SumberPintasan? get sumberPintasan =>
+      mounted ? LingkupPintasan.cari(context) : null;
+
+  @override
+  String? get namaLayar =>
+      mounted ? ModalRoute.settingsOf(context)?.name : null;
 
   @override
   void initState() {

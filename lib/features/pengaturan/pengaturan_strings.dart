@@ -15,6 +15,9 @@ class PengaturanStrings {
   // 9-R14: maskot di judul setiap halaman (9-C16).
   static const maskot = 'Tampilkan maskot';
   static const maskotSub = 'Bila dimatikan, kabar tetap muncul saat ada';
+  // 9-J14: maskot menyapa tanpa diketuk.
+  static const sapaanMaskot = 'Sapaan maskot';
+  static const sapaanMaskotSub = 'Memberi tahu sendiri bila ada yang penting';
   // 9-C7: gerak & animasi.
   static const gerak = 'Gerak & animasi';
   static const gerakSelalu = 'Selalu tampil';

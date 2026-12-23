@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/constants/app_motion.dart';
+import '../../features/maskot/pintasan_maskot.dart';
 
 /// 9-C16: tempat maskot tinggal di sebuah halaman (RumahMaskot).
 abstract interface class TempatMaskot {
@@ -14,6 +15,12 @@ abstract interface class TempatMaskot {
 
   /// Warna ruas cincinnya di sini; null = warna bawaan.
   List<Color>? get warnaRuas;
+
+  /// 9-J14: pintasan halamannya; null = halaman ini hanya disapa.
+  SumberPintasan? get sumberPintasan;
+
+  /// Nama route halamannya, untuk sapaan yang sesuai layarnya.
+  String? get namaLayar;
 
   /// Maskot baru saja pulang: rumahnya memantul sekali.
   void mendarat();
@@ -115,6 +122,21 @@ class KendaliMaskot extends ChangeNotifier {
   /// Aksi ketuk maskot, diisi BannerKabar; null = tidak ada yang menyampaikan
   /// sapaannya.
   VoidCallback? saatDiketuk;
+
+  // ---- 9-J14: sapaan otomatis & kartu ----
+
+  /// Menyampaikan sapaan otomatis dari halaman itu, diisi BannerKabar; false =
+  /// sekarang belum boleh.
+  bool Function(PintasanMaskot pintasan, SumberPintasan sumber)? saatMenyapa;
+
+  /// Kunci sapaan yang sudah disampaikan selama aplikasi berjalan
+  /// ([PintasanMaskot.sapaan]).
+  final sudahDisapa = <String>{};
+
+  /// 9-C22: true selama kartu kabar atau panel pintasan terbuka, diisi
+  /// BannerKabar. Tombol kembali milik kartu itu dulu, jadi halaman yang
+  /// menangani tombol kembalinya sendiri (PopScope) mengabaikannya selama ini.
+  bool kartuTerbuka = false;
 
   /// Bisa dipanggil di tengah build (initState & dispose): pendengarnya diberi
   /// tahu setelah frame itu.

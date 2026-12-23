@@ -21,6 +21,7 @@ class PengaturanProvider extends ChangeNotifier {
   bool _kurangiTransparansi = false;
   bool _infoSingkat = true;
   bool _maskot = true;
+  bool _sapaanMaskot = true;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
@@ -41,6 +42,10 @@ class PengaturanProvider extends ChangeNotifier {
   /// 9-R14: maskot di judul setiap halaman (9-C16). false = tidak ada maskot;
   /// pesannya (kabar & konfirmasi singkat) tetap muncul di atas layar.
   bool get maskot => _maskot;
+
+  /// 9-J14: maskot boleh menyapa tanpa diketuk. Hanya berlaku selama [maskot]
+  /// menyala; pilihannya tetap tersimpan saat maskotnya dimatikan.
+  bool get sapaanMaskot => _sapaanMaskot;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -73,6 +78,12 @@ class PengaturanProvider extends ChangeNotifier {
   void aturMaskot(bool tampil) {
     if (tampil == _maskot) return;
     _maskot = tampil;
+    notifyListeners();
+  }
+
+  void aturSapaanMaskot(bool aktif) {
+    if (aktif == _sapaanMaskot) return;
+    _sapaanMaskot = aktif;
     notifyListeners();
   }
 

@@ -33,12 +33,13 @@ class KerangkaPesan extends StatelessWidget {
 /// [aksi]. Isi yang lebih tinggi dari layar (HP landscape, huruf besar) bisa
 /// digulir, dan aksinya selalu terlihat.
 ///
-/// Widget sendiri, karena panel pintasan maskot memakai kartu yang sama.
+/// Widget sendiri, karena panel pintasan maskot (9-J14) memakai kartu yang sama;
+/// isinya hanya tombol-tombolnya, jadi tanpa [aksi].
 class KartuMaskot extends StatelessWidget {
-  const KartuMaskot({super.key, required this.isi, required this.aksi});
+  const KartuMaskot({super.key, required this.isi, this.aksi});
 
   final Widget isi;
-  final Widget aksi;
+  final Widget? aksi;
 
   /// Jarak isinya dari tepi kiri, kanan, dan bawah kartu, dan dari baris atasnya.
   static const tepi = 18.0;
@@ -50,8 +51,7 @@ class KartuMaskot extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Flexible(child: SingleChildScrollView(primary: false, child: isi)),
-      const SizedBox(height: AppSizes.sm),
-      aksi,
+      if (aksi case final aksi?) ...[const SizedBox(height: AppSizes.sm), aksi],
     ],
   );
 }

@@ -212,6 +212,11 @@ class AppMotion {
   /// Konfirmasi singkat (PulauAksi) bertahan sebelum menyusut.
   static const pulauAksi = Duration(milliseconds: 2000);
 
+  /// 9-J14: sapaan otomatis maskot bertahan selama ini, setelah halamannya
+  /// tenang selama [jedaSapaan].
+  static const sapaan = Duration(milliseconds: 2500);
+  static const jedaSapaan = Duration(milliseconds: 1200);
+
   /// 9-C21: waktu tampil pesan dihitung per langkah ini agar bisa berhenti selama
   /// ditekan; setelah dilepas tersisa paling sedikit [sisaPesan].
   static const langkahWaktu = Duration(milliseconds: 100);
