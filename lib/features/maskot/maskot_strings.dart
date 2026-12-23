@@ -90,6 +90,9 @@ class MaskotStrings {
   static const bantuan = 'Bingung? Cari jawabannya di sini';
   static const denah = 'Ikuti garis putus-putusnya ya';
 
+  // ---- 9-J20: fakta acak ----
+  static const satuLagi = 'Satu lagi';
+
   // ---- 9-C23: Kenalan dengan maskot ----
   static const kenalan = 'Kenalan dengan maskot';
   static const kenalanSub = 'Ketuk, tarik, atau geser';

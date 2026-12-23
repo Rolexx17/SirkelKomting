@@ -17,7 +17,7 @@ class PengaturanStrings {
   static const maskotSub = 'Bila dimatikan, kabar tetap muncul saat ada';
   // 9-J14: maskot menyapa tanpa diketuk.
   static const sapaanMaskot = 'Sapaan maskot';
-  static const sapaanMaskotSub = 'Memberi tahu sendiri bila ada yang penting';
+  static const sapaanMaskotSub = 'Memberi tahu hal penting dan fakta acak';
   // 9-C7: gerak & animasi.
   static const gerak = 'Gerak & animasi';
   static const gerakSelalu = 'Selalu tampil';

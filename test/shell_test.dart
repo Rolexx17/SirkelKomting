@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7174,8 +7175,15 @@ void main() {
       final aksi = find.byKey(BannerKabar.kunciAksi);
       Finder diAksi(String teks) =>
           find.descendant(of: aksi, matching: find.text(teks));
-      toggleSimpanSirkel(konteks, 's4');
-      await tester.pumpAndSettle();
+      // Waktu tetap: pumpAndSettle menunggu hatinya selesai, dan pesannya sudah
+      // pergi (9-R21).
+      Future<void> simpan() async {
+        toggleSimpanSirkel(konteks, 's4');
+        await tester.pump();
+        await tester.pump(AppMotion.pulau);
+      }
+
+      await simpan();
       expect(diAksi(SirkelStrings.disimpan), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
 
@@ -7184,8 +7192,7 @@ void main() {
       expect(diAksi(SirkelStrings.disimpan), findsNothing);
       expect(find.text(SirkelStrings.dihapusDariSimpanan), findsOneWidget);
 
-      toggleSimpanSirkel(konteks, 's4');
-      await tester.pumpAndSettle();
+      await simpan();
       expect(diAksi(SirkelStrings.disimpan), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       await bongkarC10(tester);
@@ -8216,7 +8223,8 @@ void main() {
         (tester.getRect(keluar).center - asal.center).distance,
         lessThan(0.01),
       );
-      await tester.pumpAndSettle();
+      // Waktu tetap: pumpAndSettle menunggu hatinya selesai (9-R21).
+      await tester.pump(AppMotion.pulau);
       expect(tester.getRect(aksi).center.dx, closeTo(180, 0.01));
 
       await tester.pump(AppMotion.pulauAksi);
@@ -10807,6 +10815,303 @@ void main() {
         await tutupSheet(tester);
       }
       await bongkarC23(tester);
+    });
+  });
+
+  group('Iterasi 9 (9-C24): menggulir halaman menutup kartu maskot', () {
+    final kabar = find.byKey(BannerKabar.kunciKartu);
+    final luar = find.byKey(BannerKabar.kunciLuar);
+    final rumah = find.byWidgetPredicate((w) => w is RumahMaskot && w.tampil);
+
+    Future<void> bukaKartu(WidgetTester tester) async {
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar uji.',
+        pesan: const PesanSingkat(inti: 'Kabar uji', tentang: 'Isinya'),
+        jenis: JenisNotifikasi.jadwal,
+      );
+      await tester.pumpAndSettle();
+      final jari = await tester.startGesture(tester.getCenter(kabar));
+      for (var i = 0; i < 3; i++) {
+        await jari.moveBy(const Offset(0, 21));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(luar, findsOneWidget);
+    }
+
+    Future<void> bongkarC24(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    /// Halaman uji: daftar vertikal (y 200–620), baris yang digulir ke samping
+    /// (620–680), dan area yang tidak bisa digulir (680–800). Setiap ketukan &
+    /// tekan-lama yang sampai ke isinya memanggil [saatKena].
+    Widget halamanC24(
+      ScrollController tegak,
+      ScrollController datar,
+      VoidCallback saatKena,
+    ) {
+      Widget kotak(int i, {double? lebar}) => KetukMengecil(
+        child: InkWell(
+          onTap: saatKena,
+          onLongPress: saatKena,
+          child: SizedBox(width: lebar, height: 80, child: Text('$i')),
+        ),
+      );
+      return Scaffold(
+        body: Column(
+          children: [
+            const SizedBox(
+              height: 200,
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: RumahMaskot(),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                controller: tegak,
+                children: [for (var i = 0; i < 40; i++) kotak(i)],
+              ),
+            ),
+            SizedBox(
+              height: 60,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                scrollDirection: Axis.horizontal,
+                controller: datar,
+                children: [for (var i = 0; i < 40; i++) kotak(i, lebar: 90)],
+              ),
+            ),
+            SizedBox(
+              height: 120,
+              width: double.infinity,
+              child: InkWell(onTap: saatKena, onLongPress: saatKena),
+            ),
+          ],
+        ),
+      );
+    }
+
+    testWidgets('digeser di luar kartu: di bawah batas ketukan belum apa-apa, '
+        'lalu dalam sentuhan yang sama kartunya menutup & halamannya '
+        'tergulir (daftar, baris chip, area kosong; jari & trackpad)', (
+      tester,
+    ) async {
+      final tegak = ScrollController();
+      final datar = ScrollController();
+      addTearDown(tegak.dispose);
+      addTearDown(datar.dispose);
+      var kena = 0;
+      await _pasangC10(
+        tester,
+        halamanC24(tegak, datar, () => kena++),
+        layar: _hpC10,
+      );
+      for (final jenis in const [
+        PointerDeviceKind.touch,
+        PointerDeviceKind.trackpad,
+      ]) {
+        for (final (nama, titik, arah, gulir) in [
+          ('daftar', const Offset(180, 500), const Offset(0, -1), tegak),
+          ('chip', const Offset(180, 650), const Offset(-1, 0), datar),
+          ('kosong', const Offset(180, 740), const Offset(0, -1), null),
+        ]) {
+          final alasan = '$nama, $jenis';
+          await bukaKartu(tester);
+          final sebelum = gulir?.offset ?? 0;
+          final jari = await tester.startGesture(titik, kind: jenis);
+          await jari.moveBy(arah * 10);
+          await tester.pump();
+          expect(luar, findsOneWidget, reason: alasan);
+          expect(gulir?.offset ?? 0, sebelum, reason: alasan);
+
+          await jari.moveBy(arah * 15);
+          await tester.pump();
+          expect(luar, findsNothing, reason: alasan);
+          expect(KendaliMaskot.bersama.kartuTerbuka, isFalse, reason: alasan);
+          await jari.moveBy(arah * 60);
+          await tester.pump();
+          if (gulir != null) {
+            expect(gulir.offset - sebelum, greaterThan(40), reason: alasan);
+          }
+          await jari.up();
+          await tester.pumpAndSettle();
+          expect(kabar, findsNothing, reason: alasan);
+          expect(kena, 0, reason: alasan);
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await bongkarC24(tester);
+    });
+
+    testWidgets('roda mouse di luar kartu: menutup kartunya & menggulir daftar '
+        'sekaligus', (tester) async {
+      final tegak = ScrollController();
+      final datar = ScrollController();
+      addTearDown(tegak.dispose);
+      addTearDown(datar.dispose);
+      await _pasangC10(tester, halamanC24(tegak, datar, () {}), layar: _hpC10);
+      await bukaKartu(tester);
+      final roda = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(const Offset(180, 500));
+      await tester.sendEventToBinding(roda.scroll(const Offset(0, 120)));
+      await tester.pump();
+      expect(luar, findsNothing);
+      expect(tegak.offset, 120);
+      await tester.pumpAndSettle();
+      expect(kabar, findsNothing);
+      await bongkarC24(tester);
+    });
+
+    testWidgets('guliran dari kode & geseran yang dimulai di kartu tidak '
+        'menutup kartunya, dan tidak menggulir halamannya', (tester) async {
+      final tegak = ScrollController();
+      final datar = ScrollController();
+      addTearDown(tegak.dispose);
+      addTearDown(datar.dispose);
+      await _pasangC10(tester, halamanC24(tegak, datar, () {}), layar: _hpC10);
+      await bukaKartu(tester);
+      tegak.animateTo(300, duration: AppMotion.sedang, curve: AppMotion.kurva);
+      await tester.pumpAndSettle();
+      expect(tegak.offset, 300);
+      expect(luar, findsOneWidget);
+
+      final jari = await tester.startGesture(tester.getCenter(kabar));
+      for (final geser in const [Offset(0, 30), Offset(30, 30)]) {
+        await jari.moveBy(geser);
+        await tester.pump();
+      }
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(tegak.offset, 300);
+      expect(luar, findsOneWidget);
+      await tester.tapAt(const Offset(180, 740));
+      await tester.pumpAndSettle();
+      expect(luar, findsNothing);
+      await bongkarC24(tester);
+    });
+
+    testWidgets('diketuk atau ditekan lama di luar kartu: hanya menutup; kartu '
+        'di Jelajah & Beranda dan tab di bar tidak bereaksi', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      Iterable<KetukMengecilState> tombol() =>
+          tester.stateList<KetukMengecilState>(find.byType(KetukMengecil));
+
+      /// Titik di tengah layar yang isinya bisa ditekan.
+      Offset titikDi(Type halaman) {
+        final isi = find.descendant(
+          of: find.byType(halaman),
+          matching: find.byType(KetukMengecil),
+        );
+        final kotak = [
+          for (var i = 0; i < isi.evaluate().length; i++)
+            tester.getRect(isi.at(i)),
+        ];
+        for (var y = 420.0; y < 660; y += 10) {
+          final titik = Offset(120, y);
+          if (kotak.any((k) => k.deflate(4).contains(titik))) return titik;
+        }
+        fail('$halaman: tidak ada yang bisa ditekan');
+      }
+
+      final tab = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(ShellStrings.materi),
+      );
+      for (final (nama, index) in const [
+        ('Jelajah', MainShell.tabJelajah),
+        ('Beranda', MainShell.tabBeranda),
+        ('bar tab', MainShell.tabBeranda),
+      ]) {
+        shell.pindahTab(index);
+        await tester.pumpAndSettle();
+        final titik = switch (nama) {
+          'Jelajah' => titikDi(JelajahScreen),
+          'Beranda' => titikDi(BerandaScreen),
+          _ => tester.getCenter(tab),
+        };
+        if (nama != 'bar tab') {
+          // Tanpa kartu, yang di titik itu memang mengecil.
+          final jari = await tester.startGesture(titik);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tombol().any((t) => t.skala < 1), isTrue, reason: nama);
+          await jari.cancel();
+          await tester.pumpAndSettle();
+        }
+
+        for (final lama in const [
+          Duration(milliseconds: 50),
+          Duration(seconds: 1),
+        ]) {
+          final alasan = '$nama, $lama';
+          await bukaKartu(tester);
+          final jari = await tester.startGesture(titik);
+          await tester.pump();
+          await tester.pump(lama);
+          expect(luar, findsOneWidget, reason: alasan);
+          expect(tombol().every((t) => t.skala == 1), isTrue, reason: alasan);
+          await jari.up();
+          await tester.pumpAndSettle();
+          expect(luar, findsNothing, reason: alasan);
+          expect(kabar, findsNothing, reason: alasan);
+          expect(shell.indexAktif, index, reason: alasan);
+          expect(navigator.canPop(), isFalse, reason: alasan);
+        }
+      }
+      // Setelah kartunya tertutup, tabnya bisa diketuk seperti biasa.
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(shell.indexAktif, MainShell.tabMateri);
+      await bongkarC24(tester);
+    });
+
+    testWidgets('panel pintasan di Jelajah: digulir → tertutup & daftarnya '
+        'tergulir; tidak ada sirkel yang terbuka', (tester) async {
+      await _pasangC10(
+        tester,
+        const MainShell(initialIndex: MainShell.tabJelajah),
+        layar: _hpC10,
+      );
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      final gulir = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(JelajahScreen),
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  ),
+                )
+                .first,
+          )
+          .position;
+      await tester.tap(rumah);
+      await tester.pumpAndSettle();
+      expect(luar, findsOneWidget);
+      final jari = await tester.startGesture(const Offset(180, 600));
+      for (var i = 0; i < 6; i++) {
+        await jari.moveBy(const Offset(0, -25));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(luar, findsNothing);
+      expect(gulir.pixels, greaterThan(80));
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(BannerKabar.kunciSapaan), findsNothing);
+      expect(find.byType(DetailSirkelScreen), findsNothing);
+      expect(shell.indexAktif, MainShell.tabJelajah);
+      await bongkarC24(tester);
     });
   });
 

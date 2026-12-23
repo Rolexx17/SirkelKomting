@@ -1,4 +1,5 @@
 import 'dart:async' show scheduleMicrotask;
+import 'dart:math' show Random;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -15,12 +16,17 @@ import '../../../shared/widgets/gerak_pesan.dart';
 import '../../../shared/widgets/kartu_maskot.dart';
 import '../../../shared/widgets/kendali_maskot.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
+import '../../../shared/widgets/luar_kartu.dart';
 import '../../../shared/widgets/maskot_sirkel.dart';
 import '../../../shared/widgets/pulau_aksi.dart';
 import '../../../shared/widgets/susunan_maskot.dart';
+import '../../../shared/widgets/ukuran_halus.dart';
 import '../../../state/auth_provider.dart';
 import '../../../state/notifikasi_provider.dart';
 import '../../../state/pengaturan_provider.dart';
+import '../../maskot/fakta_maskot.dart';
+import '../../maskot/jadwal_fakta.dart';
+import '../../maskot/maskot_strings.dart';
 import '../../maskot/pintasan_maskot.dart';
 import '../notifikasi_screen.dart';
 import '../notifikasi_strings.dart';
@@ -29,14 +35,16 @@ import '../notifikasi_strings.dart';
 /// `MaterialApp.builder` di atas Navigator. Maskotnya sendiri tinggal di setiap
 /// halaman (RumahMaskot); saat ada pesan ia melompat keluar dan pesannya memekar
 /// di atas layar, di bawah area aman ([SusunanMaskot], [TahapPesan]). Satu
-/// tempat untuk tiga jenis pesan, menurut urutan prioritasnya:
+/// tempat untuk empat jenis pesan, menurut urutan prioritasnya:
 ///
 /// 1. kabar notifikasi baru ([NotifikasiProvider.kabarAktif]), [lamaTampil];
 ///    diketuk ia membuka tujuannya (9-C1);
 /// 2. konfirmasi singkat ([PulauAksi]), [AppMotion.pulauAksi] (9-C9);
 /// 3. sapaan saat maskotnya diketuk: pintasan halamannya (9-E14) sebagai PANEL,
 ///    atau satu kalimat bila tidak ada; dan sapaan otomatis (9-J14),
-///    [AppMotion.sapaan].
+///    [AppMotion.sapaan];
+/// 4. fakta acak saat layarnya didiamkan ([JadwalFakta], 9-J20),
+///    [AppMotion.fakta]. Kartunya punya tombol untuk fakta berikutnya.
 ///
 /// Hanya satu yang tampil pada satu waktu; yang lain menunggu. Pesan berikutnya
 /// mengganti isi kapsul yang sama tanpa menutupnya dulu.
@@ -49,6 +57,8 @@ import '../notifikasi_strings.dart';
 /// 9-J14: panel pintasan adalah kartu yang sama, langsung mekar saat maskotnya
 /// diketuk. Kabar & konfirmasi yang datang selama kartu mana pun terbuka menunggu
 /// sampai kartunya ditutup. 9-C22: tombol kembali menutup kartunya lebih dulu.
+/// 9-C24: menggulir halaman di luar kartu juga menutupnya, dalam sentuhan yang
+/// sama ([LuarKartu]).
 ///
 /// Rumahnya tidak terlihat (tergulir, atau tertutup dialog, sheet, dan Drawer) →
 /// pesannya muncul dari tengah atas dan menutup ke sana. Pindah halaman atau tab
@@ -140,9 +150,14 @@ class _Isi {
   /// 9-R16: tanda di kepala maskotnya.
   EfekMaskot? get efek => aksi?.hati ?? false ? EfekMaskot.hati : null;
 
-  /// true = punya kartu: teks lengkap kabarnya, atau panel pintasannya.
+  /// true = punya kartu: teks lengkap kabar atau faktanya, atau panel
+  /// pintasannya.
   bool get berkartu =>
-      kabar != null || (sapaan?.pintasan.aksi.isNotEmpty ?? false);
+      kabar != null ||
+      fakta != null ||
+      (sapaan?.pintasan.aksi.isNotEmpty ?? false);
+
+  FaktaMaskot? get fakta => sapaan?.fakta;
 }
 
 /// Yang dikatakan maskotnya sendiri: panel pintasan atau satu kalimat.
@@ -154,7 +169,14 @@ class _Sapaan {
     this.sumber,
     this.bukaNotifikasi = false,
     this.otomatis = false,
-  });
+  }) : fakta = null;
+
+  /// 9-J20: fakta acak, selalu tanpa diketuk.
+  _Sapaan.fakta(FaktaMaskot this.fakta, {required this.nomor})
+    : pintasan = PintasanMaskot(fakta.ringkas),
+      sumber = null,
+      bukaNotifikasi = false,
+      otomatis = true;
 
   final int nomor;
   final PintasanMaskot pintasan;
@@ -167,6 +189,9 @@ class _Sapaan {
 
   /// 9-J14: disampaikan tanpa diketuk.
   final bool otomatis;
+
+  /// 9-J20: tidak null = fakta acak, dengan prioritas paling rendah.
+  final FaktaMaskot? fakta;
 }
 
 /// 9-C22: tombol atau gestur kembali Android selama kartu terbuka.
@@ -227,6 +252,14 @@ class BannerKabarState extends State<BannerKabar>
   int _nomorSapaan = 0;
   bool _nyala = true;
 
+  /// 9-J20: fakta acak, dan kapan ia disampaikan.
+  final Random _acak = JadwalFakta.pengacak();
+  late final _kocokan = KocokanFakta(_acak);
+  late final _jadwalFakta = JadwalFakta(
+    sampaikan: _sampaikanFakta,
+    acak: _acak,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -242,6 +275,7 @@ class BannerKabarState extends State<BannerKabar>
       ..saatDiketuk = _ketukMaskot
       ..saatMenyapa = _sapaSendiri
       ..addListener(_saatKendaliBerubah);
+    if (_auth.sudahMasuk) _jadwalFakta.mulai();
     // Antrean yang sudah berisi diperiksa setelah frame pertama (setState
     // tidak boleh dipanggil di initState).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -269,6 +303,7 @@ class BannerKabarState extends State<BannerKabar>
     if (identical(_terpasang, this)) _terpasang = null;
     // Waktunya dibatalkan agar tidak ada Timer yang menggantung (juga di test).
     _waktu.batal();
+    _jadwalFakta.berhenti();
     _auth.removeListener(_saatAkunBerubah);
     _notifikasi
       ..pulauTerpasang = false
@@ -357,9 +392,15 @@ class BannerKabarState extends State<BannerKabar>
     return sapaan == null ? null : _Isi.sapaan(sapaan);
   }
 
-  /// 9-J14: setelah keluar, akun berikutnya belum pernah disapa.
+  /// 9-J14: setelah keluar, akun berikutnya belum pernah disapa. 9-J20: fakta
+  /// pertamanya dihitung sejak ia masuk.
   void _saatAkunBerubah() {
-    if (!_auth.sudahMasuk) _kendali.sudahDisapa.clear();
+    if (_auth.sudahMasuk) {
+      _jadwalFakta.mulai();
+    } else {
+      _kendali.sudahDisapa.clear();
+      _jadwalFakta.berhenti();
+    }
     _cek();
   }
 
@@ -428,6 +469,7 @@ class BannerKabarState extends State<BannerKabar>
     _saatTampil(baru);
     // Konfirmasi & sapaan yang disela sudah sempat terbaca: tidak diulang.
     if (lama.sapaan != null && lama.sapaan == _sapaan) _sapaan = null;
+    if (lama.fakta != null) _jadwalFakta.selesai();
     final aksi = lama.aksi;
     if (aksi != null) _notifikasi.tutupAksi(aksi.nomor);
   }
@@ -440,6 +482,8 @@ class BannerKabarState extends State<BannerKabar>
     _waktu.mulai(
       isi.aksi != null
           ? AppMotion.pulauAksi
+          : isi.fakta != null
+          ? AppMotion.fakta
           : isi.sapaan?.otomatis ?? false
           ? AppMotion.sapaan
           : BannerKabar.lamaTampil,
@@ -528,6 +572,7 @@ class BannerKabarState extends State<BannerKabar>
       _notifikasi.tutupAksi(aksi.nomor);
     } else {
       _sapaan = null;
+      if (isi.fakta != null) _jadwalFakta.selesai(digeser: _dipulangkan);
       _cek();
     }
   }
@@ -623,16 +668,62 @@ class BannerKabarState extends State<BannerKabar>
   }
 
   /// 9-J14: sapaan otomatis dari halaman [sumber]; false = sekarang belum boleh.
-  /// Prioritasnya terendah: ia tidak pernah mengganti atau mengantre di belakang
-  /// pesan lain.
+  /// Ia tidak pernah mengganti atau mengantre di belakang pesan lain, kecuali
+  /// fakta acak yang kartunya belum dibuka (9-J20).
   bool _sapaSendiri(PintasanMaskot pintasan, SumberPintasan sumber) {
+    if (!_bolehMenyapa(menyelaFakta: true)) return false;
+    _sapaan = _Sapaan(
+      nomor: ++_nomorSapaan,
+      pintasan: pintasan,
+      sumber: sumber,
+      otomatis: true,
+    );
+    _cek();
+    return true;
+  }
+
+  /// 9-J20: satu fakta acak di halaman yang sedang didiamkan; false = sekarang
+  /// belum boleh. Prioritasnya terendah.
+  bool _sampaikanFakta() {
+    if (!_bolehMenyapa() ||
+        !FaktaMaskot.layar.contains(_kendali.rumahAktif?.namaLayar)) {
+      return false;
+    }
+    _sapaan = _faktaBerikutnya();
+    _cek();
+    return true;
+  }
+
+  _Sapaan _faktaBerikutnya() =>
+      _Sapaan.fakta(_kocokan.ambil(), nomor: ++_nomorSapaan);
+
+  /// 9-J20: "Satu lagi": fakta berikutnya di kartu yang sama, tanpa menutupnya.
+  void _satuLagi(_Sapaan sapaan) {
+    if (_sapaan != sapaan || _gerak.menutup || !_gerak.kartuTerbuka) return;
+    final lamanya = AppMotion.durasi(context, AppMotion.gantiPesan);
+    final baru = _sapaan = _faktaBerikutnya();
+    setState(() {
+      _isiLama = lamanya == Duration.zero ? null : _isi;
+      _isi = _Isi.sapaan(baru);
+    });
+    _gerak.gantiIsi(lamanya, kartuTetap: true);
+  }
+
+  /// true = maskotnya boleh berbicara tanpa diketuk. [menyelaFakta] = juga saat
+  /// yang tampil hanya fakta acak.
+  bool _bolehMenyapa({bool menyelaFakta = false}) {
     final media = _media;
-    final boleh =
-        mounted &&
-        _isi == null &&
+    final kandidat = _kandidat;
+    final sepi = _isi == null && kandidat == null;
+    final hanyaFakta =
+        menyelaFakta &&
+        _isi?.fakta != null &&
+        kandidat?.fakta != null &&
+        !_gerak.kartuTerbuka;
+    return mounted &&
+        (sepi || hanyaFakta) &&
         _terbangDari == null &&
         !_dipulangkan &&
-        _kandidat == null &&
         !_notifikasi.kabarDitahan &&
         _auth.sudahMasuk &&
         // Akun baru: setelah turnya selesai.
@@ -644,15 +735,6 @@ class BannerKabarState extends State<BannerKabar>
         media != null &&
         media.viewInsets.bottom == 0 &&
         !media.accessibleNavigation;
-    if (!boleh) return false;
-    _sapaan = _Sapaan(
-      nomor: ++_nomorSapaan,
-      pintasan: pintasan,
-      sumber: sumber,
-      otomatis: true,
-    );
-    _cek();
-    return true;
   }
 
   /// 9-J14: tombol di panel: dijalankan setelah kartunya mulai menutup.
@@ -701,13 +783,13 @@ class BannerKabarState extends State<BannerKabar>
             child: IgnorePointer(child: ExcludeSemantics(child: _logo(dari))),
           ),
         // 9-C21: ketukan di luar kartu hanya menutupnya, tidak sampai ke halaman.
+        // 9-C24: geserannya menutup kartu sambil menggulir halaman.
         if (isi != null && _gerak.kartuTerbuka)
           Positioned.fill(
-            child: GestureDetector(
+            child: LuarKartu(
               key: BannerKabar.kunciLuar,
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: _habis,
+              saatDiketuk: _habis,
+              saatDigeser: _habis,
             ),
           ),
         if (isi != null)
@@ -818,6 +900,7 @@ class BannerKabarState extends State<BannerKabar>
     }
     final sapaan = isi.sapaan!;
     final pintasan = sapaan.pintasan;
+    final fakta = sapaan.fakta;
     return IsiPesan(
       teks: _IsiSapaan(
         teks: pintasan.kalimat,
@@ -826,7 +909,9 @@ class BannerKabarState extends State<BannerKabar>
         onTutup: _pulangkan,
       ),
       ikon: IkonPesan(ikon: pintasan.ikon),
-      kartu: isi.berkartu
+      kartu: fakta != null
+          ? _KartuFakta(fakta: fakta, onLagi: () => _satuLagi(sapaan))
+          : isi.berkartu
           ? _PanelPintasan(
               aksi: pintasan.aksi,
               onPilih: (aksi) => _pilihAksi(sapaan, aksi),
@@ -906,6 +991,50 @@ class _KartuKabar extends StatelessWidget {
             key: BannerKabar.kunciTombol,
             onPressed: onBuka,
             child: Text(labelTujuan(kabar)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 9-J20: kartu fakta: teks lengkapnya dan "Satu lagi", yang mengganti isinya di
+/// kartu yang sama; tingginya mengikuti dengan halus.
+class _KartuFakta extends StatelessWidget {
+  const _KartuFakta({required this.fakta, required this.onLagi});
+
+  final FaktaMaskot fakta;
+  final VoidCallback onLagi;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return KartuMaskot(
+      isi: UkuranHalus(
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: AppMotion.durasi(context, AppMotion.sedang),
+          // Yang lama langsung pergi, jadi dua teks tidak pernah bertumpuk.
+          layoutBuilder: (kini, _) => kini ?? const SizedBox.shrink(),
+          child: SizedBox(
+            key: ValueKey(fakta.ringkas),
+            width: double.infinity,
+            child: Text(
+              fakta.lengkap,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+      aksi: SizedBox(
+        height: AppSizes.buttonHeight,
+        child: KetukMengecil(
+          child: FilledButton(
+            key: BannerKabar.kunciTombol,
+            onPressed: onLagi,
+            child: const Text(MaskotStrings.satuLagi),
           ),
         ),
       ),

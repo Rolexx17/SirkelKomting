@@ -547,10 +547,11 @@ class GerakPesan {
       ..forward(from: _mulai);
   }
 
-  /// Isi kapsulnya berganti tanpa menutup.
-  void gantiIsi(Duration lama) {
+  /// Isi kapsulnya berganti tanpa menutup. [kartuTetap] (9-J20): kartunya tetap
+  /// terbuka, dan isinya ikut berganti di sana.
+  void gantiIsi(Duration lama, {bool kartuTetap = false}) {
     isiLama = penuh;
-    ciutkanKartu();
+    if (!kartuTetap) ciutkanKartu();
     ganti
       ..duration = lama
       ..forward(from: 0);

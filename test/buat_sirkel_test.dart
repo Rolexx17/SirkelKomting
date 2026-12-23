@@ -42,6 +42,8 @@ import 'package:sirkel_mobile/features/buat_sirkel/sampul_picker_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/filter_sheet.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/maskot/fakta_maskot.dart';
+import 'package:sirkel_mobile/features/maskot/jadwal_fakta.dart';
 import 'package:sirkel_mobile/features/maskot/maskot_strings.dart';
 import 'package:sirkel_mobile/features/maskot/pintasan_maskot.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
@@ -4960,7 +4962,10 @@ void main() {
       await pasangDetailMateri(tester, 'm1');
       final getar = _catatGetar(tester);
       await tester.tap(find.byTooltip(MateriStrings.tooltipSimpan));
-      await tester.pumpAndSettle();
+      // Waktu tetap: pumpAndSettle menunggu hatinya selesai, dan pesannya sudah
+      // pergi (9-R21).
+      await tester.pump();
+      await tester.pump(AppMotion.pulau);
       expect(DummyData.materiDisimpan('m1'), isTrue);
       expect(find.text(MateriStrings.disimpan), findsOneWidget);
       // 9-C9: konfirmasi sukses tanpa tombol = pulau aksi.
@@ -6528,7 +6533,12 @@ void main() {
       expect(aksiMenu(MateriStrings.lanjutBacaMenu), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.tap(aksiMenu(MateriStrings.tooltipSimpan));
-      await tester.pumpAndSettle();
+      // Menunya menutup dulu, baru pesannya; waktu tetap karena pumpAndSettle
+      // menunggu hatinya selesai (9-R21).
+      for (var i = 0; i < 2; i++) {
+        await tester.pump();
+        await tester.pump(AppMotion.pulau);
+      }
       expect(DummyData.materiDisimpan(id), isTrue);
       expect(find.text(MateriStrings.disimpan), findsOneWidget);
 
@@ -8506,6 +8516,7 @@ void main() {
       PintasanMaskot detail(Sirkel s, {required bool dipandu}) =>
           pintasanDetailSirkel(
             s,
+            pembukaan: '1',
             sekarang: sekarang,
             diikuti: true,
             dipandu: dipandu,
@@ -8545,8 +8556,10 @@ void main() {
         bool diikuti = false,
         Sirkel? bentrok,
         String? materiId = 'm1',
+        String pembukaan = '3',
       }) => pintasanDetailSirkel(
         s,
+        pembukaan: pembukaan,
         sekarang: sekarang,
         diikuti: diikuti,
         bentrok: bentrok,
@@ -8555,7 +8568,12 @@ void main() {
       final bentrok = detail(sirkelE14(), bentrok: lain);
       expect(bentrok.kalimat, MaskotStrings.bentrok('Normalisasi', '19.00'));
       expect(bentrok.raut, RautMaskot.cemas);
-      expect(bentrok.sapaan, 'bentrok-x1');
+      // 9-J19: sekali untuk setiap pembukaan, juga untuk sirkel yang sama.
+      expect(bentrok.sapaan, 'bentrok-3');
+      expect(
+        detail(sirkelE14(), bentrok: lain, pembukaan: '4').sapaan,
+        'bentrok-4',
+      );
       expect(
         bentrok.aksi.first.tujuan,
         const TujuanPintasan(JenisTujuan.detailSirkel, 'x2'),
@@ -8888,6 +8906,57 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-E19): kumpulan fakta maskot', () {
+    test('24 fakta unik; ringkasnya paling banyak 45 huruf tanpa titik, '
+        'lengkapnya kalimat utuh', () {
+      const semua = FaktaMaskot.semua;
+      expect(semua, hasLength(24));
+      expect({for (final f in semua) f.ringkas}, hasLength(24));
+      expect({for (final f in semua) f.lengkap}, hasLength(24));
+      for (final f in semua) {
+        expect(
+          f.ringkas.length,
+          inInclusiveRange(1, FaktaMaskot.maksRingkas),
+          reason: f.ringkas,
+        );
+        expect(f.ringkas, isNot(endsWith('.')));
+        expect(f.lengkap, endsWith('.'), reason: f.ringkas);
+        expect(f.lengkap.length, greaterThan(f.ringkas.length));
+        for (final teks in [f.ringkas, f.lengkap]) {
+          expect(teks, isNot(contains('  ')), reason: teks);
+          expect(teks.trim(), teks);
+        }
+      }
+    });
+
+    test('kocokan: semuanya tampil sekali sebelum dikocok lagi, dan yang '
+        'terakhir tidak langsung muncul lagi', () {
+      final jumlah = FaktaMaskot.semua.length;
+      for (var benih = 0; benih < 200; benih++) {
+        final kocokan = KocokanFakta(math.Random(benih));
+        final urutan = [for (var i = 0; i < jumlah * 4; i++) kocokan.ambil()];
+        for (var putaran = 0; putaran < 4; putaran++) {
+          expect(
+            urutan.skip(putaran * jumlah).take(jumlah).toSet(),
+            hasLength(jumlah),
+            reason: '$benih, $putaran',
+          );
+        }
+        for (var i = 1; i < urutan.length; i++) {
+          expect(urutan[i], isNot(urutan[i - 1]), reason: '$benih, $i');
+        }
+      }
+      // Benih yang sama, urutan yang sama; benih lain, urutan lain.
+      List<FaktaMaskot> urut(int benih) {
+        final kocokan = KocokanFakta(math.Random(benih));
+        return [for (var i = 0; i < jumlah; i++) kocokan.ambil()];
+      }
+
+      expect(urut(1), urut(1));
+      expect(urut(1), isNot(urut(2)));
+    });
+  });
+
   // 9-E4 (A1): grup font besar setelah grup 7.1b (keduanya memuat font
   // aplikasi; font berlaku untuk test sesudahnya dalam isolate yang sama).
   group('Iterasi 9 (9-E4): font besar', () {
@@ -9090,6 +9159,76 @@ void main() {
           await tester.pump(BannerKabar.lamaTampil);
           await tester.pumpAndSettle();
           expect(find.byKey(BannerKabar.kunciKartu), findsNothing);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('9-E19: ke-24 fakta utuh di kapsul (dua baris) & kartunya, di '
+        '360 px, skala 1,0 & 1,3', (tester) async {
+      await _muatFontAplikasiE(tester);
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      JadwalFakta.diizinkan = true;
+      addTearDown(() => JadwalFakta.diizinkan = false);
+      final sapaan = find.byKey(BannerKabar.kunciSapaan);
+      Finder diSapaan(String teks) =>
+          find.descendant(of: sapaan, matching: find.text(teks));
+      for (final skala in const [1.0, _skalaFontBesarE]) {
+        tester.platformDispatcher.textScaleFactorTestValue = skala;
+        final kunci = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: pasangDenganProvider(
+              MaterialApp(
+                navigatorKey: kunci,
+                theme: AppTheme.light(),
+                builder: BannerKabar.builder(kunci),
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: AppRoutes.home),
+                  builder: (_) => const Scaffold(
+                    body: SafeArea(
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: RumahMaskot(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(AppMotion.jedaFaktaPertama);
+        await tester.pumpAndSettle();
+        await tester.tap(sapaan);
+        await tester.pumpAndSettle();
+        final terlihat = <String>{};
+        for (var i = 0; i < FaktaMaskot.semua.length; i++) {
+          final fakta = FaktaMaskot.semua.singleWhere(
+            (f) => diSapaan(f.ringkas).evaluate().isNotEmpty,
+          );
+          final alasan = '${fakta.ringkas}, skala $skala';
+          expect(terlihat.add(fakta.ringkas), isTrue, reason: alasan);
+          final kartu = tester.getRect(sapaan);
+          for (final teks in [fakta.ringkas, fakta.lengkap]) {
+            final isi = diSapaan(teks);
+            expect(isi, findsOneWidget, reason: alasan);
+            expect(
+              tester.renderObject<RenderParagraph>(isi).didExceedMaxLines,
+              isFalse,
+              reason: alasan,
+            );
+            final kotak = tester.getRect(isi);
+            expect(kartu.contains(kotak.topLeft), isTrue, reason: alasan);
+            expect(kartu.contains(kotak.bottomRight), isTrue, reason: alasan);
+          }
+          expect(tester.takeException(), isNull, reason: alasan);
+          await tester.tap(diSapaan(MaskotStrings.satuLagi));
+          await tester.pumpAndSettle();
         }
       }
       await tester.pumpWidget(const SizedBox.shrink());

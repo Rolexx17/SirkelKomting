@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'core/utils/binding_sirkel.dart';
+import 'features/maskot/jadwal_fakta.dart';
 import 'shared/widgets/gambar_matang.dart';
 import 'shared/widgets/gerak_diam.dart';
 import 'shared/widgets/kaca_cair.dart';
@@ -27,6 +28,9 @@ void main() {
   // 9-J14: maskot boleh menyapa sendiri (sekali untuk setiap hal penting). Di
   // test tetap mati, agar tidak ada Timer yang tersisa.
   LingkupPintasan.sapaanDiizinkan = true;
+  // 9-J20: fakta acak saat layarnya didiamkan. Di test tetap mati, dengan alasan
+  // yang sama.
+  JadwalFakta.diizinkan = true;
   // 9-R16: maskot bereaksi di rumahnya. Di test tetap mati, dengan alasan yang
   // sama.
   KendaliMaskot.reaksiDiizinkan = true;
