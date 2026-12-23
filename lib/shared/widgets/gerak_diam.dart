@@ -47,8 +47,10 @@ enum RagamDiam {
 ///
 /// Kinerja: satu elemen yang bergerak membuat seluruh frame digambar ulang,
 /// termasuk setiap BackdropFilter di layar itu. Karena itu syarat berhentinya
-/// ketat. [child] dibungkus RepaintBoundary dan hanya digeser dari luar, jadi
-/// gambar buram tidak diburamkan ulang setiap frame.
+/// ketat. [child] dibungkus RepaintBoundary dan hanya digeser dari luar: yang
+/// dihemat hanya menyusun ulang perintah gambarnya. Impeller tidak menyimpan
+/// hasil gambarnya (tanpa raster cache), jadi blur di dalam [child] tetap
+/// dihitung setiap frame; blur yang tetap dimatangkan dulu dengan GambarMatang.
 ///
 /// KESELAMATAN TEST: [diizinkan] bawaannya false, sehingga pumpAndSettle tidak
 /// menggantung. Hanya `main.dart` yang menyalakannya.

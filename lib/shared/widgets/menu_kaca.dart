@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
+import '../../core/constants/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
 import 'kaca_buram.dart';
 import 'sembunyikan_maskot.dart';
@@ -10,9 +11,10 @@ import 'sembunyikan_maskot.dart';
 /// [IsiMenuKaca]). Bentuk & jaraknya dari [AppTheme]; maskot menyingkir selama
 /// menu ini terbuka.
 ///
-/// 9-J13: kacanya cair, jadi semua teks, ikon, dan tombol radionya onSurface
-/// (hanya itu yang ≥ 4,5:1); yang penting ditandai dengan huruf tebal
-/// ([tebal]). Tanpa bayangan, karena panel menu dipotong tepat di tepinya.
+/// 9-J16: bahannya permukaan besar, sama dengan sheet: di tengahnya warna error
+/// kembali terbaca, jadi aksi yang merusak berwarna error dan berhuruf tebal
+/// ([tebal]). Selain itu teks, ikon, dan tombol radionya onSurface. Tanpa
+/// bayangan, karena panel menu dipotong tepat di tepinya.
 class PanelMenuKaca extends StatelessWidget {
   const PanelMenuKaca({super.key, this.kekuatan = 1, required this.children});
 
@@ -31,23 +33,30 @@ class PanelMenuKaca extends StatelessWidget {
   /// Gaya baris yang ditonjolkan: pilihan aktif & aksi yang merusak.
   static const tebal = TextStyle(fontWeight: FontWeight.w800);
 
+  /// Jarak isi baris dari tepi kiri & kanan menu, juga untuk PopupMenuItem.
+  static const jarakBaris = EdgeInsets.symmetric(
+    horizontal: AppSizes.tepiPermukaan,
+  );
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final warna = tema.colorScheme.onSurface;
     final semua = WidgetStatePropertyAll(warna);
     return SembunyikanMaskot(
-      child: KacaBuram.tebal(
-        varian: VarianKaca.lembar,
+      child: KacaBuram.permukaan(
         bentuk: AppTheme.bentukMenu,
-        cair: true,
         bayangan: false,
         kekuatan: kekuatan,
         child: Theme(
           data: tema.copyWith(
             radioTheme: RadioThemeData(fillColor: semua),
             menuButtonTheme: MenuButtonThemeData(
-              style: ButtonStyle(foregroundColor: semua, iconColor: semua),
+              style: ButtonStyle(
+                foregroundColor: semua,
+                iconColor: semua,
+                padding: const WidgetStatePropertyAll(jarakBaris),
+              ),
             ),
             listTileTheme: tema.listTileTheme.copyWith(
               iconColor: warna,

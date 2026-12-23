@@ -286,6 +286,8 @@ class KapsulPesan extends StatelessWidget {
           // 9-J13: teks di atasnya hanya onSurface.
           cair: true,
           kekuatan: _hadir.transform(t),
+          // 9-J16: tepinya mengental setelah selesai memekar.
+          tenang: t == 1,
           child: _Mekar(
             lebar: lebar,
             tinggi: tinggi,

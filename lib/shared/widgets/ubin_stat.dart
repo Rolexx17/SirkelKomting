@@ -22,6 +22,7 @@ class UbinStat extends StatelessWidget {
     this.warnaLatar,
     this.warnaTeks,
     this.besar = false,
+    this.rapat = false,
     this.onTap,
     this.child,
   }) : assert(nilai is String || nilai is Widget);
@@ -46,6 +47,10 @@ class UbinStat extends StatelessWidget {
   /// true = nilai displaySmall (36), false = headlineMedium (28).
   final bool besar;
 
+  /// 9-J16: jarak kiri-kanan isinya 12, bukan 16: tiga ubin berjajar di sheet
+  /// selebar HP, yang isinya lebih menjorok daripada halaman.
+  final bool rapat;
+
   /// Ubin bisa diketuk (efek tekan + semantics tombol) bila tidak null.
   final VoidCallback? onTap;
 
@@ -66,7 +71,10 @@ class UbinStat extends StatelessWidget {
     final tambahan = child;
 
     final teksUbin = Padding(
-      padding: const EdgeInsets.all(AppSizes.m),
+      padding: EdgeInsets.symmetric(
+        horizontal: rapat ? AppSizes.sm : AppSizes.m,
+        vertical: AppSizes.m,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

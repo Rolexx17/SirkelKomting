@@ -34,7 +34,7 @@ class LogoSirkel extends StatefulWidget {
   /// primary pakai [LogoSirkel.warnaDiAtasPrimary].
   final List<Color>? warnaRuas;
 
-  /// Warna ruas di atas latar primary (Splash, panel identitas): indigo
+  /// Warna ruas di atas latar primary (panel identitas): indigo
   /// diganti primary terang (primaryContainer), ungu diganti lembutContainer.
   static List<Color> warnaDiAtasPrimary(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

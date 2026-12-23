@@ -84,10 +84,10 @@ class _MataKuliahSheet extends StatelessWidget {
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSizes.l,
+          AppSizes.tepiPermukaan,
           0,
-          AppSizes.l,
-          AppSizes.l,
+          AppSizes.tepiPermukaan,
+          AppSizes.tepiPermukaan,
         ),
         child: bertahapkan(
           Column(

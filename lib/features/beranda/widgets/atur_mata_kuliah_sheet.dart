@@ -68,10 +68,10 @@ class _AturMataKuliahSheetState extends State<_AturMataKuliahSheet> {
     // Gulir & SafeArea bawah disediakan showSheetPilihan.
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

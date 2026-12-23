@@ -71,10 +71,10 @@ class MateriTuntasSheet extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -128,6 +128,7 @@ class MateriTuntasSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinBagian,
                     // 9-E7: angka berhitung sekali saat sheet tampil.
                     nilai: AngkaBerjalan(materi.jumlahBagian),
@@ -138,6 +139,7 @@ class MateriTuntasSheet extends StatelessWidget {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinMenitBaca,
                     nilai: AngkaBerjalan(materi.menitBaca),
                     warnaLatar: warna.aksenContainer,
@@ -147,6 +149,7 @@ class MateriTuntasSheet extends StatelessWidget {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinTotalTuntas,
                     nilai: AngkaBerjalan(totalTuntas),
                     warnaLatar: warna.lembutContainer,

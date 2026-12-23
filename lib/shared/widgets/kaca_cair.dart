@@ -4,6 +4,7 @@ import 'dart:ui' as ui show FragmentProgram, FragmentShader, ImageFilter;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/constants/app_motion.dart';
 import '../../core/theme/warna_sirkel.dart';
 import 'kaca_buram.dart';
 
@@ -88,6 +89,10 @@ abstract final class CahayaKaca {
       math.exp(-dalam / lebarKilau) * hadap(normal).depan;
 }
 
+/// 9-J16: lapisan warna permukaan besar: [warna] beserta kepekatannya di tengah,
+/// dan porsi kepekatan itu tepat di tepi (KacaCair.porsiAlfaTepi).
+typedef LapisanLembar = ({Color warna, double porsiTepi});
+
 /// 9-J11: "kaca cair": kaca membelokkan gambar di belakangnya seperti lensa,
 /// lewat shader buatan sendiri (`shaders/kaca_cair.frag`).
 ///
@@ -100,6 +105,14 @@ abstract final class CahayaKaca {
 /// gambarnya tajam di tepi dan lembut di tengah, dan nadanya
 /// ([NadaKaca.cairTerang]) menyisakan jauh lebih banyak kontras daripada kaca
 /// biasa. Karena itu teks & ikon di atasnya HANYA onSurface.
+///
+/// 9-J16: permukaan besar (`varian: lembar`: sheet, dialog, menu, Drawer, kartu
+/// tur, form Masuk & Daftar) bertepi sama, tetapi mulai [kedalaman] px ke dalam
+/// kacanya buram & pekat, sehingga teks panjang dan warna primary/error terbaca.
+/// Peralihannya ([kepekatan]) sehalus kartu KacaIsi.
+///
+/// 9-J16: "mengental": selama bergerak semua kaca cair memakai cadangannya; begitu
+/// diam, tepinya membening & menekuk bertahap ([racikan], [Pengental]).
 ///
 /// Berkas ini memuat shadernya, membuat filternya, dan membagi jatahnya
 /// ([maksBersamaan]). Yang memasangnya KacaBuram dengan `cair: true`: kapsul tab,
@@ -128,6 +141,70 @@ abstract final class KacaCair {
 
   /// Buram kaca cadangan (tanpa shader).
   static const sigmaCadangan = 6.0;
+
+  // ---- 9-J16: permukaan besar ----
+
+  /// Sakelar pengembang untuk membandingkan kelancaran di HP: shader permukaan
+  /// besar mati (cadangannya dipakai), kaca cair lainnya tetap.
+  /// `--dart-define=KACA_RINGAN=true`.
+  static bool ringan = const bool.fromEnvironment('KACA_RINGAN');
+
+  /// Buram dasarnya, dan perataan tengahnya: 3 cincin × 8 titik, yang terjauh
+  /// berjari [jariLembar] (8, 16, dan 24 px).
+  static const sigmaLembar = 4.0;
+  static const jariLembar = 24.0;
+
+  /// Buram cadangannya, seburam tengah shadernya sehingga pergantiannya tidak
+  /// terlihat.
+  static const sigmaCadanganLembar = 14.0;
+
+  /// Tengahnya penuh sejauh ini dari tepi.
+  static const kedalaman = 24.0;
+
+  /// Porsi kepekatan lapisannya tepat di tepi. Lebih tipis dari ini halaman yang
+  /// diredupkan tirai terlihat sebagai pita, terutama di tema terang.
+  static double porsiAlfaTepi(Brightness kecerahan) =>
+      kecerahan == Brightness.dark ? 0.65 : 0.80;
+
+  /// Seberapa penuh bahan tengah permukaan besar sejauh [dalam] px dari tepinya
+  /// (0–1): rumus yang sama dengan shadernya dan KacaIsi.
+  static double kepekatan(double dalam) {
+    final t = math
+        .pow((dalam / kedalaman).clamp(0.0, 1.0), _pangkatIsi)
+        .toDouble();
+    return t * t * t * (t * (6 * t - 15) + 10);
+  }
+
+  static const _pangkatIsi = 0.62;
+
+  /// Nilai kaca pada tahap [kental]: 0 = sama dengan cadangannya, 1 = penuh.
+  /// [nada] = nada kacanya (permukaan besar: nada tengahnya); [nadaTepi] = nada
+  /// di tepinya bila sudah penuh; [lembar] null = kaca cair biasa.
+  static ({
+    double sigma,
+    double jari,
+    double belok,
+    double porsiTepi,
+    NadaKaca tepi,
+  })
+  racikan(
+    double kental, {
+    required LapisanLembar? lembar,
+    required NadaKaca nada,
+    required NadaKaca nadaTepi,
+  }) {
+    final besar = lembar != null;
+    double antara(double a, double b) => a + (b - a) * kental;
+    return (
+      sigma: besar
+          ? antara(sigmaCadanganLembar, sigmaLembar)
+          : antara(sigmaCadangan, sigma),
+      jari: (besar ? jariLembar : jariRata) * kental,
+      belok: kental,
+      porsiTepi: antara(1, lembar?.porsiTepi ?? 1.0),
+      tepi: NadaKaca.antara(nada, nadaTepi, kental),
+    );
+  }
 
   /// Lebar tepi yang melengkung; pada kaca kecil paling lebar [porsiTepi] dari
   /// setengah sisi terpendeknya (piksel logis).
@@ -199,42 +276,66 @@ abstract final class KacaCair {
     }
   }
 
-  /// Buram ringan → shader (pembelokan, perataan tengah, [nada], garis tepi
-  /// [terang], dan kilau sekuat [kilau]), untuk kaca di [kotak] pada layar
-  /// berukuran [layar] (keduanya piksel fisik). [rasio] = piksel fisik per
-  /// piksel logis; [radiusKiri] & [radiusKanan] piksel logis; [hadir] seperti
-  /// KacaBuram.kekuatan; [belok] 0 = tanpa pembelokan, 1 = penuh, lebih dari
-  /// 1 = ditekan. Hanya dipanggil bila [aktif].
+  /// Buram ringan → shader: pembelokan, perataan tengah, [nada], garis tepi
+  /// [terang], dan kilau sekuat [kilau]. Hanya dipanggil bila [aktif].
+  ///
+  /// - [kotak], [layar], [ujung]: piksel fisik; [ujung] = pojok kanan bawah kaca
+  ///   yang tidak terpotong layar. [rasio] = piksel fisik per piksel logis.
+  /// - [sudut]: piksel logis.
+  /// - [hadir]: seperti KacaBuram.kekuatan.
+  /// - [belok]: 0 = tanpa pembelokan, 1 = penuh, lebih dari 1 = ditekan.
+  /// - [nadaTepi], [lembar], [kental]: lihat [racikan].
   static ui.ImageFilter saringan({
     required Rect kotak,
+    required Offset ujung,
     required Size layar,
     required double rasio,
-    required double radiusKiri,
-    required double radiusKanan,
+    required BorderRadius sudut,
     required NadaKaca nada,
+    required NadaKaca nadaTepi,
+    required LapisanLembar? lembar,
     required Color terang,
     required double kilau,
     required double hadir,
     required double belok,
+    required double kental,
   }) {
     // Shader baru untuk setiap perubahan: filter yang sudah dipakai mesin tidak
     // boleh ikut berubah. Uniform 0 & 1 (ukuran tekstur) diisi mesin.
     final ui.FragmentShader shader = _program!.fragmentShader();
     final (:tepi, :geser) = optik(kotak.size / rasio);
     final radiusMaks = kotak.shortestSide / 2;
+    final racik = racikan(
+      kental,
+      lembar: lembar,
+      nada: nada,
+      nadaTepi: nadaTepi,
+    );
+    final diTepi = racik.tepi;
+    final lapisan = lembar?.warna;
     final nilai = [
       kotak.left, kotak.top, kotak.width, kotak.height, //
       layar.width, layar.height, //
-      math.min(radiusKiri * rasio, radiusMaks),
-      math.min(radiusKanan * rasio, radiusMaks),
-      tepi * rasio, geser * rasio, jariRata * rasio, rasio, //
-      nada.rentang, nada.angkat, nada.kejenuhan, hadir, //
+      for (final r in [
+        sudut.topLeft.x,
+        sudut.topRight.x,
+        sudut.bottomRight.x,
+        sudut.bottomLeft.x,
+      ])
+        math.min(r * rasio, radiusMaks),
+      tepi * rasio, geser * rasio, racik.jari * rasio, rasio, //
+      diTepi.rentang, diTepi.angkat, diTepi.kejenuhan, hadir, //
       terang.r, terang.g, terang.b, terang.a, //
       CahayaKaca.arah.dx, CahayaKaca.arah.dy, //
       CahayaKaca.dasar, CahayaKaca.balik, //
       CahayaKaca.letakGaris, CahayaKaca.lebarGaris, //
       CahayaKaca.lebarKilau, kilau, //
-      belok * hadir,
+      nada.rentang, nada.angkat, nada.kejenuhan, racik.jari * rasio, //
+      lapisan?.r ?? 0.0, lapisan?.g ?? 0.0, //
+      lapisan?.b ?? 0.0, lapisan?.a ?? 0.0, //
+      kedalaman, racik.porsiTepi, //
+      ujung.dx, ujung.dy, //
+      belok * hadir * racik.belok,
       periksa ? 1.0 : 0.0,
     ];
     for (final (i, n) in nilai.indexed) {
@@ -243,10 +344,52 @@ abstract final class KacaCair {
     return ui.ImageFilter.compose(
       outer: ui.ImageFilter.shader(shader),
       inner: ui.ImageFilter.blur(
-        sigmaX: sigma * hadir,
-        sigmaY: sigma * hadir,
+        sigmaX: racik.sigma * hadir,
+        sigmaY: racik.sigma * hadir,
         tileMode: TileMode.clamp,
       ),
     );
   }
+}
+
+/// 9-J16: kaca cair yang "mengental": 0 = cadangannya, 1 = tepinya bening &
+/// tertekuk penuh. Naik selama [AppMotion.mengental] setelah kacanya diam; kembali
+/// ke 0 saat itu juga bila kacanya bergerak lagi, karena pembelokannya bergantung
+/// pada letaknya, atau bertahap bila hanya tertutup sheet & dialog.
+///
+/// Dasar: kesinambungan — bahan yang berubah tiba-tiba terbaca sebagai kedipan;
+/// yang membening setelah mendarat terasa seperti cairan yang tenang.
+class Pengental {
+  Pengental(TickerProvider vsync)
+    : gerak = AnimationController(vsync: vsync, duration: AppMotion.mengental);
+
+  final AnimationController gerak;
+
+  double get nilai => AppMotion.kurva.transform(gerak.value);
+
+  /// true = sepenuhnya cadangannya.
+  bool get rata => gerak.value == 0;
+
+  /// [boleh]: kacanya diam, terlihat, dan mendapat jatah. [langsung]: tanpa
+  /// gerak (mode Kurangi).
+  void arahkan({
+    required bool boleh,
+    required bool bergerak,
+    required bool langsung,
+  }) {
+    final status = gerak.status;
+    if (boleh) {
+      if (langsung) {
+        if (gerak.value != 1) gerak.value = 1;
+      } else if (!status.isForwardOrCompleted) {
+        gerak.forward();
+      }
+    } else if (bergerak || langsung) {
+      if (gerak.value != 0 || gerak.isAnimating) gerak.value = 0;
+    } else if (status.isForwardOrCompleted) {
+      gerak.reverse();
+    }
+  }
+
+  void dispose() => gerak.dispose();
 }

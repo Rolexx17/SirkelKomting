@@ -68,10 +68,10 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
       builder: (context, scroll) => ListView(
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(
-          AppSizes.pagePadding,
+          AppSizes.tepiPermukaan,
           0,
-          AppSizes.pagePadding,
-          AppSizes.pagePadding,
+          AppSizes.tepiPermukaan,
+          AppSizes.tepiPermukaan,
         ),
         children: bertahapkanAnak([
           // Dasar: identitas dari logo + show, don't tell — cincin hanya untuk
@@ -161,6 +161,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
               children: [
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.sesiDipandu,
                     nilai: AngkaBerjalan(DummyData.sesiDipandu(mentor.id)),
                     warnaLatar: scheme.primaryContainer,
@@ -170,6 +171,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.jamMembimbing,
                     nilai: AngkaBerjalan(DummyData.jamMembimbing(mentor.id)),
                     warnaLatar: warna.aksenContainer,
@@ -179,6 +181,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.ulasan,
                     nilai: AngkaBerjalan(ulasan.length),
                     warnaLatar: warna.lembutContainer,

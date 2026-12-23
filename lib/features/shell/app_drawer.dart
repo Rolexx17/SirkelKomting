@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,19 +27,13 @@ import 'shell_strings.dart';
 ///
 /// 8-C3: kepala berisi logo + avatar + nama ExtraBold; destinasi berbentuk pil
 /// (indikator dari tema); grup dipisah garis tipis. Isi & tujuan item tetap.
-/// 9-C8: berlatar kaca; layar di belakangnya terlihat buram.
+/// 9-C8: berlatar kaca; layar di belakangnya terlihat buram. 9-J16: mengambang
+/// ([_LembarDrawer]).
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.shell});
 
   /// Dipakai untuk navigasi setelah drawer ditutup dan untuk memutar tur.
   final MainShellState shell;
-
-  /// Sudut kanan membulat, sama dengan Drawer Material 3.
-  static const _bentuk = RoundedRectangleBorder(
-    borderRadius: BorderRadius.horizontal(
-      right: Radius.circular(AppSizes.radiusXL),
-    ),
-  );
 
   static const _sirkelSaya = 0,
       _simpanan = 1,
@@ -121,10 +117,72 @@ class AppDrawer extends StatelessWidget {
         const SizedBox(height: AppSizes.m),
       ],
     );
-    return KacaBuram.tebal(
-      varian: VarianKaca.lembar,
-      bentuk: _bentuk,
-      child: drawer,
+    return _LembarDrawer(child: drawer);
+  }
+}
+
+/// 9-J16: lembar kaca Drawer yang mengambang [AppSizes.jarakMengambang] dari tepi
+/// layar dan bersudut 32, dengan bahan yang sama seperti sheet.
+///
+/// Drawer bukan route, jadi kacanya tidak tahu kapan ia selesai meluncur:
+/// letaknya dibaca setelah setiap frame yang memang digambar. Kacanya mengental
+/// setelah Drawer terbuka penuh.
+class _LembarDrawer extends StatefulWidget {
+  const _LembarDrawer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LembarDrawer> createState() => _LembarDrawerState();
+}
+
+class _LembarDrawerState extends State<_LembarDrawer> {
+  bool _terbuka = false;
+
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppSizes.radiusMengambang)),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _pantau();
+  }
+
+  void _pantau() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final kotak = context.findRenderObject();
+      if (kotak is RenderBox && kotak.hasSize) {
+        // Terbuka penuh = tepi kirinya tepat di tepi layar.
+        final terbuka = kotak.localToGlobal(Offset.zero).dx > -0.5;
+        if (terbuka != _terbuka) setState(() => _terbuka = terbuka);
+      }
+      _pantau();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const jarak = AppSizes.jarakMengambang;
+    final media = MediaQuery.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(jarak, jarak, 0, jarak),
+      child: KacaBuram.permukaan(
+        bentuk: _bentuk,
+        tenang: _terbuka,
+        abaikanHalangan: true,
+        // Jarak ke status bar & nav bar sebagian sudah disediakan di atas.
+        child: MediaQuery(
+          data: media.copyWith(
+            padding: media.padding.copyWith(
+              top: math.max(0.0, media.padding.top - jarak),
+              bottom: math.max(0.0, media.padding.bottom - jarak),
+            ),
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
@@ -148,9 +206,9 @@ Future<void> showPilihanPanduanSheet(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSizes.l,
+              AppSizes.tepiPermukaan,
               0,
-              AppSizes.l,
+              AppSizes.tepiPermukaan,
               AppSizes.s,
             ),
             child: Text(
@@ -235,9 +293,9 @@ class _KepalaDrawer extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.xl,
+        AppSizes.tepiPermukaan,
         AppSizes.l,
-        AppSizes.m,
+        AppSizes.tepiPermukaan,
         AppSizes.m,
       ),
       child: Column(

@@ -670,6 +670,7 @@ class _AppBarSampul extends StatelessWidget {
                     if (ubah != null)
                       PopupMenuItem<void>(
                         onTap: ubah,
+                        padding: PanelMenuKaca.jarakBaris,
                         child: const ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.edit_outlined),
@@ -679,13 +680,15 @@ class _AppBarSampul extends StatelessWidget {
                     if (batalkan != null)
                       PopupMenuItem<void>(
                         onTap: batalkan,
-                        // 9-J13: aksi merusak ditandai huruf tebal (merah
-                        // tidak cukup kontras di atas kaca cair); dialog
-                        // konfirmasinya tetap berwarna error.
-                        child: const ListTile(
+                        padding: PanelMenuKaca.jarakBaris,
+                        // 9-J16: aksi merusak berwarna error & berhuruf tebal,
+                        // sama dengan dialog konfirmasinya.
+                        child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.event_busy_outlined),
-                          title: Text(
+                          iconColor: scheme.error,
+                          textColor: scheme.error,
+                          leading: const Icon(Icons.event_busy_outlined),
+                          title: const Text(
                             SirkelStrings.batalkanSirkel,
                             style: PanelMenuKaca.tebal,
                           ),
@@ -694,6 +697,7 @@ class _AppBarSampul extends StatelessWidget {
                     if (laporkan != null)
                       PopupMenuItem<void>(
                         onTap: laporkan,
+                        padding: PanelMenuKaca.jarakBaris,
                         child: const ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.flag_outlined),

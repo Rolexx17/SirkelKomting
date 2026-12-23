@@ -122,10 +122,10 @@ class _SemuaLencanaSheet extends StatelessWidget {
     // Scroll sebagai pengaman di HP landscape yang tingginya hanya ±360.
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -235,10 +235,10 @@ class _DetailLencana extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: bertahapkan(
         Column(
