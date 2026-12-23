@@ -135,7 +135,7 @@ class MateriTuntasSheet extends StatelessWidget {
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
                     label: MateriStrings.ubinMenitBaca,
@@ -144,7 +144,7 @@ class MateriTuntasSheet extends StatelessWidget {
                     warnaTeks: warna.onAksenContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
                     label: MateriStrings.ubinTotalTuntas,

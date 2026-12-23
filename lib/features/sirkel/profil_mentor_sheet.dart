@@ -167,7 +167,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
                     label: SirkelStrings.jamMembimbing,
@@ -176,7 +176,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
                     warnaTeks: warna.onAksenContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
                     label: SirkelStrings.ulasan,

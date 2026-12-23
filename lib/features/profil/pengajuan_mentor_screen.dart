@@ -979,7 +979,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
         ),
         // Yang belum lolos dikumpulkan dalam satu bagian tertutup.
         if (gagal.isNotEmpty) ...[
-          const SizedBox(height: AppSizes.s),
+          const SizedBox(height: AppSizes.sm),
           _bagianBelumMemenuhi(gagal),
         ],
         const SizedBox(height: AppSizes.m),
@@ -1274,7 +1274,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
           ),
         ),
         if (gagal.isNotEmpty) ...[
-          const SizedBox(height: AppSizes.s),
+          const SizedBox(height: AppSizes.sm),
           _bagianBelumMemenuhi(gagal),
         ],
         const SizedBox(height: AppSizes.m),
