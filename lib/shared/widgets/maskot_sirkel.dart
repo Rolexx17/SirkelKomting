@@ -303,6 +303,7 @@ class PelukisMaskot extends CustomPainter {
     this.lirik = Offset.zero,
     this.putar = 0,
     this.skalaCincin = 1,
+    this.lepas = 0,
   });
 
   /// Warna 3 ruas, urutannya sama dengan [LogoSirkel.warnaRuas].
@@ -332,6 +333,12 @@ class PelukisMaskot extends CustomPainter {
   /// Putaran cincin (radian) & skalanya; wajahnya tetap tegak.
   final double putar;
   final double skalaCincin;
+
+  /// 9-R19: 0 = cincinnya utuh; > 0 = cincinnya sudah menjadi bingkai kapsul
+  /// pesan (digambar BingkaiMaskot): alasnya menghilang dan wajahnya membesar
+  /// sampai [besarLepas].
+  final double lepas;
+  static const besarLepas = 1.2;
 
   static const rasioTebal = 0.14;
 
@@ -367,10 +374,18 @@ class PelukisMaskot extends CustomPainter {
       canvas.drawCircle(
         Offset.zero,
         lerpDouble(d / 2 - tebal, d / 2 - 0.5, alas.clamp(0.0, 1.0))!,
-        Paint()..color = warnaAlas.withValues(alpha: warnaAlas.a * w),
+        Paint()
+          ..color = warnaAlas.withValues(alpha: warnaAlas.a * w * (1 - lepas)),
       );
     }
 
+    if (lepas <= 0) _lukisCincin(canvas, d, tebal);
+    canvas.scale(lerpDouble(1, besarLepas, lepas)!);
+    _lukisWajah(canvas, d, w);
+    canvas.restore();
+  }
+
+  void _lukisCincin(Canvas canvas, double d, double tebal) {
     canvas
       ..save()
       ..rotate(putar)
@@ -385,8 +400,6 @@ class PelukisMaskot extends CustomPainter {
         _garis(warnaRuas[i % warnaRuas.length], tebal),
       );
     }
-    canvas.restore();
-    _lukisWajah(canvas, d, w);
     canvas.restore();
   }
 
@@ -576,6 +589,7 @@ class PelukisMaskot extends CustomPainter {
       lama.lirik != lirik ||
       lama.putar != putar ||
       lama.skalaCincin != skalaCincin ||
+      lama.lepas != lepas ||
       lama.warnaTitik != warnaTitik ||
       lama.warnaAlas != warnaAlas ||
       lama.warnaWajah != warnaWajah ||
@@ -722,6 +736,8 @@ class MaskotSirkel extends StatefulWidget {
     this.hidup = false,
     this.wujud = 1,
     this.alas = 1,
+    this.lepas = 0,
+    this.gulir = 0,
     this.warnaRuas,
   });
 
@@ -743,6 +759,11 @@ class MaskotSirkel extends StatefulWidget {
   /// Lihat [PelukisMaskot.wujud] & [PelukisMaskot.alas] (terbang dari Splash).
   final double wujud;
   final double alas;
+
+  /// Lihat [PelukisMaskot.lepas], dan putaran cincinnya selama menggelinding
+  /// (radian).
+  final double lepas;
+  final double gulir;
 
   /// null = warna logo di atas permukaan (primary, lembut, aksen).
   final List<Color>? warnaRuas;
@@ -995,9 +1016,12 @@ class MaskotSirkelState extends State<MaskotSirkel>
                 _lirikKe,
                 _halus(_gerakLirik.value),
               )!,
-              putar: _berputar && c < 1
-                  ? 2 * math.pi * AppMotion.kurvaMembalTipis.transform(c)
-                  : 0,
+              lepas: widget.lepas,
+              putar:
+                  widget.gulir +
+                  (_berputar && c < 1
+                      ? 2 * math.pi * AppMotion.kurvaMembalTipis.transform(c)
+                      : 0),
               skalaCincin: _berputar || c == 1
                   ? 1
                   : 1 + 0.12 * math.sin(2 * math.pi * c) * (1 - c),
