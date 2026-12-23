@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
@@ -526,34 +528,39 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         // berubah; hanya gaya garis tepi lewat Theme).
         child: Theme(
           data: _temaPil(Theme.of(context)),
-          child: DropdownMenu<String>(
-            controller: _mataKuliahController,
-            menuController: _menuDropdown,
-            // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
-            // diketuk (canRequestFocus bawaan FocusNode = true).
-            focusNode: _fokusDropdown,
-            width: lebar,
-            menuHeight: tinggiMenu,
-            alignmentOffset: const Offset(0, _jarakMenu),
-            label: const Text(MateriStrings.labelMataKuliah),
-            leadingIcon: const Icon(Icons.menu_book_outlined),
-            enableFilter: true,
-            // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
-            // tidak digeser lagi oleh EditableText saat mengetik (geseran
-            // halaman menutup menu).
-            scrollPadding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
-              0,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
+          // 9-E16: alas kaca di belakang kolomnya.
+          child: AlasBelakang(
+            sasaran: SasaranAlas.kolom,
+            bentuk: context.kacaIsi.kapsul,
+            child: DropdownMenu<String>(
+              controller: _mataKuliahController,
+              menuController: _menuDropdown,
+              // Dengan focusNode sendiri, TextField tetap bisa difokuskan saat
+              // diketuk (canRequestFocus bawaan FocusNode = true).
+              focusNode: _fokusDropdown,
+              width: lebar,
+              menuHeight: tinggiMenu,
+              alignmentOffset: const Offset(0, _jarakMenu),
+              label: const Text(MateriStrings.labelMataKuliah),
+              leadingIcon: const Icon(Icons.menu_book_outlined),
+              enableFilter: true,
+              // Tanpa padding atas: kolom yang sudah disejajarkan ke sisi atas
+              // tidak digeser lagi oleh EditableText saat mengetik (geseran
+              // halaman menutup menu).
+              scrollPadding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                0,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+              ),
+              onSelected: (mk) {
+                if (mk != null) _pilih(mk);
+              },
+              dropdownMenuEntries: [
+                for (final mk in mataKuliah)
+                  DropdownMenuEntry(value: mk, label: mk),
+              ],
             ),
-            onSelected: (mk) {
-              if (mk != null) _pilih(mk);
-            },
-            dropdownMenuEntries: [
-              for (final mk in mataKuliah)
-                DropdownMenuEntry(value: mk, label: mk),
-            ],
           ),
         ),
       ),

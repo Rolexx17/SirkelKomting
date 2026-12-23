@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/sheet_form.dart';
@@ -94,7 +95,7 @@ class _LaporanSheetState extends State<_LaporanSheet> {
           const SizedBox(height: AppSizes.s),
           // RadioGroup (Flutter ≥ 3.35) memegang pilihan; RadioListTile cukup value.
           // 8-J3: pilihan alasan dalam kartu bergrup dengan pemisah.
-          Card(
+          KartuKaca(
             child: RadioGroup<String>(
               groupValue: _alasan,
               onChanged: (a) => setState(() => _alasan = a),

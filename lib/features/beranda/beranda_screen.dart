@@ -14,10 +14,12 @@ import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pulau_aksi.dart';
@@ -99,9 +101,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// terpanjang di kurikulum muat dua baris; ikut skala teks pengguna.
   static const _lebarTeksMk = 164.0;
 
-  /// Item = teks + padding teks (8 + 8) + padding bawaan CarouselView (4 + 4)
-  /// → 188 pada skala 1,0 (sebelumnya 140).
-  static const _paddingItemMk = AppSizes.s * 2 + AppSizes.xs * 2;
+  /// Item = teks + padding teks (12 + 12) + padding bawaan CarouselView (4 + 4)
+  /// → 196 pada skala 1,0. 9-E16: 8 → 12, karena tepi kartunya bening.
+  static const _paddingItemMk = AppSizes.sm * 2 + AppSizes.xs * 2;
   static const _tinggiSampulMk = 84.0;
 
   /// 8-C2: sudut kartu carousel mata kuliah (lebih kecil dari kartu 24 karena
@@ -511,11 +513,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
           // 8-C2: lonceng dalam lingkaran 44; 9-J15: kaca isi.
-          style: IconButton.styleFrom(
-            backgroundColor: bahan.isian,
-            shape: bahan.kapsul,
-            fixedSize: const Size.square(AppSizes.circleButton),
-          ),
+          style:
+              IconButton.styleFrom(
+                backgroundColor: bahan.isian,
+                shape: bahan.kapsul,
+                fixedSize: const Size.square(AppSizes.circleButton),
+              ).copyWith(
+                // 9-E16: alas kaca; di solid tidak ada yang dibelokkan.
+                backgroundBuilder: bahan.solid ? null : AlasTombol.ikon,
+              ),
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
           // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
           icon: TweenAnimationBuilder<double>(
@@ -760,7 +766,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final lebarItem =
         _lebarTeksMk * skala.scale(AppSizes.m) / AppSizes.m + _paddingItemMk;
     final tinggiCarousel =
-        _tinggiSampulMk + tinggiTeks + AppSizes.s * 2 + AppSizes.xs * 2;
+        _tinggiSampulMk +
+        tinggiTeks +
+        AppSizes.s +
+        AppSizes.sm +
+        AppSizes.xs * 2;
     final krsKosong = context.watch<AuthProvider>().akademik.krs.isEmpty;
 
     // 7-C1: jumlah sirkel mendatang & materi per mata kuliah (ringkasan kartu
@@ -812,42 +822,54 @@ class _BerandaScreenState extends State<BerandaScreen> {
               },
               children: [
                 for (final mk in _mataKuliah)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SampulSisipan(
-                          radiusKartu: _radiusKartuMk,
-                          child: CoverImage(
-                            path: KurikulumData.sampul(mk),
-                            radius: 0,
+                  // 9-E16: Material-nya milik CarouselView, jadi hanya alasnya
+                  // yang dipasang di sini.
+                  AlasKaca(
+                    ragam: RagamKaca.kartu,
+                    warna: context.kacaIsi.kartu,
+                    bentuk: context.kacaIsi.bentuk(_radiusKartuMk),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SampulSisipan(
+                            radiusKartu: _radiusKartuMk,
+                            child: CoverImage(
+                              path: KurikulumData.sampul(mk),
+                              radius: 0,
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(AppSizes.s),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Tinggi tetap dua baris: ringkasan semua kartu
-                            // sejajar walau namanya hanya satu baris.
-                            SizedBox(
-                              height: tinggiNama,
-                              child: Text(
-                                mk,
-                                maxLines: _barisNamaMk,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSizes.sm,
+                            AppSizes.s,
+                            AppSizes.sm,
+                            AppSizes.sm,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Tinggi tetap dua baris: ringkasan semua kartu
+                              // sejajar walau namanya hanya satu baris.
+                              SizedBox(
+                                height: tinggiNama,
+                                child: Text(
+                                  mk,
+                                  maxLines: _barisNamaMk,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: AppSizes.xs),
-                            _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
-                          ],
+                              const SizedBox(height: AppSizes.xs),
+                              _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -890,8 +912,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final text = Theme.of(context).textTheme;
 
     // 8-C2: latar aksenContainer (warna logo); bentuk kacanya dari tema kartu.
-    return Card(
+    return KartuKaca(
       margin: EdgeInsets.zero,
+      ragam: RagamKaca.warna,
       color: context.kacaIsi.berwarna(warna.aksenContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -905,9 +928,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
             Icon(Icons.auto_stories_outlined, color: warna.onAksenContainer),
             const SizedBox(width: AppSizes.sm),
             Expanded(
-              child: Text(
-                BerandaStrings.panduanSambutan,
-                style: text.bodyMedium?.copyWith(color: warna.onAksenContainer),
+              // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
+                child: Text(
+                  BerandaStrings.panduanSambutan,
+                  style: text.bodyMedium?.copyWith(
+                    color: warna.onAksenContainer,
+                  ),
+                ),
               ),
             ),
             KetukMengecil(

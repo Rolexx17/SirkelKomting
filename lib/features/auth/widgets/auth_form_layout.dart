@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import 'auth_brand_panel.dart';
 
@@ -83,7 +84,7 @@ class _AreaForm extends StatelessWidget {
                   ItemMasukBertahap(
                     indeks: 0,
                     // 9-E15: kartu kaca isi di atas LatarHalaman.
-                    child: Card(
+                    child: KartuKaca(
                       child: Padding(
                         padding: const EdgeInsets.all(AppSizes.m),
                         child: isi,

@@ -9,6 +9,7 @@ import '../../data/models/notifikasi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
@@ -318,7 +319,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       // 9-E15: satu kartu kaca per grup, bukan satu per baris.
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-        child: Card(
+        child: KartuKaca(
           child: Column(
             children: [
               for (final n in daftar.where((x) => x.grup == g))

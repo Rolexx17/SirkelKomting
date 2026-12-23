@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
-import '../../core/theme/bahan_isi.dart';
+import 'kartu_kaca.dart';
 
 /// Pembungkus ilustrasi PNG (onboarding, Panduan bergambar, kartu sambutan tur).
 /// Sejak Iterasi 8 layar kosong dan dialog Gabung memakai bentuk dari kode
@@ -32,12 +32,9 @@ class BingkaiIlustrasi extends StatelessWidget {
     final theme = Theme.of(context);
     if (theme.brightness == Brightness.light) return child;
 
-    return DecoratedBox(
-      decoration: context.kacaIsi.hiasan(),
-      child: Padding(
-        padding: EdgeInsets.all(ringkas ? AppSizes.xs : AppSizes.m),
-        child: Opacity(opacity: opasitasGelap, child: child),
-      ),
+    return WadahKaca(
+      padding: EdgeInsets.all(ringkas ? AppSizes.xs : AppSizes.m),
+      child: Opacity(opacity: opasitasGelap, child: child),
     );
   }
 }

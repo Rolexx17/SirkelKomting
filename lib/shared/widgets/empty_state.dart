@@ -5,6 +5,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'gerak_diam.dart';
 import 'ilustrasi_kursi.dart';
+import 'kartu_kaca.dart';
 import 'masuk_bertahap.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
@@ -55,7 +56,6 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final bahan = context.kacaIsi;
     // Ringkas: judul tetap seukuran titleMedium (hanya lebih tebal), agar
     // aksi di area sempit (Sirkel Saya 360×800) tetap terlihat tanpa menggulir.
     final gayaJudul = ringkas ? text.titleMedium : text.headlineSmall;
@@ -76,12 +76,10 @@ class EmptyState extends StatelessWidget {
       // menggulir.
       child: ringkas
           ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
-          : DecoratedBox(
-              decoration: bahan.hiasan(bentuk: bahan.kapsul),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.m),
-                child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),
-              ),
+          : WadahKaca(
+              bentuk: context.kacaIsi.kapsul,
+              padding: const EdgeInsets.all(AppSizes.m),
+              child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),
             ),
     );
     return Center(

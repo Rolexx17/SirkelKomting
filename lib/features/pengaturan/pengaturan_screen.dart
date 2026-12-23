@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/pengaturan_provider.dart';
 import 'pengaturan_strings.dart';
@@ -48,7 +49,7 @@ class PengaturanScreen extends StatelessWidget {
               _Judul(PengaturanStrings.tampilan, gaya: judulBagian),
               // 8-C3: setiap bagian dalam kartu bergrup (sudut 24) dengan
               // pemisah warna permukaan.
-              Card(
+              KartuKaca(
                 // P11: Radio tema; RadioGroup (Flutter ≥ 3.35) memegang pilihan.
                 child: RadioGroup<ThemeMode>(
                   groupValue: pengaturan.modeTema,
@@ -119,7 +120,7 @@ class PengaturanScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSizes.m),
               _Judul(PengaturanStrings.gerak, gaya: judulBagian),
-              Card(
+              KartuKaca(
                 // 9-C7: langsung berlaku di seluruh aplikasi (GerakAplikasi).
                 child: RadioGroup<ModeGerak>(
                   groupValue: pengaturan.modeGerak,
@@ -179,7 +180,7 @@ class PengaturanScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSizes.m),
               _Judul(PengaturanStrings.notifikasi, gaya: judulBagian),
-              Card(
+              KartuKaca(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

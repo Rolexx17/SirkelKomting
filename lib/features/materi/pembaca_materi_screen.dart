@@ -10,6 +10,7 @@ import '../../data/models/materi.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/tombol_kaca.dart';
@@ -789,7 +790,6 @@ class _HalamanKertas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bahan = context.kacaIsi;
     final bagian = materi.bagian;
     final terakhir = indeks == materi.jumlahBagian - 1;
 
@@ -809,11 +809,12 @@ class _HalamanKertas extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Container(
-            padding: const EdgeInsets.all(AppSizes.l),
+          child: WadahKaca(
             // 9-E15: satu lembar kaca isi yang lebih pekat dari kartu biasa, agar
             // teks panjang tenang dibaca.
-            decoration: bahan.hiasan(warna: bahan.bacaan),
+            ragam: RagamKaca.bacaan,
+            warna: context.kacaIsi.bacaan,
+            padding: const EdgeInsets.all(AppSizes.l),
             child: indeks < bagian.length
                 ? IsiBagianMateri(
                     bagian: bagian[indeks],

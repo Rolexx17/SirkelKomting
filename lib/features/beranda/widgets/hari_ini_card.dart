@@ -9,6 +9,7 @@ import '../../../data/models/sirkel.dart';
 import '../../../data/util/waktu_data.dart';
 import '../../../shared/widgets/avatar_stack.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/sesi_card.dart';
 import '../../../state/auth_provider.dart';
@@ -133,14 +134,13 @@ class HariIniCard extends StatelessWidget {
       ],
     );
 
-    // P5: Container berhias (kaca isi berwarna sorotan, sudut 28) menjadi latar
-    // kartu (9-E15).
-    return Container(
+    // P5: Container berhias (WadahKaca berwarna sorotan, sudut 28) menjadi
+    // latar kartu (9-E15).
+    return WadahKaca(
+      ragam: RagamKaca.utama,
+      warna: bahan.pekat(warna.sorotan),
+      bentuk: bahan.bentuk(AppSizes.radiusSorotan),
       padding: const EdgeInsets.all(AppSizes.l),
-      decoration: bahan.hiasan(
-        warna: bahan.pekat(warna.sorotan),
-        bentuk: bahan.bentuk(AppSizes.radiusSorotan),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

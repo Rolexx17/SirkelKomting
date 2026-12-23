@@ -8,6 +8,7 @@ import '../../core/utils/responsive.dart';
 import '../../data/models/akun.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/teks_galat.dart';
@@ -213,7 +214,7 @@ class _MasukScreenState extends State<MasukScreen> {
         // langsung di atas gambar latar. IntrinsicWidth: selebar teksnya saja.
         bawah: Align(
           child: IntrinsicWidth(
-            child: Card(
+            child: KartuKaca(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSizes.m,

@@ -9,6 +9,7 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pil_kaca.dart';
@@ -254,8 +255,9 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // 9-C2: satu helper bersama dengan ajakan penilaian Beranda.
     final kapan = kapanSesiLalu(sesi.waktu, sekarang);
 
-    return Card.filled(
+    return KartuKaca(
       margin: EdgeInsets.zero,
+      ragam: RagamKaca.warna,
       color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -269,10 +271,14 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
             Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
             const SizedBox(width: AppSizes.sm),
             Expanded(
-              child: Text(
-                SirkelSayaStrings.tanyaPenilaian(sirkel.mataKuliah, kapan),
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onTertiaryContainer,
+              // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+                child: Text(
+                  SirkelSayaStrings.tanyaPenilaian(sirkel.mataKuliah, kapan),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
                 ),
               ),
             ),
@@ -808,12 +814,12 @@ class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
         AppSizes.pagePadding,
         _jarakBawah,
       ),
-      child: DecoratedBox(
-        decoration: bahan.hiasan(warna: bahan.isian, bentuk: bahan.kapsul),
-        child: Padding(
-          padding: const EdgeInsets.all(_jarakDalam),
-          child: tabBar,
-        ),
+      child: WadahKaca(
+        ragam: RagamKaca.isian,
+        warna: bahan.isian,
+        bentuk: bahan.kapsul,
+        padding: const EdgeInsets.all(_jarakDalam),
+        child: tabBar,
       ),
     );
   }

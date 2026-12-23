@@ -5,6 +5,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/app_user.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
@@ -254,7 +255,7 @@ class _DetailLencana extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSizes.l),
-            Card(
+            KartuKaca(
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.m),

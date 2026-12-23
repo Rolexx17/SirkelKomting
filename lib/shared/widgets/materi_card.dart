@@ -10,6 +10,7 @@ import '../../features/materi/simpan_materi.dart';
 import '../../state/materi_provider.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'menu_konteks.dart';
@@ -133,7 +134,7 @@ class MateriCard extends StatelessWidget {
     final kartu = KetukMengecil(
       enabled: ketuk != null,
       lepasSaatDitahan: menuKonteks,
-      child: Card(
+      child: KartuKaca(
         child: InkWell(
           onTap: ketuk,
           child: Column(

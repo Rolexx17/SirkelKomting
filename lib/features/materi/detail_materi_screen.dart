@@ -14,6 +14,7 @@ import '../../shared/widgets/cincin_progres.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -442,7 +443,7 @@ class _Info extends StatelessWidget {
         ),
         const SizedBox(height: AppSizes.xs),
         // 9-E15: seluruh daftar isi di satu kartu kaca, bukan satu per baris.
-        Card(
+        KartuKaca(
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.m,

@@ -15,6 +15,7 @@ import '../../state/sirkel_provider.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'menu_konteks.dart';
@@ -436,7 +437,7 @@ class SirkelCard extends StatelessWidget {
     final kartu = KetukMengecil(
       enabled: ketuk != null,
       lepasSaatDitahan: menuKonteks,
-      child: Card(
+      child: KartuKaca(
         child: InkWell(
           onTap: ketuk,
           child: Column(

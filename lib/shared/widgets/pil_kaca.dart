@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
+import 'kartu_kaca.dart';
 
 /// 9-E15: pil kaca isi kecil di belakang teks atau label status yang berada
 /// langsung di atas LatarHalaman.
@@ -15,13 +16,13 @@ class PilKaca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bahan = context.kacaIsi;
-    return Container(
+    return WadahKaca(
+      ragam: RagamKaca.sekunder,
+      bentuk: context.kacaIsi.kapsul,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSizes.sm,
         vertical: AppSizes.xs,
       ),
-      decoration: bahan.hiasan(bentuk: bahan.kapsul),
       child: child,
     );
   }

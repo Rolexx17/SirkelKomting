@@ -6,6 +6,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
 import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -206,7 +207,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
             )
           else
             // 8-J3: ulasan dalam kartu bergrup dengan pemisah.
-            Card(
+            KartuKaca(
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.m),
                 child: Column(

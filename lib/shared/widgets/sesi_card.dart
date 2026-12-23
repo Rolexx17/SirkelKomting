@@ -11,6 +11,7 @@ import '../../features/sirkel/denah_screen.dart';
 import '../../features/sirkel_saya/jadwal_util.dart';
 import '../../features/sirkel_saya/sirkel_saya_strings.dart';
 import 'avatar_stack.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'mode_badge.dart';
@@ -162,7 +163,7 @@ class SesiCard extends StatelessWidget {
     // sudah berjarak 12 dari tepi.
     return KetukMengecil(
       enabled: onTap != null,
-      child: Card(
+      child: KartuKaca(
         child: InkWell(onTap: onTap, child: isi),
       ),
     );

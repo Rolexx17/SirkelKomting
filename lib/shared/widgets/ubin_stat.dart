@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
+import 'alas_kaca.dart';
 import 'ketuk_mengecil.dart';
 
 /// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
@@ -108,13 +109,21 @@ class UbinStat extends StatelessWidget {
 
     // 9-E15: kaca isi; tepi cahayanya digambar bentuknya sendiri.
     final bentuk = bahan.bentuk();
+    // 9-E16: alasnya membelokkan latar halaman.
+    Widget beralas(Widget isi) => AlasKaca(
+      ragam: warna == null ? RagamKaca.kartu : RagamKaca.warna,
+      warna: latar,
+      bentuk: bentuk,
+      bertinta: true,
+      child: isi,
+    );
     final ketuk = onTap;
     if (ketuk == null) {
       return Material(
         color: latar,
         shape: bentuk,
         clipBehavior: Clip.antiAlias,
-        child: teksUbin,
+        child: beralas(teksUbin),
       );
     }
     return Semantics(
@@ -124,7 +133,7 @@ class UbinStat extends StatelessWidget {
           color: latar,
           shape: bentuk,
           clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: ketuk, child: teksUbin),
+          child: beralas(InkWell(onTap: ketuk, child: teksUbin)),
         ),
       ),
     );

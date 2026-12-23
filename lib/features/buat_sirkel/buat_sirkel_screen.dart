@@ -22,6 +22,7 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/latar_buram.dart';
@@ -1152,7 +1153,7 @@ class _KartuBagianForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(

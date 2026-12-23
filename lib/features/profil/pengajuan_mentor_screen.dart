@@ -21,6 +21,7 @@ import '../../shared/widgets/dialog_proses.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/teks_galat.dart';
@@ -1067,7 +1068,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
   /// dari mata kuliah yang bisa dipilih.
   Widget _bagianBelumMemenuhi(Map<String, SyaratMentor> gagal) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return KartuKaca(
       shape: context.kacaIsi.bentuk(
         AppSizes.radiusM,
         BorderSide(color: scheme.error.withValues(alpha: _opasitasTepiGagal)),
@@ -1098,7 +1099,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     final warna = context.warna;
     final text = Theme.of(context).textTheme
         .apply(bodyColor: warna.onAksenContainer);
-    return Card(
+    return KartuKaca(
+      ragam: RagamKaca.warna,
       color: context.kacaIsi.berwarna(warna.aksenContainer),
       child: ExpansionTile(
         key: ValueKey('sk-$_versiSk'),
@@ -1326,7 +1328,7 @@ class _KartuBagian extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final judulBagian = judul;
     final ikonBagian = ikon;
-    return Card(
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
@@ -87,7 +88,7 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
             // Data hanya-baca: ListTile biasa, bukan kolom isian.
             // 8-R3: dikumpulkan dalam satu kartu bergrup (sudut 24) agar
             // jelas terpisah dari kolom yang bisa diubah.
-            Card(
+            KartuKaca(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
                 child: Column(

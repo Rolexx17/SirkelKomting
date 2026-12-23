@@ -4,6 +4,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/bahan_isi.dart';
 import '../../../data/models/sesi.dart';
 import '../../../data/models/sirkel.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../sirkel_saya/jadwal_util.dart';
 import '../../sirkel_saya/sirkel_saya_strings.dart';
@@ -41,8 +42,9 @@ class AjakanPenilaianCard extends StatelessWidget {
     final warnaTeks = scheme.onTertiaryContainer;
 
     // Warna sama dengan kartu penilaian di Sirkel saya (tertiaryContainer).
-    return Card.filled(
+    return KartuKaca(
       margin: EdgeInsets.zero,
+      ragam: RagamKaca.warna,
       color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

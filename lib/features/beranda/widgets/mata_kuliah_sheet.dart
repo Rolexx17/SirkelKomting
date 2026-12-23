@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
@@ -122,7 +123,7 @@ class _MataKuliahSheet extends StatelessWidget {
               ] else ...[
                 // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
                 // dalam lingkaran tonal.
-                Card(
+                KartuKaca(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

@@ -12,9 +12,11 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
@@ -567,7 +569,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final rating = DummyData.ratingMentor(id);
     const target = DummyData.jamMinimalSertifikat;
 
-    return Card(
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -670,7 +672,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final ukuran = LencanaItem.ukuranUntukSel(lebarIsi / kolom);
     final daftar = progres.take(kolom).toList();
 
-    return Card(
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -738,7 +740,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       color: scheme.surfaceContainerHighest,
     );
     // 9-E15: satu kartu kaca isi untuk seluruh menu.
-    return Card(
+    return KartuKaca(
       child: Column(
         children: [
           KetukMengecil(
@@ -803,28 +805,35 @@ class _KartuSorotan extends StatelessWidget {
     final warna = context.warna;
     final bahan = context.kacaIsi;
     final text = Theme.of(context).textTheme;
+    final bentuk = bahan.bentuk(AppSizes.radiusSorotan);
     // 9-J6: Material (bukan Container), agar lapisan tekan baris "Memandu N
     // sirkel" tergambar di atas latar kartu, bukan tertutup olehnya.
     return Material(
       color: bahan.pekat(warna.sorotan),
-      shape: bahan.bentuk(AppSizes.radiusSorotan),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.l),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              judul,
-              style: text.titleLarge?.copyWith(
-                color: warna.onSorotan,
-                fontWeight: FontWeight.w800,
+      shape: bentuk,
+      child: AlasKaca(
+        ragam: RagamKaca.utama,
+        warna: warna.sorotan,
+        bentuk: bentuk,
+        bertinta: true,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                judul,
+                style: text.titleLarge?.copyWith(
+                  color: warna.onSorotan,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSizes.xs),
-            isi,
-            const SizedBox(height: AppSizes.m),
-            aksi,
-          ],
+              const SizedBox(height: AppSizes.xs),
+              isi,
+              const SizedBox(height: AppSizes.m),
+              aksi,
+            ],
+          ),
         ),
       ),
     );

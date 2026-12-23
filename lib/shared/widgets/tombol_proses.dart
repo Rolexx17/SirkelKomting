@@ -9,6 +9,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'kaca_buram.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'momen_sukses.dart';
 import 'spinner_tombol.dart';
@@ -169,18 +170,23 @@ class TombolProsesState extends State<TombolProses>
       enabled: widget.onPressed != null && !sibuk,
       child: AnimatedBuilder(
         animation: _bentuk,
-        builder: (context, isi) => FilledButton(
-          onPressed: sibuk ? null : widget.onPressed,
-          style: FilledButton.styleFrom(
-            shape: BentukProses(_bentuk.value, tepi: tepi),
-            // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
-            animationDuration: Duration.zero,
-            // Selama proses warnanya tetap aktif: ini bukan tombol nonaktif.
-            disabledBackgroundColor: sibuk ? bahan.utama : null,
-            disabledForegroundColor: sibuk ? scheme.onPrimary : null,
-          ),
-          child: isi,
-        ),
+        builder: (context, isi) {
+          final bentuk = BentukProses(_bentuk.value, tepi: tepi);
+          return FilledButton(
+            onPressed: sibuk ? null : widget.onPressed,
+            style: FilledButton.styleFrom(
+              shape: bentuk,
+              // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
+              animationDuration: Duration.zero,
+              // Selama proses warnanya tetap aktif: ini bukan tombol nonaktif.
+              disabledBackgroundColor: sibuk ? bahan.utama : null,
+              disabledForegroundColor: sibuk ? scheme.onPrimary : null,
+              // 9-E16: alas kacanya ikut menyusut bersama tombolnya.
+              backgroundBuilder: AlasTombol.proses(bentuk, sibuk: sibuk),
+            ),
+            child: isi,
+          );
+        },
         child: isi,
       ),
     );
@@ -190,7 +196,7 @@ class TombolProsesState extends State<TombolProses>
 /// Bentuk pil yang menyusut ke lingkaran di tengahnya sesuai [susut] (0–1).
 /// Publik agar lebarnya bisa diperiksa test.
 @immutable
-class BentukProses extends OutlinedBorder {
+class BentukProses extends OutlinedBorder implements BentukBerkotak {
   const BentukProses(this.susut, {super.side, this.tepi});
 
   final double susut;
@@ -199,6 +205,7 @@ class BentukProses extends OutlinedBorder {
   final BentukKaca? tepi;
 
   /// Kotak yang benar-benar tergambar di dalam tombol [rect].
+  @override
   Rect kotak(Rect rect) => Rect.fromCenter(
     center: rect.center,
     width: math.max(

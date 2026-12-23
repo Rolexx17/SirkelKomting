@@ -4,6 +4,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/bahan_isi.dart';
 import '../../../core/theme/warna_sirkel.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../beranda_strings.dart';
 
@@ -37,14 +38,13 @@ class AjakanSesiCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final teks = warna.onSorotan;
 
-    // P5: Container berhias (kaca isi berwarna sorotan, sudut 28), sama dengan
+    // P5: Container berhias (WadahKaca berwarna sorotan, sudut 28), sama dengan
     // kartu sesi.
-    return Container(
+    return WadahKaca(
+      ragam: RagamKaca.utama,
+      warna: bahan.pekat(warna.sorotan),
+      bentuk: bahan.bentuk(AppSizes.radiusSorotan),
       padding: const EdgeInsets.all(AppSizes.l),
-      decoration: bahan.hiasan(
-        warna: bahan.pekat(warna.sorotan),
-        bentuk: bahan.bentuk(AppSizes.radiusSorotan),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

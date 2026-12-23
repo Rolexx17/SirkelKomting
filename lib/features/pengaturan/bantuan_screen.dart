@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import 'pengaturan_strings.dart';
 
@@ -24,7 +25,7 @@ class BantuanScreen extends StatelessWidget {
             children: [
               // 8-C3: baris panduan dan FAQ masing-masing dalam kartu
               // bergrup (sudut 24) dengan pemisah warna permukaan.
-              Card(
+              KartuKaca(
                 child: KetukMengecil(
                   child: ListTile(
                     leading: Icon(
@@ -40,7 +41,7 @@ class BantuanScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSizes.m),
-              Card(
+              KartuKaca(
                 child: Column(
                   children: [
                     for (final (i, (tanya, jawab))

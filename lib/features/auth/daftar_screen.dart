@@ -13,6 +13,7 @@ import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
@@ -345,8 +346,9 @@ class _RingkasAkademik extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: AppSizes.s),
-      child: Card.filled(
+      child: KartuKaca(
         margin: EdgeInsets.zero,
+        ragam: RagamKaca.warna,
         color: context.kacaIsi.berwarna(scheme.secondaryContainer),
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.sm),

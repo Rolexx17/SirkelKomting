@@ -10,6 +10,7 @@ import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -270,18 +271,24 @@ class _HalamanPanduanState extends State<_HalamanPanduan>
 
     final teks = ItemMasukBertahap(
       indeks: 2,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
-          Text(widget.judul, style: text.headlineMedium),
-          const SizedBox(height: AppSizes.s),
-          Text(
-            widget.isi,
-            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+      // 9-E16: teks panjang tidak langsung di atas cincin latar.
+      child: KartuKaca(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSizes.m),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 8-C3: judul langkah headlineMedium ExtraBold (dari tema).
+              Text(widget.judul, style: text.headlineMedium),
+              const SizedBox(height: AppSizes.s),
+              Text(
+                widget.isi,
+                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
     final tombol = KetukMengecil(
@@ -415,7 +422,7 @@ class _CuplikanMentor extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Card(
+    return KartuKaca(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),

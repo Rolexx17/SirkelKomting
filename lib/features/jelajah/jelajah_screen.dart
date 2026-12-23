@@ -12,9 +12,11 @@ import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
@@ -612,7 +614,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
             // 9-J15: kaca isi, sama dengan kolom cari di sampingnya.
             backgroundColor: bahan.isian,
             shape: bahan.kapsul,
-          ),
+          ).copyWith(backgroundBuilder: bahan.solid ? null : AlasTombol.ikon),
           onPressed: _bukaFilter,
         ),
       ),
@@ -645,7 +647,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
           padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
           child: Row(
             children: [
-              Expanded(child: cari),
+              // 9-E16: SearchBar tidak punya tempat untuk alas, jadi alasnya di
+              // belakang.
+              Expanded(
+                child: AlasBelakang(
+                  sasaran: SasaranAlas.utuh,
+                  bentuk: bahan.kapsul,
+                  child: cari,
+                ),
+              ),
               batal,
               const SizedBox(width: AppSizes.s),
               filter,

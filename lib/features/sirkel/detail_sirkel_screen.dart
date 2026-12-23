@@ -20,6 +20,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/ikon_simpan.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -944,11 +945,24 @@ class _Konten extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSizes.xl),
-        Text(SirkelStrings.tentang, style: text.titleMedium),
-        const SizedBox(height: AppSizes.s),
-        Text(
-          sirkel.deskripsi,
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        // 9-E16: teks panjang tidak langsung di atas cincin latar.
+        KartuKaca(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.m),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(SirkelStrings.tentang, style: text.titleMedium),
+                const SizedBox(height: AppSizes.s),
+                Text(
+                  sirkel.deskripsi,
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -980,7 +994,7 @@ class _Konten extends StatelessWidget {
         const SizedBox(height: AppSizes.sm),
         // 9-J8: lingkaran kursi di atas panel kaca; warna di baliknya sampul
         // sirkel ini (9-E15: dari LatarHalaman, tidak diburamkan dua kali).
-        Card(
+        KartuKaca(
           child: Padding(
             padding: const EdgeInsets.all(AppSizes.m),
             child: Center(
@@ -1064,7 +1078,7 @@ class _UbinInfo extends StatelessWidget {
     final keterangan = subtitle;
     final tombol = aksi;
 
-    return Card(
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.m),
         child: Column(
@@ -1133,7 +1147,7 @@ class _KartuMentor extends StatelessWidget {
     final kecil = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
 
     return KetukMengecil(
-      child: Card(
+      child: KartuKaca(
         child: InkWell(
           onTap: onTap,
           child: Padding(
