@@ -11,6 +11,7 @@ import '../../core/theme/warna_sirkel.dart';
 import '../../shared/widgets/bingkai_ilustrasi.dart';
 import '../../shared/widgets/gerak_diam.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/logo_sirkel.dart';
@@ -630,7 +631,9 @@ class _TurPengenalanState extends State<_TurPengenalan>
       // Tombol kembali Android ditangani tur sendiri (9-R6).
       canPop: false,
       onPopInvokedWithResult: (sudahKeluar, _) {
-        if (!sudahKeluar) _tombolKembali();
+        // 9-C22: kartu kabar yang terbuka ditutup lebih dulu.
+        if (sudahKeluar || KendaliMaskot.bersama.kartuTerbuka) return;
+        _tombolKembali();
       },
       child: GestureDetector(
         // opaque: semua ketukan ditangkap lapisan ini, layar di bawah tidak tersentuh.

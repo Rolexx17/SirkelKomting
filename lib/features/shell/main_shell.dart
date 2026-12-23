@@ -13,6 +13,7 @@ import '../../routes/gambar_latar.dart';
 import '../../shared/widgets/isi_dari_bawah.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kaca_cair.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
@@ -232,6 +233,18 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   /// Filter mata kuliah awal Jelajah (InputChip, 7-J2); null = tanpa filter.
   String? _mataKuliahJelajah;
+
+  /// 9-E14: chip "KRS saya" menyala saat Jelajah dibuat ulang.
+  bool _krsJelajah = false;
+
+  /// 9-J14: info singkat yang sedang tampil di atas kapsul tab.
+  InfoSingkat? _infoTampil;
+
+  /// 9-J14: true bila info singkat sudah menampilkan sesi [sirkelId], atau
+  /// pengguna menyembunyikannya (sembunyikan = tidak mau diingatkan lagi).
+  bool sesiDiInfo(String sirkelId) =>
+      (_infoTampil?.jenis == JenisInfo.sesi && _infoTampil?.id == sirkelId) ||
+      _infoDisembunyikan.contains('${JenisInfo.sesi.name}-$sirkelId');
 
   // 8-C1: ikon outlined saat tidak terpilih, ikon terisi saat terpilih,
   // sehingga tab aktif terbaca dari bentuknya, bukan hanya warnanya.
@@ -486,14 +499,20 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   /// Pindah ke tab Jelajah dengan SearchBar berisi [kataKunci] dan/atau filter
   /// [mataKuliah] (InputChip), misalnya saat kartu "Mata kuliahmu" di Beranda
-  /// diketuk (7-J2). Jelajah dibuat ulang agar isian awalnya terpakai.
-  void bukaJelajah({String kataKunci = '', String? mataKuliah}) {
+  /// diketuk (7-J2). 9-E14: [hanyaKrs] = chip "KRS saya" menyala. Jelajah dibuat
+  /// ulang agar isian awalnya terpakai.
+  void bukaJelajah({
+    String kataKunci = '',
+    String? mataKuliah,
+    bool hanyaKrs = false,
+  }) {
     final berganti = _index != MainShell.tabJelajah;
     _aturKapsul(ramping: false);
     if (berganti) tutupSnackBarUrungkan(context);
     setState(() {
       _kataKunciJelajah = kataKunci;
       _mataKuliahJelajah = mataKuliah;
+      _krsJelajah = hanyaKrs;
       _versiJelajah++;
       _index = MainShell.tabJelajah;
     });
@@ -540,6 +559,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
           child: JelajahScreen(
             kataKunciAwal: _kataKunciJelajah,
             mataKuliahAwal: _mataKuliahJelajah,
+            krsAwal: _krsJelajah,
           ),
         ),
         const RuangMateriScreen(),
@@ -598,6 +618,9 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
         ),
       );
     }
+
+    // Rail tidak punya info singkat.
+    _infoTampil = null;
 
     // 9-C8: rail di dalam kapsul kaca vertikal yang mengambang. Isi tab hanya
     // tergulir vertikal di sampingnya, jadi tidak ada yang lewat di baliknya.
@@ -672,52 +695,56 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
           tab: _index,
           aktif: _infoNyala && !_turBerjalan,
           disembunyikan: _infoDisembunyikan,
-          builder: (context, info, hadir, adaRuang) => LayoutBuilder(
-            builder: (context, batas) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Penentu tinggi.
-                SizedBox(
-                  width: double.infinity,
-                  height: tinggiTab + (adaRuang ? KapsulInfo.ruang : 0),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: tinggiTab,
-                  child: _kapsulBawah(hadirInfo: hadir),
-                ),
-                if (info != null)
-                  AnimatedBuilder(
-                    animation: _kapsul,
-                    builder: (context, _) {
-                      final letak = KapsulInfo.letak(
-                        _kapsul.value,
-                        lebar: batas.maxWidth,
-                        tinggiTab: tinggiTab,
-                      );
-                      return Positioned(
-                        left: letak.left,
-                        bottom: -letak.bottom,
-                        width: letak.width,
-                        height: letak.height,
-                        child: KapsulInfo(
-                          info: info,
-                          hadir: hadir,
-                          ramping: _kapsul.value,
-                          lebarPenuh: batas.maxWidth,
-                          onKetuk: () => _ketukInfo(info),
-                          onSembunyikan: () => setState(
-                            () => _infoDisembunyikan.add(info.kunci),
-                          ),
-                        ),
-                      );
-                    },
+          builder: (context, info, hadir, adaRuang) {
+            // 9-J14: dibaca sapaan otomatis; yang sedang memudar tidak dihitung.
+            _infoTampil = adaRuang ? info : null;
+            return LayoutBuilder(
+              builder: (context, batas) => Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Penentu tinggi.
+                  SizedBox(
+                    width: double.infinity,
+                    height: tinggiTab + (adaRuang ? KapsulInfo.ruang : 0),
                   ),
-              ],
-            ),
-          ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: tinggiTab,
+                    child: _kapsulBawah(hadirInfo: hadir),
+                  ),
+                  if (info != null)
+                    AnimatedBuilder(
+                      animation: _kapsul,
+                      builder: (context, _) {
+                        final letak = KapsulInfo.letak(
+                          _kapsul.value,
+                          lebar: batas.maxWidth,
+                          tinggiTab: tinggiTab,
+                        );
+                        return Positioned(
+                          left: letak.left,
+                          bottom: -letak.bottom,
+                          width: letak.width,
+                          height: letak.height,
+                          child: KapsulInfo(
+                            info: info,
+                            hadir: hadir,
+                            ramping: _kapsul.value,
+                            lebarPenuh: batas.maxWidth,
+                            onKetuk: () => _ketukInfo(info),
+                            onSembunyikan: () => setState(
+                              () => _infoDisembunyikan.add(info.kunci),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -880,7 +907,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   Widget _denganTombolKembali(Widget isi) => PopScope(
     canPop: _index == MainShell.tabBeranda,
     onPopInvokedWithResult: (didPop, _) {
-      if (didPop) return;
+      // 9-C22: kartu maskot yang terbuka ditutup lebih dulu, bukan pindah tab.
+      if (didPop || KendaliMaskot.bersama.kartuTerbuka) return;
       final scaffold = _kunciScaffold.currentState;
       if (scaffold != null && scaffold.isDrawerOpen) {
         scaffold.closeDrawer();

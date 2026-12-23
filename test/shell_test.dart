@@ -39,6 +39,7 @@ import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buka_buat_sirkel.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/maskot/maskot_strings.dart';
 import 'package:sirkel_mobile/features/materi/detail_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/pembaca_materi_screen.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
@@ -8094,6 +8095,10 @@ void main() {
           await tester.tapAt(kotak.center + geser);
           await tester.pump();
           expect(sapaan, findsOneWidget, reason: '$alasan, $geser');
+          // 9-J14: yang berpintasan menjadi panel, dan tidak menutup sendiri.
+          if (find.byKey(BannerKabar.kunciLuar).evaluate().isNotEmpty) {
+            await tester.tapAt(const Offset(180, 760));
+          }
           await tester.pump(BannerKabar.lamaTampil);
           await tester.pumpAndSettle();
           expect(sapaan, findsNothing, reason: '$alasan, $geser');
@@ -8625,9 +8630,9 @@ void main() {
       await bongkarC16(tester);
     });
 
-    testWidgets('diketuk: jumlah kabar belum dibaca (ketuk lagi → '
-        'Notifikasi), semua sudah dibaca, dan sapaan saat belum masuk; satu '
-        'tombol berlabel per layar', (tester) async {
+    testWidgets('diketuk: jumlah kabar belum dibaca (Buka Notifikasi), semua '
+        'sudah dibaca, dan sapaan saat belum masuk; satu tombol berlabel per '
+        'layar', (tester) async {
       Finder diSapaan(String teks) =>
           find.descendant(of: sapaan, matching: find.text(teks));
       final semantik = tester.ensureSemantics();
@@ -8646,7 +8651,7 @@ void main() {
         diSapaan(NotifikasiStrings.kabarBelumDibaca(belum)),
         findsOneWidget,
       );
-      await tester.tap(sapaan);
+      await tester.tap(diSapaan(MaskotStrings.bukaNotifikasi));
       await tester.pumpAndSettle();
       expect(find.byType(NotifikasiScreen), findsOneWidget);
       expect(sapaan, findsNothing);
@@ -8655,10 +8660,14 @@ void main() {
       navigatorC16(tester).pop();
       await tester.pumpAndSettle();
       await ketukMaskot();
-      expect(diSapaan(NotifikasiStrings.semuaSudahDibaca), findsOneWidget);
+      expect(diSapaan(MaskotStrings.beranda), findsOneWidget);
 
-      // Disela kabar baru, dan tidak diulang setelahnya.
+      // 9-J14: kabar baru menunggu panelnya ditutup, dan panelnya tidak
+      // diulang setelahnya.
       kabarC16(tester);
+      await tester.pumpAndSettle();
+      expect(kabar, findsNothing);
+      await tester.tapAt(const Offset(180, 760));
       await tester.pumpAndSettle();
       expect(sapaan, findsNothing);
       expect(kabar, findsOneWidget);
@@ -10508,6 +10517,143 @@ void main() {
       expect(penandaRail.color!.a, closeTo(KeadaanTetesan.pekat, 1e-6));
       expect(penandaRail.shape, isA<BentukKaca>());
       await bongkarC18(tester);
+    });
+  });
+
+  group('Iterasi 9 (9-C22): tombol kembali Android menutup kartu dulu', () {
+    final kabar = find.byKey(BannerKabar.kunciKartu);
+    final sapaan = find.byKey(BannerKabar.kunciSapaan);
+    final luar = find.byKey(BannerKabar.kunciLuar);
+    final rumah = find.byWidgetPredicate((w) => w is RumahMaskot && w.tampil);
+
+    Future<void> kembali(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    /// Kabar baru yang ditarik menjadi kartu.
+    Future<void> bukaKartu(WidgetTester tester) async {
+      providerDari<NotifikasiProvider>(tester).tambah(
+        teks: 'Kabar uji.',
+        pesan: const PesanSingkat(inti: 'Kabar uji', tentang: 'Isinya'),
+        jenis: JenisNotifikasi.jadwal,
+      );
+      await tester.pumpAndSettle();
+      final jari = await tester.startGesture(tester.getCenter(kabar));
+      for (var i = 0; i < 3; i++) {
+        await jari.moveBy(const Offset(0, 21));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(luar, findsOneWidget);
+    }
+
+    Future<void> bongkarC22(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    testWidgets('MainShell: kartu kabar & panel ditutup dulu, tabnya tetap; '
+        'kembali berikutnya baru ke Beranda', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      for (final tab in const [MainShell.tabJelajah, MainShell.tabProfil]) {
+        shell.pindahTab(tab);
+        await tester.pumpAndSettle();
+        await bukaKartu(tester);
+        await kembali(tester);
+        expect(kabar, findsNothing, reason: '$tab');
+        expect(luar, findsNothing, reason: '$tab');
+        expect(shell.indexAktif, tab);
+
+        await tester.tap(rumah);
+        await tester.pumpAndSettle();
+        expect(luar, findsOneWidget, reason: '$tab');
+        await kembali(tester);
+        expect(sapaan, findsNothing, reason: '$tab');
+        expect(shell.indexAktif, tab);
+
+        await kembali(tester);
+        expect(shell.indexAktif, MainShell.tabBeranda);
+      }
+
+      // Di Beranda tombol kembali milik sistem (keluar aplikasi), kecuali
+      // selama kartunya terbuka.
+      bool ditahan() =>
+          ModalRoute.of(tester.element(find.byType(MainShell)))!
+              .popDisposition ==
+          RoutePopDisposition.doNotPop;
+      expect(ditahan(), isFalse);
+      await bukaKartu(tester);
+      expect(ditahan(), isTrue);
+      await kembali(tester);
+      expect(luar, findsNothing);
+      expect(ditahan(), isFalse);
+      expect(shell.indexAktif, MainShell.tabBeranda);
+      await bongkarC22(tester);
+    });
+
+    testWidgets('Detail (route biasa & RuteZoom): kartunya dulu, baru '
+        'halamannya; tarikan zoom ditahan selama kartunya terbuka', (
+      tester,
+    ) async {
+      for (final zoom in const [false, true]) {
+        await _pasangC10(
+          tester,
+          const MainShell(initialIndex: MainShell.tabJelajah),
+          layar: _hpC10,
+        );
+        if (zoom) {
+          bukaDetailSirkel(tester.element(find.byType(SirkelCard).first));
+        } else {
+          tester
+              .state<NavigatorState>(find.byType(Navigator).first)
+              .pushNamed(AppRoutes.detailSirkel, arguments: 's4');
+        }
+        await tester.pumpAndSettle();
+        final halaman = find.byType(DetailSirkelScreen);
+        final rute = ModalRoute.of(tester.element(halaman))!;
+        expect(rute is RuteZoom<dynamic>, zoom);
+        await bukaKartu(tester);
+        expect(rute.popGestureEnabled, isFalse, reason: '$zoom');
+        await kembali(tester);
+        expect(luar, findsNothing, reason: '$zoom');
+        expect(halaman, findsOneWidget, reason: '$zoom');
+        await kembali(tester);
+        expect(halaman, findsNothing, reason: '$zoom');
+        expect(find.byType(MainShell), findsOneWidget, reason: '$zoom');
+      }
+      await bongkarC22(tester);
+    });
+
+    testWidgets('dialog yang terbuka sendiri di atas kartu: tombol kembali '
+        'tetap menutup kartunya dulu; kartu ditutup cara lain → normal', (
+      tester,
+    ) async {
+      await _pasangC10(tester, const PengaturanScreen(), layar: _hpC10);
+      await bukaKartu(tester);
+      showDialog<void>(
+        context: tester.element(find.byType(PengaturanScreen)),
+        builder: (_) => const AlertDialog(title: Text('uji')),
+      );
+      await tester.pumpAndSettle();
+      await kembali(tester);
+      expect(luar, findsNothing);
+      expect(find.text('uji'), findsOneWidget);
+      await kembali(tester);
+      expect(find.text('uji'), findsNothing);
+
+      await bukaKartu(tester);
+      await tester.tapAt(const Offset(180, 700));
+      await tester.pumpAndSettle();
+      expect(KendaliMaskot.bersama.kartuTerbuka, isFalse);
+      expect(
+        ModalRoute.of(tester.element(find.byType(PengaturanScreen)))!
+            .popDisposition,
+        isNot(RoutePopDisposition.doNotPop),
+      );
+      await bongkarC22(tester);
     });
   });
 
