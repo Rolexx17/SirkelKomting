@@ -128,29 +128,26 @@ class _SimpananScreenState extends State<SimpananScreen> {
     return DefaultTabController(
       length: 2,
       animationDuration: AppMotion.durasi(context, AppMotion.panjang),
-      // 9-R8: judul besar tergulir, TabBar menempel di panel kacanya.
+      // 9-R8: judul besar tergulir, TabBar menempel di kepala halaman.
       child: HalamanTabJudulBesar(
         judul: ProfilStrings.simpananJudul,
         // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
         // (geser kartu ke kiri untuk menghapus).
         bisaDigeser: false,
-        tabBar: PreferredSize(
-          preferredSize: const Size.fromHeight(kTextTabBarHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: IsiPanel.jarakTab),
-            child: TabBar(
-              // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-              indicator: IndikatorKaca.untuk(
-                Theme.of(context).colorScheme,
-                solid: context.kacaIsi.solid,
-              ),
-              indicatorAnimation: TabIndicatorAnimation.elastic,
-              onTap: getarTab,
-              tabs: [
-                Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
-                Tab(text: ProfilStrings.tabMateri(materi.length)),
-              ],
+        // 9-C19: wadahnya sama dengan Sirkel saya.
+        tabBar: TabTersegmen(
+          tabBar: TabBar(
+            // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+            indicator: IndikatorKaca.untuk(
+              Theme.of(context).colorScheme,
+              solid: context.kacaIsi.solid,
             ),
+            indicatorAnimation: TabIndicatorAnimation.elastic,
+            onTap: getarTab,
+            tabs: [
+              Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
+              Tab(text: ProfilStrings.tabMateri(materi.length)),
+            ],
           ),
         ),
         tab: [
@@ -274,7 +271,8 @@ class _SimpananScreenState extends State<SimpananScreen> {
       MediaQuery.viewPaddingOf(context).top +
       kToolbarHeight +
       kTextTabBarHeight +
-      IsiPanel.sisip * 2;
+      TabTersegmen.jarakDalam * 2 +
+      SliverJudulBesar.sisipBawah * 2;
 
   Widget _gridSirkel(BuildContext context, List<Sirkel> daftar) {
     // P7: 1 kolom di ponsel, 2 di 600–839, 3 di ≥ 840 (sama dengan Jelajah).

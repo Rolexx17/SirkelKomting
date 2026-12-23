@@ -58,6 +58,9 @@ class DenahScreen extends StatelessWidget {
   /// Key kartu info ruang tujuan (dipakai test).
   static const kunciInfo = ValueKey('denah-info');
 
+  /// Jarak TabBar lantai (sudut 24) dari tepi panelnya (sudut 28): sepusat.
+  static const _sisipPanel = AppSizes.xs;
+
   /// Lebar kartu info di samping denah saat landscape.
   static const _lebarInfo = 340.0;
 
@@ -115,18 +118,16 @@ class DenahScreen extends StatelessWidget {
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(
-              kTextTabBarHeight + IsiPanel.sisip * 2,
+              kTextTabBarHeight + _sisipPanel * 2,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: IsiPanel.jarakTepi,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
               child: KacaBuram.permukaan(
                 child: Material(
                   // Lapisan tekan tab tergambar di atas kacanya.
                   type: MaterialType.transparency,
                   child: Padding(
-                    padding: const EdgeInsets.all(IsiPanel.sisip),
+                    padding: const EdgeInsets.all(_sisipPanel),
                     child: TabBar(
                       // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya &
                       // Simpanan.

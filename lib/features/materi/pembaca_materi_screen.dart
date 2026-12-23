@@ -671,11 +671,16 @@ class _KepalaPembaca extends StatelessWidget {
   Widget build(BuildContext context) {
     final atas = MediaQuery.paddingOf(context).top;
     return Stack(
+      // Jalurnya memudar sampai di bawah tepi bar.
+      clipBehavior: Clip.none,
       children: [
         // Di balik tombol & kapsul judul.
         _jalur(
-          (tergulir, t) =>
-              JalurStatus(tampil: tergulir, sejauh: kToolbarHeight * (1 - t)),
+          (tergulir, t) => JalurStatus(
+            tampil: tergulir,
+            penuh: JalurStatus.penuhBar * (1 - t),
+            pudar: JalurStatus.pudarBar * (1 - t),
+          ),
         ),
         Positioned(
           left: 0,

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui show ClipOp;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/responsive.dart';
 import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
@@ -262,7 +264,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
   }
 
   /// P6: CustomScrollView agar judul dan grid tergulir bersama, sedangkan
-  /// filter tetap menempel di panel kacanya (9-E7).
+  /// filter tetap menempel di kepala halaman (9-E7).
   Widget _daftar(BuildContext context, double lebar, double ruangBawah) {
     // Filter: "Semua" menampilkan semuanya, chip lain hanya mata kuliah yang sama.
     final hasil = _materi.terfilter;
@@ -526,7 +528,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
         // 8-E2: kolom dropdown berbentuk pil (perilaku keyboard 7.1b tidak
         // berubah; hanya gaya garis tepi lewat Theme).
         child: Theme(
-          data: _temaPil(Theme.of(context)),
+          data: _temaPil(Theme.of(context), context.kacaIsi),
           // 9-E16: alas kaca di belakang kolomnya.
           child: AlasBelakang(
             sasaran: SasaranAlas.kolom,
@@ -566,23 +568,133 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     );
   }
 
-  /// Tema dengan garis tepi kolom berbentuk pil (sudut setengah tinggi
-  /// kolom), warna garis sama dengan tema aplikasi.
-  static ThemeData _temaPil(ThemeData tema) {
-    OutlineInputBorder pil(Color warna, double tebal) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(_radiusPil),
-      borderSide: BorderSide(color: warna, width: tebal),
-    );
+  /// Tema dengan garis tepi kolom berbentuk pil (sudut setengah tinggi kolom).
+  /// 9-C19: garis cahayanya sama dengan kolom cari Jelajah, bukan garis abu-abu;
+  /// saat difokuskan tetap garis primary. "Kurangi transparansi": garis outline.
+  static ThemeData _temaPil(ThemeData tema, BahanIsi bahan) {
     final scheme = tema.colorScheme;
+    final tanpaCahaya = bahan.terang.withValues(alpha: 0);
+    _TepiKolomKaca pil(BorderSide garis, Color terang) => _TepiKolomKaca(
+      borderRadius: BorderRadius.circular(_radiusPil),
+      borderSide: garis,
+      terang: terang,
+    );
+    final biasa = bahan.solid
+        ? pil(BorderSide(color: scheme.outline), tanpaCahaya)
+        : pil(BorderSide.none, bahan.terang);
     return tema.copyWith(
       inputDecorationTheme: tema.inputDecorationTheme.copyWith(
-        border: pil(scheme.outline, 1),
-        enabledBorder: pil(scheme.outline, 1),
-        focusedBorder: pil(scheme.primary, 2),
+        border: biasa,
+        enabledBorder: biasa,
+        focusedBorder: pil(
+          BorderSide(color: scheme.primary, width: 2),
+          tanpaCahaya,
+        ),
       ),
     );
   }
 
   /// Setengah tinggi kolom (56) → ujung kolom membulat penuh.
   static const _radiusPil = AppSizes.searchBarHeight / 2;
+}
+
+/// 9-C19: tepi kolom isian dari garis cahaya kaca isi ([BentukKaca]), seperti
+/// kolom cari. [borderSide] tetap bisa dipakai (garis fokus), dan keduanya
+/// berganti dengan pudar. Celah untuk label yang naik ke garis tepi tetap ada.
+class _TepiKolomKaca extends OutlineInputBorder {
+  const _TepiKolomKaca({
+    super.borderSide,
+    super.borderRadius,
+    super.gapPadding,
+    required this.terang,
+  });
+
+  final Color terang;
+
+  @override
+  _TepiKolomKaca copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _TepiKolomKaca(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+    gapPadding: gapPadding ?? this.gapPadding,
+    terang: terang,
+  );
+
+  @override
+  _TepiKolomKaca scale(double t) => _TepiKolomKaca(
+    borderSide: borderSide.scale(t),
+    borderRadius: borderRadius * t,
+    gapPadding: gapPadding * t,
+    terang: terang,
+  );
+
+  static _TepiKolomKaca _antara(_TepiKolomKaca a, _TepiKolomKaca b, double t) =>
+      _TepiKolomKaca(
+        borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t),
+        borderRadius: BorderRadius.lerp(a.borderRadius, b.borderRadius, t)!,
+        gapPadding: b.gapPadding,
+        terang: Color.lerp(a.terang, b.terang, t)!,
+      );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      a is _TepiKolomKaca ? _antara(a, this, t) : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      b is _TepiKolomKaca ? _antara(this, b, t) : super.lerpTo(b, t);
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) {
+    if (terang.a > 0) {
+      canvas.save();
+      if (gapStart != null && gapExtent > 0 && gapPercentage > 0) {
+        // Celah yang sama dengan OutlineInputBorder.
+        final lebar = (gapExtent + gapPadding * 2) * gapPercentage;
+        final awal = textDirection == TextDirection.rtl
+            ? gapStart + gapPadding - lebar
+            : gapStart - gapPadding;
+        canvas.clipRect(
+          Rect.fromLTWH(
+            rect.left + math.max(0, awal),
+            rect.top - AppSizes.xs,
+            lebar,
+            AppSizes.s,
+          ),
+          clipOp: ui.ClipOp.difference,
+        );
+      }
+      BentukKaca(
+        borderRadius: borderRadius,
+        terang: terang,
+      ).paint(canvas, rect, textDirection: textDirection);
+      canvas.restore();
+    }
+    if (borderSide.style == BorderStyle.none) return;
+    super.paint(
+      canvas,
+      rect,
+      gapStart: gapStart,
+      gapExtent: gapExtent,
+      gapPercentage: gapPercentage,
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      super == other && other is _TepiKolomKaca && other.terang == terang;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, terang);
 }

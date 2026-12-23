@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../routes/app_routes.dart';
 import '../../routes/gambar_latar.dart';
@@ -44,7 +45,7 @@ import 'tetesan_tab.dart';
 /// Material-nya, tetapi berada di dalam kapsul kaca yang mengambang, dengan
 /// satu pil penanda yang meluncur "meleleh" ke tab yang dipilih. Di ponsel
 /// kapsulnya mengecil (ikon saja) saat isi digulir ke bawah. 9-C18: di ponsel
-/// pil itu menjadi tetesan kaca selama berpindah atau diseret ([TetesanTab]).
+/// pil itu berlensa selama berpindah atau diseret ([TetesanTab]).
 ///
 /// 9-C11: di ponsel, satu info singkat ([PemantauInfo], [KapsulInfo]) tampil
 /// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot di dinding
@@ -759,11 +760,13 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       required double pudar,
       required double turun,
     }) {
-      // onPrimary hanya selama pil primary benar-benar di baliknya.
-      final terpilih = Color.lerp(
+      // 9-C20: warna ikon & label tab ke-[i], sepekat warna penanda di baliknya;
+      // sama untuk tab yang ditinggalkan & yang dituju, jadi tidak melompat saat
+      // tab terpilih berganti.
+      Color warna(int i) => Color.lerp(
         scheme.onSurface,
-        scheme.onPrimary,
-        tetesan.tertutup(_index),
+        scheme.onPrimaryContainer,
+        tetesan.tertutup(i),
       )!;
       return Transform.translate(
         offset: Offset(0, turun),
@@ -780,32 +783,33 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
             // detektor sebagai "selesai", jadi dibatalkan di sini lebih dulu.
             child: Listener(
               onPointerCancel: (_) => _seretLepas(batal: true),
-              child: NavigationBarTheme(
-                data: temaBar.copyWith(
-                  iconTheme: WidgetStateProperty<IconThemeData?>.fromMap({
-                    WidgetState.selected: IconThemeData(color: terpilih),
-                    WidgetState.any: IconThemeData(color: scheme.onSurface),
-                  }),
-                ),
-                child: NavigationBar(
-                  height: tinggi,
-                  backgroundColor: Colors.transparent,
-                  indicatorColor: Colors.transparent,
-                  labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap({
-                    WidgetState.selected: label(
-                      const {WidgetState.selected},
-                      terpilih,
-                      pudar,
-                    ),
-                    WidgetState.any: label(const {}, scheme.onSurface, pudar),
-                  }),
-                  selectedIndex: _index,
-                  onDestinationSelected: _ketukTab,
-                  destinations: [
-                    for (var i = 0; i < _ikon.length; i++)
-                      NavigationDestination(
+              child: NavigationBar(
+                height: tinggi,
+                backgroundColor: Colors.transparent,
+                indicatorColor: Colors.transparent,
+                selectedIndex: _index,
+                onDestinationSelected: _ketukTab,
+                destinations: [
+                  for (var i = 0; i < _ikon.length; i++)
+                    NavigationBarTheme(
+                      data: temaBar.copyWith(
+                        iconTheme: WidgetStatePropertyAll(
+                          IconThemeData(color: warna(i)),
+                        ),
+                        labelTextStyle: WidgetStateProperty<TextStyle?>.fromMap(
+                          {
+                            WidgetState.selected: label(
+                              const {WidgetState.selected},
+                              warna(i),
+                              pudar,
+                            ),
+                            WidgetState.any: label(const {}, warna(i), pudar),
+                          },
+                        ),
+                      ),
+                      child: NavigationDestination(
                         key: _kunciTur(i),
-                        // 9-C18: membesar di balik tetesannya.
+                        // 9-C18: membesar di balik lensanya.
                         icon: Transform.scale(
                           scale: tetesan.skala(i),
                           child: Icon(_ikon[i]),
@@ -819,8 +823,8 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                         ),
                         label: _label[i],
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -852,7 +856,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
               jumlah: _ikon.length,
               indeks: _index,
               seret: _seretPil,
-              warna: scheme.primary,
+              warna: scheme.primaryContainer,
               bentukPil: _bentukPil,
               jarak: _jarakPil,
               isi: (context, tetesan) => navigasi(
@@ -896,6 +900,10 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// tujuan yang harus digulir dulu mudah dikira tidak ada.
   Widget _rail({required bool tampilLabel}) {
     final scheme = Theme.of(context).colorScheme;
+    // Seperti TetesanTab: mode Kurangi & Kurangi transparansi = solid.
+    final solid =
+        context.kurangiTransparansi ||
+        AppMotion.durasi(context, AppMotion.meleleh) == Duration.zero;
     final baris = MediaQuery.textScalerOf(context)
         .scale(_tinggiLabel)
         .ceilToDouble();
@@ -932,12 +940,16 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
           fit: BoxFit.scaleDown,
           child: SizedBox(
             height: math.max(tinggi, perlu(_tinggiMenuPendek, _tinggiTujuan)),
-            // 9-C8: pil yang sama dengan tab bawah, meluncur vertikal.
+            // 9-C8: penanda yang sama dengan tab bawah (9-C20: tanpa lensa),
+            // meluncur vertikal.
             child: PilTerukur(
               kunci: _kunciIkonRail,
               indeks: _index,
               ukuranPil: _pilRail,
-              warna: scheme.primary,
+              warna: scheme.primaryContainer.withValues(
+                alpha: solid ? 1 : KeadaanTetesan.pekat,
+              ),
+              bentuk: solid ? const StadiumBorder() : context.kacaIsi.kapsul,
               child: NavigationRail(
                 // Latar & indikatornya dari KacaBuram dan PilTerukur.
                 backgroundColor: Colors.transparent,

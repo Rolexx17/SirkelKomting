@@ -7,6 +7,7 @@ import '../../core/theme/bahan_isi.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
@@ -201,13 +202,13 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
         // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
-        // besar tergulir, TabBar menempel di panel kacanya.
+        // besar tergulir, TabBar menempel di kepala halaman.
         child: DefaultTabController(
           length: 3,
           animationDuration: AppMotion.durasi(context, AppMotion.panjang),
           child: HalamanTabJudulBesar(
             judul: SirkelSayaStrings.judul,
-            tabBar: _TabTersegmen(
+            tabBar: TabTersegmen(
               tabBar: TabBar(
                 // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
                 indicator: IndikatorKaca.untuk(
@@ -333,7 +334,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         ? sesiBerikutnyaSetelah(sesi, terpilih)
         : null;
 
-    // 8-C3: jarak atas 0 (panel tab sudah memberi jarak bawah) dan jarak di
+    // 8-C3: jarak atas 0 (kepala halaman sudah memberi jarak bawah) dan jarak di
     // bawah strip minggu 12 (9-C18; dulu 16), mengimbangi tab setinggi 48 agar
     // tombol "Sesi berikutnya" tetap terlihat tanpa gulir di 360×800.
     return _isiJadwal([
@@ -783,38 +784,6 @@ class _NilaiDiberikan extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 8-C3: TabBar di dalam wadah pil (9-E15: kaca isi) sehingga tampak
-/// seperti tombol tersegmen; indikatornya pil kaca (9-C8).
-class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
-  const _TabTersegmen({required this.tabBar});
-
-  final TabBar tabBar;
-
-  /// Jarak wadah ke tab (2): tinggi wadahnya 48 + 2 (garis indikator TabBar) +
-  /// 2×2 = 54. 9-C18: jaraknya ke tepi panel di atas & di bawahnya dari
-  /// IsiPanel.sisip.
-  static const _jarakDalam = AppSizes.xs / 2;
-
-  @override
-  Size get preferredSize =>
-      Size.fromHeight(tabBar.preferredSize.height + _jarakDalam * 2);
-
-  @override
-  Widget build(BuildContext context) {
-    final bahan = context.kacaIsi;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: WadahKaca(
-        ragam: RagamKaca.isian,
-        warna: bahan.isian,
-        bentuk: bahan.kapsul,
-        padding: const EdgeInsets.all(_jarakDalam),
-        child: tabBar,
       ),
     );
   }

@@ -17,8 +17,8 @@ import 'lingkup_latar.dart';
 /// - [tipis]: panel kecil & tombol di atas gambar; paling bening. Isinya hanya
 ///   ikon & label onSurface/onSurfaceVariant (lihat [NadaKaca]).
 /// - [tebal]: rail, kartu info denah, dan pesan maskot.
-/// - [lembar]: sheet, dialog, menu, Drawer, kartu tur, bar aksi, dan panel di
-///   bawah bar; paling pekat karena berisi teks panjang dan tombol berwarna
+/// - [lembar]: sheet, dialog, menu, Drawer, kartu tur, bar aksi, dan panel lantai
+///   Denah; paling pekat karena berisi teks panjang dan tombol berwarna
 ///   primary/error.
 ///
 /// 9-J13: kaca cair ([KacaBuram.cair]) memakai satu nada & kepekatan sendiri.
@@ -239,8 +239,8 @@ class KacaBuram extends StatelessWidget {
   });
 
   /// 9-J16: permukaan besar yang berisi teks panjang (sheet, dialog, menu,
-  /// Drawer, kartu tur, form Masuk & Daftar; 9-C18: bar aksi & panel di bawah bar
-  /// judul): tepinya bening & tertekuk seperti
+  /// Drawer, kartu tur, form Masuk & Daftar; 9-C18: bar aksi & panel lantai
+  /// Denah): tepinya bening & tertekuk seperti
   /// kapsul tab, tengahnya buram & pekat. Isinya berjarak paling sedikit
   /// [AppSizes.tepiPermukaan] dari tepi; teks onSurface, onSurfaceVariant,
   /// primary, dan error ≥ 4,5:1 mulai 16 px ke dalam.
@@ -1024,32 +1024,31 @@ class LingkupTenang extends InheritedWidget {
   bool updateShouldNotify(LingkupTenang lama) => lama.tenang != tenang;
 }
 
-/// 9-C18: tetesan kaca di ATAS isi yang sudah digambar (ikon & label tab): bening,
-/// membelokkannya sedikit di tepi, tanpa meratakan tengahnya. Dipasang hanya selama
-/// tetesannya bergerak.
+/// 9-C18: lensa penanda tab, di ATAS isi yang sudah digambar (ikon & label tab):
+/// bening, membelokkannya sedikit di tepi, tanpa meratakan tengahnya. Dipasang
+/// hanya selama penandanya bergerak.
+///
+/// 9-C20: tanpa warna & garis cahaya sendiri; keduanya milik penandanya, yang
+/// terlihat terus. Jadi tanpa shader atau tanpa jatah tersisa bayangannya saja.
 ///
 /// Tidak mengental: letaknya digambar ulang di setiap frame geraknya, jadi
-/// lensanya selalu tepat dan langsung penuh. Tanpa shader atau tanpa jatah:
-/// lapisan tipis dengan cahaya tepi & bayangan yang sama. Tidak menerima sentuhan.
+/// lensanya selalu tepat dan langsung penuh. Tidak menerima sentuhan.
 class KacaTetesan extends StatefulWidget {
   const KacaTetesan({super.key, required this.hadir, required this.bentuk});
 
-  /// Seberapa jauh tetesannya hadir (0–1).
+  /// Seberapa jauh lensanya hadir (0–1).
   final double hadir;
   final ShapeBorder bentuk;
 
-  /// 9.16c: porsi geseran kaca cair biasa (±14 dari 46 px). Tetesannya hanya
-  /// selebar satu tab; geseran penuh memecah label di tepinya.
-  static const belok = 0.3;
+  /// 9.16d: porsi geseran kaca cair biasa (±7 dari 46 px). Tetesannya hanya
+  /// selebar satu tab; geseran yang lebih besar memecah label di tepinya.
+  static const belok = 0.15;
 
   @override
   State<KacaTetesan> createState() => _KacaTetesanState();
 }
 
 class _KacaTetesanState extends State<KacaTetesan> {
-  /// Kepekatan lapisan cadangannya; ikon di baliknya tetap jelas.
-  static const _alfaCadangan = 0.12;
-
   @override
   void initState() {
     super.initState();
@@ -1093,7 +1092,7 @@ class _KacaTetesanState extends State<KacaTetesan> {
                   nada: NadaKaca.tetesan,
                   nadaTepi: NadaKaca.tetesan,
                   lembar: null,
-                  terang: terang,
+                  terang: terang.withValues(alpha: 0),
                   kilau: kilau.a,
                   hadir: hadir,
                   belok: KacaTetesan.belok,
@@ -1103,17 +1102,7 @@ class _KacaTetesanState extends State<KacaTetesan> {
                   jernih: true,
                   child: ColoredBox(color: scheme.surface.withValues(alpha: 0)),
                 )
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(
-                      color: sekuat(
-                        scheme.surface.withValues(alpha: _alfaCadangan),
-                      ),
-                    ),
-                    TepiCahaya(bentuk: bentuk, kekuatan: hadir, kilau: true),
-                  ],
-                ),
+              : const SizedBox.expand(),
         ),
       ),
     );

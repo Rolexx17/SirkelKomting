@@ -407,8 +407,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
     // cari yang menempel; bar ringkas ditiadakan dan chip ikut tergulir.
     final chipMenempel = !landscapeHp(context);
     final tinggiChip = _tinggiChip(context);
-    // 9-C18: di dalam panel kacanya, kolom cari berjarak sama (12) dari tepi atas,
-    // kiri, dan kanan: s + IsiPanel.sisip.
     const tinggiCari = AppSizes.s + AppSizes.searchBarHeight + AppSizes.s;
 
     return Scaffold(

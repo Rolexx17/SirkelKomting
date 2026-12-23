@@ -9,20 +9,26 @@ import '../../core/constants/app_sizes.dart';
 import 'gambar_matang.dart';
 import 'lingkup_latar.dart';
 
-/// 9-C18: jalur di balik jam & baterai. Bar atas tidak lagi berlatar selebar
-/// layar, jadi isi yang tergulir lewat sampai ke tepi atas layar. Di sini gambar
-/// latar halamannya ([LatarMatang]) digambar sekali lagi di atas isi itu, setinggi
-/// status bar, lalu memudar dalam [sejauh] px berikutnya. Tanpa blur, garis, atau
-/// warna sendiri: yang terlihat hanya isi yang menghilang ke dalam latarnya.
+/// 9-C18: jalur di balik bar atas. Bar atas tidak lagi berlatar selebar layar,
+/// jadi isi yang tergulir lewat sampai ke tepi atas layar. Di sini gambar latar
+/// halamannya ([LatarMatang]) digambar sekali lagi di atas isi itu, lalu memudar.
+/// Tanpa blur, garis, atau warna sendiri: yang terlihat hanya isi yang larut ke
+/// dalam latarnya.
 ///
-/// 9.16c: bar yang berisi tombol & kapsul judul memakai jalur sepanjang barnya,
-/// sehingga potongan teks di sela-selanya makin samar ke atas.
+/// Jalurnya penuh setinggi status bar + [penuh], lalu memudar dalam [pudar] px
+/// berikutnya (9-C19):
+/// - bar berisi tombol & kapsul judul: [penuhBar] & [pudarBar], jadi tidak ada
+///   potongan teks yang terbaca di sela-selanya;
+/// - kepala yang menyatu (kolom cari, filter, TabBar): penuh sampai tepi bawah
+///   kepalanya, sehingga isi larut sebelum sampai ke sana;
+/// - hanya jam & baterai (bawaan: Denah, dan Pembaca yang barnya menyingkir).
 ///
 /// [tampil] false (halaman di puncak) = tidak menggambar apa pun. Tanpa gambar
 /// latar (Kurangi transparansi, di test, atau belum siap): warna surface dengan
 /// pudar yang sama.
 ///
-/// Letakkan di `flexibleSpace` bar, di belakang tombol dan judulnya.
+/// Letakkan di `flexibleSpace` bar, di belakang tombol dan judulnya. Bagian yang
+/// memudar boleh melewati tepi bawah bar, jadi Stack-nya tidak memotong.
 ///
 /// Dasar: Apple HIG — isi mendapat seluruh layar, tetapi ikon sistem tidak
 /// pernah beradu dengan teks di baliknya.
@@ -30,26 +36,33 @@ class JalurStatus extends StatelessWidget {
   const JalurStatus({
     super.key,
     this.tampil = true,
-    this.sejauh = pudar,
+    this.penuh = 0,
+    this.pudar = pudarPendek,
     this.kekuatan = 1,
   });
 
   final bool tampil;
 
-  /// Jarak memudarnya di bawah status bar: [pudar], atau setinggi bar ringkasnya.
-  final double sejauh;
+  /// Sejauh ini di bawah status bar jalurnya masih penuh.
+  final double penuh;
+
+  /// Jarak memudarnya sesudah itu.
+  final double pudar;
 
   /// Pengali kepekatannya (0–1), untuk jalur yang hadir mengikuti gerak lain.
   final double kekuatan;
 
-  /// Jarak memudar yang pendek: hanya untuk jam & baterai (Denah, dan Pembaca
-  /// yang barnya sudah menyingkir).
-  static const pudar = AppSizes.m;
+  /// Untuk jam & baterai saja.
+  static const pudarPendek = AppSizes.m;
 
-  /// Bagian yang memudar sepanjang [sejauh] digambar sekian lapis, masing-masing
+  /// Penuh sampai tengah tombol, lalu habis 8 px di bawah bar ringkas.
+  static const penuhBar = kToolbarHeight / 2;
+  static const pudarBar = kToolbarHeight / 2 + AppSizes.s;
+
+  /// Bagian yang memudar sepanjang [pudar] digambar sekian lapis, masing-masing
   /// paling tebal [tebalIrisan] px, sehingga tangganya tidak terlihat.
-  static int banyakIrisan(double sejauh) =>
-      math.max(_irisanMinimum, (sejauh / tebalIrisan).ceil());
+  static int banyakIrisan(double pudar) =>
+      math.max(_irisanMinimum, (pudar / tebalIrisan).ceil());
   static const tebalIrisan = 1.5;
   static const _irisanMinimum = 24;
 
@@ -62,15 +75,15 @@ class JalurStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final atas = MediaQuery.paddingOf(context).top;
-    // HP landscape & layar lebar tanpa status bar.
-    if (atas == 0) return const SizedBox.shrink();
+    final atas = MediaQuery.paddingOf(context).top + penuh;
+    // Layar tanpa status bar, dan tidak ada bar yang perlu dijaga.
+    if (atas <= 0) return const SizedBox.shrink();
     final warna = Theme.of(context).colorScheme.surface;
     final latar = LingkupLatar.maybeOf(context);
     return IgnorePointer(
       child: SizedBox(
         width: double.infinity,
-        height: atas + sejauh,
+        height: atas + pudar,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: tampil ? 1 : 0),
           duration: AppMotion.durasi(context, AppMotion.pendek),
@@ -123,6 +136,9 @@ class RenderJalurStatus extends RenderBox {
 
   /// 0 = tidak menggambar apa pun.
   double get kuat => _kuat;
+
+  /// Tinggi bagian yang penuh, dari tepi atas layar.
+  double get tinggiPenuh => _atas;
 
   void _atur(LatarMatang? latar, Color warna, double atas, double kuat) {
     if (!identical(latar, _latar)) {
@@ -232,10 +248,10 @@ class RenderJalurStatus extends RenderBox {
     }
 
     iris(0, _atas, kuat);
-    final sejauh = size.height - _atas;
-    if (sejauh <= 0) return;
-    final irisan = JalurStatus.banyakIrisan(sejauh);
-    final tinggi = sejauh / irisan;
+    final pudar = size.height - _atas;
+    if (pudar <= 0) return;
+    final irisan = JalurStatus.banyakIrisan(pudar);
+    final tinggi = pudar / irisan;
     for (var i = 0; i < irisan; i++) {
       iris(
         _atas + i * tinggi,

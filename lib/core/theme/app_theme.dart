@@ -219,19 +219,20 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
         shape: isi.bentuk(),
       ),
-      // Indikator tab terpilih = pil primary dengan ikon onPrimary dan label
-      // tebal, sehingga posisi pengguna terlihat jelas (8-J1).
+      // Indikator tab terpilih = pil primaryContainer (9-C20) dengan ikon terisi &
+      // label tebal onPrimaryContainer, sehingga posisi pengguna terlihat jelas
+      // tanpa bergantung pada warnanya (8-J1).
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainer,
         elevation: 0,
-        indicatorColor: scheme.primary,
+        indicatorColor: scheme.primaryContainer,
         indicatorShape: const StadiumBorder(),
         overlayColor: _lapisanTekan(scheme.onSurface),
         // 8.1c: fromMap (bukan resolveWith) agar bisa dibandingkan dengan ==.
         // resolveWith membungkus closure baru setiap AppTheme dibuat, sehingga
         // dua tema yang sama dianggap berbeda dan animasi tema berjalan.
         iconTheme: WidgetStateProperty<IconThemeData?>.fromMap({
-          WidgetState.selected: IconThemeData(color: scheme.onPrimary),
+          WidgetState.selected: IconThemeData(color: scheme.onPrimaryContainer),
           // 9-J13: di atas kaca cair hanya onSurface yang cukup kontras.
           WidgetState.any: IconThemeData(color: scheme.onSurface),
         }),
@@ -248,9 +249,9 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surface,
         elevation: 0,
-        indicatorColor: scheme.primary,
+        indicatorColor: scheme.primaryContainer,
         indicatorShape: const StadiumBorder(),
-        selectedIconTheme: IconThemeData(color: scheme.onPrimary),
+        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         selectedLabelTextStyle: tt.labelMedium?.copyWith(
           color: scheme.onSurface,

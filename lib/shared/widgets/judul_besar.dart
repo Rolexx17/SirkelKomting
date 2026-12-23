@@ -13,9 +13,12 @@ import 'masuk_bertahap.dart';
 ///   besar rata kiri + [subjudul] di bawahnya.
 /// - Digulir (9-C18): barnya tidak berlatar, jadi isi terlihat sampai ke tepi
 ///   atas layar. Judul besar menghilang selagi tergulir ke balik tombol, lalu
-///   judul ringkasnya membal keluar di kapsul kaca di tengah ([KapsulJudul]),
-///   tombolnya menjadi kaca ([TombolBar]), dan [bawah] mendapat panel kaca
-///   ([KacaPanelBar]). Semuanya mengambang sendiri-sendiri, tidak bersentuhan.
+///   judul ringkasnya membal keluar di kapsul kaca di tengah ([KapsulJudul]) dan
+///   tombolnya menjadi kaca ([TombolBar]). Isi yang lewat di baliknya larut ke
+///   dalam latar halaman ([JalurStatus]).
+/// - Dengan [bawah] (9-C19): kepalanya menyatu dengan halaman. Isi larut sebelum
+///   sampai ke kolom cari, filter, atau TabBar yang menempel, jadi kepalanya
+///   tampak sama sebelum & sesudah digulir: tanpa panel, kapsul, atau tombol kaca.
 /// - Ditarik melewati atas (pantul): judul besar membesar tipis, maks 5%.
 ///
 /// Dasar: Apple HIG — kontinuitas ruang: pengguna selalu tahu sedang di
@@ -78,14 +81,19 @@ class SliverJudulBesar extends StatefulWidget {
   /// tetap terlihat di rail).
   final double tinggiBar;
 
-  /// 9-J7: kaca aktif walau judul belum lewat batasnya (NestedScrollView:
-  /// isi tab sudah tergulir di belakang bar). 9-C18: panelnya lalu juga menutupi
-  /// judul besar, agar judulnya tidak beradu dengan isi itu.
+  /// 9-J7: jalur digambar walau judul belum lewat batasnya (NestedScrollView: isi
+  /// tab sudah tergulir di belakang bar). Judul besarnya tetap di depan jalur itu.
   final bool paksaKaca;
+
+  /// Jarak di atas & di bawah [bawah] ke bagian bar lainnya.
+  static const sisipBawah = AppSizes.xs;
 
   /// Penanda judul besar & judul kecil di bar ringkas (dipakai test).
   static const kunciJudulBesar = ValueKey('judul-besar');
   static const kunciJudulKecil = ValueKey('judul-kecil');
+
+  /// Penanda [bawah] yang menempel (dipakai test).
+  static const kunciBawah = ValueKey('judul-bawah');
 
   /// Pembesaran judul saat ditarik melewati atas: [pembesaranMaks] tercapai
   /// pada tarikan [tarikanPenuh] piksel.
@@ -173,8 +181,21 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         ? 0.0
         : AppSizes.xs + ukuran.ukur(subjudul, ukuran.gayaSubjudul, lebarTeks);
     final bawah = widget.bawah;
-    final panel = bawah == null ? null : IsiPanel(child: bawah);
-    final tinggiBawah = panel?.preferredSize.height ?? 0;
+    final menempel = bawah == null
+        ? null
+        : PreferredSize(
+            preferredSize: Size.fromHeight(
+              bawah.preferredSize.height + SliverJudulBesar.sisipBawah * 2,
+            ),
+            child: Padding(
+              key: SliverJudulBesar.kunciBawah,
+              padding: const EdgeInsets.symmetric(
+                vertical: SliverJudulBesar.sisipBawah,
+              ),
+              child: bawah,
+            ),
+          );
+    final tinggiBawah = menempel?.preferredSize.height ?? 0;
     final dasar = tinggiSubjudul + _KepalaJudul.jarakBawah;
     _ambang.atur(
       muncul: dasar + tinggiJudul * _porsiMuncul,
@@ -193,7 +214,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
       // kapsulnya tidak dipotong di tepi bar.
       titleSpacing: AppSizes.s,
       clipBehavior: Clip.none,
-      bottom: panel,
+      bottom: menempel,
       toolbarHeight: widget.tinggiBar,
       expandedHeight:
           widget.tinggiBar +
@@ -220,10 +241,10 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         padding: padding,
         tinggiJudul: tinggiJudul,
         tinggiBawah: tinggiBawah,
-        tinggiBar: widget.tinggiBar,
+        menyatu: menempel != null,
       ),
     );
-    return LingkupBar(ambang: _ambang, child: bar);
+    return LingkupBar(ambang: _ambang, menyatu: menempel != null, child: bar);
   }
 
   /// Porsi tinggi judul besar yang masih di bawah bar saat judul ringkas muncul,
@@ -283,8 +304,8 @@ class HalamanJudulBesar extends StatelessWidget {
 
 /// 9-J7: halaman berjudul besar dengan TabBar yang menempel di bawah bar
 /// (Sirkel saya, Simpanan). Judul besar tergulir bersama isi tab mana pun,
-/// sedangkan TabBar tetap di tempatnya. 9-C18: di panel kaca yang mengambang;
-/// [tabBar] menyisakan [IsiPanel.jarakTab] di kiri & kanannya.
+/// sedangkan TabBar tetap di tempatnya ([TabTersegmen]), dan isi tab larut di
+/// bawahnya (9-C19).
 ///
 /// Pasang di bawah TabController (misalnya DefaultTabController). Setiap isi
 /// [tab] berupa daftar sliver; posisi gulir masing-masing tab terjaga.
@@ -441,8 +462,7 @@ class _UkuranJudul {
   }
 }
 
-/// Judul besar yang tergulir ke balik tombol, kaca panel di belakang
-/// [SliverJudulBesar.bawah], dan jalur status bar.
+/// Judul besar yang tergulir ke balik tombol, dan jalur di belakang semuanya.
 class _KepalaJudul extends StatelessWidget {
   const _KepalaJudul({
     required this.judul,
@@ -453,7 +473,7 @@ class _KepalaJudul extends StatelessWidget {
     required this.padding,
     required this.tinggiJudul,
     required this.tinggiBawah,
-    required this.tinggiBar,
+    required this.menyatu,
   });
 
   final String judul;
@@ -467,8 +487,8 @@ class _KepalaJudul extends StatelessWidget {
   final double tinggiJudul;
   final double tinggiBawah;
 
-  /// [SliverJudulBesar.tinggiBar].
-  final double tinggiBar;
+  /// Lihat [LingkupBar.menyatu].
+  final bool menyatu;
 
   /// Ruang di bawah judul besar (sebelum isi halaman).
   static const jarakBawah = AppSizes.s;
@@ -526,28 +546,21 @@ class _KepalaJudul extends StatelessWidget {
         // Sejauh ini isinya sudah masuk ke balik tombol.
         final masuk = ukuran.maxExtent - ukuran.minExtent - tinggiDaerah;
         return Stack(
+          // Jalurnya memudar sampai di bawah tepi bar.
+          clipBehavior: Clip.none,
           children: [
             Positioned(
               left: 0,
               right: 0,
               top: 0,
-              // 9.16c: isinya memudar sepanjang bar, di balik tombol & kapsul.
               child: JalurStatus(
                 tampil: tergulir,
-                sejauh: tinggiBar == 0 ? JalurStatus.pudar : tinggiBar,
+                penuh: menyatu
+                    ? batas.maxHeight - aman.top
+                    : JalurStatus.penuhBar,
+                pudar: JalurStatus.pudarBar,
               ),
             ),
-            if (tinggiBawah > 0)
-              Positioned(
-                left: aman.left + IsiPanel.jarakTepi,
-                right: aman.right + IsiPanel.jarakTepi,
-                bottom: 0,
-                // Hanya isi tab yang tergulir: judul besarnya ikut di panel.
-                height:
-                    tinggiBawah +
-                    (tergulir && !lewat ? math.max(0.0, tinggiDaerah) : 0.0),
-                child: KacaPanelBar(tampil: tergulir),
-              ),
             // Judul besar dilepas begitu seluruhnya di balik tombol, dan tidak
             // dibacakan selama judul ringkasnya tampil.
             if (tinggiDaerah > 0)
@@ -617,7 +630,8 @@ class _KepalaJudul extends StatelessWidget {
   }
 }
 
-/// Judul ringkas di kapsul kaca di tengah bar, setelah judul besarnya lewat.
+/// Judul ringkas di tengah bar, setelah judul besarnya lewat: di kapsul kaca, atau
+/// teksnya saja di kepala yang menyatu.
 class _JudulKecil extends StatelessWidget {
   const _JudulKecil({
     required this.judul,
@@ -636,6 +650,7 @@ class _JudulKecil extends StatelessWidget {
     final khusus = pengganti;
     return KapsulJudul(
       tampil: LingkupBar.judulLewat(context),
+      berkaca: !LingkupBar.diMenyatu(context),
       child: khusus == null
           ? Text(
               judul,

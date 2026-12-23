@@ -733,7 +733,11 @@ class _AppBarSampul extends StatelessWidget {
             left: 0,
             right: 0,
             top: 0,
-            child: JalurStatus(tampil: ciut, sejauh: kToolbarHeight),
+            child: JalurStatus(
+              tampil: ciut,
+              penuh: JalurStatus.penuhBar,
+              pudar: JalurStatus.pudarBar,
+            ),
           ),
           ClipPath(
             clipper: const _PotongLembar(),

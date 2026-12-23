@@ -169,6 +169,7 @@ class PilTerukur extends StatefulWidget {
     required this.indeks,
     required this.ukuranPil,
     required this.warna,
+    this.bentuk = const StadiumBorder(),
     required this.child,
   });
 
@@ -176,6 +177,7 @@ class PilTerukur extends StatefulWidget {
   final int indeks;
   final Size ukuranPil;
   final Color warna;
+  final ShapeBorder bentuk;
   final Widget child;
 
   @override
@@ -230,6 +232,7 @@ class _PilTerukurState extends State<PilTerukur> {
               : PilMeleleh(
                   kotak: kotak,
                   warna: widget.warna,
+                  bentuk: widget.bentuk,
                   langsung: _langsung,
                 ),
         ),

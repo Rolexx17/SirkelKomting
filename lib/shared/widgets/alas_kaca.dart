@@ -18,9 +18,9 @@ import 'lingkup_latar.dart';
 /// komponen yang sama.
 ///
 /// Memakai cadangannya, dengan pudar [AppMotion.latarMuncul], bila: shader atau
-/// gambar latarnya belum siap, "Kurangi transparansi" menyala, [aktif] false,
-/// atau bar judul tempatnya berada sudah menjadi kaca (halaman digulir). Tanpa
-/// [LingkupLatar] (sheet, dialog, di dalam kartu lain, test) tidak ada lensa,
+/// gambar latarnya belum siap, "Kurangi transparansi" menyala, atau [aktif]
+/// false. Di kepala halaman lensanya tetap hadir saat digulir (9-C19), karena di
+/// baliknya selalu latar halaman (JalurStatus). Tanpa [LingkupLatar] (sheet, dialog, di dalam kartu lain, test) tidak ada lensa,
 /// hanya kilaunya ([KilauKaca]), yang selalu berada di belakang [child].
 class AlasKaca extends StatelessWidget {
   const AlasKaca({
@@ -207,13 +207,6 @@ class _AlasMemudar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bahan = context.kacaIsi;
-    // Di bar judul yang sudah menjadi kaca, yang ada di baliknya bukan lagi
-    // latar halaman, melainkan isi yang tergulir.
-    final diBarKaca =
-        context
-            .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()
-            ?.isScrolledUnder ??
-        false;
     Widget alas(double kuat, Color? lapis) => _Alas(
       latar: latar,
       bentuk: bentuk,
@@ -231,7 +224,7 @@ class _AlasMemudar extends StatelessWidget {
     // Umpan balik: lensa ↔ cadangannya berganti dengan pudar, dan lapisan tekan
     // muncul-hilang halus seperti lapisan bawaan tombol.
     return TweenAnimationBuilder<double>(
-      tween: Tween(end: aktif && !diBarKaca && !bahan.solid ? 1 : 0),
+      tween: Tween(end: aktif && !bahan.solid ? 1 : 0),
       duration: AppMotion.durasi(context, AppMotion.latarMuncul),
       builder: (context, kuat, _) => lapisan == null
           ? alas(kuat, null)

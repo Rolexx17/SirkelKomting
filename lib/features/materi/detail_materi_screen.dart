@@ -311,12 +311,18 @@ class _KepalaMateri extends StatelessWidget {
         final tergulir = math.max(0.0, penuh - ruang);
         final tarikan = math.max(0.0, ruang - penuh);
         return Stack(
+          // Jalurnya memudar sampai di bawah tepi bar.
+          clipBehavior: Clip.none,
           children: [
             Positioned(
               left: 0,
               right: 0,
               top: 0,
-              child: JalurStatus(tampil: tergulirDiBalik),
+              child: JalurStatus(
+                tampil: tergulirDiBalik,
+                penuh: JalurStatus.penuhBar,
+                pudar: JalurStatus.pudarBar,
+              ),
             ),
             Positioned(
               left: 0,
