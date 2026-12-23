@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sirkel_mobile/core/constants/app_assets.dart';
 import 'package:sirkel_mobile/core/constants/app_motion.dart';
+import 'package:sirkel_mobile/core/constants/app_sizes.dart';
 import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/theme/bahan_isi.dart';
@@ -65,6 +66,7 @@ import 'package:sirkel_mobile/shared/widgets/alas_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/angka_berjalan.dart';
 import 'package:sirkel_mobile/shared/widgets/app_text_field.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
+import 'package:sirkel_mobile/shared/widgets/bar_mengambang.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
 import 'package:sirkel_mobile/shared/widgets/empty_state.dart';
@@ -75,8 +77,10 @@ import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ikon_simpan.dart';
 import 'package:sirkel_mobile/shared/widgets/ilustrasi_kursi.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
+import 'package:sirkel_mobile/shared/widgets/jalur_status.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_isi.dart';
 import 'package:sirkel_mobile/shared/widgets/kartu_kaca.dart';
+import 'package:sirkel_mobile/shared/widgets/kata_utuh.dart';
 import 'package:sirkel_mobile/shared/widgets/konfeti.dart';
 import 'package:sirkel_mobile/shared/widgets/label_status.dart';
 import 'package:sirkel_mobile/shared/widgets/latar_buram.dart';
@@ -6062,6 +6066,79 @@ void main() {
       expect(barE96(tester), awal);
     });
 
+    testWidgets('9.16c: jalur panjang Pembaca berada di balik tombol & kapsul '
+        'judul; setelah bar menyingkir tersisa jalur pendek', (tester) async {
+      final (materi, bagian) = bagianTerpanjangE96();
+      await pasangE96(tester, const Scaffold(body: Text('asal')));
+      bukaPembacaMateri(
+        tester.element(find.text('asal')),
+        materi.id,
+        bagianAwal: bagian,
+      );
+      await tester.pumpAndSettle();
+      // Urutan elemen di dalam Stack = urutan menggambarnya.
+      List<RenderJalurStatus> jalur() => tester.allRenderObjects
+          .whereType<RenderJalurStatus>()
+          .toSet()
+          .toList();
+      expect(jalur(), hasLength(2));
+      final jenis = [for (final e in tester.allElements) e.widget.runtimeType];
+      final bar = jenis.indexOf(AppBar);
+      expect(jenis.indexOf(JalurStatus), lessThan(bar));
+      expect(jenis.lastIndexOf(JalurStatus), greaterThan(bar));
+
+      /// Yang di depan tidak menggambar apa pun; yang di belakang sampai ke tepi
+      /// bawah bar.
+      void periksaBarTampil(double kuat, String alasan) {
+        final [belakang, depan] = jalur();
+        expect(depan.kuat, 0, reason: alasan);
+        expect(belakang.kuat, kuat, reason: alasan);
+        expect(
+          belakang.size.height,
+          _paddingSistem + kToolbarHeight,
+          reason: alasan,
+        );
+        for (final kaca in [
+          find.byType(TombolKaca),
+          find.byKey(KapsulJudul.kunciKaca),
+        ]) {
+          expect(
+            tester.getRect(kaca.first).bottom,
+            lessThanOrEqualTo(belakang.size.height),
+            reason: alasan,
+          );
+        }
+      }
+
+      periksaBarTampil(0, 'di puncak');
+      final kertas = find.byType(PageView);
+      await tester.drag(kertas, const Offset(0, -200));
+      // Begitu tombolnya masuk ke balik jam, jalur pendek di depannya sudah
+      // sekuat yang di belakang.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final [belakang, depan] = jalur();
+        final atas = tester.getRect(find.byType(TombolKaca)).top;
+        if (atas < _paddingSistem - AppSizes.sm) {
+          expect(
+            depan.kuat,
+            closeTo(belakang.kuat, 1e-9),
+            reason: 'tombol di $atas',
+          );
+        }
+      }
+      await tester.pumpAndSettle();
+      final [belakang, depan] = jalur();
+      expect(belakang.size.height, _paddingSistem);
+      expect(depan.kuat, 1);
+      expect(depan.size.height, _paddingSistem + JalurStatus.pudar);
+
+      // Kembali sedikit: masih tergulir, dan tombolnya tidak tertutup.
+      await tester.drag(kertas, const Offset(0, 60));
+      await tester.pumpAndSettle();
+      periksaBarTampil(1, 'bar kembali');
+    });
+
     testWidgets('Pembaca: di ujung bagian terakhir tombol Selesai kembali '
         'dan bisa diketuk', (tester) async {
       final materi = bagianTerpanjangE96().$1;
@@ -6138,7 +6215,7 @@ void main() {
     });
 
     testWidgets('Detail materi: pratinjau melar saat ditarik, bergerak '
-        'setengah kecepatan saat digulir, lalu bar menjadi kaca bergaris', (
+        'setengah kecepatan saat digulir; judulnya lalu berkapsul kaca', (
       tester,
     ) async {
       await pasangE96(
@@ -6150,19 +6227,12 @@ void main() {
         of: find.byType(Hero),
         matching: find.byType(CoverImage),
       );
-      // 9-E7: bar aksi bawah kini juga kaca, jadi dicari di dalam AppBar.
-      // 9-E8: tombol di bar juga kaca (TombolKaca); latar bar = yang bergaris.
-      KacaBuram kaca() => tester.widget<KacaBuram>(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byWidgetPredicate(
-            (w) => w is KacaBuram && w.garisBawah,
-          ),
-        ),
-      );
+      // 9-C18: tanpa bar kaca selebar layar; judulnya selalu terlihat, kapsulnya
+      // hanya saat digulir.
+      final kapsul = find.byKey(KapsulJudul.kunciKaca);
       final awal = tester.getRect(sampul);
       expect(awal.top, greaterThanOrEqualTo(_paddingSistem + kToolbarHeight));
-      expect(kaca().aktif, isFalse);
+      expect(kapsul, findsNothing);
 
       // Ditarik melewati atas: tinggi bertambah, tepi atas tetap.
       final jari = await tester.startGesture(const Offset(180, 200));
@@ -6188,12 +6258,11 @@ void main() {
         tester.getRect(sampul).top,
         moreOrLessEquals(awal.top - 50, epsilon: 0.5),
       );
-      expect(kaca().aktif, isFalse);
+      expect(kapsul, findsOneWidget);
 
       posisi.jumpTo(posisi.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(kaca().aktif, isTrue);
-      expect(kaca().garisBawah, isTrue);
+      expect(kapsul, findsOneWidget);
       // Bar yang menempel tetap berjudul dan memuat penanda simpan.
       final bar = find.byType(AppBar);
       expect(
@@ -6796,10 +6865,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Pembaca: bar kaca + tombol kembali kaca tanpa blur kedua', (
-      tester,
-    ) async {
-      await pasangE98(tester, const Scaffold(body: Text('asal')));
+    testWidgets('Pembaca: tombol kembali & kapsul judul mengambang sendiri-'
+        'sendiri; jalur status bar hanya setelah digulir', (tester) async {
+      // Layar pendek: bacaannya pasti lebih panjang.
+      await pasangE98(
+        tester,
+        const Scaffold(body: Text('asal')),
+        ukuran: const Size(360, 520),
+      );
       bukaPembacaMateri(tester.element(find.text('asal')), 'm1');
       await tester.pumpAndSettle();
       final bar = find.byType(AppBar);
@@ -6808,11 +6881,29 @@ void main() {
         matching: find.byType(TombolKaca),
       );
       expect(tombol, findsOneWidget);
-      expect(tester.widget<TombolKaca>(tombol).diAtasBar, isTrue);
+      expect(tester.widget<TombolKaca>(tombol).melayang, isTrue);
+      final kapsul = find.byKey(KapsulJudul.kunciKaca);
+      expect(kapsul, findsOneWidget);
       expect(
         find.descendant(of: bar, matching: find.byType(BackdropFilter)),
-        findsOneWidget,
+        findsNWidgets(2),
       );
+      expect(
+        tester.getRect(kapsul).left,
+        greaterThanOrEqualTo(tester.getRect(find.byType(BackButton)).right),
+      );
+      // toSet: render object yang sama terdaftar sekali per widget pembungkusnya.
+      double jalur() => tester.allRenderObjects
+          .whereType<RenderJalurStatus>()
+          .toSet()
+          .fold(0, (kuat, jalur) => math.max(kuat, jalur.kuat));
+      expect(jalur(), 0);
+      await tester.drag(find.byType(PageView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(jalur(), 1);
+      await tester.drag(find.byType(PageView), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(jalur(), 0);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(PembacaMateriScreen), findsNothing);
@@ -8290,6 +8381,95 @@ void main() {
       expect(terpotong(), isTrue);
       expect(tester.getSize(find.byIcon(Icons.done_all)).width, 24);
     });
+
+    // 9-E18: "membimbing" lebih lebar daripada ubinnya di 360 px; "memandu" muat,
+    // dan mengecil sedikit di huruf besar.
+    test('ubin & kolom angka mentor berlabel "Jam memandu"; kalimat lain tetap '
+        '"Jam membimbing"', () {
+      expect(SirkelStrings.jamMembimbing, 'Jam memandu');
+      expect(ProfilStrings.statJamMembimbing, 'Jam memandu');
+      for (final kalimat in const [
+        ProfilStrings.catatanSertifikat,
+        ProfilStrings.manfaatJam,
+      ]) {
+        expect(kalimat, startsWith('Jam membimbing'));
+      }
+    });
+
+    testWidgets(
+      'profil mentor 360 px, skala 1,0 & 1,3: label ketiga ubin utuh, '
+      'tidak terpotong di tengah kata',
+      (tester) async {
+        await _muatFontAplikasiE(tester);
+        _aturLayarUji(tester, const Size(360, 800));
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        for (final skala in const [1.0, _skalaFontBesarE]) {
+          tester.platformDispatcher.textScaleFactorTestValue = skala;
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: pasangDenganProvider(
+                MaterialApp(
+                  theme: AppTheme.light(),
+                  home: const Scaffold(body: Text('asal')),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          showProfilMentorSheet(
+            tester.element(find.text('asal')),
+            DummyData.cariSirkel('s1')!.mentor,
+          );
+          await tester.pumpAndSettle();
+          final ubin = find.byType(UbinStat);
+          expect(ubin, findsNWidgets(3));
+          for (var i = 0; i < 3; i++) {
+            final label = tester.widget<UbinStat>(ubin.at(i)).label;
+            final alasan = '$label, skala $skala';
+            final teks = find.descendant(
+              of: ubin.at(i),
+              matching: find.text(label),
+            );
+            final paragraf = tester.renderObject<RenderParagraph>(teks);
+            expect(paragraf.didExceedMaxLines, isFalse, reason: alasan);
+            // Setiap kata berada di satu baris.
+            var awal = 0;
+            for (final kata in label.split(' ')) {
+              expect(
+                paragraf.getBoxesForSelection(
+                  TextSelection(
+                    baseOffset: awal,
+                    extentOffset: awal + kata.length,
+                  ),
+                ),
+                hasLength(1),
+                reason: '$alasan: $kata',
+              );
+              awal += kata.length + 1;
+            }
+            final kotak = tester.getRect(teks);
+            final luar = tester.getRect(ubin.at(i));
+            expect(kotak.left, greaterThanOrEqualTo(luar.left), reason: alasan);
+            expect(
+              kotak.right,
+              lessThanOrEqualTo(luar.right - AppSizes.sm + 0.51),
+              reason: alasan,
+            );
+            // Mengecil hanya bila perlu, dan tidak jauh.
+            final kecil = tester
+                .renderObject<RenderKataUtuh>(
+                  find.ancestor(of: teks, matching: find.byType(KataUtuh)),
+                )
+                .skala;
+            expect(kecil, inInclusiveRange(0.8, 1), reason: alasan);
+            if (skala == 1) expect(kecil, 1, reason: alasan);
+          }
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
 
     // 9-E13: diukur dengan font aplikasi, di HP tersempit.
     testWidgets('pesan maskot: inti setiap jenis kabar utuh di 360 px, skala '

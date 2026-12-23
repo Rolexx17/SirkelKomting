@@ -65,6 +65,7 @@ import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/angka_berjalan.dart';
 import 'package:sirkel_mobile/shared/widgets/app_text_field.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
+import 'package:sirkel_mobile/shared/widgets/bar_mengambang.dart';
 import 'package:sirkel_mobile/shared/widgets/bingkai_ilustrasi.dart';
 import 'package:sirkel_mobile/shared/widgets/centang_wajib.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
@@ -5812,7 +5813,7 @@ void main() {
     final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
     final kecil = find.byKey(SliverJudulBesar.kunciJudulKecil);
 
-    testWidgets('Profil: judul besar → judul kecil di bar kaca saat digulir', (
+    testWidgets('Profil: judul besar → judul di kapsul kaca saat digulir', (
       tester,
     ) async {
       await pasang(tester, const ProfilScreen());
@@ -5823,20 +5824,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(besar, findsNothing);
       expect(tester.widget<Text>(kecil).data, ProfilStrings.judul);
-      expect(
-        tester
-            .widget<KacaBuram>(
-              find.descendant(
-                of: find.byType(AppBar),
-                matching: find.byType(KacaBuram),
-              ),
-            )
-            .aktif,
-        isTrue,
+      // 9-C18: hanya kapsulnya yang berkaca, bukan bar selebar layar.
+      final kaca = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(KacaBuram),
       );
+      expect(kaca, findsOneWidget);
+      expect(tester.widget<KacaBuram>(kaca).key, KapsulJudul.kunciKaca);
+      expect(tester.getSize(kaca).height, KapsulJudul.tinggi);
     });
 
-    testWidgets('Simpanan: TabBar menempel di bawah bar ringkas saat digulir', (
+    testWidgets('Simpanan: TabBar menempel di panel kacanya saat digulir', (
       tester,
     ) async {
       for (final id in ['s1', 's2', 's3', 's4']) {
@@ -5851,7 +5849,7 @@ void main() {
       expect(tester.widget<Text>(kecil).data, ProfilStrings.simpananJudul);
       expect(
         tester.getTopLeft(find.byType(TabBar)).dy,
-        moreOrLessEquals(kToolbarHeight, epsilon: 1),
+        moreOrLessEquals(kToolbarHeight + IsiPanel.sisip, epsilon: 1),
       );
       // Tab lain tetap bisa dibuka dari bar yang menempel.
       await tester.tap(find.byType(Tab).last);

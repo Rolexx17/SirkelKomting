@@ -60,6 +60,7 @@ import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
 import 'package:sirkel_mobile/shared/widgets/alas_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/bar_aksi_bawah.dart';
+import 'package:sirkel_mobile/shared/widgets/bar_mengambang.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_latar.dart';
 import 'package:sirkel_mobile/shared/widgets/cincin_progres.dart';
 import 'package:sirkel_mobile/shared/widgets/cover_image.dart';
@@ -2342,7 +2343,7 @@ void main() {
       expect(tester.widget<TextField>(kolom).maxLength, 200);
     });
 
-    testWidgets('Detail: SliverAppBar, judul AppBar tampil setelah digulir', (
+    testWidgets('Detail: SliverAppBar, kapsul judul tampil setelah digulir', (
       tester,
     ) async {
       final s1 = DummyData.cariSirkel('s1')!;
@@ -2359,26 +2360,22 @@ void main() {
         final appBar = find.byType(SliverAppBar);
         expect(appBar, findsOneWidget);
         expect(tester.widget<SliverAppBar>(appBar).pinned, isTrue);
-        double opasitasJudul() => tester
-            .widget<AnimatedOpacity>(
-              find.ancestor(
-                of: find.descendant(
-                  of: find.byType(AppBar),
-                  matching: find.text(s1.judul),
-                ),
-                matching: find.byType(AnimatedOpacity),
-              ),
-            )
-            .opacity;
+        final judul = find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(s1.judul),
+        );
+        final kapsul = find.byKey(KapsulJudul.kunciKaca);
 
-        // Header terbuka: judul hanya di konten, AppBar belum berjudul.
-        expect(opasitasJudul(), 0);
+        // Header terbuka: judul hanya di konten, belum ada kapsulnya.
+        expect(judul, findsNothing);
+        expect(kapsul, findsNothing);
         expect(find.byTooltip(SirkelStrings.simpan), findsOneWidget);
         expect(find.byTooltip(SirkelStrings.lainnya), findsOneWidget);
 
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
         await tester.pumpAndSettle();
-        expect(opasitasJudul(), 1, reason: '$ukuran');
+        expect(judul, findsOneWidget, reason: '$ukuran');
+        expect(kapsul, findsOneWidget, reason: '$ukuran');
         // AppBar tetap terlihat (pinned) setelah digulir.
         expect(tester.getRect(find.byType(AppBar)).top, 0);
         expect(tester.takeException(), isNull);
@@ -4164,6 +4161,7 @@ void main() {
         'lib/features/shell/kapsul_info.dart',
         'lib/features/jelajah/jelajah_screen.dart',
         'lib/shared/widgets/tombol_kaca.dart',
+        'lib/shared/widgets/bar_mengambang.dart',
         'lib/shared/widgets/susunan_maskot.dart',
         // Hanya logo di atas cakramnya, tanpa teks.
         'lib/features/splash/splash_screen.dart',
@@ -5846,80 +5844,72 @@ void main() {
       expect(posisi.pixels, moreOrLessEquals(0, epsilon: 0.5));
     });
 
-    testWidgets('KacaBuram: aktif = blur, latar tembus pandang, garis rambut; '
-        'tidak aktif = solid tanpa garis; ukuran sama (terang & gelap)', (
-      tester,
-    ) async {
-      for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
-        final ukuran = <Size>{};
-        for (final aktif in const [true, false]) {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
-              themeMode: mode,
-              home: Scaffold(
-                body: Align(
-                  alignment: Alignment.topLeft,
-                  child: KacaBuram(
-                    aktif: aktif,
-                    garisAtas: true,
-                    garisBawah: true,
-                    child: const SizedBox(width: 200, height: 56),
+    testWidgets(
+      'KacaBuram: hadir = blur & lapisan tembus pandang; kekuatan 0 = '
+      'tanpa filter dan tidak terlihat; ukurannya sama (terang & gelap)',
+      (tester) async {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          final ukuran = <Size>{};
+          for (final kekuatan in const [1.0, 0.0]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: AppTheme.light(),
+                darkTheme: AppTheme.dark(),
+                themeMode: mode,
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topLeft,
+                    child: KacaBuram.tebal(
+                      kekuatan: kekuatan,
+                      child: const SizedBox(width: 200, height: 56),
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final kaca = find.byType(KacaBuram);
-          ukuran.add(tester.getSize(kaca));
-          final scheme = Theme.of(tester.element(kaca)).colorScheme;
-          final alasan = '${mode.name} aktif=$aktif';
-          expect(
-            tester
-                .widget<BackdropFilter>(
-                  find.descendant(
-                    of: kaca,
-                    matching: find.byType(BackdropFilter),
-                  ),
-                )
-                .enabled,
-            aktif,
-            reason: alasan,
-          );
-          final wadah = tester.widget<AnimatedContainer>(
-            find.descendant(of: kaca, matching: find.byType(AnimatedContainer)),
-          );
-          expect(
-            (wadah.decoration! as BoxDecoration).color,
-            aktif
-                ? scheme.surface.withValues(alpha: KacaBuram.alfaTebal)
-                : scheme.surface,
-            reason: alasan,
-          );
-          final garis =
-              (wadah.foregroundDecoration! as BoxDecoration).border! as Border;
-          // 9-J18: garis cahaya yang sama dengan tepi kaca lainnya.
-          final (terang, _) = CahayaKaca.warna(scheme.brightness);
-          for (final (sisi, normal) in [
-            (garis.top, const Offset(0, -1)),
-            (garis.bottom, const Offset(0, 1)),
-          ]) {
+            );
+            await tester.pumpAndSettle();
+            final kaca = find.byType(KacaBuram);
+            ukuran.add(tester.getSize(kaca));
+            final scheme = Theme.of(tester.element(kaca)).colorScheme;
+            final alasan = '${mode.name} kekuatan=$kekuatan';
             expect(
-              sisi.style,
-              aktif ? BorderStyle.solid : BorderStyle.none,
+              find.descendant(of: kaca, matching: find.byType(BackdropFilter)),
+              kekuatan == 0 ? findsNothing : findsOneWidget,
               reason: alasan,
             );
-            if (aktif) {
-              expect(sisi.color, PelukisTepiCahaya.garisPada(terang, normal));
-            }
+            final wadah = tester.widget<AnimatedContainer>(
+              find.descendant(
+                of: kaca,
+                matching: find.byType(AnimatedContainer),
+              ),
+            );
+            expect(
+              (wadah.decoration! as BoxDecoration).color!.a,
+              moreOrLessEquals(KacaBuram.alfaTebal * kekuatan, epsilon: 1e-6),
+              reason: alasan,
+            );
+            expect(
+              (wadah.decoration! as BoxDecoration).color!.withValues(alpha: 1),
+              scheme.surface,
+              reason: alasan,
+            );
+            expect(
+              tester
+                  .widget<TepiCahaya>(
+                    find.descendant(
+                      of: kaca,
+                      matching: find.byType(TepiCahaya),
+                    ),
+                  )
+                  .kekuatan,
+              kekuatan,
+              reason: alasan,
+            );
           }
+          expect(ukuran, {const Size(200, 56)});
         }
-        // Garis tidak menambah tinggi, jadi isi tidak bergeser saat berganti.
-        expect(ukuran, {const Size(200, 56)});
-      }
-    });
+      },
+    );
 
     testWidgets('showSheetForm & showSheetPilihan: masuk melambat, keluar '
         'lebih cepat; animasi dimatikan → tanpa animasi', (tester) async {
@@ -6240,18 +6230,23 @@ void main() {
       expect(posisiJ97(tester).pixels, greaterThan(0));
     });
 
-    testWidgets('BarAksiBawah = kaca bergaris atas; isi Detail sirkel lewat '
-        'di baliknya dan akhirnya bisa digulir ke atas bar', (tester) async {
+    testWidgets('BarAksiBawah = kapsul kaca yang mengambang; isi Detail sirkel '
+        'lewat di baliknya dan akhirnya bisa digulir ke atasnya', (
+      tester,
+    ) async {
       await pasangJ97(tester, const DetailSirkelScreen(sirkelId: 's1'));
       await tester.pumpAndSettle();
-      final kaca = tester.widget<KacaBuram>(
-        find.descendant(
-          of: find.byType(BarAksiBawah),
-          matching: find.byType(KacaBuram),
-        ),
+      final kapsul = find.descendant(
+        of: find.byType(BarAksiBawah),
+        matching: find.byType(KacaBuram),
       );
-      expect(kaca.aktif, isTrue);
-      expect(kaca.garisAtas, isTrue);
+      final kaca = tester.widget<KacaBuram>(kapsul);
+      expect(kaca.varian, VarianKaca.lembar);
+      expect(kaca.cair, isTrue);
+      final kotak = tester.getRect(kapsul);
+      expect(kotak.left, BarAksiBawah.jarakTepi);
+      expect(kotak.right, 360 - BarAksiBawah.jarakTepi);
+      expect(kotak.bottom, lessThanOrEqualTo(800 - BarAksiBawah.jarakBawah));
       final daftar = find.byType(CustomScrollView);
       expect(tester.getRect(daftar).bottom, 800);
 
@@ -6273,22 +6268,34 @@ void main() {
     });
 
     testWidgets('Jelajah: judul besar tergulir; kolom cari & chip menempel di '
-        'bawah bar kaca', (tester) async {
+        'satu panel kaca di bawah kapsul judul', (tester) async {
       await pasangJ97(tester, const JelajahScreen());
       await tester.pumpAndSettle();
       final besar = find.byKey(SliverJudulBesar.kunciJudulBesar);
       final kecil = find.byKey(SliverJudulBesar.kunciJudulKecil);
       expect(tester.widget<Text>(besar).data, JelajahStrings.judul);
       expect(kecil, findsNothing);
+      final panel = find.byKey(KacaPanelBar.kunciKaca);
+      expect(panel, findsNothing);
 
       posisiJ97(tester).jumpTo(500);
       await tester.pumpAndSettle();
       expect(besar, findsNothing);
       expect(tester.widget<Text>(kecil).data, JelajahStrings.judul);
       const bawahBar = paddingSistem + kToolbarHeight;
+      final kotak = tester.getRect(panel);
+      expect(kotak.top, moreOrLessEquals(bawahBar, epsilon: 1));
+      expect(kotak.left, IsiPanel.jarakTepi);
+      expect(kotak.right, 360 - IsiPanel.jarakTepi);
+      // Kolom cari sejauh 12 dari tepi atas & kiri panel.
+      final cari = tester.getRect(find.byType(SearchBar));
+      expect(cari.top - kotak.top, moreOrLessEquals(12, epsilon: 1));
+      expect(cari.left - kotak.left, moreOrLessEquals(12, epsilon: 1));
+      // Dua kaca yang tidak bersentuhan.
+      final kapsul = tester.getRect(find.byKey(KapsulJudul.kunciKaca));
       expect(
-        tester.getTopLeft(find.byType(SearchBar)).dy,
-        moreOrLessEquals(bawahBar, epsilon: 1),
+        kotak.top - kapsul.bottom,
+        greaterThanOrEqualTo(AppSizes.s - 0.01),
       );
       final chip = find.widgetWithText(FilterChip, JelajahStrings.chipKrs);
       expect(chip.hitTestable(), findsOneWidget);
@@ -6296,13 +6303,9 @@ void main() {
         tester.getRect(chip).bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
       );
-      final kaca = tester.widget<KacaBuram>(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byType(KacaBuram),
-        ),
-      );
-      expect(kaca.aktif, isTrue);
+      final kaca = tester.widget<KacaBuram>(panel);
+      expect(kaca.varian, VarianKaca.lembar);
+      expect(kaca.cair, isTrue);
       expect(tester.takeException(), isNull);
     });
 
@@ -6316,7 +6319,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.byType(SearchBar)).dy,
-        moreOrLessEquals(paddingSistem, epsilon: 1),
+        moreOrLessEquals(
+          paddingSistem + IsiPanel.sisip + AppSizes.s,
+          epsilon: 1,
+        ),
       );
       expect(chip.hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
@@ -8043,13 +8049,22 @@ void main() {
     Color dibalikJ13(Color latar, NadaKaca nada, Color dasar, double alfa) =>
         Color.alphaBlend(dasar.withValues(alpha: alfa), nada.terapkan(latar));
 
-    test('onSurface ≥ 4,5:1 di atas kaca cair: putih, hitam, dan keenam '
-        'sampul, terang & gelap', () {
+    test('onSurface ≥ 4,5:1 di atas kaca cair: putih, hitam, warna murni, dan '
+        'keenam sampul, terang & gelap', () {
       expect(sampulJ13, hasLength(AppAssets.covers.length));
+      // 9.16c: warna murni; di tema gelap yang paling menyilaukan hijau.
+      const murni = [
+        Color(0xFFFF0000),
+        Color(0xFF00FF00),
+        Color(0xFF0000FF),
+        Color(0xFFFFFF00),
+        Color(0xFF00FFFF),
+        Color(0xFFFF00FF),
+      ];
       for (final tema in [AppTheme.light(), AppTheme.dark()]) {
         final s = tema.colorScheme;
         for (final dasar in [s.surface, s.surfaceContainer]) {
-          for (final latar in [hitam, putih, ...sampulJ13]) {
+          for (final latar in [hitam, putih, ...murni, ...sampulJ13]) {
             final hasil = dibalikJ13(
               latar,
               NadaKaca.untukCair(s.brightness),
@@ -8075,8 +8090,10 @@ void main() {
             dibalikJ13(hitam, nada, s.surface, alfa).r;
         expect(
           sisa(NadaKaca.untukCair(s.brightness), KacaBuram.alfaCair),
+          // 9.16c: tema gelap 1,25 → 1,2, karena rentangnya diturunkan demi
+          // label tab yang ≥ 4,5:1.
           greaterThan(
-            1.25 *
+            (s.brightness == Brightness.dark ? 1.2 : 1.25) *
                 sisa(
                   NadaKaca.untuk(VarianKaca.tipis, s.brightness),
                   KacaBuram.alfaTipis,
@@ -9816,29 +9833,16 @@ void main() {
       expect(RagamBayangan.kartu.jangkauan, 38);
     });
 
-    testWidgets('bar kaca: hanya bar bawah yang berkilau, di sisi atasnya', (
-      tester,
-    ) async {
-      const judul = ValueKey('bar judul');
-      const aksi = ValueKey('bar aksi');
-      await pasangJ18(
-        tester,
-        const Column(
-          children: [
-            KacaBuram(
-              key: judul,
-              garisBawah: true,
-              child: SizedBox(height: 56),
-            ),
-            KacaBuram(key: aksi, garisAtas: true, child: SizedBox(height: 56)),
-          ],
-        ),
-      );
-      expect(pelukisJ18<PelukisKilauBar>(tester, find.byKey(judul)), isEmpty);
-      expect(
-        pelukisJ18<PelukisKilauBar>(tester, find.byKey(aksi)),
-        hasLength(1),
-      );
+    // 9-C18: dulu bar kaca selebar layar; kini setiap kaca berbentuk & mengambang.
+    test('tidak ada lagi kaca selebar layar: semua KacaBuram berbentuk', () {
+      final langgar = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        if (RegExp(r'\bKacaBuram\(').hasMatch(f.readAsStringSync())) {
+          langgar.add(f.path);
+        }
+      }
+      expect(langgar, isEmpty);
     });
 
     test('warna cincin dari WarnaSirkel, dan bayangannya sesuai tema', () {
@@ -10179,7 +10183,7 @@ void main() {
       await tester.pumpAndSettle();
       Rect lembar() => tester.getRect(permukaanJ16);
       BorderRadius sudut() =>
-          (tester.widget<KacaBuram>(permukaanJ16).bentuk!
+          (tester.widget<KacaBuram>(permukaanJ16).bentuk
                       as RoundedRectangleBorder)
                   .borderRadius
               as BorderRadius;
@@ -10290,7 +10294,7 @@ void main() {
             reason: saat,
           );
           final sudut =
-              (tester.widget<KacaBuram>(permukaanJ16).bentuk!
+              (tester.widget<KacaBuram>(permukaanJ16).bentuk
                           as RoundedRectangleBorder)
                       .borderRadius
                   as BorderRadius;
@@ -10362,7 +10366,7 @@ void main() {
       expect(kaca.tenang, isTrue);
       expect(kaca.abaikanHalangan, isTrue);
       expect(
-        (kaca.bentuk! as RoundedRectangleBorder).borderRadius,
+        (kaca.bentuk as RoundedRectangleBorder).borderRadius,
         BorderRadius.circular(AppSizes.radiusMengambang),
       );
       final kotak = tester.getRect(permukaanJ16);
