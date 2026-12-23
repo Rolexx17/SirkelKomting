@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import 'kendali_maskot.dart';
 import 'ketuk_mengecil.dart';
 import 'pegas_terpilih.dart';
 
@@ -68,8 +69,27 @@ class _AppTextFieldState extends State<AppTextField> {
   /// sekali. Garis tepi yang menebal & label mengambang tetap bawaan Material.
   int _kaliFokus = 0;
 
+  bool _fokus = false;
+
   void _saatFokus(bool fokus) {
+    _fokus = fokus;
     if (fokus) setState(() => _kaliFokus++);
+    _laporkanSandi();
+  }
+
+  /// 9-R16: maskot menutup mata selama sandinya diketik tersembunyi. Yang
+  /// disampaikan hanya status fokus & tersembunyinya, bukan isinya.
+  void _laporkanSandi() {
+    if (!widget.obscure) return;
+    KendaliMaskot.bersama.aturSandi(
+      this,
+      tersembunyi: _fokus ? _tersembunyi : null,
+    );
+  }
+
+  void _gantiTersembunyi() {
+    setState(() => _tersembunyi = !_tersembunyi);
+    _laporkanSandi();
   }
 
   /// Ikon awalan yang membal saat kolom difokuskan (hanya transform, jadi
@@ -92,6 +112,12 @@ class _AppTextFieldState extends State<AppTextField> {
   void initState() {
     super.initState();
     _tersembunyi = widget.obscure;
+  }
+
+  @override
+  void dispose() {
+    KendaliMaskot.bersama.aturSandi(this, tersembunyi: null);
+    super.dispose();
   }
 
   @override
@@ -133,7 +159,7 @@ class _AppTextFieldState extends State<AppTextField> {
                       ? AppStrings.tampilkanSandi
                       : AppStrings.sembunyikanSandi,
                   icon: IkonMata(tercoret: !_tersembunyi),
-                  onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
+                  onPressed: _gantiTersembunyi,
                 ),
               )
             : null,

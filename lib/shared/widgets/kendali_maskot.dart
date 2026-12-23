@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../features/maskot/pintasan_maskot.dart';
+import 'maskot_sirkel.dart' show EfekMaskot, RautMaskot;
+import 'reaksi_maskot.dart';
 
 /// 9-C16: tempat maskot tinggal di sebuah halaman (RumahMaskot).
 abstract interface class TempatMaskot {
@@ -21,6 +24,10 @@ abstract interface class TempatMaskot {
 
   /// Nama route halamannya, untuk sapaan yang sesuai layarnya.
   String? get namaLayar;
+
+  /// 9-R16: true = gerak dikurangi atau pembaca layar aktif, jadi maskotnya
+  /// tidak bereaksi dengan sendirinya.
+  bool get tenang;
 
   /// Maskot baru saja pulang: rumahnya memantul sekali.
   void mendarat();
@@ -74,6 +81,7 @@ class KendaliMaskot extends ChangeNotifier {
     } else {
       _rumah.remove(rumah);
     }
+    _perbaruiTampilan();
   }
 
   // ---- Halangan (SembunyikanMaskot) ----
@@ -185,10 +193,12 @@ class KendaliMaskot extends ChangeNotifier {
     _giliranKedip = 0;
     _tidur = false;
     _lirik = Offset.zero;
+    _perbaruiTampilan();
   }
 
   void _saatDisentuh(PointerEvent e) {
     if (e is! PointerDownEvent) return;
+    final tadiTidur = _tidur;
     final tengah = _badan?.tengahDiLayar;
     if (tengah != null) {
       final arah = e.position - tengah;
@@ -196,6 +206,9 @@ class KendaliMaskot extends ChangeNotifier {
     }
     _bangun();
     _badan?.saatBerubah();
+    _batalkanBingung();
+    _perbaruiTampilan();
+    if (tadiTidur) reaksi(ReaksiMaskot.terbangun);
   }
 
   void _bangun() {
@@ -211,6 +224,7 @@ class KendaliMaskot extends ChangeNotifier {
     _tidur = true;
     _lirik = Offset.zero;
     _badan?.saatBerubah();
+    _perbaruiTampilan();
   }
 
   void _jadwalkanKedip() {
@@ -218,6 +232,231 @@ class KendaliMaskot extends ChangeNotifier {
     _tungguKedip = Timer(jeda[_giliranKedip++ % jeda.length], () {
       _badan?.berkedip();
       _jadwalkanKedip();
+      // Jam malam bisa mulai selagi layarnya didiamkan.
+      _perbaruiTampilan();
     });
+  }
+
+  // ---- 9-R16: reaksi ----
+
+  /// Dinyalakan sekali di main.dart sebelum runApp (pola yang sama dengan
+  /// GerakDiam.diizinkan). false (test) = selalu tampilan biasa, tanpa Timer.
+  static bool reaksiDiizinkan = false;
+
+  /// Jam sekarang; diganti test.
+  static DateTime Function() jam = DateTime.now;
+
+  /// Pukul 22.00–04.59: matanya setengah terpejam saat diam.
+  static bool malam(DateTime waktu) => waktu.hour >= 22 || waktu.hour < 5;
+
+  /// Tampilan maskot di rumah yang aktif. Terpisah dari pemberitahuan pengendali
+  /// ini, jadi reaksi hanya membangun ulang maskotnya.
+  final tampilan = ValueNotifier<TampilanMaskot>(TampilanMaskot.biasa);
+
+  /// Semua rumah yang terpasang, aktif maupun tidak.
+  final _terpasang = <TempatMaskot>{};
+
+  ReaksiMaskot? _reaksi;
+  Offset _arahReaksi = Offset.zero;
+  Timer? _batasReaksi;
+
+  ReaksiMaskot? _ditahan;
+  Timer? _tungguTahan;
+  int _sisaTahan = 0;
+
+  bool _masihGulir = false;
+  Timer? _tungguBingung;
+
+  /// Kolom sandi yang sedang fokus → true bila isinya disembunyikan.
+  final _sandi = <Object, bool>{};
+
+  void pasang(TempatMaskot rumah) => _terpasang.add(rumah);
+
+  /// Rumah terakhir dilepas → semua reaksi & Timernya ikut berakhir.
+  void lepas(TempatMaskot rumah) {
+    _terpasang.remove(rumah);
+    if (_terpasang.isNotEmpty) return;
+    _batasReaksi?.cancel();
+    _batasReaksi = null;
+    _reaksi = null;
+    _arahReaksi = Offset.zero;
+    _lupakanTahanan();
+    _batalkanBingung();
+    tampilan.value = TampilanMaskot.biasa;
+  }
+
+  /// SATU PINTU semua reaksi maskot. Matanya ke [sasaran] (titik di layar) atau
+  /// ke [arah].
+  ///
+  /// Paling banyak satu reaksi per [AppMotion.reaksi], kecuali yang penting.
+  /// Hanya bila rumahnya terlihat dan maskotnya tidak sedang di pesan. Baru
+  /// diputuskan setelah frame berikutnya, karena aksi yang sama sering membuka
+  /// halaman atau dialog; aksinya sendiri tidak menunggu apa pun.
+  void reaksi(ReaksiMaskot baru, {Offset? sasaran, Offset arah = Offset.zero}) {
+    if (!reaksiDiizinkan) return;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => _terima(baru, sasaran, arah))
+      ..ensureVisualUpdate();
+  }
+
+  /// Titik tengah [konteks] di layar, untuk `sasaran`; null bila belum disusun.
+  static Offset? titikTengah(BuildContext? konteks) {
+    final kotak = konteks?.findRenderObject();
+    return kotak is RenderBox && kotak.attached && kotak.hasSize
+        ? kotak.localToGlobal(kotak.size.center(Offset.zero))
+        : null;
+  }
+
+  void _terima(ReaksiMaskot baru, Offset? sasaran, Offset arah) {
+    if (!reaksiDiizinkan || _terpasang.isEmpty) return;
+    final kotak = diLuar ? null : kotakRumah;
+    if (kotak == null) {
+      if (baru.ditahan) _tahan(baru);
+      return;
+    }
+    if (!_boleh(baru)) return;
+    final jarak = sasaran == null ? arah : sasaran - kotak.center;
+    _mulai(baru, jarak.distance == 0 ? Offset.zero : jarak / jarak.distance);
+  }
+
+  bool _boleh(ReaksiMaskot baru) {
+    if (baru.pasif && (rumahAktif?.tenang ?? true)) return false;
+    final kini = _reaksi;
+    return kini == null ||
+        (baru.penting && !kini.penting) ||
+        kini.diteruskan(baru);
+  }
+
+  void _mulai(ReaksiMaskot baru, Offset arah) {
+    _reaksi = baru;
+    _arahReaksi = arah;
+    _masihGulir = false;
+    _batasReaksi?.cancel();
+    _batasReaksi = Timer(AppMotion.reaksi, _selesai);
+    _perbaruiTampilan();
+  }
+
+  void _selesai() {
+    // Masih menggulir ke arah yang sama: matanya tetap mengikuti.
+    if (_reaksi == ReaksiMaskot.gulir && _masihGulir) {
+      _masihGulir = false;
+      _batasReaksi = Timer(AppMotion.reaksi, _selesai);
+      return;
+    }
+    _batasReaksi = null;
+    _reaksi = null;
+    _arahReaksi = Offset.zero;
+    _perbaruiTampilan();
+  }
+
+  /// Hanya satu (yang terbaru) yang ditunggu, paling lama
+  /// [AppMotion.tahanReaksi].
+  void _tahan(ReaksiMaskot baru) {
+    _ditahan = baru;
+    _sisaTahan =
+        AppMotion.tahanReaksi.inMilliseconds ~/
+        AppMotion.langkahTahan.inMilliseconds;
+    _tungguTahan?.cancel();
+    _tungguTahan = Timer(AppMotion.langkahTahan, _cobaTahanan);
+  }
+
+  void _cobaTahanan() {
+    final reaksi = _ditahan;
+    if (reaksi == null) return;
+    if (!diLuar && kotakRumah != null) {
+      _lupakanTahanan();
+      if (_boleh(reaksi)) _mulai(reaksi, Offset.zero);
+    } else if (--_sisaTahan <= 0) {
+      _lupakanTahanan();
+    } else {
+      _tungguTahan = Timer(AppMotion.langkahTahan, _cobaTahanan);
+    }
+  }
+
+  void _lupakanTahanan() {
+    _tungguTahan?.cancel();
+    _tungguTahan = null;
+    _ditahan = null;
+  }
+
+  void _batalkanBingung() {
+    _tungguBingung?.cancel();
+    _tungguBingung = null;
+  }
+
+  /// Satu pendengar untuk gulir di semua halaman (dipasang BannerKabar). Selalu
+  /// meneruskan pemberitahuannya.
+  bool pantauGulir(ScrollNotification n) {
+    if (!reaksiDiizinkan || n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollUpdateNotification) {
+      _masihGulir = true;
+    } else if (n is UserScrollNotification) {
+      _batalkanBingung();
+      _masihGulir = false;
+      switch (n.direction) {
+        case ScrollDirection.reverse:
+          reaksi(ReaksiMaskot.gulir, arah: const Offset(0, 1));
+        case ScrollDirection.forward:
+          reaksi(ReaksiMaskot.gulir, arah: const Offset(0, -1));
+        case ScrollDirection.idle:
+          if (_diDaftarKartu) {
+            _tungguBingung = Timer(AppMotion.jedaBingung, () {
+              _tungguBingung = null;
+              if (_diDaftarKartu) reaksi(ReaksiMaskot.bingung);
+            });
+          }
+      }
+    }
+    return false;
+  }
+
+  bool get _diDaftarKartu => rumahAktif?.sumberPintasan?.daftarKartu ?? false;
+
+  /// Kolom sandi [pemilik]: selama fokus & [tersembunyi] maskot menutup mata,
+  /// selama fokus & ditampilkan ia mengintip; null = tidak fokus lagi. Yang
+  /// diterima hanya keadaannya, tidak pernah isinya.
+  void aturSandi(Object pemilik, {required bool? tersembunyi}) {
+    if (tersembunyi == null) {
+      if (_sandi.remove(pemilik) == null) return;
+    } else {
+      if (!reaksiDiizinkan) return;
+      _sandi[pemilik] = tersembunyi;
+    }
+    _perbaruiTampilan();
+  }
+
+  TampilanMaskot _hitungTampilan() {
+    if (!reaksiDiizinkan) return TampilanMaskot.biasa;
+    final tenang = rumahAktif?.tenang ?? true;
+    final dasar = !tenang && malam(jam()) ? RautMaskot.kantuk : RautMaskot.diam;
+    final sandi = tenang ? null : _sandi.values.lastOrNull;
+    final kini = _reaksi;
+    if (kini != null && (kini.penting || sandi == null)) {
+      return TampilanMaskot(
+        raut: kini.raut == RautMaskot.diam ? dasar : kini.raut,
+        efek: kini.efek,
+        lirik: _arahReaksi,
+      );
+    }
+    if (sandi != null) {
+      return TampilanMaskot(
+        raut: sandi ? RautMaskot.tutupMata : RautMaskot.mengintip,
+      );
+    }
+    return TampilanMaskot(
+      raut: dasar,
+      efek: _tidur ? EfekMaskot.dengkur : null,
+    );
+  }
+
+  /// Bisa dipanggil di tengah build, seperti [_beriTahu].
+  void _perbaruiTampilan() {
+    if (!reaksiDiizinkan && tampilan.value == TampilanMaskot.biasa) return;
+    final penjadwal = SchedulerBinding.instance;
+    if (penjadwal.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      penjadwal.addPostFrameCallback((_) => tampilan.value = _hitungTampilan());
+    } else {
+      tampilan.value = _hitungTampilan();
+    }
   }
 }

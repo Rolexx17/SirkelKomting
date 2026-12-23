@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'kendali_maskot.dart';
+import 'reaksi_maskot.dart';
 
 // 9.5 (V1): ATURAN TOMBOL KIRIM (berlaku untuk semua form)
 // - Tombol kirim/ajukan/buat tidak dinonaktifkan karena isian kurang. Saat
@@ -46,13 +48,16 @@ const _posisiGalat = 0.2;
 
 /// 9.5 (V1): menggulir ke galat pertama (urutan tampil) di dalam [akar] setelah
 /// frame berikutnya. Yang dianggap galat: kolom dengan errorText dan
-/// [TeksGalat]. Tidak melakukan apa pun bila tidak ada galat.
+/// [TeksGalat]. Tidak melakukan apa pun bila tidak ada galat. 9-R16: maskot di
+/// halaman itu ikut cemas.
 void gulirKeGalatPertama(BuildContext akar) {
   WidgetsBinding.instance
     ..addPostFrameCallback((_) {
       if (!akar.mounted) return;
       final galat = _galatPertama(akar);
-      if (galat != null) gulirKeBagian(galat);
+      if (galat == null) return;
+      gulirKeBagian(galat);
+      KendaliMaskot.bersama.reaksi(ReaksiMaskot.cemas);
     })
     ..ensureVisualUpdate();
 }

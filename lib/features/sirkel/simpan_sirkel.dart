@@ -21,7 +21,7 @@ void toggleSimpanSirkel(BuildContext context, String id) {
   // 9-C9: berhasil tanpa aksi lanjutan → pulau aksi; yang bisa diurungkan
   // tetap SnackBar (P14).
   if (provider.disimpan(id)) {
-    PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan);
+    PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan, hati: true);
     return;
   }
   // 9-C14: "disimpan" yang masih tampil di maskot sudah tidak berlaku.

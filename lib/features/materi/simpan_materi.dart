@@ -21,7 +21,7 @@ void toggleSimpanMateri(BuildContext context, String id) {
   messenger.hideCurrentSnackBar();
   // 9-C9: sama dengan toggleSimpanSirkel.
   if (provider.disimpan(id)) {
-    PulauAksi.dari(context).tampilkan(MateriStrings.disimpan);
+    PulauAksi.dari(context).tampilkan(MateriStrings.disimpan, hati: true);
     return;
   }
   // 9-C14: "disimpan" yang masih tampil di maskot sudah tidak berlaku.

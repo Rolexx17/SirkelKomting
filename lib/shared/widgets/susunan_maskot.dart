@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/gestures.dart' show VelocityTracker;
+import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show
@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart'
         ClipRectLayer,
         LayerHandle;
 
+import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import 'bingkai_maskot.dart';
 import 'gerak_pesan.dart';
@@ -288,6 +289,7 @@ class SusunanMaskot extends StatelessWidget {
     required this.aman,
     required this.pesan,
     required this.raut,
+    this.efek,
     this.kunciMaskot,
   });
 
@@ -297,6 +299,9 @@ class SusunanMaskot extends StatelessWidget {
 
   /// Raut maskot untuk pesan ini; null = tanpa maskot & tanpa bingkainya.
   final RautMaskot? raut;
+
+  /// 9-R16: tanda di sekitar kepalanya, sekali setelah ia sampai.
+  final EfekMaskot? efek;
   final Key? kunciMaskot;
 
   @override
@@ -335,6 +340,7 @@ class SusunanMaskot extends StatelessWidget {
                           key: kunciMaskot,
                           raut: gerak.rautUntuk(raut),
                           rautAwal: RautMaskot.diam,
+                          efek: gerak.sudahSampai ? efek : null,
                           lirik: gerak.lirik,
                           lepas: tahap.bingkai.clamp(0.0, 1.0),
                           gulir: gerak.putar,
@@ -854,6 +860,7 @@ class SentuhPesan extends StatefulWidget {
     required this.saatDilepas,
     required this.saatDitutup,
     this.saatDitarik,
+    this.bermaskot = true,
     required this.child,
   });
 
@@ -867,6 +874,9 @@ class SentuhPesan extends StatefulWidget {
   /// Ditarik melewati [LetakPesan.ambangKartu]; null = pesannya tidak punya
   /// kartu.
   final VoidCallback? saatDitarik;
+
+  /// false = tidak ada wajah yang bisa diketuk.
+  final bool bermaskot;
   final Widget child;
 
   @override
@@ -877,6 +887,29 @@ class _SentuhPesanState extends State<SentuhPesan> {
   /// Hanya jari pertama yang diikuti.
   int? _jari;
   VelocityTracker? _laju;
+
+  /// 9-R16: ketukan beruntun di wajah maskotnya, dan waktu yang terakhir.
+  int _ketukan = 0;
+  Duration _terakhir = Duration.zero;
+  static const _ketukanGeli = 3;
+
+  /// Hanya menghitung: ketukannya tetap milik [SentuhPesan.child].
+  void _hitungKetukan(PointerUpEvent e) {
+    final gerak = widget.gerak;
+    if (!widget.bermaskot ||
+        !gerak.diWajah(e.position) ||
+        gerak.geserJari > kTouchSlop) {
+      _ketukan = 0;
+      return;
+    }
+    final beruntun = e.timeStamp - _terakhir <= AppMotion.ketukBeruntun;
+    _ketukan = beruntun ? _ketukan + 1 : 1;
+    _terakhir = e.timeStamp;
+    if (_ketukan < _ketukanGeli) return;
+    _ketukan = 0;
+    AppHaptik.ringan();
+    gerak.gelikan();
+  }
 
   void _turun(PointerDownEvent e) {
     if (_jari != null || widget.gerak.menutup) return;
@@ -906,6 +939,7 @@ class _SentuhPesanState extends State<SentuhPesan> {
   void _naik(PointerUpEvent e) {
     if (e.pointer != _jari) return;
     final gerak = widget.gerak;
+    _hitungKetukan(e);
     final laju = _laju?.getVelocity().pixelsPerSecond.dy ?? 0;
     final tutup =
         gerak.tarik.value < -LetakPesan.ambangTutup ||

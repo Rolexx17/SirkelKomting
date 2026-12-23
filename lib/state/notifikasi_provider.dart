@@ -108,17 +108,18 @@ class NotifikasiProvider extends ChangeNotifier {
   // Konfirmasi singkat ("Sirkel disimpan") dari maskot yang sama dengan kabar.
   // Bukan notifikasi: tidak masuk daftar dan tidak menambah badge.
   int _nomorAksi = 0;
-  ({int nomor, String teks})? _aksi;
+  ({int nomor, String teks, bool hati})? _aksi;
 
   /// true selama BannerKabar terpasang (diatur olehnya); bila false,
   /// PulauAksi menampilkan konfirmasinya sendiri di Overlay.
   bool pulauTerpasang = false;
 
   /// Konfirmasi yang menunggu atau sedang tampil; hanya satu (yang terbaru).
-  ({int nomor, String teks})? get aksiAktif => _aksi;
+  ({int nomor, String teks, bool hati})? get aksiAktif => _aksi;
 
-  void tampilkanAksi(String teks) {
-    _aksi = (nomor: ++_nomorAksi, teks: teks);
+  /// 9-R16: [hati] = maskotnya menyampaikannya dengan tanda hati (disimpan).
+  void tampilkanAksi(String teks, {bool hati = false}) {
+    _aksi = (nomor: ++_nomorAksi, teks: teks, hati: hati);
     notifyListeners();
   }
 

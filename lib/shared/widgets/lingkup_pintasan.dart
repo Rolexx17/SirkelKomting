@@ -31,6 +31,7 @@ class LingkupPintasan extends StatefulWidget {
     required this.hitung,
     required this.jalankan,
     this.sesiTerlihat,
+    this.daftarKartu = false,
     required this.child,
   });
 
@@ -40,6 +41,9 @@ class LingkupPintasan extends StatefulWidget {
   /// true bila sesi sirkel dengan id itu sudah ditampilkan di layar ini (kartu
   /// sesi, info singkat, atau halamannya sendiri); null = tidak pernah.
   final bool Function(String sirkelId)? sesiTerlihat;
+
+  /// Lihat [SumberPintasan.daftarKartu].
+  final bool daftarKartu;
   final Widget child;
 
   /// Dinyalakan sekali di main.dart sebelum runApp.
@@ -132,6 +136,9 @@ class _LingkupPintasanState extends State<LingkupPintasan>
       sudahTampil: widget.sesiTerlihat ?? (_) => false,
     );
   }
+
+  @override
+  bool get daftarKartu => widget.daftarKartu;
 
   @override
   PintasanMaskot hitung() => widget.hitung();

@@ -10,7 +10,7 @@ import 'gerak_diam.dart';
 import 'kendali_maskot.dart';
 import 'logo_sirkel.dart';
 
-/// 9-R14: raut maskot. 9-R16: enam raut baru.
+/// 9-R14: raut maskot. 9-R16: delapan raut baru.
 enum RautMaskot {
   /// Mata bulat, senyum kecil.
   diam,
@@ -41,6 +41,12 @@ enum RautMaskot {
 
   /// Mata bintang; cincinnya berputar sekali.
   bangga,
+
+  /// 9-R16: menutup mata, tetapi satu mata mengintip.
+  mengintip,
+
+  /// 9-R16: mata setengah terpejam (jam malam).
+  kantuk,
 }
 
 /// 9-R16: tanda kecil di sekitar kepala, sekali jalan selama
@@ -62,6 +68,7 @@ class BentukRaut {
     this.pipi = 0,
     this.cemas = 0,
     this.bintang = 0,
+    this.intip = 0,
   });
 
   factory BentukRaut.untuk(RautMaskot raut) => switch (raut) {
@@ -79,6 +86,8 @@ class BentukRaut {
     RautMaskot.malu => const BentukRaut(lengkung: 1, senyum: 0.5, pipi: 1),
     RautMaskot.cemas => const BentukRaut(senyum: 0.2, cemas: 1),
     RautMaskot.bangga => const BentukRaut(senyum: 0.8, bintang: 1),
+    RautMaskot.mengintip => const BentukRaut(senyum: 0.5, tutup: 1, intip: 1),
+    RautMaskot.kantuk => const BentukRaut(senyum: 0.2, pejam: 0.5),
   };
 
   /// Bentuk di antara [a] dan [b] pada [t] (0–1).
@@ -95,6 +104,7 @@ class BentukRaut {
       pipi: di(a.pipi, b.pipi),
       cemas: di(a.cemas, b.cemas),
       bintang: di(a.bintang, b.bintang),
+      intip: di(a.intip, b.intip),
     );
   }
 
@@ -128,6 +138,9 @@ class BentukRaut {
   /// 1 = mata bintang.
   final double bintang;
 
+  /// 1 = potongan cincin di mata kanan bergeser, sehingga matanya mengintip.
+  final double intip;
+
   List<double> get _nilai => [
     lengkung,
     pejam,
@@ -139,6 +152,7 @@ class BentukRaut {
     pipi,
     cemas,
     bintang,
+    intip,
   ];
 
   @override
@@ -277,10 +291,16 @@ class SusunanWajah {
     final besar = jari * lerpDouble(1, besarBintang, raut.bintang)!;
     final lebar = besar * lerpDouble(1, 0.951, raut.bintang)!;
     final tinggi = besar * lerpDouble(1, 0.9045, raut.bintang)!;
-    return (
-      lerpDouble(lebar, jari * lebarGarisMata + tebal, garis)!,
-      lerpDouble(tinggi, lekuk(raut, jari).abs() / 4 + tebal, garis)!,
-    );
+    // Sampai setengah tertutup matanya masih bulatan yang memipih; setelah itu
+    // baru menjadi garis.
+    final setinggi = garis <= 0.5
+        ? tinggi * (1 - garis)
+        : lerpDouble(
+            tinggi / 2,
+            lekuk(raut, jari).abs() / 4 + tebal,
+            garis * 2 - 1,
+          )!;
+    return (lerpDouble(lebar, jari * lebarGarisMata + tebal, garis)!, setinggi);
   }
 }
 
@@ -355,6 +375,9 @@ class PelukisMaskot extends CustomPainter {
   static const _panjangTangan = 0.056;
   static const _lengkungTangan = 0.012;
   static const _sudutTangan = -20 * math.pi / 180;
+
+  /// Saat mengintip, potongan kanannya mundur sejauh ini ke arah cincin.
+  static const _mundurIntip = 0.72;
   static const _miringAwalTangan = 70 * math.pi / 180;
   static const _miringAkhirTangan = 12 * math.pi / 180;
 
@@ -550,10 +573,10 @@ class PelukisMaskot extends CustomPainter {
   /// berangkat warnanya sama dengan ruas di bawahnya, jadi tampak terlepas dari
   /// sana.
   void _lukisTangan(Canvas canvas, double d, SusunanWajah wajah) {
-    final t = raut.tutup.clamp(0.0, 1.0);
-    for (final (sisi, mata, ruas) in [
-      (-1.0, wajah.mataKiri, 2),
-      (1.0, wajah.mataKanan, 0),
+    final tutup = raut.tutup.clamp(0.0, 1.0);
+    for (final (sisi, mata, ruas, t) in [
+      (-1.0, wajah.mataKiri, 2, tutup),
+      (1.0, wajah.mataKanan, 0, tutup * (1 - _mundurIntip * raut.intip)),
     ]) {
       const jari = (1 - rasioTebal) / 2;
       final awal = Offset(
@@ -648,8 +671,9 @@ class PelukisEfek extends CustomPainter {
           canvas.drawLine(pusat + arah * dalam, pusat + arah * luar, garis);
         }
       case EfekMaskot.keringat:
-        // Setetes yang turun di pelipis.
-        final ujung = Offset(d * 0.86, d * lerpDouble(0.06, 0.2, naik)!);
+        // Setetes yang turun di pelipis, di luar cincinnya: ruas di sana sewarna
+        // dengannya.
+        final ujung = Offset(d * 0.93, d * lerpDouble(-0.1, 0.04, naik)!);
         canvas.drawPath(
           Path()
             ..moveTo(ujung.dx, ujung.dy)
@@ -807,9 +831,10 @@ class MaskotSirkelState extends State<MaskotSirkel>
 
   /// Raut yang sedang dituju, termasuk tidur.
   RautMaskot get rautKini =>
-      _hidup && _kendali.tidur && widget.raut == RautMaskot.diam
-      ? RautMaskot.tidur
-      : widget.raut;
+      _hidup && _kendali.tidur && _sedangDiam ? RautMaskot.tidur : widget.raut;
+
+  bool get _sedangDiam =>
+      widget.raut == RautMaskot.diam || widget.raut == RautMaskot.kantuk;
 
   @override
   void initState() {
@@ -927,7 +952,9 @@ class MaskotSirkelState extends State<MaskotSirkel>
           RautMaskot.penasaran ||
           RautMaskot.tutupMata ||
           RautMaskot.malu ||
-          RautMaskot.cemas:
+          RautMaskot.cemas ||
+          RautMaskot.mengintip ||
+          RautMaskot.kantuk:
         return;
     }
     _gerakCincin.forward(from: 0);
@@ -972,7 +999,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
 
   @override
   void berkedip() {
-    if (rautKini == RautMaskot.diam) _kedip.forward(from: 0);
+    if (_sedangDiam && !_kendali.tidur) _kedip.forward(from: 0);
   }
 
   @override

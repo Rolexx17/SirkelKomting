@@ -317,6 +317,11 @@ class GerakPesan {
       tekan = AnimationController.unbounded(vsync: vsync),
       tarik = AnimationController.unbounded(vsync: vsync),
       samping = AnimationController.unbounded(vsync: vsync),
+      geli = AnimationController(
+        vsync: vsync,
+        duration: AppMotion.geli,
+        value: 1,
+      ),
       kartu = AnimationController.unbounded(vsync: vsync) {
     mekar
       ..addListener(_saatMekar)
@@ -341,6 +346,9 @@ class GerakPesan {
   /// 0 = kapsul, 1 = kartu.
   final AnimationController kartu;
 
+  /// 9-R16: 0–1 selama maskotnya geli; 1 = tidak.
+  final AnimationController geli;
+
   late final Listenable semua = Listenable.merge([
     mekar,
     ganti,
@@ -348,6 +356,7 @@ class GerakPesan {
     tarik,
     samping,
     kartu,
+    geli,
   ]);
 
   /// Letak kapsulnya, diisi setiap kali ia disusun, jadi bingkainya (9-R19)
@@ -430,7 +439,31 @@ class GerakPesan {
       tahap.putar +
       (ganti.isCompleted
           ? 0
-          : 2 * math.pi * Curves.easeInOutCubic.transform(ganti.value));
+          : 2 * math.pi * Curves.easeInOutCubic.transform(ganti.value)) +
+      (geli.isCompleted || langsung
+          ? 0
+          : 2 * math.pi * _putarGeli.transform(geli.value));
+
+  /// Rautnya geli dulu, baru cincinnya berputar.
+  static const _putarGeli = Interval(0.4, 1, curve: Curves.easeInOutCubic);
+
+  void gelikan() {
+    if (!_menutup && !geli.isAnimating) geli.forward(from: 0);
+  }
+
+  /// 9-R16: true = [titik] (koordinat layar) di wajah maskotnya, yang sudah
+  /// sampai di kapsulnya.
+  bool diWajah(Offset titik) =>
+      mekar.value >= TahapPesan.mulaiMekar &&
+      (titik - bentuk.value.maskot).distance <= LetakPesan.maskot / 2;
+
+  static const _tengahGanti = 0.5;
+
+  /// true = maskotnya sudah duduk di pesan yang isinya tidak sedang berganti.
+  bool get sudahSampai =>
+      !_menutup &&
+      mekar.value >= TahapPesan.selesaiMelirik &&
+      (ganti.isCompleted || ganti.value > _tengahGanti);
 
   /// Arah mata maskot: ke lompatannya, ke teksnya, lalu ke depan; atau ke jari
   /// yang menyentuhnya.
@@ -451,9 +484,12 @@ class GerakPesan {
       o.distance < 1 ? Offset.zero : o / o.distance;
 
   /// Raut maskot untuk pesan beraut [raut]: antusias selama melompat, terkejut
-  /// saat ditekan, dan kembali diam saat pulang.
+  /// saat ditekan, geli saat wajahnya diketuk beruntun, dan kembali diam saat
+  /// pulang.
   RautMaskot rautUntuk(RautMaskot raut) => _menutup
       ? RautMaskot.diam
+      : !geli.isCompleted
+      ? RautMaskot.malu
       : disentuh
       ? RautMaskot.kaget
       : mekar.value < TahapPesan.mulaiMekar
@@ -503,6 +539,7 @@ class GerakPesan {
     _mulai = sela.lebar <= 0 && sela.bingkai <= 0 ? TahapPesan.mulaiPulang : 0;
     _menutup = true;
     _kartuTerbuka = _tungguKartu = false;
+    geli.value = 1;
     lepas();
     _pegas(kartu, AppMotion.pegasKartu, 0);
     mekar
@@ -550,6 +587,9 @@ class GerakPesan {
 
   /// Sejauh apa jarinya sudah turun sejak menyentuh (px).
   double get turunJari => (_jari ?? _jariAwal).dy - _jariAwal.dy;
+
+  /// Jarak jarinya dari tempat ia mulai menyentuh (px).
+  double get geserJari => ((_jari ?? _jariAwal) - _jariAwal).distance;
 
   void lepas() {
     _jari = null;
@@ -615,7 +655,7 @@ class GerakPesan {
   }
 
   void dispose() {
-    for (final gerak in [mekar, ganti, tekan, tarik, samping, kartu]) {
+    for (final gerak in [mekar, ganti, tekan, tarik, samping, kartu, geli]) {
       gerak.dispose();
     }
     bentuk.dispose();

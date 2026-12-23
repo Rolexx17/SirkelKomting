@@ -17,11 +17,13 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
@@ -399,6 +401,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     hitung: _pintasan,
     jalankan: _jalankanPintasan,
     sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    daftarKartu: true,
     child: _halaman(context),
   );
 
@@ -661,7 +664,16 @@ class _JelajahScreenState extends State<JelajahScreen> {
       ),
       leading: const Icon(Icons.search),
       // Pencarian langsung: setiap ketikan membangun ulang daftar.
-      onChanged: (_) => _ubahHasil(() {}),
+      onChanged: (_) {
+        _ubahHasil(() {});
+        // 9-R16: maskot melirik ke kolomnya.
+        KendaliMaskot.bersama.reaksi(
+          ReaksiMaskot.cari,
+          sasaran: KendaliMaskot.titikTengah(
+            TurKunci.cariJelajah.currentContext,
+          ),
+        );
+      },
       onSubmitted: (_) => setState(_catatPencarian),
     );
     // 8-J2: tombol filter bulat tonal di samping kolom cari, dengan Badge

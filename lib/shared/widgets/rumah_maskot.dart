@@ -10,6 +10,7 @@ import 'kendali_maskot.dart';
 import 'ketuk_mengecil.dart';
 import 'lingkup_pintasan.dart';
 import 'maskot_sirkel.dart';
+import 'reaksi_maskot.dart';
 
 /// 9-C16: sakelar "Tampilkan maskot" di Pengaturan.
 extension MaskotContext on BuildContext {
@@ -77,6 +78,7 @@ class RumahMaskotState extends State<RumahMaskot>
   bool _nyala = true;
   bool _terlihat = true;
   bool _aktif = false;
+  bool _tenang = false;
 
   /// Pantulan saat pindah rumah, dan saat pulang membawa kabar.
   static const _puncakMuncul = 1.08;
@@ -101,15 +103,23 @@ class RumahMaskotState extends State<RumahMaskot>
       mounted ? ModalRoute.settingsOf(context)?.name : null;
 
   @override
+  bool get tenang => _tenang;
+
+  @override
   void initState() {
     super.initState();
-    _kendali.addListener(_saatKendaliBerubah);
+    _kendali
+      ..pasang(this)
+      ..addListener(_saatKendaliBerubah);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _nyala = context.watch<PengaturanProvider?>()?.maskot ?? true;
+    _tenang =
+        !_gerakBoleh ||
+        (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
     _perbaruiTerlihat();
   }
 
@@ -133,7 +143,8 @@ class RumahMaskotState extends State<RumahMaskot>
   void dispose() {
     _kendali
       ..removeListener(_saatKendaliBerubah)
-      ..aturAktif(this, aktif: false);
+      ..aturAktif(this, aktif: false)
+      ..lepas(this);
     _skala.dispose();
     super.dispose();
   }
@@ -206,6 +217,9 @@ class RumahMaskotState extends State<RumahMaskot>
 
   void _ketuk() => _kendali.saatDiketuk?.call();
 
+  /// 9-R16: ditekan lama → kaget; panelnya tidak ikut terbuka.
+  void _tekanLama() => _kendali.reaksi(ReaksiMaskot.kaget);
+
   @override
   Widget build(BuildContext context) {
     final kosong = SizedBox.square(dimension: widget.ukuran);
@@ -226,6 +240,7 @@ class RumahMaskotState extends State<RumahMaskot>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _ketuk,
+              onLongPress: _tekanLama,
               child: SizedBox.square(
                 dimension: widget.ukuran,
                 child: KetukMengecil(
@@ -236,9 +251,19 @@ class RumahMaskotState extends State<RumahMaskot>
                         _skala.value <= 0 && !widget.tampil
                         ? const SizedBox.shrink()
                         : Transform.scale(scale: _skala.value, child: maskot),
-                    child: MaskotSirkel(
-                      hidup: _aktif,
-                      warnaRuas: widget.warnaRuas,
+                    // 9-R16: hanya maskotnya yang dibangun ulang saat bereaksi.
+                    child: ValueListenableBuilder(
+                      valueListenable: _kendali.tampilan,
+                      builder: (context, kini, _) {
+                        final t = _aktif ? kini : TampilanMaskot.biasa;
+                        return MaskotSirkel(
+                          raut: t.raut,
+                          efek: t.efek,
+                          lirik: t.lirik,
+                          hidup: _aktif,
+                          warnaRuas: widget.warnaRuas,
+                        );
+                      },
                     ),
                   ),
                 ),

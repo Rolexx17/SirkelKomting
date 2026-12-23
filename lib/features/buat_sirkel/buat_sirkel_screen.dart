@@ -23,6 +23,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/latar_buram.dart';
@@ -30,6 +31,7 @@ import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
@@ -472,6 +474,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
     // tidak membuka formulir lagi. Id dikirim sebagai argumen route.
     _bukaDetailBaru(id);
+    // 9-R16: maskot di Detail sirkel yang baru ikut bangga.
+    KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );

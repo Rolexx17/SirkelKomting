@@ -39,10 +39,11 @@ class PulauAksi {
   /// Konfirmasi terakhir di Overlay (layar tanpa BannerKabar).
   static OverlayEntry? _lepas;
 
-  void tampilkan(String teks) {
+  /// [hati] = dengan tanda hati di kepala maskotnya (9-R16).
+  void tampilkan(String teks, {bool hati = false}) {
     final notifikasi = _notifikasi;
     if (notifikasi != null && notifikasi.pulauTerpasang) {
-      notifikasi.tampilkanAksi(teks);
+      notifikasi.tampilkanAksi(teks, hati: hati);
       return;
     }
     // Layar yang dipasang tanpa BannerKabar (cuplikan, test): pesan maskot yang
@@ -52,7 +53,8 @@ class PulauAksi {
     _hapus(_lepas);
     late final OverlayEntry entri;
     entri = OverlayEntry(
-      builder: (_) => _PesanLepas(teks: teks, saatSelesai: () => _hapus(entri)),
+      builder: (_) =>
+          _PesanLepas(teks: teks, hati: hati, saatSelesai: () => _hapus(entri)),
     );
     _lepas = entri;
     lapisan.insert(entri);
@@ -96,9 +98,14 @@ class IsiPulauAksi extends StatelessWidget {
 /// Konfirmasi yang berdiri sendiri di Overlay (lihat [PulauAksi.tampilkan]):
 /// bahan, gerak, dan sentuhannya sama dengan pesan BannerKabar, tanpa antrean.
 class _PesanLepas extends StatefulWidget {
-  const _PesanLepas({required this.teks, required this.saatSelesai});
+  const _PesanLepas({
+    required this.teks,
+    required this.hati,
+    required this.saatSelesai,
+  });
 
   final String teks;
+  final bool hati;
   final VoidCallback saatSelesai;
 
   @override
@@ -178,8 +185,10 @@ class _PesanLepasState extends State<_PesanLepas>
       gerak: _gerak,
       aman: aman,
       raut: _bermaskot ? RautMaskot.senang : null,
+      efek: widget.hati ? EfekMaskot.hati : null,
       pesan: SentuhPesan(
         gerak: _gerak,
+        bermaskot: _bermaskot,
         saatDitekan: () => _waktu.tahan(PenahanWaktu.jari),
         saatDilepas: () =>
             _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),

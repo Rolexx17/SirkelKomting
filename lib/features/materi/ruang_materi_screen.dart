@@ -257,6 +257,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     hitung: _pintasan,
     jalankan: (tujuan) => jalankanTujuan(context, tujuan),
     sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    daftarKartu: true,
     child: _halaman(context),
   );
 

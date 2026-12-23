@@ -293,6 +293,19 @@ class AppMotion {
   /// jalan.
   static const efekMaskot = Duration(milliseconds: 560);
 
+  /// 9-R16: satu reaksi maskot di rumahnya, sekaligus jarak terpendek ke reaksi
+  /// berikutnya; paling lama ditahan selama rumahnya tertutup, diperiksa setiap
+  /// [langkahTahan]; dan lama diam setelah menggulir daftar sebelum ia penasaran.
+  static const reaksi = Duration(milliseconds: 1200);
+  static const tahanReaksi = Duration(seconds: 3);
+  static const langkahTahan = Duration(milliseconds: 250);
+  static const jedaBingung = Duration(seconds: 3);
+
+  /// 9-R16: maskot di pesannya geli (raut, lalu cincinnya berputar sekali) saat
+  /// wajahnya diketuk tiga kali, masing-masing paling lama [ketukBeruntun].
+  static const geli = Duration(milliseconds: 1200);
+  static const ketukBeruntun = Duration(milliseconds: 450);
+
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
   /// [puncak] satu kali, lalu berhenti persis di [akhir] (≤ 600 ms).
   ///

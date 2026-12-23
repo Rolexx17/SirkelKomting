@@ -8,8 +8,10 @@ import '../../../core/theme/warna_sirkel.dart';
 import '../../../data/models/materi.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/kendali_maskot.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/konfeti.dart';
+import '../../../shared/widgets/reaksi_maskot.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/ubin_stat.dart';
 import '../../../state/materi_provider.dart';
@@ -30,6 +32,8 @@ Future<PilihanMateriTuntas?> showMateriTuntasSheet(
 }) {
   // 9-E2: getar sekali saat sheet perayaan tampil (peak–end rule).
   AppHaptik.berhasil();
+  // 9-R16: maskotnya bangga, terlihat bila sheetnya segera ditutup.
+  KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
   return showSheetPilihan<PilihanMateriTuntas>(
     context,
     builder: (_) => MateriTuntasSheet(materi: materi, adaSirkel: adaSirkel),

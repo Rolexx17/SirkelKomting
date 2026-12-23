@@ -18,6 +18,7 @@ import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/latar_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/auth_provider.dart';
@@ -424,6 +425,20 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     tutupSnackBarUrungkan(context);
     setState(() => _index = index);
     _putarMasukTab();
+    // 9-R16: maskot di tab baru menoleh ke arah tab itu.
+    KendaliMaskot.bersama.reaksi(
+      ReaksiMaskot.pindahTab,
+      sasaran: _letakTab(index),
+    );
+  }
+
+  /// Perkiraan letak tab ke-[index] di layar: di bar bawah, atau di rail kiri
+  /// (setelah ikon menu).
+  Offset _letakTab(int index) {
+    final layar = MediaQuery.sizeOf(context);
+    return context.windowSize == WindowSize.compact
+        ? Offset(layar.width * (index + 0.5) / _ikon.length, layar.height)
+        : Offset(0, layar.height * (index + 1.5) / (_ikon.length + 1));
   }
 
   /// 9-C6: ketukan pengguna di bar/rail: getar ringan sekali per pergantian

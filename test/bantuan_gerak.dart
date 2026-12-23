@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkel_mobile/shared/widgets/alas_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/gerak_diam.dart';
+import 'package:sirkel_mobile/shared/widgets/kendali_maskot.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 
 // 9-J9: bantuan bersama test gerak, dipakai keempat file test. File ini tidak
@@ -52,6 +53,19 @@ void periksaTombolMembal(String layar) {
 void nyalakanGerakDiam() {
   GerakDiam.diizinkan = true;
   addTearDown(() => GerakDiam.diizinkan = false);
+}
+
+/// 9-R16: menyalakan reaksi maskot seperti di main.dart, pada jam [jam] (bawaan
+/// siang hari), lalu mematikannya lagi setelah test. Kosongkan pohon widgetnya di
+/// akhir test, agar Timer reaksinya ikut berakhir.
+void nyalakanReaksi({DateTime? jam}) {
+  final waktu = jam ?? DateTime(2026, 12, 23, 12);
+  KendaliMaskot.reaksiDiizinkan = true;
+  KendaliMaskot.jam = () => waktu;
+  addTearDown(() {
+    KendaliMaskot.reaksiDiizinkan = false;
+    KendaliMaskot.jam = DateTime.now;
+  });
 }
 
 /// 9-J17: semua alas kaca yang terpasang, urut dari atas pohon widget, masing-
