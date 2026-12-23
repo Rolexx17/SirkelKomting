@@ -1,17 +1,16 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/theme/warna_sirkel.dart';
 import 'gerak_diam.dart';
+import 'kendali_maskot.dart';
 import 'logo_sirkel.dart';
 
-/// 9-R14: raut maskot.
+/// 9-R14: raut maskot. 9-R16: enam raut baru.
 enum RautMaskot {
   /// Mata bulat, senyum kecil.
   diam,
@@ -24,26 +23,80 @@ enum RautMaskot {
 
   /// Mata terpejam.
   tidur,
+
+  /// Satu mata membesar dan kepalanya miring.
+  penasaran,
+
+  /// Mata & mulut membulat; cincinnya membal.
+  kaget,
+
+  /// Dua potong cincin menutup matanya.
+  tutupMata,
+
+  /// Geli: mata melengkung, senyum kecil, pipi berwarna aksen.
+  malu,
+
+  /// Alis naik di tengah dan mulut melengkung ke bawah.
+  cemas,
+
+  /// Mata bintang; cincinnya berputar sekali.
+  bangga,
 }
 
-/// 9-R14: bentuk wajah pada satu saat, sehingga raut berpindah halus.
+/// 9-R16: tanda kecil di sekitar kepala, sekali jalan selama
+/// [AppMotion.efekMaskot].
+enum EfekMaskot { hati, percikan, dengkur, tanya, keringat }
+
+/// 9-R14: bentuk wajah pada satu saat, sehingga raut berpindah halus. Semua
+/// nilainya 0–1.
 @immutable
 class BentukRaut {
-  const BentukRaut({this.lengkung = 0, this.pejam = 0, this.senyum = 0});
+  const BentukRaut({
+    this.lengkung = 0,
+    this.pejam = 0,
+    this.senyum = 0,
+    this.mataKanan = 0,
+    this.miring = 0,
+    this.bulat = 0,
+    this.tutup = 0,
+    this.pipi = 0,
+    this.cemas = 0,
+    this.bintang = 0,
+  });
 
   factory BentukRaut.untuk(RautMaskot raut) => switch (raut) {
     RautMaskot.diam => const BentukRaut(senyum: 0.3),
     RautMaskot.senang => const BentukRaut(lengkung: 1, senyum: 1),
     RautMaskot.kabar => const BentukRaut(senyum: 1),
     RautMaskot.tidur => const BentukRaut(pejam: 1, senyum: 0.15),
+    RautMaskot.penasaran => const BentukRaut(
+      senyum: 0.2,
+      mataKanan: 1,
+      miring: 1,
+    ),
+    RautMaskot.kaget => const BentukRaut(bulat: 1),
+    RautMaskot.tutupMata => const BentukRaut(senyum: 0.5, tutup: 1),
+    RautMaskot.malu => const BentukRaut(lengkung: 1, senyum: 0.5, pipi: 1),
+    RautMaskot.cemas => const BentukRaut(senyum: 0.2, cemas: 1),
+    RautMaskot.bangga => const BentukRaut(senyum: 0.8, bintang: 1),
   };
 
   /// Bentuk di antara [a] dan [b] pada [t] (0–1).
-  factory BentukRaut.antara(BentukRaut a, BentukRaut b, double t) => BentukRaut(
-    lengkung: lerpDouble(a.lengkung, b.lengkung, t)!,
-    pejam: lerpDouble(a.pejam, b.pejam, t)!,
-    senyum: lerpDouble(a.senyum, b.senyum, t)!,
-  );
+  factory BentukRaut.antara(BentukRaut a, BentukRaut b, double t) {
+    double di(double dari, double ke) => lerpDouble(dari, ke, t)!;
+    return BentukRaut(
+      lengkung: di(a.lengkung, b.lengkung),
+      pejam: di(a.pejam, b.pejam),
+      senyum: di(a.senyum, b.senyum),
+      mataKanan: di(a.mataKanan, b.mataKanan),
+      miring: di(a.miring, b.miring),
+      bulat: di(a.bulat, b.bulat),
+      tutup: di(a.tutup, b.tutup),
+      pipi: di(a.pipi, b.pipi),
+      cemas: di(a.cemas, b.cemas),
+      bintang: di(a.bintang, b.bintang),
+    );
+  }
 
   /// 1 = mata melengkung ke atas (senang).
   final double lengkung;
@@ -54,20 +107,189 @@ class BentukRaut {
   /// 0 = senyum pendek, 1 = senyum lebar.
   final double senyum;
 
-  @override
-  bool operator ==(Object other) =>
-      other is BentukRaut &&
-      other.lengkung == lengkung &&
-      other.pejam == pejam &&
-      other.senyum == senyum;
+  /// 1 = mata kanan membesar (penasaran).
+  final double mataKanan;
+
+  /// 1 = kepala miring [PelukisMaskot.sudutMiring].
+  final double miring;
+
+  /// 1 = mata membesar dan mulut membulat (kaget).
+  final double bulat;
+
+  /// 1 = kedua mata tertutup potongan cincin.
+  final double tutup;
+
+  /// 1 = pipi berwarna aksen.
+  final double pipi;
+
+  /// 1 = beralis cemas dan mulut melengkung ke bawah.
+  final double cemas;
+
+  /// 1 = mata bintang.
+  final double bintang;
+
+  List<double> get _nilai => [
+    lengkung,
+    pejam,
+    senyum,
+    mataKanan,
+    miring,
+    bulat,
+    tutup,
+    pipi,
+    cemas,
+    bintang,
+  ];
 
   @override
-  int get hashCode => Object.hash(lengkung, pejam, senyum);
+  bool operator ==(Object other) =>
+      other is BentukRaut && listEquals(other._nilai, _nilai);
+
+  @override
+  int get hashCode => Object.hashAll(_nilai);
+}
+
+/// 9-R16: letak bagian wajah untuk cincin berdiameter 1 yang berpusat di titik
+/// (0, 0).
+///
+/// Kotak pembatas mata + mulut ([kotak]) selalu berpusat tepat di sana, apa pun
+/// rautnya: letaknya dihitung dari ukuran bagian-bagiannya, bukan ditulis tetap.
+@immutable
+class SusunanWajah {
+  const SusunanWajah._({
+    required this.mataKiri,
+    required this.mataKanan,
+    required this.jariKiri,
+    required this.jariKanan,
+    required this.mulut,
+    required this.lebarMulut,
+    required this.dalamMulut,
+    required this.kotak,
+  });
+
+  factory SusunanWajah.dari(BentukRaut raut) {
+    final dasar = _jariMata * (1 + 0.25 * raut.bulat);
+    final kiri = dasar * (1 - 0.1 * raut.mataKanan);
+    final kanan = dasar * (1 + 0.38 * raut.mataKanan);
+    final (lebarKiri, tinggiKiri) = _setengahMata(raut, kiri);
+    final (lebarKanan, tinggiKanan) = _setengahMata(raut, kanan);
+
+    final lebar =
+        lerpDouble(0.06, 0.135, raut.senyum)! *
+        (1 - 0.25 * raut.cemas) *
+        (1 - raut.bulat);
+    final dalam =
+        lerpDouble(0.028, 0.085, raut.senyum)! *
+        (1 - 2 * raut.cemas) *
+        (1 - raut.bulat);
+    const tebal = tebalGaris / 2;
+    final bundar = jariMulut.height * raut.bulat;
+    final atasMulut = _yMulut + math.min(math.min(0.0, dalam) - tebal, -bundar);
+    final bawahMulut = _yMulut + math.max(math.max(0.0, dalam) + tebal, bundar);
+
+    // Kotaknya dihitung setelah kepalanya miring, lalu geserannya dikembalikan
+    // ke letak sebelum miring.
+    final miring = PelukisMaskot.sudutMiring * raut.miring;
+    Rect kotakDi(Offset pusat, double setengahLebar, double setengahTinggi) =>
+        Rect.fromCenter(
+          center: _putar(pusat, miring),
+          width: setengahLebar * 2,
+          height: setengahTinggi * 2,
+        );
+    final kotak = kotakDi(const Offset(-_xMata, _yMata), lebarKiri, tinggiKiri)
+        .expandToInclude(
+          kotakDi(const Offset(_xMata, _yMata), lebarKanan, tinggiKanan),
+        )
+        .expandToInclude(
+          kotakDi(
+            Offset(0, (atasMulut + bawahMulut) / 2),
+            math.max(lebar + tebal, jariMulut.width * raut.bulat),
+            (bawahMulut - atasMulut) / 2,
+          ),
+        );
+    final geser = _putar(-kotak.center, -miring);
+    return SusunanWajah._(
+      mataKiri: const Offset(-_xMata, _yMata) + geser,
+      mataKanan: const Offset(_xMata, _yMata) + geser,
+      jariKiri: kiri,
+      jariKanan: kanan,
+      mulut: const Offset(0, _yMulut) + geser,
+      lebarMulut: lebar,
+      dalamMulut: dalam,
+      kotak: kotak.shift(-kotak.center),
+    );
+  }
+
+  static Offset _putar(Offset titik, double sudut) => sudut == 0
+      ? titik
+      : Offset(
+          titik.dx * math.cos(sudut) - titik.dy * math.sin(sudut),
+          titik.dx * math.sin(sudut) + titik.dy * math.cos(sudut),
+        );
+
+  static const _jariMata = 0.064;
+  static const _xMata = 0.15;
+  static const _yMata = -0.07;
+  static const _yMulut = 0.085;
+
+  /// Tebal garis mata yang melengkung, mulut, dan alis.
+  static const tebalGaris = 0.045;
+
+  /// Setengah lebar & tinggi mulut yang membulat.
+  static const jariMulut = Size(0.052, 0.062);
+
+  /// Mata yang melengkung atau terpejam digambar sebagai garis sejauh ini dari
+  /// titik tengahnya (terhadap jari-jari mata).
+  static const lebarGarisMata = 1.5;
+
+  /// Bintang lebih besar daripada mata bulat, dan diturunkan [turunBintang]
+  /// jari-jarinya agar kotaknya sepusat dengan matanya: ujung atasnya lebih jauh
+  /// dari pusat daripada kedua kakinya.
+  static const besarBintang = 1.8;
+  static const turunBintang = 0.0955;
+
+  final Offset mataKiri;
+  final Offset mataKanan;
+  final double jariKiri;
+  final double jariKanan;
+  final Offset mulut;
+
+  /// Setengah lebar mulut, dan dalam lengkungnya (negatif = ke atas).
+  final double lebarMulut;
+  final double dalamMulut;
+  final Rect kotak;
+
+  /// Seberapa jauh mata berubah dari bulat menjadi garis (0–1).
+  static double tertutup(BentukRaut raut, [double kedip = 0]) =>
+      math.max(math.max(raut.pejam, kedip), math.min(1.0, raut.lengkung * 2));
+
+  /// Dalam lekuk garis mata berjari-jari [jari]: negatif = melengkung ke atas
+  /// (senang), positif = ke bawah (terpejam).
+  static double lekuk(BentukRaut raut, double jari, [double kedip = 0]) =>
+      raut.lengkung > 0
+      ? -jari * 3 * raut.lengkung
+      : jari * 1.4 * math.max(raut.pejam, kedip);
+
+  /// Setengah lebar & tinggi mata berjari-jari [jari], berpusat di letaknya.
+  static (double, double) _setengahMata(BentukRaut raut, double jari) {
+    const tebal = tebalGaris / 2;
+    final garis = tertutup(raut);
+    final besar = jari * lerpDouble(1, besarBintang, raut.bintang)!;
+    final lebar = besar * lerpDouble(1, 0.951, raut.bintang)!;
+    final tinggi = besar * lerpDouble(1, 0.9045, raut.bintang)!;
+    return (
+      lerpDouble(lebar, jari * lebarGarisMata + tebal, garis)!,
+      lerpDouble(tinggi, lekuk(raut, jari).abs() / 4 + tebal, garis)!,
+    );
+  }
 }
 
 /// 9-R14: maskot Sirkel, yaitu cincin logo (geometri [PelukisLogoSirkel],
 /// ruasnya lebih tipis) dengan wajah di tempat titik tengahnya. Digambar dari
 /// kode, jadi tajam di semua ukuran dan mengikuti warna tema.
+///
+/// 9-R16: wajahnya tepat di tengah cincin ([SusunanWajah]) dan sedikit lebih
+/// besar, sehingga terbaca di 28 px.
 class PelukisMaskot extends CustomPainter {
   const PelukisMaskot({
     required this.warnaRuas,
@@ -77,6 +299,7 @@ class PelukisMaskot extends CustomPainter {
     this.wujud = 1,
     this.alas = 1,
     this.raut = const BentukRaut(senyum: 0.3),
+    this.kedip = 0,
     this.lirik = Offset.zero,
     this.putar = 0,
     this.skalaCincin = 1,
@@ -85,7 +308,8 @@ class PelukisMaskot extends CustomPainter {
   /// Warna 3 ruas, urutannya sama dengan [LogoSirkel.warnaRuas].
   final List<Color> warnaRuas;
 
-  /// Warna titik logo; berubah menjadi [warnaWajah] sesuai [wujud].
+  /// Warna titik logo; berubah menjadi [warnaWajah] sesuai [wujud]. Juga warna
+  /// pipinya.
   final Color warnaTitik;
   final Color warnaAlas;
   final Color warnaWajah;
@@ -98,6 +322,10 @@ class PelukisMaskot extends CustomPainter {
   final double alas;
   final BentukRaut raut;
 
+  /// 0–1: mata menutup sebentar. Terpisah dari [raut], jadi wajahnya tidak ikut
+  /// bergeser.
+  final double kedip;
+
   /// Arah lirikan (panjang paling jauh 1).
   final Offset lirik;
 
@@ -106,24 +334,38 @@ class PelukisMaskot extends CustomPainter {
   final double skalaCincin;
 
   static const rasioTebal = 0.14;
-  static const _rasioMata = 0.055;
-  static const _jarakMata = 0.125;
-  static const _tebalGaris = 0.036;
 
-  /// Geseran pupil terjauh terhadap diameter: ≤ 2 px pada ukuran 44.
-  static const rasioLirik = 0.045;
+  /// Geseran pupil terjauh terhadap diameter.
+  static const rasioLirik = 0.03;
+
+  /// Kepala miring saat penasaran.
+  static const sudutMiring = 8 * math.pi / 180;
+
+  /// Potongan cincin yang menutup mata: tebalnya, setengah panjangnya, dan
+  /// lengkungnya; berangkat dari cincin di sudut [_sudutTangan] di bawah garis
+  /// mendatar.
+  static const _tebalTangan = 0.135;
+  static const _panjangTangan = 0.056;
+  static const _lengkungTangan = 0.012;
+  static const _sudutTangan = -20 * math.pi / 180;
+  static const _miringAwalTangan = 70 * math.pi / 180;
+  static const _miringAkhirTangan = 12 * math.pi / 180;
 
   @override
   void paint(Canvas canvas, Size size) {
     final d = math.min(size.width, size.height);
     if (d <= 0) return;
     final w = wujud.clamp(0.0, 1.0);
-    final pusat = size.center(Offset.zero);
     final tebal = d * lerpDouble(PelukisLogoSirkel.rasioTebal, rasioTebal, w)!;
+    final pusat = size.center(Offset.zero);
+    canvas
+      ..save()
+      ..translate(pusat.dx, pusat.dy)
+      ..rotate(sudutMiring * raut.miring * w);
 
     if (w > 0) {
       canvas.drawCircle(
-        pusat,
+        Offset.zero,
         lerpDouble(d / 2 - tebal, d / 2 - 0.5, alas.clamp(0.0, 1.0))!,
         Paint()..color = warnaAlas.withValues(alpha: warnaAlas.a * w),
       );
@@ -131,7 +373,6 @@ class PelukisMaskot extends CustomPainter {
 
     canvas
       ..save()
-      ..translate(pusat.dx, pusat.dy)
       ..rotate(putar)
       ..scale(skalaCincin);
     final kotak = Rect.fromCircle(center: Offset.zero, radius: (d - tebal) / 2);
@@ -141,80 +382,189 @@ class PelukisMaskot extends CustomPainter {
         PelukisLogoSirkel.awalRuas + PelukisLogoSirkel.langkahRuas * i,
         PelukisLogoSirkel.sapuanRuas,
         false,
-        Paint()
-          ..color = warnaRuas[i % warnaRuas.length]
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = tebal
-          ..strokeCap = StrokeCap.round,
+        _garis(warnaRuas[i % warnaRuas.length], tebal),
       );
     }
     canvas.restore();
-    _lukisWajah(canvas, pusat, d, w);
+    _lukisWajah(canvas, d, w);
+    canvas.restore();
   }
 
-  void _lukisWajah(Canvas canvas, Offset pusat, double d, double w) {
+  static Paint _garis(Color warna, double tebal) => Paint()
+    ..color = warna
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = tebal
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+
+  void _lukisWajah(Canvas canvas, double d, double w) {
+    final wajah = SusunanWajah.dari(raut);
     final warna = Color.lerp(warnaTitik, warnaWajah, w)!;
     final isi = Paint()..color = warna;
-    final garis = Paint()
-      ..color = warna
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = d * _tebalGaris
-      ..strokeCap = StrokeCap.round;
+    final garis = _garis(warna, d * SusunanWajah.tebalGaris);
     final geser = lirik * (d * rasioLirik * w);
-    final jari = d * lerpDouble(PelukisLogoSirkel.rasioTitik, _rasioMata, w)!;
 
-    // Dua mata berangkat dari titik logo yang sama lalu berpisah.
-    final tutup = math.max(raut.pejam, math.min(1.0, raut.lengkung * 2));
-    for (final sisi in const [-1.0, 1.0]) {
-      final mata =
-          pusat + Offset(sisi * d * _jarakMata * w, -d * 0.04 * w) + geser;
-      if (tutup < 0.85) {
+    // Senyumnya muncul setelah kedua mata berpisah.
+    final muncul = ((w - 0.5) * 2).clamp(0.0, 1.0);
+    if (raut.pipi > 0 && muncul > 0) {
+      final pipi = Paint()
+        ..color = warnaTitik.withValues(alpha: warnaTitik.a * raut.pipi);
+      for (final sisi in const [-1.0, 1.0]) {
         canvas.drawOval(
           Rect.fromCenter(
-            center: mata,
-            width: jari * 2,
-            height: jari * 2 * (1 - tutup),
+            center: Offset(sisi * 0.225, wajah.mulut.dy - 0.002) * d,
+            width: d * 0.11 * muncul,
+            height: d * 0.075 * muncul,
           ),
-          isi,
+          pipi,
         );
       }
-      if (tutup > 0.5) {
-        // Senang melengkung ke atas, terpejam melengkung ke bawah.
-        final lekuk = raut.lengkung > 0
-            ? -jari * 3 * raut.lengkung
-            : jari * 1.4 * raut.pejam;
-        final dasar = mata.translate(0, -lekuk / 4);
+    }
+
+    // Dua mata berangkat dari titik logo yang sama lalu berpisah.
+    for (final (letak, jariMata) in [
+      (wajah.mataKiri, wajah.jariKiri),
+      (wajah.mataKanan, wajah.jariKanan),
+    ]) {
+      final mata = letak * (d * w) + geser;
+      final jari = d * lerpDouble(PelukisLogoSirkel.rasioTitik, jariMata, w)!;
+      _lukisMata(canvas, mata, jari, isi, garis);
+      if (raut.cemas > 0 && muncul > 0) {
+        final sisi = letak.dx.sign;
+        final panjang = d * 0.05 * raut.cemas * muncul;
+        final alis = mata + Offset(0, -jari - d * 0.055);
+        canvas.drawLine(
+          alis + Offset(-sisi * panjang, -panjang * 0.45),
+          alis + Offset(sisi * panjang, panjang * 0.45),
+          _garis(warna, d * SusunanWajah.tebalGaris * 0.8),
+        );
+      }
+    }
+
+    if (muncul > 0) {
+      final mulut = wajah.mulut * d + geser * 0.5;
+      final lebar = d * wajah.lebarMulut * muncul;
+      if (lebar > 0) {
         canvas.drawPath(
           Path()
-            ..moveTo(dasar.dx - jari * 1.5, dasar.dy)
+            ..moveTo(mulut.dx - lebar, mulut.dy)
             ..quadraticBezierTo(
-              dasar.dx,
-              dasar.dy + lekuk,
-              dasar.dx + jari * 1.5,
-              dasar.dy,
+              mulut.dx,
+              mulut.dy + d * wajah.dalamMulut * 2 * muncul,
+              mulut.dx + lebar,
+              mulut.dy,
             ),
           garis,
         );
       }
+      if (raut.bulat > 0) {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: mulut,
+            width: d * SusunanWajah.jariMulut.width * 2 * raut.bulat * muncul,
+            height: d * SusunanWajah.jariMulut.height * 2 * raut.bulat * muncul,
+          ),
+          isi,
+        );
+      }
     }
+    if (raut.tutup > 0) _lukisTangan(canvas, d, wajah);
+  }
 
-    // Senyumnya muncul setelah kedua mata berpisah.
-    final muncul = ((w - 0.5) * 2).clamp(0.0, 1.0);
-    if (muncul == 0) return;
-    final lebar = d * lerpDouble(0.055, 0.115, raut.senyum)! * muncul;
-    final dalam = d * lerpDouble(0.03, 0.09, raut.senyum)! * muncul;
-    final senyum = pusat + Offset(0, d * 0.095) + geser * 0.5;
-    canvas.drawPath(
-      Path()
-        ..moveTo(senyum.dx - lebar, senyum.dy)
-        ..quadraticBezierTo(
-          senyum.dx,
-          senyum.dy + dalam * 2,
-          senyum.dx + lebar,
-          senyum.dy,
-        ),
-      garis,
-    );
+  void _lukisMata(
+    Canvas canvas,
+    Offset mata,
+    double jari,
+    Paint isi,
+    Paint garis,
+  ) {
+    final tertutup = SusunanWajah.tertutup(raut, kedip);
+    if (tertutup < 0.85) {
+      if (raut.bintang > 0) {
+        canvas.drawPath(_bintang(mata, jari, 1 - tertutup), isi);
+      } else {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: mata,
+            width: jari * 2,
+            height: jari * 2 * (1 - tertutup),
+          ),
+          isi,
+        );
+      }
+    }
+    if (tertutup > 0.5) {
+      final lekuk = SusunanWajah.lekuk(raut, jari, kedip);
+      final dasar = mata.translate(0, -lekuk / 4);
+      final lebar = jari * SusunanWajah.lebarGarisMata;
+      canvas.drawPath(
+        Path()
+          ..moveTo(dasar.dx - lebar, dasar.dy)
+          ..quadraticBezierTo(
+            dasar.dx,
+            dasar.dy + lekuk,
+            dasar.dx + lebar,
+            dasar.dy,
+          ),
+        garis,
+      );
+    }
+  }
+
+  /// Bintang lima; pada [BentukRaut.bintang] mendekati 0 nyaris lingkaran, jadi
+  /// matanya berubah bentuk tanpa berkedip.
+  Path _bintang(Offset pusat, double jari, double tinggi) {
+    final b = raut.bintang;
+    final luar = jari * lerpDouble(1, SusunanWajah.besarBintang, b)!;
+    final dalam = luar * lerpDouble(1, 0.48, b)!;
+    final turun = luar * SusunanWajah.turunBintang * b;
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? luar : dalam;
+      final sudut = -math.pi / 2 + i * math.pi / 5;
+      final x = pusat.dx + r * math.cos(sudut);
+      final y = pusat.dy + (r * math.sin(sudut) + turun) * tinggi;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    return path..close();
+  }
+
+  /// Dua potong cincin yang meluncur dari cincinnya sendiri ke depan mata. Saat
+  /// berangkat warnanya sama dengan ruas di bawahnya, jadi tampak terlepas dari
+  /// sana.
+  void _lukisTangan(Canvas canvas, double d, SusunanWajah wajah) {
+    final t = raut.tutup.clamp(0.0, 1.0);
+    for (final (sisi, mata, ruas) in [
+      (-1.0, wajah.mataKiri, 2),
+      (1.0, wajah.mataKanan, 0),
+    ]) {
+      const jari = (1 - rasioTebal) / 2;
+      final awal = Offset(
+        sisi * jari * math.cos(_sudutTangan),
+        jari * math.sin(_sudutTangan),
+      );
+      final letak = Offset.lerp(awal, mata, t)! * d;
+      canvas
+        ..save()
+        ..translate(letak.dx, letak.dy)
+        ..rotate(sisi * lerpDouble(_miringAwalTangan, _miringAkhirTangan, t)!)
+        ..drawPath(
+          Path()
+            ..moveTo(-d * _panjangTangan, d * _lengkungTangan / 2)
+            ..quadraticBezierTo(
+              0,
+              -d * _lengkungTangan * 1.5,
+              d * _panjangTangan,
+              d * _lengkungTangan / 2,
+            ),
+          _garis(warnaRuas[ruas % warnaRuas.length], d * _tebalTangan),
+        )
+        ..restore();
+    }
   }
 
   @override
@@ -222,6 +572,7 @@ class PelukisMaskot extends CustomPainter {
       lama.wujud != wujud ||
       lama.alas != alas ||
       lama.raut != raut ||
+      lama.kedip != kedip ||
       lama.lirik != lirik ||
       lama.putar != putar ||
       lama.skalaCincin != skalaCincin ||
@@ -231,15 +582,133 @@ class PelukisMaskot extends CustomPainter {
       !listEquals(lama.warnaRuas, warnaRuas);
 }
 
+/// 9-R16: [EfekMaskot] pada [kemajuan] 0–1 (0 dan 1 = tidak menggambar).
+///
+/// Bergerak di atas kepala dan tidak pernah melewati sisi kiri & kanan
+/// kotaknya, jadi teks di samping maskot tidak pernah tertutup.
+class PelukisEfek extends CustomPainter {
+  const PelukisEfek({
+    required this.jenis,
+    required this.kemajuan,
+    required this.warna,
+  });
+
+  final EfekMaskot jenis;
+  final double kemajuan;
+  final Color warna;
+
+  /// Warna setiap tanda dari tema.
+  static Color warnaUntuk(BuildContext context, EfekMaskot jenis) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (jenis) {
+      EfekMaskot.hati => context.warna.lembut,
+      EfekMaskot.percikan => context.warna.aksen,
+      EfekMaskot.dengkur => scheme.onSurfaceVariant,
+      EfekMaskot.tanya || EfekMaskot.keringat => scheme.primary,
+    };
+  }
+
+  static const _tebal = 0.05;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = kemajuan;
+    if (t <= 0 || t >= 1) return;
+    final d = size.shortestSide;
+    final pudar = t < 0.2 ? t / 0.2 : 1 - ((t - 0.55) / 0.45).clamp(0.0, 1.0);
+    final naik = AppMotion.kurva.transform(t);
+    final warnaKini = warna.withValues(alpha: warna.a * pudar);
+    final isi = Paint()..color = warnaKini;
+    final garis = PelukisMaskot._garis(warnaKini, d * _tebal);
+    canvas
+      ..save()
+      ..translate((size.width - d) / 2, (size.height - d) / 2);
+    switch (jenis) {
+      case EfekMaskot.percikan:
+        // Lima garis pendek yang memancar dari sisi atas cincin.
+        final dalam = d * (0.54 + 0.05 * naik);
+        final luar = dalam + d * 0.1 * math.sin(math.pi * t);
+        for (final derajat in const [-130, -110, -90, -70, -50]) {
+          final arah = Offset.fromDirection(derajat * math.pi / 180);
+          final pusat = Offset(d / 2, d / 2);
+          canvas.drawLine(pusat + arah * dalam, pusat + arah * luar, garis);
+        }
+      case EfekMaskot.keringat:
+        // Setetes yang turun di pelipis.
+        final ujung = Offset(d * 0.86, d * lerpDouble(0.06, 0.2, naik)!);
+        canvas.drawPath(
+          Path()
+            ..moveTo(ujung.dx, ujung.dy)
+            ..quadraticBezierTo(
+              ujung.dx + d * 0.1,
+              ujung.dy + d * 0.15,
+              ujung.dx,
+              ujung.dy + d * 0.16,
+            )
+            ..quadraticBezierTo(
+              ujung.dx - d * 0.1,
+              ujung.dy + d * 0.15,
+              ujung.dx,
+              ujung.dy,
+            ),
+          isi,
+        );
+      case EfekMaskot.hati || EfekMaskot.dengkur || EfekMaskot.tanya:
+        canvas
+          ..translate(d * 0.82, d * lerpDouble(0.12, -0.2, naik)!)
+          ..scale(d * lerpDouble(0.7, 1, naik)!);
+        // Satuan: diameter maskot.
+        final tipis = PelukisMaskot._garis(warnaKini, _tebal);
+        switch (jenis) {
+          case EfekMaskot.hati:
+            canvas.drawPath(
+              Path()
+                ..moveTo(0, 0.09)
+                ..cubicTo(-0.16, -0.02, -0.08, -0.12, 0, -0.045)
+                ..cubicTo(0.08, -0.12, 0.16, -0.02, 0, 0.09),
+              isi,
+            );
+          case EfekMaskot.dengkur:
+            canvas.drawPath(
+              Path()
+                ..moveTo(-0.055, -0.06)
+                ..lineTo(0.055, -0.06)
+                ..lineTo(-0.055, 0.06)
+                ..lineTo(0.055, 0.06),
+              tipis,
+            );
+          case EfekMaskot.tanya:
+            canvas
+              ..drawPath(
+                Path()
+                  ..moveTo(-0.055, -0.06)
+                  ..cubicTo(-0.05, -0.14, 0.07, -0.13, 0.055, -0.05)
+                  ..cubicTo(0.05, -0.01, 0, -0.01, 0, 0.035),
+                tipis,
+              )
+              ..drawCircle(const Offset(0, 0.105), _tebal * 0.65, isi);
+          case EfekMaskot.percikan || EfekMaskot.keringat:
+            break;
+        }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PelukisEfek lama) =>
+      lama.jenis != jenis || lama.kemajuan != kemajuan || lama.warna != warna;
+}
+
 /// 9-R14: maskot Sirkel yang hidup: rautnya berpindah halus, dan selama [hidup]
 /// ia berkedip sekali setiap 4–6 detik serta melirik ke sentuhan terakhir.
 /// Mengisi ukuran yang diberikan induknya (bawaan [ukuran]).
 ///
-/// Kedipannya dari Timer sekali-jalan, bukan ticker yang berjalan terus. Setelah
-/// [AppMotion.batasDiam] tanpa sentuhan ia TIDUR: tidak ada Timer kedip dan tidak
-/// ada frame yang digambar sampai layar disentuh. Semua itu juga mati (raut dan
-/// pesannya tetap berjalan) bila [GerakDiam.diizinkan] false (test), gerak
-/// dikurangi, pembaca layar aktif, atau aplikasi tidak di depan.
+/// 9-C16: kedip, lirik, dan tidurnya dari [KendaliMaskot], yang hanya melayani
+/// satu badan. Kedipannya dari Timer sekali-jalan, bukan ticker yang berjalan
+/// terus. Setelah [AppMotion.batasDiam] tanpa sentuhan ia TIDUR: tidak ada Timer
+/// kedip dan tidak ada frame yang digambar sampai layar disentuh. Semua itu juga
+/// mati (raut dan pesannya tetap berjalan) bila [GerakDiam.diizinkan] false
+/// (test), gerak dikurangi, pembaca layar aktif, atau aplikasi tidak di depan.
 ///
 /// Dasar: Apple HIG Motion — gerak latar halus & jarang; rasa terhubung
 /// (Self-Determination Theory): kabar datang dari satu teman yang dikenali.
@@ -247,6 +716,8 @@ class MaskotSirkel extends StatefulWidget {
   const MaskotSirkel({
     super.key,
     this.raut = RautMaskot.diam,
+    this.rautAwal,
+    this.efek,
     this.lirik = Offset.zero,
     this.hidup = false,
     this.wujud = 1,
@@ -255,6 +726,13 @@ class MaskotSirkel extends StatefulWidget {
   });
 
   final RautMaskot raut;
+
+  /// Raut tempat ia berangkat saat pertama tampil; null = langsung [raut].
+  final RautMaskot? rautAwal;
+
+  /// 9-R16: tanda di sekitar kepala, diputar sekali saat pertama tampil dan
+  /// setiap kali berganti; null = tanpa tanda.
+  final EfekMaskot? efek;
 
   /// Arah lirikan tetap (ke arah pesannya); Offset.zero = ke sentuhan terakhir.
   final Offset lirik;
@@ -284,34 +762,33 @@ class MaskotSirkel extends StatefulWidget {
 
 /// Publik agar test bisa memeriksa [rautKini].
 class MaskotSirkelState extends State<MaskotSirkel>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver
+    implements BadanMaskot {
+  static final _kendali = KendaliMaskot.bersama;
+
   late final AnimationController _gerakRaut;
   late final AnimationController _gerakLirik;
   late final AnimationController _gerakCincin;
+  late final AnimationController _gerakEfek;
   late final AnimationController _kedip;
 
-  late BentukRaut _dari = BentukRaut.untuk(widget.raut);
+  late BentukRaut _dari = BentukRaut.untuk(widget.rautAwal ?? widget.raut);
   late BentukRaut _ke = _dari;
   late Offset _lirikDari = widget.lirik;
   late Offset _lirikKe = widget.lirik;
 
-  /// Arah sentuhan terakhir dari maskot (vektor satuan).
-  Offset _sentuhan = Offset.zero;
-
-  /// true = cincin berputar (senang), false = membal (kabar).
+  /// true = cincin berputar (senang, bangga), false = membal (kabar, kaget).
   bool _berputar = false;
 
-  Timer? _tungguKedip;
-  Timer? _tungguTidur;
-  int _giliranKedip = 0;
+  bool _dimulai = false;
   bool _hidup = false;
-  bool _tidur = false;
   bool _depan = true;
-  bool _sentuhanTerpasang = false;
 
   /// Raut yang sedang dituju, termasuk tidur.
   RautMaskot get rautKini =>
-      _tidur && widget.raut == RautMaskot.diam ? RautMaskot.tidur : widget.raut;
+      _hidup && _kendali.tidur && widget.raut == RautMaskot.diam
+      ? RautMaskot.tidur
+      : widget.raut;
 
   @override
   void initState() {
@@ -321,6 +798,11 @@ class MaskotSirkelState extends State<MaskotSirkel>
     _gerakCincin = AnimationController(
       vsync: this,
       duration: AppMotion.sukses,
+      value: 1,
+    );
+    _gerakEfek = AnimationController(
+      vsync: this,
+      duration: AppMotion.efekMaskot,
       value: 1,
     );
     _kedip = AnimationController(vsync: this, duration: AppMotion.kedip);
@@ -333,6 +815,14 @@ class MaskotSirkelState extends State<MaskotSirkel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _aturHidup();
+    if (_dimulai) return;
+    // MediaQuery (gerak dikurangi atau tidak) baru bisa dibaca di sini.
+    _dimulai = true;
+    if (widget.rautAwal != null && widget.rautAwal != widget.raut) {
+      _aturRaut();
+      _gerakkanCincin();
+    }
+    if (widget.efek != null) _putarEfek();
   }
 
   @override
@@ -341,14 +831,10 @@ class MaskotSirkelState extends State<MaskotSirkel>
     _aturHidup();
     if (oldWidget.raut != widget.raut) {
       _aturRaut();
-      if (_gerakBoleh &&
-          (widget.raut == RautMaskot.senang ||
-              widget.raut == RautMaskot.kabar)) {
-        _berputar = widget.raut == RautMaskot.senang;
-        _gerakCincin.forward(from: 0);
-      }
+      _gerakkanCincin();
     }
     if (oldWidget.lirik != widget.lirik) _aturLirik();
+    if (oldWidget.efek != widget.efek && widget.efek != null) _putarEfek();
   }
 
   @override
@@ -360,12 +846,11 @@ class MaskotSirkelState extends State<MaskotSirkel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _lepasSentuhan();
-    _tungguKedip?.cancel();
-    _tungguTidur?.cancel();
+    if (_hidup) _kendali.diamkan(this);
     _gerakRaut.dispose();
     _gerakLirik.dispose();
     _gerakCincin.dispose();
+    _gerakEfek.dispose();
     _kedip.dispose();
     super.dispose();
   }
@@ -373,7 +858,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
   bool get _gerakBoleh =>
       AppMotion.durasi(context, AppMotion.sedang) != Duration.zero;
 
-  // ---- Raut & lirikan ----
+  // ---- Raut, lirikan, cincin, dan tanda ----
 
   static double _halus(double t) => AppMotion.kurva.transform(t);
 
@@ -386,7 +871,11 @@ class MaskotSirkelState extends State<MaskotSirkel>
   }
 
   void _aturLirik() {
-    final ke = widget.lirik != Offset.zero ? widget.lirik : _sentuhan;
+    final ke = widget.lirik != Offset.zero
+        ? widget.lirik
+        : _hidup
+        ? _kendali.lirik
+        : Offset.zero;
     if (ke == _lirikKe) return;
     _lirikDari = Offset.lerp(_lirikDari, _lirikKe, _halus(_gerakLirik.value))!;
     _lirikKe = ke;
@@ -404,7 +893,30 @@ class MaskotSirkelState extends State<MaskotSirkel>
       ..forward(from: 0);
   }
 
-  // ---- Hidup saat diam ----
+  /// Raut yang bersemangat menggerakkan cincinnya sekali.
+  void _gerakkanCincin() {
+    if (!_gerakBoleh) return;
+    switch (widget.raut) {
+      case RautMaskot.senang || RautMaskot.bangga:
+        _berputar = true;
+      case RautMaskot.kabar || RautMaskot.kaget:
+        _berputar = false;
+      case RautMaskot.diam ||
+          RautMaskot.tidur ||
+          RautMaskot.penasaran ||
+          RautMaskot.tutupMata ||
+          RautMaskot.malu ||
+          RautMaskot.cemas:
+        return;
+    }
+    _gerakCincin.forward(from: 0);
+  }
+
+  void _putarEfek() {
+    if (_gerakBoleh) _gerakEfek.forward(from: 0);
+  }
+
+  // ---- Hidup saat diam (KendaliMaskot) ----
 
   void _aturHidup() {
     final boleh =
@@ -416,83 +928,59 @@ class MaskotSirkelState extends State<MaskotSirkel>
     if (boleh == _hidup) return;
     _hidup = boleh;
     if (boleh) {
-      _sentuhanTerpasang = true;
-      GestureBinding.instance.pointerRouter.addGlobalRoute(_saatDisentuh);
-      _bangun();
-      return;
+      _kendali.hidupkan(this);
+    } else {
+      _kendali.diamkan(this);
     }
-    _lepasSentuhan();
-    _tungguKedip?.cancel();
-    _tungguTidur?.cancel();
-    _tungguKedip = null;
-    _tidur = false;
-    _sentuhan = Offset.zero;
-    _aturRaut();
-    _aturLirik();
+    saatBerubah();
   }
 
-  void _lepasSentuhan() {
-    if (!_sentuhanTerpasang) return;
-    _sentuhanTerpasang = false;
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_saatDisentuh);
-  }
-
-  void _saatDisentuh(PointerEvent e) {
-    if (e is! PointerDownEvent || !mounted) return;
+  @override
+  Offset? get tengahDiLayar {
     final kotak = context.findRenderObject();
-    if (kotak is RenderBox && kotak.attached && kotak.hasSize) {
-      final arah =
-          e.position - kotak.localToGlobal(kotak.size.center(Offset.zero));
-      _sentuhan = arah.distance == 0 ? Offset.zero : arah / arah.distance;
-    }
-    _bangun();
-    _aturLirik();
+    return kotak is RenderBox && kotak.attached && kotak.hasSize
+        ? kotak.localToGlobal(kotak.size.center(Offset.zero))
+        : null;
   }
 
-  void _bangun() {
-    _tidur = false;
-    _tungguTidur?.cancel();
-    _tungguTidur = Timer(AppMotion.batasDiam, _tidurkan);
-    if (_tungguKedip == null) _jadwalkanKedip();
-    _aturRaut();
-  }
-
-  void _tidurkan() {
-    _tungguKedip?.cancel();
-    _tungguKedip = null;
-    _tidur = true;
-    _sentuhan = Offset.zero;
+  @override
+  void saatBerubah() {
     _aturRaut();
     _aturLirik();
   }
 
-  void _jadwalkanKedip() {
-    const jeda = AppMotion.jedaKedip;
-    _tungguKedip = Timer(jeda[_giliranKedip++ % jeda.length], () {
-      if (rautKini == RautMaskot.diam) _kedip.forward(from: 0);
-      _jadwalkanKedip();
-    });
+  @override
+  void berkedip() {
+    if (rautKini == RautMaskot.diam) _kedip.forward(from: 0);
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ruas = widget.warnaRuas ?? MaskotSirkel.warnaBawaan(context);
+    final efek = widget.efek;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: Listenable.merge([
           _gerakRaut,
           _gerakLirik,
           _gerakCincin,
+          _gerakEfek,
           _kedip,
         ]),
         builder: (context, _) {
-          final raut = BentukRaut.antara(_dari, _ke, _halus(_gerakRaut.value));
           final c = _gerakCincin.value;
           final k = _kedip.value;
-          final kedip = k < 1 ? math.sin(math.pi * k) : 0.0;
+          final e = _gerakEfek.value;
           return CustomPaint(
             size: const Size.square(MaskotSirkel.ukuran),
+            foregroundPainter: efek == null || e >= 1
+                ? null
+                : PelukisEfek(
+                    jenis: efek,
+                    kemajuan: e,
+                    warna: PelukisEfek.warnaUntuk(context, efek),
+                  ),
             painter: PelukisMaskot(
               warnaRuas: ruas,
               warnaTitik: context.warna.aksen,
@@ -500,11 +988,8 @@ class MaskotSirkelState extends State<MaskotSirkel>
               warnaWajah: scheme.onSurface,
               wujud: widget.wujud,
               alas: widget.alas,
-              raut: BentukRaut(
-                lengkung: raut.lengkung,
-                pejam: math.max(raut.pejam, kedip),
-                senyum: raut.senyum,
-              ),
+              raut: BentukRaut.antara(_dari, _ke, _halus(_gerakRaut.value)),
+              kedip: k < 1 ? math.sin(math.pi * k) : 0,
               lirik: Offset.lerp(
                 _lirikDari,
                 _lirikKe,

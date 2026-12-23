@@ -127,9 +127,10 @@ class AppMotion {
   /// (tab bawah, rail, tanggal, titik Onboarding).
   static const meleleh = Duration(milliseconds: 450);
 
-  /// Pesan maskot memekar dari dinding & menyusut kembali. 9-C9: 500 → 640 ms,
-  /// karena lebar, tinggi, dan isinya berurutan.
-  static const pulau = Duration(milliseconds: 640);
+  /// 9-C16: maskot melompat dari rumahnya dan pesannya memekar di atas
+  /// (tahapannya di TahapPesan); pulangnya lebih cepat ([pulauTutup]).
+  static const pulau = Duration(milliseconds: 700);
+  static const pulauTutup = Duration(milliseconds: 460);
 
   /// Kapsul navigasi mengecil/membesar saat isi digulir.
   static const kapsul = Duration(milliseconds: 280);
@@ -217,7 +218,7 @@ class AppMotion {
   static const splashCerita = Duration(milliseconds: 2800);
   static const splashSingkat = Duration(milliseconds: 1500);
 
-  /// Logo Splash terbang ke tempat maskot di dinding kanan.
+  /// Logo Splash terbang ke rumah maskot di Onboarding.
   static const terbang = Duration(milliseconds: 640);
 
   /// Maskot berkedip sekali selama [kedip], lalu menunggu salah satu
@@ -240,9 +241,6 @@ class AppMotion {
   static const jamPasir = Duration(milliseconds: 2700);
   static const jamPasirBalik = 0.26;
 
-  /// Guliran berhenti selama ini → maskot yang menyingkir kembali.
-  static const maskotKembali = Duration(milliseconds: 600);
-
   // ---- 9.14 ----
 
   /// Latar halaman muncul dari warna polos setelah gambarnya matang. 9-J17:
@@ -253,6 +251,12 @@ class AppMotion {
 
   /// Tepi kaca cair membening & menekuk setelah kacanya berhenti (Pengental).
   static const mengental = Duration(milliseconds: 280);
+
+  // ---- 9.17 ----
+
+  /// 9-R16: tanda kecil di sekitar kepala maskot (hati, percikan, …), sekali
+  /// jalan.
+  static const efekMaskot = Duration(milliseconds: 560);
 
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
   /// [puncak] satu kali, lalu berhenti persis di [akhir] (≤ 600 ms).
