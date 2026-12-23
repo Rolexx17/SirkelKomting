@@ -77,6 +77,7 @@ import 'package:sirkel_mobile/shared/widgets/ikon_jam_pasir.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/kartu_kaca.dart';
+import 'package:sirkel_mobile/shared/widgets/kendali_maskot.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
 import 'package:sirkel_mobile/shared/widgets/kolom_bergoyang.dart';
@@ -88,6 +89,7 @@ import 'package:sirkel_mobile/shared/widgets/maskot_sirkel.dart';
 import 'package:sirkel_mobile/shared/widgets/momen_sukses.dart';
 import 'package:sirkel_mobile/shared/widgets/page_indicator.dart';
 import 'package:sirkel_mobile/shared/widgets/pil_meleleh.dart';
+import 'package:sirkel_mobile/shared/widgets/rumah_maskot.dart';
 import 'package:sirkel_mobile/shared/widgets/sheet_form.dart' show alfaTirai;
 import 'package:sirkel_mobile/shared/widgets/spinner_tombol.dart';
 import 'package:sirkel_mobile/shared/widgets/teks_galat.dart';
@@ -879,9 +881,10 @@ void main() {
 
       expect(find.byType(AuthBrandPanel), findsOneWidget);
       // Logo di atas form disembunyikan; yang tersisa hanya logo di panel brand.
-      // 8-R3: logo PNG (AppLogo) diganti LogoSirkel; MerekSirkel (logo +
-      // wordmark di atas form) tidak tampil di layar lebar.
-      expect(find.byType(LogoSirkel), findsOneWidget);
+      // 8-R3: MerekSirkel (logo + wordmark di atas form) tidak tampil di layar
+      // lebar. 9-C16: logonya rumah maskot.
+      expect(find.byType(RumahMaskot), findsOneWidget);
+      expect(find.byType(LogoSirkel), findsNothing);
       expect(find.byType(MerekSirkel), findsNothing);
     });
   });
@@ -3639,7 +3642,7 @@ void main() {
       );
     });
 
-    testWidgets('Masuk ponsel: MerekSirkel (LogoSirkel + wordmark), judul '
+    testWidgets('Masuk ponsel: MerekSirkel (maskot + wordmark), judul '
         'ExtraBold dari tema', (tester) async {
       await pasang(tester, const MasukScreen());
       await tester.pumpAndSettle();
@@ -3647,7 +3650,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(MerekSirkel),
-          matching: find.byType(LogoSirkel),
+          matching: find.byType(MaskotSirkel),
         ),
         findsOneWidget,
       );
@@ -6957,8 +6960,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    test('BentukRaut: berpindah halus di antara dua raut; lirikan ≤ 2 px pada '
-        'ukuran 44', () {
+    test('BentukRaut: berpindah halus di antara dua raut; lirikan ≤ 3% '
+        'diameter', () {
       final diam = BentukRaut.untuk(RautMaskot.diam);
       final senang = BentukRaut.untuk(RautMaskot.senang);
       expect(BentukRaut.antara(diam, senang, 0), diam);
@@ -6967,10 +6970,7 @@ void main() {
       expect(tengah.senyum, inExclusiveRange(diam.senyum, senang.senyum));
       expect(tengah.lengkung, 0.5);
       expect(BentukRaut.untuk(RautMaskot.tidur).pejam, 1);
-      expect(
-        MaskotSirkel.ukuran * PelukisMaskot.rasioLirik,
-        lessThanOrEqualTo(2),
-      );
+      expect(PelukisMaskot.rasioLirik, lessThanOrEqualTo(0.03));
       expect(PelukisMaskot.rasioTebal, lessThan(PelukisLogoSirkel.rasioTebal));
     });
 
@@ -7012,9 +7012,11 @@ void main() {
 
       await tester.pump(AppMotion.jedaKedip.first);
       await tester.pump(AppMotion.kedip ~/ 2);
-      expect(pelukisR14(tester).raut.pejam, greaterThan(0.5));
+      expect(pelukisR14(tester).kedip, greaterThan(0.5));
+      // 9-R16: berkedip tidak menggeser wajahnya.
+      expect(pelukisR14(tester).raut, BentukRaut.untuk(RautMaskot.diam));
       await tester.pumpAndSettle();
-      expect(pelukisR14(tester).raut.pejam, 0);
+      expect(pelukisR14(tester).kedip, 0);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
       await tester.pump(AppMotion.batasDiam);
@@ -7056,6 +7058,303 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pasangMaskotR14(tester, hidup: true, pembacaLayar: true);
       await periksa('pembaca layar');
+    });
+  });
+
+  group('Iterasi 9 (9-R16): wajah di tengah, raut & tanda kecil', () {
+    const hijau = Color(0xFF00FF00);
+    const biru = Color(0xFF0000FF);
+    const putih = Color(0xFFFFFFFF);
+
+    /// Kotak pembatas piksel yang memenuhi [cocok] pada hasil [lukis] di kanvas
+    /// persegi bersisi [sisi].
+    Future<Rect?> kotakPikselR16(
+      WidgetTester tester,
+      int sisi,
+      void Function(Canvas canvas) lukis,
+      bool Function(int r, int g, int b, int a) cocok,
+    ) => tester.runAsync<Rect?>(() async {
+      final perekam = ui.PictureRecorder();
+      lukis(Canvas(perekam));
+      final rekaman = perekam.endRecording();
+      final gambar = await rekaman.toImage(sisi, sisi);
+      final data = (await gambar.toByteData())!.buffer.asUint8List();
+      gambar.dispose();
+      rekaman.dispose();
+      var kotak = Rect.zero;
+      var ada = false;
+      for (var y = 0; y < sisi; y++) {
+        for (var x = 0; x < sisi; x++) {
+          final i = (y * sisi + x) * 4;
+          if (!cocok(data[i], data[i + 1], data[i + 2], data[i + 3])) continue;
+          final titik = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          kotak = ada ? kotak.expandToInclude(titik) : titik;
+          ada = true;
+        }
+      }
+      return ada ? kotak : null;
+    });
+
+    Future<void> pasangR16(
+      WidgetTester tester,
+      Widget maskot, {
+      bool kurangi = false,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: kurangi),
+          child: Center(child: SizedBox.square(dimension: 44, child: maskot)),
+        ),
+      ),
+    );
+
+    CustomPaint lukisanR16(WidgetTester tester) => tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(MaskotSirkel),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+
+    test('kotak mata + mulut berpusat di pusat cincin (≤ 1% diameter) dan '
+        'seluruhnya di dalam cincin, untuk setiap raut & peralihannya', () {
+      const dalam = 0.5 - PelukisMaskot.rasioTebal;
+      for (final a in RautMaskot.values) {
+        for (final b in RautMaskot.values) {
+          for (final t in const [0.0, 0.3, 0.7, 1.0]) {
+            final kotak = SusunanWajah.dari(
+              BentukRaut.antara(BentukRaut.untuk(a), BentukRaut.untuk(b), t),
+            ).kotak;
+            final alasan = '$a → $b, $t';
+            expect(kotak.center.distance, lessThan(0.01), reason: alasan);
+            expect(kotak.topLeft.distance, lessThan(dalam), reason: alasan);
+            expect(kotak.bottomRight.distance, lessThan(dalam), reason: alasan);
+          }
+        }
+      }
+    });
+
+    testWidgets('piksel wajah yang tergambar juga berpusat di sana', (
+      tester,
+    ) async {
+      const sisi = 400;
+      for (final raut in RautMaskot.values) {
+        // Tangan & alis bukan bagian dari kotak mata + mulut.
+        if (raut == RautMaskot.tutupMata || raut == RautMaskot.cemas) continue;
+        final kotak = await kotakPikselR16(
+          tester,
+          sisi,
+          (canvas) => PelukisMaskot(
+            warnaRuas: const [biru, biru, biru],
+            warnaTitik: biru,
+            warnaAlas: putih,
+            warnaWajah: hijau,
+            raut: BentukRaut.untuk(raut),
+          ).paint(canvas, const Size.square(400)),
+          (r, g, b, a) => g > 200 && r < 80 && b < 80,
+        );
+        expect(kotak, isNotNull, reason: '$raut');
+        expect(kotak!.center.dx, closeTo(sisi / 2, 4), reason: '$raut');
+        expect(kotak.center.dy, closeTo(sisi / 2, 4), reason: '$raut');
+      }
+    });
+
+    testWidgets('setiap raut baru berpindah halus dari diam; bangga memutar '
+        'cincin, kaget membalkannya; mode Kurangi langsung', (tester) async {
+      for (final raut in RautMaskot.values.skip(4)) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pasangR16(tester, const MaskotSirkel());
+        await pasangR16(tester, MaskotSirkel(raut: raut));
+        await tester.pump();
+        await tester.pump(AppMotion.sedang ~/ 4);
+        final tengah = lukisanR16(tester).painter! as PelukisMaskot;
+        expect(tengah.raut, isNot(BentukRaut.untuk(RautMaskot.diam)));
+        expect(tengah.raut, isNot(BentukRaut.untuk(raut)), reason: '$raut');
+        expect(tengah.putar != 0, raut == RautMaskot.bangga, reason: '$raut');
+        expect(
+          tengah.skalaCincin != 1,
+          raut == RautMaskot.kaget,
+          reason: '$raut',
+        );
+        await tester.pumpAndSettle();
+        final akhir = lukisanR16(tester).painter! as PelukisMaskot;
+        expect(akhir.raut, BentukRaut.untuk(raut), reason: '$raut');
+        expect(tester.hasRunningAnimations, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pasangR16(tester, const MaskotSirkel(), kurangi: true);
+        await pasangR16(tester, MaskotSirkel(raut: raut), kurangi: true);
+        expect(
+          (lukisanR16(tester).painter! as PelukisMaskot).raut,
+          BentukRaut.untuk(raut),
+          reason: '$raut',
+        );
+      }
+    });
+
+    testWidgets('tanda kecil: sekali jalan ≤ 600 ms lalu hilang, tidak '
+        'melewati sisi kiri & kanan maskot; mode Kurangi tanpa tanda', (
+      tester,
+    ) async {
+      expect(AppMotion.efekMaskot.inMilliseconds, lessThanOrEqualTo(600));
+      for (final efek in EfekMaskot.values) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pasangR16(tester, MaskotSirkel(efek: efek));
+        await tester.pump();
+        await tester.pump(AppMotion.efekMaskot ~/ 2);
+        final tanda = lukisanR16(tester).foregroundPainter! as PelukisEfek;
+        expect(tanda.jenis, efek);
+        expect(tanda.kemajuan, inExclusiveRange(0, 1));
+        await tester.pump(AppMotion.efekMaskot);
+        expect(lukisanR16(tester).foregroundPainter, isNull, reason: '$efek');
+        await tester.pumpAndSettle();
+        expect(tester.hasRunningAnimations, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pasangR16(tester, MaskotSirkel(efek: efek), kurangi: true);
+        expect(lukisanR16(tester).foregroundPainter, isNull, reason: '$efek');
+
+        // Maskot 100 px di tengah kanvas 200 px.
+        for (final t in const [0.2, 0.5, 0.8]) {
+          final kotak = await kotakPikselR16(tester, 200, (canvas) {
+            canvas.translate(50, 50);
+            PelukisEfek(
+              jenis: efek,
+              kemajuan: t,
+              warna: hijau,
+            ).paint(canvas, const Size.square(100));
+          }, (r, g, b, a) => a > 0);
+          expect(kotak, isNotNull, reason: '$efek, $t');
+          expect(kotak!.left, greaterThanOrEqualTo(50), reason: '$efek, $t');
+          expect(kotak.right, lessThanOrEqualTo(150), reason: '$efek, $t');
+        }
+      }
+    });
+  });
+
+  group('Iterasi 9 (9-C16): rumah maskot sebelum masuk', () {
+    final rumah = find.byType(RumahMaskot);
+
+    Future<void> pasangC16(
+      WidgetTester tester,
+      Widget layar,
+      Size ukuran,
+    ) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: layar),
+          sudahMasuk: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Masuk < 840: menggantikan logo di MerekSirkel; Daftar < 840: '
+        '44 di kanan judul tanpa menabraknya; hanya satu maskot', (
+      tester,
+    ) async {
+      for (final ukuran in const [Size(360, 800), Size(393, 852)]) {
+        await pasangC16(tester, const MasukScreen(), ukuran);
+        expect(rumah, findsOneWidget, reason: '$ukuran');
+        expect(
+          find.descendant(of: find.byType(MerekSirkel), matching: rumah),
+          findsOneWidget,
+        );
+        expect(find.byType(LogoSirkel), findsNothing);
+
+        await pasangC16(tester, const DaftarScreen(), ukuran);
+        expect(rumah, findsOneWidget, reason: '$ukuran');
+        expect(find.byType(LogoSirkel), findsNothing);
+        final kotak = tester.getRect(rumah);
+        // Tombol di bawahnya bisa berlabel sama; judulnya yang pertama.
+        final judul = tester.getRect(find.text(AuthStrings.daftarJudul).first);
+        expect(kotak.width, closeTo(44, 0.01));
+        expect(kotak.height, closeTo(44, 0.01));
+        expect(kotak.left - judul.right, closeTo(AppSizes.sm, 0.01));
+        expect(kotak.center.dy, closeTo(judul.center.dy, 0.01));
+        expect(kotak.right, closeTo(ukuran.width - 20 - 24, 0.01));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('≥ 840 dan HP landscape: satu maskot di AuthBrandPanel dengan '
+        'warna di atas primary, tidak ada di area form', (tester) async {
+      for (final ukuran in const [Size(1280, 800), Size(915, 412)]) {
+        for (final layar in const <Widget>[MasukScreen(), DaftarScreen()]) {
+          await pasangC16(tester, layar, ukuran);
+          final alasan = '$layar, $ukuran';
+          expect(rumah, findsOneWidget, reason: alasan);
+          expect(
+            find.descendant(of: find.byType(AuthBrandPanel), matching: rumah),
+            findsOneWidget,
+            reason: alasan,
+          );
+          expect(
+            tester.widget<RumahMaskot>(rumah).warnaRuas,
+            LogoSirkel.warnaDiAtasPrimary(tester.element(rumah)),
+            reason: alasan,
+          );
+          expect(find.byType(LogoSirkel), findsNothing, reason: alasan);
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      }
+    });
+
+    testWidgets('kolom sandi difokuskan dengan keyboard: rumah yang tergulir '
+        'keluar layar tidak dipaksa muncul', (tester) async {
+      await pasangC16(tester, const MasukScreen(), const Size(360, 640));
+      expect(KendaliMaskot.bersama.kotakRumah, isNotNull);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(TextField).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).last);
+      await tester.pumpAndSettle();
+      final gulir = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      gulir.jumpTo(gulir.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(rumah).bottom, lessThan(_paddingSistem));
+      expect(KendaliMaskot.bersama.kotakRumah, isNull);
+      expect(find.byType(MaskotSirkel), findsOneWidget);
+    });
+
+    testWidgets('Onboarding: kiri atas, sebaris Lewati; maskot dimatikan → '
+        'logo biasa di Masuk, Daftar tanpa maskot', (tester) async {
+      await pasangC16(tester, const OnboardingScreen(), const Size(360, 800));
+      final kotak = tester.getRect(rumah);
+      expect(kotak.left, closeTo(AppSizes.pagePadding, 0.01));
+      expect(
+        kotak.center.dy,
+        closeTo(tester.getCenter(find.text(OnboardingStrings.lewati)).dy, 0.5),
+      );
+
+      Future<void> pasangTanpaMaskot(Widget layar) async {
+        await pasangC16(tester, layar, const Size(360, 800));
+        tester
+            .element(find.byType(Navigator).first)
+            .read<PengaturanProvider>()
+            .aturMaskot(false);
+        await tester.pumpAndSettle();
+        expect(rumah, findsNothing, reason: '$layar');
+        expect(tester.takeException(), isNull, reason: '$layar');
+      }
+
+      await pasangTanpaMaskot(const DaftarScreen());
+      expect(find.byType(LogoSirkel), findsNothing);
+      await pasangTanpaMaskot(const MasukScreen());
+      expect(
+        find.descendant(
+          of: find.byType(MerekSirkel),
+          matching: find.byType(LogoSirkel),
+        ),
+        findsOneWidget,
+      );
     });
   });
 
