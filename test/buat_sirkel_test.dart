@@ -8481,6 +8481,62 @@ void main() {
       expect(jelajah(muat: 0).aksi, isEmpty);
     });
 
+    test('Jelajah: tombolnya "Sirkel untuk KRS-ku" seperti di Beranda, tidak '
+        'menjanjikan jumlah di kalimatnya; tujuannya tetap', () {
+      final jelajah = pintasanJelajah(
+        muat: 5,
+        sudahDitampilkan: false,
+        bisaAturUlang: false,
+        sirkelTersimpan: 0,
+      );
+      final beranda = pintasanBeranda(
+        belumDibaca: 0,
+        adaSirkelKrs: true,
+        sirkelTersimpan: 0,
+        materiTersimpan: 0,
+      );
+      expect(jelajah.kalimat, MaskotStrings.sirkelMuat(5));
+      expect(jelajah.aksi.single.label, MaskotStrings.sirkelKrs);
+      expect(jelajah.aksi.single.label, beranda.aksi.single.label);
+      expect(tujuan(jelajah), [JenisTujuan.tampilkanMuat]);
+    });
+
+    testWidgets('Detail sirkel: mentornya diingatkan menyiapkan bahan, '
+        'pesertanya menyiapkan pertanyaan', (tester) async {
+      PintasanMaskot detail(Sirkel s, {required bool dipandu}) =>
+          pintasanDetailSirkel(
+            s,
+            sekarang: sekarang,
+            diikuti: true,
+            dipandu: dipandu,
+          );
+      expect(
+        detail(sirkelE14(), dipandu: true).kalimat,
+        MaskotStrings.siapkanBahan,
+      );
+      expect(
+        detail(sirkelE14(), dipandu: false).kalimat,
+        MaskotStrings.siapkanSesi,
+      );
+      // Sudah mulai atau dibatalkan: tidak ada lagi yang disiapkan.
+      for (final s in [
+        sirkelE14(lagi: const Duration(minutes: -5)),
+        sirkelE14(dibatalkan: true),
+      ]) {
+        expect(
+          detail(s, dipandu: true).kalimat,
+          isNot(MaskotStrings.siapkanBahan),
+        );
+      }
+
+      // Raka memandu s1.
+      DummyData.aktifkanAkunUntukTes(AkunData.raka.email);
+      await pasangE14(tester, const DetailSirkelScreen(sirkelId: 's1'));
+      expect(sumberE14(tester).hitung().kalimat, MaskotStrings.siapkanBahan);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     test('Detail sirkel: BENTROK hanya selama masih bisa diikuti; hanya itu '
         'yang disapa sendiri; "Baca materinya" hanya bila ada', () {
       final lain = sirkelE14(id: 'x2', lagi: const Duration(hours: 1));

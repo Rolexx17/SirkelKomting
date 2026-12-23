@@ -10,7 +10,6 @@ class MaskotStrings {
   static const bukaNotifikasi = 'Buka Notifikasi';
   static const sirkelKrs = 'Sirkel untuk KRS-ku';
   static const simpanan = 'Simpanan';
-  static const tampilkan = 'Tampilkan';
   static const aturUlangFilter = 'Atur ulang filter';
   static const lanjutBaca = 'Lanjut baca';
   static const lihatSesiItu = 'Lihat sesi itu';
@@ -34,6 +33,9 @@ class MaskotStrings {
       'Bentrok dengan $judul, $jam';
   static const jadwalKosong = 'Jadwalmu kosong di jam ini';
   static const siapkanSesi = 'Siapkan pertanyaanmu sebelum sesi';
+
+  /// Untuk mentornya.
+  static const siapkanBahan = 'Siapkan bahan sesimu, yuk';
   static const materiSiap = 'Materinya bisa kamu baca kapan saja';
   static const sirkelLain = 'Lihat dulu, siapa tahu cocok';
 
@@ -87,4 +89,22 @@ class MaskotStrings {
   static const pengaturan = 'Atur Sirkel senyamanmu di sini';
   static const bantuan = 'Bingung? Cari jawabannya di sini';
   static const denah = 'Ikuti garis putus-putusnya ya';
+
+  // ---- 9-C23: Kenalan dengan maskot ----
+  static const kenalan = 'Kenalan dengan maskot';
+  static const kenalanSub = 'Ketuk, tarik, atau geser';
+
+  /// Judul & penjelasan setiap baris, urut dari atas.
+  static const kenalanKetuk = (
+    'Ketuk aku',
+    'Ada jalan pintas untuk halaman yang sedang kamu buka',
+  );
+  static const kenalanKabar = ('Ketuk kabarku', 'Langsung menuju isinya');
+  static const kenalanTarik = (
+    'Tarik kabarku ke bawah',
+    'Baca kabar lengkapnya',
+  );
+  static const kenalanGeser = ('Geser ke atas', 'Kabarnya langsung tertutup');
+  static const kenalanPenutup = 'Aku punya reaksi lain, coba temukan sendiri';
+  static const kenalanMati = 'Maskot sedang dimatikan di Pengaturan';
 }

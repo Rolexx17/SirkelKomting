@@ -285,6 +285,7 @@ class _DetailSirkelScreenState extends State<DetailSirkelScreen> {
       sekarang: DateTime.now(),
       // Termasuk sirkel yang ia pandu sendiri.
       diikuti: provider.sudahGabung(sirkel.id),
+      dipandu: provider.adalahMentor(sirkel.id),
       bentrok: provider.cariBentrok(sirkel),
       materiId: materiUntuk(
         sirkel.mataKuliah,

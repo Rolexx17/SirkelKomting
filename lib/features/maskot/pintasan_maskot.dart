@@ -104,6 +104,9 @@ class PintasanMaskot {
 
 /// Halaman yang menyediakan pintasannya sendiri (LingkupPintasan).
 abstract interface class SumberPintasan {
+  /// 9-R16: true = halamannya daftar kartu yang bisa lama ditelusuri.
+  bool get daftarKartu;
+
   PintasanMaskot hitung();
   void jalankan(TujuanPintasan tujuan);
 }
@@ -184,8 +187,10 @@ PintasanMaskot pintasanJelajah({
   muat > 0 ? MaskotStrings.sirkelMuat(muat) : MaskotStrings.jelajah,
   aksi: [
     if (muat > 0 && !sudahDitampilkan)
+      // Bukan "Tampilkan": hasilnya boleh lebih banyak dari angka di kalimatnya,
+      // karena bentrok & yang sudah diikuti bukan saringan.
       const AksiPintasan(
-        MaskotStrings.tampilkan,
+        MaskotStrings.sirkelKrs,
         Icons.event_available_outlined,
         TujuanPintasan(JenisTujuan.tampilkanMuat),
       ),
@@ -248,13 +253,14 @@ PintasanMaskot pintasanProfil(
 
 // ---------------- Detail sirkel ----------------
 
-/// Detail sirkel. [diikuti] termasuk sirkel yang ia pandu sendiri. [bentrok] =
-/// sesi lain yang bertabrakan; hanya berarti selama sirkelnya masih bisa
-/// diikuti. [materiId] = materi mata kuliah itu, bila ada.
+/// Detail sirkel. [diikuti] termasuk sirkel yang ia pandu sendiri ([dipandu]).
+/// [bentrok] = sesi lain yang bertabrakan; hanya berarti selama sirkelnya masih
+/// bisa diikuti. [materiId] = materi mata kuliah itu, bila ada.
 PintasanMaskot pintasanDetailSirkel(
   Sirkel sirkel, {
   required DateTime sekarang,
   required bool diikuti,
+  bool dipandu = false,
   Sirkel? bentrok,
   String? materiId,
 }) {
@@ -287,7 +293,9 @@ PintasanMaskot pintasanDetailSirkel(
     );
   }
   return PintasanMaskot(
-    belumMulai && diikuti
+    belumMulai && dipandu
+        ? MaskotStrings.siapkanBahan
+        : belumMulai && diikuti
         ? MaskotStrings.siapkanSesi
         : belumMulai && !sirkel.penuh
         ? MaskotStrings.jadwalKosong
