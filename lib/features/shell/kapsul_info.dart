@@ -43,8 +43,7 @@ class PemantauInfo extends StatefulWidget {
 
   final int tab;
 
-  /// false = tidak ada info sama sekali (dimatikan di Pengaturan, atau tur
-  /// sedang berjalan).
+  /// false = tidak ada info sama sekali (tur sedang berjalan).
   final bool aktif;
 
   /// Kunci info yang disembunyikan pengguna ([InfoSingkat.kunci]).
@@ -280,6 +279,7 @@ class _KapsulInfoState extends State<KapsulInfo> {
                   key: KapsulInfo.kunciKaca,
                   warna: scheme.surfaceContainer,
                   cair: true,
+                  navigasi: true,
                   sorotSentuh: true,
                   // 9-R11: kacanya hadir lewat kekuatan, isinya lewat opasitas.
                   kekuatan: widget.hadir,

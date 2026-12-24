@@ -114,6 +114,10 @@ typedef LapisanLembar = ({Color warna, double porsiTepi});
 /// 9-J16: "mengental": selama bergerak semua kaca cair memakai cadangannya; begitu
 /// diam, tepinya membening & menekuk bertahap ([racikan], [Pengental]).
 ///
+/// 9-J21: kapsul tab & info singkat dikecualikan: di baliknya diburamkan
+/// [sigmaNavigasi] dan hampir tidak membelok ([belokNavigasi]), tanpa pisah
+/// warna, karena teks yang lewat di balik labelnya mengganggu.
+///
 /// Berkas ini memuat shadernya, membuat filternya, dan membagi jatahnya
 /// ([maksBersamaan]). Yang memasangnya KacaBuram dengan `cair: true`: kapsul tab,
 /// info singkat, FAB, tombol bulat, kapsul judul, dan pesan maskot; 9-C18: juga
@@ -145,6 +149,15 @@ abstract final class KacaCair {
 
   /// Buram kaca cadangan (tanpa shader).
   static const sigmaCadangan = 6.0;
+
+  // ---- 9-J21: kapsul tab & info singkat (KacaBuram.navigasi) ----
+
+  /// Buramnya (px), sama untuk shader dan cadangannya. Lebih lebar daripada huruf
+  /// judul kartu, jadi teks di baliknya melebur menjadi satu bidang warna.
+  static const sigmaNavigasi = 18.0;
+
+  /// Porsi geserannya terhadap kaca cair biasa (±7 dari 46 px).
+  static const belokNavigasi = 0.15;
 
   // ---- 9-J16: permukaan besar ----
 
@@ -184,7 +197,8 @@ abstract final class KacaCair {
   /// Nilai kaca pada tahap [kental]: 0 = sama dengan cadangannya, 1 = penuh.
   /// [nada] = nada kacanya (permukaan besar: nada tengahnya); [nadaTepi] = nada
   /// di tepinya bila sudah penuh; [lembar] null = kaca cair biasa. [jernih]:
-  /// gambar di baliknya tidak diburamkan atau diratakan.
+  /// gambar di baliknya tidak diburamkan atau diratakan. [navigasi]: buramnya
+  /// tetap [sigmaNavigasi] di semua tahap, jadi hanya tepinya yang mengental.
   static ({
     double sigma,
     double jari,
@@ -198,17 +212,20 @@ abstract final class KacaCair {
     required NadaKaca nada,
     required NadaKaca nadaTepi,
     bool jernih = false,
+    bool navigasi = false,
   }) {
     final besar = lembar != null;
     double antara(double a, double b) => a + (b - a) * kental;
     return (
       sigma: jernih
           ? sigmaJernih
+          : navigasi
+          ? sigmaNavigasi
           : besar
           ? antara(sigmaCadanganLembar, sigmaLembar)
           : antara(sigmaCadangan, sigma),
-      jari: jernih ? 0 : (besar ? jariLembar : jariRata) * kental,
-      belok: kental,
+      jari: jernih || navigasi ? 0 : (besar ? jariLembar : jariRata) * kental,
+      belok: navigasi ? belokNavigasi * kental : kental,
       porsiTepi: antara(1, lembar?.porsiTepi ?? 1.0),
       tepi: NadaKaca.antara(nada, nadaTepi, kental),
     );
@@ -292,7 +309,7 @@ abstract final class KacaCair {
   /// - [sudut]: piksel logis.
   /// - [hadir]: seperti KacaBuram.kekuatan.
   /// - [belok]: 0 = tanpa pembelokan, 1 = penuh, lebih dari 1 = ditekan.
-  /// - [nadaTepi], [lembar], [kental], [jernih]: lihat [racikan].
+  /// - [nadaTepi], [lembar], [kental], [jernih], [navigasi]: lihat [racikan].
   static ui.ImageFilter saringan({
     required Rect kotak,
     required Offset ujung,
@@ -308,6 +325,7 @@ abstract final class KacaCair {
     required double belok,
     required double kental,
     bool jernih = false,
+    bool navigasi = false,
   }) {
     // Shader baru untuk setiap perubahan: filter yang sudah dipakai mesin tidak
     // boleh ikut berubah. Uniform 0 & 1 (ukuran tekstur) diisi mesin.
@@ -320,6 +338,7 @@ abstract final class KacaCair {
       nada: nada,
       nadaTepi: nadaTepi,
       jernih: jernih,
+      navigasi: navigasi,
     );
     final diTepi = racik.tepi;
     final lapisan = lembar?.warna;
@@ -347,6 +366,7 @@ abstract final class KacaCair {
       ujung.dx, ujung.dy, //
       belok * hadir * racik.belok,
       periksa ? 1.0 : 0.0,
+      navigasi ? 0.0 : 1.0,
     ];
     for (final (i, n) in nilai.indexed) {
       shader.setFloat(i + 2, n);

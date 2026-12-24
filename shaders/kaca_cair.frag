@@ -36,6 +36,7 @@ uniform vec2 uPeralihan;  // sejauh ini dari tepi tengahnya penuh (piksel logis)
 uniform vec2 uUjung;      // ujung kanan & bawah kaca yang tidak terpotong layar
 uniform float uKekuatan;  // 0 = tanpa pembelokan, 1 = penuh, > 1 = ditekan
 uniform float uPeriksa;   // 1 = warnai tepi menurut cabang yang dipakai
+uniform float uPisah;     // 1 = tepinya memisah warna, 0 = tidak (9-J21)
 
 // Diisi mesin: gambar di belakang kaca. Wajib sampler yang pertama.
 uniform sampler2D uGambar;
@@ -145,12 +146,12 @@ void main() {
   vec2 pusat = clamp(titik - geser, batasAwal, batasAkhir);
   vec4 asli = ambil(pusat);
   vec3 warna = asli.rgb;
-  if (dot(geser, geser) > 0.0) {
+  if (dot(geser, geser) > 0.0 && uPisah > 0.0) {
     warna.r = ambil(
-      clamp(titik - geser * (1.0 - PISAH), batasAwal, batasAkhir)
+      clamp(titik - geser * (1.0 - PISAH * uPisah), batasAwal, batasAkhir)
     ).r;
     warna.b = ambil(
-      clamp(titik - geser * (1.0 + PISAH), batasAwal, batasAkhir)
+      clamp(titik - geser * (1.0 + PISAH * uPisah), batasAwal, batasAkhir)
     ).b;
   }
 

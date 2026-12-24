@@ -79,6 +79,20 @@ class NadaKaca {
   /// ≥ 4,5:1 terhadap onSurface.
   static const cairGelap = NadaKaca(rentang: 0.345, kejenuhan: 0.80);
 
+  /// 9-J21: kapsul tab & info singkat ([KacaBuram.navigasi]). Terang-gelap isi di
+  /// baliknya ditekan lebih jauh daripada kaca cair lain, karena label di atasnya
+  /// kecil dan selalu dibaca selagi isinya bergerak.
+  static const navigasiTerang = NadaKaca(
+    rentang: 0.36,
+    angkat: 0.64,
+    kejenuhan: 0.95,
+  );
+  static const navigasiGelap = NadaKaca(rentang: 0.34, kejenuhan: 0.80);
+
+  /// Nada [KacaBuram.navigasi] pada tema [kecerahan].
+  static NadaKaca untukNavigasi(Brightness kecerahan) =>
+      kecerahan == Brightness.dark ? navigasiGelap : navigasiTerang;
+
   /// 9-C18: tetesan di atas ikon tab ([KacaTetesan]): warnanya apa adanya, jadi
   /// kontras ikon & label di baliknya sama dengan sebelum tertutup.
   static const tetesan = NadaKaca(rentang: 1, kejenuhan: 1);
@@ -216,11 +230,13 @@ class KacaBuram extends StatelessWidget {
     this.alfa,
     this.bentuk = const StadiumBorder(),
     this.cair = false,
+    this.navigasi = false,
     this.bayangan = true,
     this.sorotSentuh = false,
     this.kekuatan = 1,
     this.tenang = true,
-  }) : varian = VarianKaca.tipis,
+  }) : assert(cair || !navigasi, 'navigasi hanya untuk kaca cair'),
+       varian = VarianKaca.tipis,
        abaikanHalangan = false,
        garisTepi = true,
        _pesan = false;
@@ -240,6 +256,7 @@ class KacaBuram extends StatelessWidget {
     this.tenang = true,
     this.abaikanHalangan = false,
   }) : garisTepi = true,
+       navigasi = false,
        _pesan = false;
 
   /// 9-C21: pesan maskot: kaca buram biasa yang SAMA dari frame pertama sampai
@@ -255,6 +272,7 @@ class KacaBuram extends StatelessWidget {
        bentuk = bentukPesan,
        bayangan = true,
        cair = false,
+       navigasi = false,
        tenang = true,
        abaikanHalangan = false,
        warna = null,
@@ -278,6 +296,7 @@ class KacaBuram extends StatelessWidget {
     this.abaikanHalangan = false,
   }) : varian = VarianKaca.lembar,
        cair = true,
+       navigasi = false,
        garisTepi = true,
        _pesan = false,
        warna = null,
@@ -300,6 +319,15 @@ class KacaBuram extends StatelessWidget {
   /// dan tertekuk di tepinya. 9-J13: untuk kapsul tab, info singkat, FAB, tombol
   /// bulat, dan kapsul judul (9-C18); teks & ikonnya hanya onSurface.
   final bool cair;
+
+  /// 9-J21: true untuk kapsul tab & info singkat: kaca cair yang isi di baliknya
+  /// diburamkan ([KacaCair.sigmaNavigasi]) sampai tidak ada huruf atau garis yang
+  /// terbaca, lebih pekat ([alfaNavigasi], [NadaKaca.untukNavigasi]), dan hampir
+  /// tidak membelok. Garis cahaya, bayangan, dan bentuknya tetap.
+  ///
+  /// Dasar: rasio sinyal–derau (Nielsen 8) — di balik label yang selalu tampil,
+  /// teks lain yang setengah terbaca berebut perhatian dengannya.
+  final bool navigasi;
 
   /// 9-J13: kaca cair berbayangan lembut satu lapis ([PelukisBayanganKaca]).
   /// false untuk menu, yang dipotong tepat di tepinya.
@@ -357,6 +385,9 @@ class KacaBuram extends StatelessWidget {
   /// [NadaKaca.untukCair].
   static const alfaCair = 0.04;
 
+  /// 9-J21: kapsul tab & info singkat ([navigasi]).
+  static const alfaNavigasi = 0.46;
+
   /// 9-C21: satu-satunya pengecualian dari batas kepekatan 0,55 (9-J10): pesan
   /// maskot ([KacaBuram.pesan]) tampil 2–4 detik di atas halaman apa pun, jadi
   /// keterbacaannya didahulukan daripada warna isi di baliknya.
@@ -387,6 +418,8 @@ class KacaBuram extends StatelessWidget {
         alfa ??
         (_pesan
             ? alfaPesan(scheme.brightness)
+            : navigasi
+            ? alfaNavigasi
             : cair && !besar
             ? alfaCair
             : alfaVarian(varian));
@@ -407,7 +440,9 @@ class KacaBuram extends StatelessWidget {
       color: sekuat(solid ? dasar : dasar.withValues(alpha: kepekatan)),
     );
     if (!solid && hadir > 0) {
-      final nadaCair = NadaKaca.untukCair(scheme.brightness);
+      final nadaCair = navigasi
+          ? NadaKaca.untukNavigasi(scheme.brightness)
+          : NadaKaca.untukCair(scheme.brightness);
       final nadanya = cairTampil && !besar
           ? nadaCair
           : NadaKaca.untuk(varian, scheme.brightness);
@@ -417,6 +452,8 @@ class KacaBuram extends StatelessWidget {
               ? kekuatanBlur
               : besar
               ? KacaCair.sigmaCadanganLembar
+              : navigasi
+              ? KacaCair.sigmaNavigasi
               : KacaCair.sigmaCadangan,
           kekuatan: hadir,
         ),
@@ -436,6 +473,7 @@ class KacaBuram extends StatelessWidget {
                       porsiTepi: KacaCair.porsiAlfaTepi(scheme.brightness),
                     )
                   : null,
+              navigasi: navigasi,
               tenang: tenang,
               abaikanHalangan: abaikanHalangan,
               terang: terang,
@@ -750,6 +788,7 @@ class _LatarCair extends StatefulWidget {
     required this.terang,
     required this.kilau,
     required this.hadir,
+    required this.navigasi,
     required this.tenang,
     required this.abaikanHalangan,
     required this.biasa,
@@ -765,6 +804,7 @@ class _LatarCair extends StatefulWidget {
   final Color terang;
   final double kilau;
   final double hadir;
+  final bool navigasi;
   final bool tenang;
   final bool abaikanHalangan;
   final Widget biasa;
@@ -892,6 +932,7 @@ class _LatarCairState extends State<_LatarCair>
           kental: _pengental.nilai,
           layar: MediaQuery.sizeOf(context),
           rasio: MediaQuery.devicePixelRatioOf(context),
+          navigasi: widget.navigasi,
           child: widget.child,
         );
       },
@@ -913,6 +954,7 @@ class _FilterCair extends SingleChildRenderObjectWidget {
     required this.layar,
     required this.rasio,
     this.jernih = false,
+    this.navigasi = false,
     required super.child,
   });
 
@@ -930,6 +972,7 @@ class _FilterCair extends SingleChildRenderObjectWidget {
 
   /// Lihat [KacaCair.saringan].
   final bool jernih;
+  final bool navigasi;
 
   @override
   _RenderFilterCair createRenderObject(BuildContext context) =>
@@ -969,6 +1012,7 @@ class _RenderFilterCair extends RenderProxyBox {
         lama.kental != baru.kental ||
         lama.layar != baru.layar ||
         lama.jernih != baru.jernih ||
+        lama.navigasi != baru.navigasi ||
         lama.rasio != baru.rasio) {
       markNeedsPaint();
     }
@@ -1053,6 +1097,7 @@ class _RenderFilterCair extends RenderProxyBox {
         belok: _atur.belok,
         kental: _atur.kental,
         jernih: _atur.jernih,
+        navigasi: _atur.navigasi,
       );
     }
     final lama = layer;
