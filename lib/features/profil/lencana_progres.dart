@@ -215,6 +215,8 @@ List<ProgresLencana> periksaLencanaBaru({NotifikasiProvider? notifikasi}) {
         teks: ProfilStrings.kabarLencanaBaru(p.lencana.nama, p.syarat),
         pesan: PesanSingkat.lencana(p.lencana.nama),
         jenis: JenisNotifikasi.lencana,
+        // 9-C26: "Materi disimpan" lebih dulu, baru lencananya.
+        karenaAksi: true,
       );
     }
   }

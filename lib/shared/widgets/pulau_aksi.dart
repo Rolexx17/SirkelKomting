@@ -18,8 +18,10 @@ import 'susunan_maskot.dart';
 /// diperbarui, perubahan disimpan. Yang punya aksi (Urungkan), galat, dan hasil
 /// besar (sirkel terbit, dibatalkan, akun dibuat) tetap SnackBar di bawah.
 ///
-/// Tidak masuk daftar notifikasi dan tidak menambah badge. Kabar notifikasi
-/// didahulukan; konfirmasi menunggu, dan yang terbaru mengganti yang lama.
+/// Tidak masuk daftar notifikasi dan tidak menambah badge. Kabar yang datang
+/// sendiri didahulukan; konfirmasi menunggu, dan yang terbaru mengganti yang
+/// lama. 9-C26: kabar yang diakibatkan aksi itu sendiri (lencana) menunggu
+/// konfirmasinya.
 /// Tempatnya berbeda dengan SnackBar, jadi keduanya boleh tampil bersamaan,
 /// kecuali untuk hal yang sama (disimpan lalu dihapus): lihat [tutup].
 ///

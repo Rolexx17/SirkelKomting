@@ -25,6 +25,9 @@ class NotifikasiProvider extends ChangeNotifier {
   /// Akun pemilik [_terlihat]; berganti akun → kunci dihitung ulang.
   String? _akunTerlihat;
   final List<Notifikasi> _antrean = [];
+
+  /// 9-C26: id kabar di antrean yang muncul karena aksi pengguna.
+  final Set<String> _karenaAksi = {};
   bool _layarNotifikasiTerbuka = false;
 
   /// true selama layar Notifikasi terbuka.
@@ -37,6 +40,10 @@ class NotifikasiProvider extends ChangeNotifier {
   /// banner sedang ditahan (9-R2).
   Notifikasi? get kabarAktif =>
       _penahan > 0 || _antrean.isEmpty ? null : _antrean.first;
+
+  /// 9-C26: true bila kabar [id] akibat aksi pengguna (lencana dari menyimpan
+  /// materi), jadi ia menunggu konfirmasi aksinya selesai tampil.
+  bool kabarKarenaAksi(String id) => _karenaAksi.contains(id);
 
   /// true selama banner ditahan (mis. dialog gabung terbuka).
   bool get kabarDitahan => _penahan > 0;
@@ -74,6 +81,7 @@ class NotifikasiProvider extends ChangeNotifier {
       ..clear()
       ..addAll(DummyData.notifikasi.map(_kunci));
     _antrean.clear();
+    _karenaAksi.clear();
     _aksi = null;
   }
 
@@ -102,6 +110,7 @@ class NotifikasiProvider extends ChangeNotifier {
         if (n.belumDibaca) n.id,
     };
     _antrean.removeWhere((n) => !belumDibaca.contains(n.id));
+    _karenaAksi.removeWhere((id) => !_antrean.any((n) => n.id == id));
   }
 
   // ---------------- Pulau aksi (9-C9) ----------------
@@ -134,7 +143,7 @@ class NotifikasiProvider extends ChangeNotifier {
   /// Menutup kabar aktif (habis waktu, digeser, atau diketuk); antrean maju.
   void tutupKabar() {
     if (_antrean.isEmpty) return;
-    _antrean.removeAt(0);
+    _karenaAksi.remove(_antrean.removeAt(0).id);
     notifyListeners();
   }
 
@@ -144,6 +153,7 @@ class NotifikasiProvider extends ChangeNotifier {
     _layarNotifikasiTerbuka = terbuka;
     if (terbuka && _antrean.isNotEmpty) {
       _antrean.clear();
+      _karenaAksi.clear();
       notifyListeners();
     }
   }
@@ -204,6 +214,9 @@ class NotifikasiProvider extends ChangeNotifier {
   /// umpan balik saat itu (dialog gabung, SnackBar terbit/laporan/lepas,
   /// halaman hasil pengajuan). Notifikasi turunan yang ikut muncul karena aksi
   /// yang sama (misalnya pengingat sesi baru) juga tidak dimunculkan.
+  ///
+  /// 9-C26: [karenaAksi] true untuk kabar yang diakibatkan aksi pengguna dan
+  /// konfirmasinya tampil di pulau aksi: sebabnya disampaikan dulu.
   void tambah({
     required String teks,
     required PesanSingkat pesan,
@@ -211,6 +224,7 @@ class NotifikasiProvider extends ChangeNotifier {
     String? gambar,
     String? sirkelId,
     bool tampilkanBanner = true,
+    bool karenaAksi = false,
   }) {
     DummyData.tambahNotifikasi(
       teks: teks,
@@ -219,7 +233,14 @@ class NotifikasiProvider extends ChangeNotifier {
       gambar: gambar,
       sirkelId: sirkelId,
     );
+    final sebelumnya = {for (final n in _antrean) n.id};
     _periksaKabar(tampilkan: tampilkanBanner);
+    if (karenaAksi) {
+      _karenaAksi.addAll([
+        for (final n in _antrean)
+          if (!sebelumnya.contains(n.id) && n.jenis == jenis) n.id,
+      ]);
+    }
     notifyListeners();
   }
 
