@@ -35,12 +35,12 @@ class PembacaMateriArgumen {
 
   final String materiId;
 
-  /// null = bagian terakhir yang dibaca.
+  /// null = bagian yang dilanjutkan (MateriProvider.bagianLanjut).
   final int? bagianAwal;
 }
 
 /// Membuka Pembaca lewat named route [AppRoutes.pembacaMateri] (6-E5), di
-/// [bagianAwal] (dari Daftar isi) atau di bagian terakhir yang dibaca.
+/// [bagianAwal] (dari Daftar isi) atau di bagian yang dilanjutkan.
 ///
 /// 9-E8: bila [pratinjau] terisi, [context] adalah kartu yang diketuk (Lanjut
 /// baca di Beranda): kartu itu membesar menjadi Pembaca (RuteZoom).
@@ -97,7 +97,7 @@ class PembacaMateriScreen extends StatefulWidget {
 
   final Materi materi;
 
-  /// Indeks bagian yang langsung dibuka; null = bagian terakhir dibaca.
+  /// Indeks bagian yang langsung dibuka; null = bagian yang dilanjutkan.
   final int? bagianAwal;
 
   /// Tinggi deretan thumbnail pada skala teks 1.
@@ -116,6 +116,22 @@ class PembacaMateriScreen extends StatefulWidget {
 
   @override
   State<PembacaMateriScreen> createState() => _PembacaMateriScreenState();
+}
+
+/// 9-E20: tombol kanan Pembaca.
+enum _AksiUtama {
+  berikutnya(MateriStrings.berikutnya, Icons.chevron_right),
+
+  /// Di bagian terakhir, selama masih ada bagian lain yang belum dibaca.
+  terlewat(MateriStrings.bacaTerlewat, Icons.replay),
+
+  /// Bagian ini yang terakhir belum dibaca, atau materinya memang sudah tuntas.
+  selesai(MateriStrings.selesai, Icons.check);
+
+  const _AksiUtama(this.label, this.ikon);
+
+  final String label;
+  final IconData ikon;
 }
 
 class _PembacaMateriScreenState extends State<PembacaMateriScreen>
@@ -158,7 +174,27 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
 
   Materi get _materi => widget.materi;
   int get _jumlah => _materi.jumlahBagian;
-  bool get _bagianTerakhir => _bagian == _jumlah - 1;
+
+  /// 9-E20: bagian yang dituju [_keBagian] selama halamannya masih bergeser.
+  /// Bagian yang hanya terlewati di antaranya tidak dibuka, jadi tidak dicatat.
+  int? _tujuan;
+  int _perjalanan = 0;
+
+  /// Bagian lain yang belum dibaca, urut dari awal.
+  List<int> _belumLain(MateriProvider provider) => [
+    for (final i in provider.bagianBelumDibaca(_materi.id))
+      if (i != _bagian) i,
+  ];
+
+  _AksiUtama _aksiUtama(MateriProvider provider) {
+    final diUjung = _bagian == _jumlah - 1;
+    if (_belumLain(provider).isNotEmpty) {
+      return diUjung ? _AksiUtama.terlewat : _AksiUtama.berikutnya;
+    }
+    return diUjung || !provider.selesaiDibaca(_materi.id)
+        ? _AksiUtama.selesai
+        : _AksiUtama.berikutnya;
+  }
 
   /// Judul bagian ke-[i]; bila materi tanpa bagian, pakai judul materi.
   String _judulBagian(int i) =>
@@ -169,7 +205,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     super.initState();
     final awal =
         widget.bagianAwal ??
-        context.read<MateriProvider>().bagianTerakhir(_materi.id);
+        context.read<MateriProvider>().bagianLanjut(_materi.id);
     _bagian = awal.clamp(0, _jumlah - 1);
     _halamanController = PageController(initialPage: _bagian);
     _carouselController = CarouselController(initialItem: _bagian);
@@ -197,23 +233,38 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   Duration get _durasiGeser => AppMotion.durasi(context, AppMotion.sedang);
 
   void _keBagian(int i) {
+    if (i == _bagian && _tujuan == null) return;
     final durasi = _durasiGeser;
     // animateToPage tidak menerima durasi 0 → langsung lompat.
     if (durasi == Duration.zero) {
       _halamanController.jumpToPage(i);
       return;
     }
-    _halamanController.animateToPage(
-      i,
-      // 9-E9: bergeser dengan pegas halus. Isi bacaannya sendiri tidak pernah
-      // bergerak selama dibaca (tanpa GerakDiam di Pembaca).
-      duration: AppMotion.durasi(context, AppMotion.panjang),
-      curve: AppMotion.kurvaPegasHalus,
-    );
+    _tujuan = i;
+    final perjalanan = ++_perjalanan;
+    _halamanController
+        .animateToPage(
+          i,
+          // 9-E9: bergeser dengan pegas halus. Isi bacaannya sendiri tidak
+          // pernah bergerak selama dibaca (tanpa GerakDiam di Pembaca).
+          duration: AppMotion.durasi(context, AppMotion.panjang),
+          curve: AppMotion.kurvaPegasHalus,
+        )
+        // Juga saat disela jari: yang dibuka bagian tempat ia berhenti.
+        .whenComplete(() {
+          if (!mounted || perjalanan != _perjalanan) return;
+          _tujuan = null;
+          final halaman = _halamanController.hasClients
+              ? _halamanController.page?.round()
+              : null;
+          if (halaman != null && halaman != _bagian) {
+            _saatBagianBerubah(halaman);
+          }
+        });
   }
 
-  /// 7-E3: "Selesai" di bagian terakhir mencatat bagian itu dan menandai
-  /// materi selesai dibaca (perubahan state sama seperti sebelumnya).
+  /// 7-E3: "Selesai" mencatat bagian ini. 9-E20: karena yang lain sudah dibaca,
+  /// materinya menjadi tuntas.
   ///
   /// 8-E2: umpan balik SnackBar diganti sheet perayaan "Materi tuntas!" di
   /// atas Pembaca. Pilihan sheet:
@@ -223,9 +274,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   /// - "Kembali ke materi" atau sheet digeser tutup: Pembaca ditutup, kembali
   ///   ke Detail Materi.
   Future<void> _selesai() async {
-    context.read<MateriProvider>()
-      ..catatBagian(_materi.id, _bagian)
-      ..tandaiSelesai(_materi.id);
+    context.read<MateriProvider>().tandaiDibaca(_materi.id, _bagian);
     final mataKuliah = _materi.mataKuliah;
     final adaSirkel = context.read<SirkelProvider>().mendatang().any(
       (s) => s.mataKuliah == mataKuliah,
@@ -245,6 +294,12 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     } else {
       Navigator.pop(context);
     }
+  }
+
+  /// 9-E20: dari bagian terakhir ke bagian pertama yang belum dibaca.
+  void _keTerlewat() {
+    final terlewat = _belumLain(context.read<MateriProvider>()).firstOrNull;
+    if (terlewat != null) _keBagian(terlewat);
   }
 
   /// 9-E6: menyembunyikan/menampilkan kedua bar dengan pegas tanpa pantul.
@@ -305,6 +360,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   }
 
   void _saatBagianBerubah(int i) {
+    final tujuan = _tujuan;
+    if (i == _bagian || (tujuan != null && i != tujuan)) return;
+    final ditinggalkan = _bagian;
     setState(() {
       _arah = i >= _bagian ? 1 : -1;
       _bagian = i;
@@ -314,7 +372,9 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
     _tergulir.value = false;
     _aturBar(sembunyi: false);
     // Progres baca disimpan global agar materi dibuka lagi di bagian ini.
-    context.read<MateriProvider>().catatBagian(_materi.id, i);
+    context.read<MateriProvider>()
+      ..tandaiDibaca(_materi.id, ditinggalkan)
+      ..catatBagian(_materi.id, i);
     // Thumbnail ikut bergeser ke bagian aktif. hasClients dicek karena carousel
     // disembunyikan di HP landscape (controller-nya tidak terpasang).
     if (_carouselController.hasClients) {
@@ -343,6 +403,7 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   PintasanMaskot _pintasan() => pintasanBacaan(
     _materi,
     bagian: _bagian,
+    belumDibaca: context.read<MateriProvider>().bagianBelumDibaca(_materi.id),
     dibuka: true,
     selesai: context.read<MateriProvider>().selesaiDibaca(_materi.id),
     adaSirkel: context.read<SirkelProvider>().mendatang().any(
@@ -354,13 +415,24 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
   Widget build(BuildContext context) => LingkupPintasan(
     hitung: _pintasan,
     jalankan: (tujuan) => jalankanTujuan(context, tujuan),
-    child: _halaman(context),
+    // 9-E20: bagian yang sedang dibuka dihitung dibaca begitu Pembaca ditutup,
+    // dengan cara apa pun.
+    child: PopScope<Object?>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          context.read<MateriProvider>().tandaiDibaca(_materi.id, _bagian);
+        }
+      },
+      child: _halaman(context),
+    ),
   );
 
   Widget _halaman(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final rentang = _materi.rentangHalaman(_bagian);
+    // P10: context.select — hanya dibangun ulang bila tombolnya berganti.
+    final aksi = context.select<MateriProvider, _AksiUtama>(_aksiUtama);
 
     // P7 (orientasi): di HP landscape tinggi layar sempit, jadi deretan thumbnail
     // disembunyikan agar kertas tetap terbaca.
@@ -544,11 +616,11 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                     child: KetukMengecil(
                       child: FilledButton(
                         style: FilledButton.styleFrom(padding: _jarakTombol),
-                        // Di bagian terakhir tombol menjadi "Selesai": menandai
-                        // materi selesai dibaca lalu menutup pembaca.
-                        onPressed: _bagianTerakhir
-                            ? _selesai
-                            : () => _keBagian(_bagian + 1),
+                        onPressed: switch (aksi) {
+                          _AksiUtama.berikutnya => () => _keBagian(_bagian + 1),
+                          _AksiUtama.terlewat => _keTerlewat,
+                          _AksiUtama.selesai => _selesai,
+                        },
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -556,21 +628,20 @@ class _PembacaMateriScreenState extends State<PembacaMateriScreen>
                               // "Berikutnya" ↔ "Selesai" berganti halus.
                               child: _GantiSearah(
                                 arah: _arah,
-                                child: Text(
-                                  _bagianTerakhir
-                                      ? MateriStrings.selesai
-                                      : MateriStrings.berikutnya,
-                                  key: ValueKey(_bagianTerakhir),
-                                  overflow: TextOverflow.ellipsis,
+                                child: KataUtuh(
+                                  key: ValueKey(aksi),
+                                  child: Text(
+                                    aksi.label,
+                                    // "Baca yang terlewat" menjadi dua baris.
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: AppSizes.s),
-                            Icon(
-                              _bagianTerakhir
-                                  ? Icons.check
-                                  : Icons.chevron_right,
-                            ),
+                            Icon(aksi.ikon),
                           ],
                         ),
                       ),

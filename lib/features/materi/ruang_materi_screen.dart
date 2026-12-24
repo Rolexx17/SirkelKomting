@@ -247,7 +247,7 @@ class _RuangMateriScreenState extends State<RuangMateriScreen>
     final bacaan = _materi.materiTerakhirDibaca;
     return pintasanRuangMateri(
       bacaan: bacaan,
-      bagian: bacaan == null ? 0 : _materi.bagianTerakhir(bacaan.id),
+      bagian: bacaan == null ? 0 : _materi.bagianLanjut(bacaan.id),
       materiTersimpan: _materi.tersimpan.length,
     );
   }

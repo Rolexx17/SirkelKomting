@@ -74,8 +74,8 @@ class DetailMateriScreen extends StatefulWidget {
 }
 
 class _DetailMateriScreenState extends State<DetailMateriScreen> {
-  /// Membuka Pembaca di [bagian] (dari Daftar isi) atau di bagian terakhir
-  /// yang dibaca (tombol Mulai/Lanjut baca).
+  /// Membuka Pembaca di [bagian] (dari Daftar isi), atau di bagian yang
+  /// dilanjutkan (tombol Mulai/Lanjut baca).
   void _buka(Materi materi, {int? bagian}) =>
       bukaPembacaMateri(context, materi.id, bagianAwal: bagian);
 
@@ -87,7 +87,8 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
     if (materi == null) return const PintasanMaskot(MaskotStrings.ruangMateri);
     return pintasanBacaan(
       materi,
-      bagian: provider.bagianTerakhir(materi.id),
+      bagian: provider.bagianLanjut(materi.id),
+      belumDibaca: provider.bagianBelumDibaca(materi.id),
       dibuka: provider.pernahDibuka(materi.id),
       selesai: provider.selesaiDibaca(materi.id),
       adaSirkel: context.read<SirkelProvider>().mendatang().any(
@@ -190,7 +191,7 @@ class _DetailMateriScreenState extends State<DetailMateriScreen> {
             ? MateriStrings.bacaLagi
             : materiProvider.pernahDibuka(materi.id)
             ? MateriStrings.lanjutBaca(
-                materiProvider.bagianTerakhir(materi.id) + 1,
+                materiProvider.bagianLanjut(materi.id) + 1,
               )
             : MateriStrings.mulaiBaca,
         onBuka: materiProvider.selesaiDibaca(materi.id)
@@ -509,10 +510,9 @@ class _Info extends StatelessWidget {
     final terakhir = materiProvider.bagianTerakhir(materi.id);
     final selesai = materiProvider.selesaiDibaca(materi.id);
 
-    final jumlah = materi.jumlahBagian;
-    // Bagian yang sudah dilewati, sama dengan dasar rasioBaca (bagian
-    // terakhir ÷ jumlah bagian; selesai = semua).
-    final dilewati = selesai ? jumlah : (dibuka ? terakhir : 0);
+    // 9-E20: yang dicentang hanya bagian yang benar-benar sudah dibuka, dan
+    // cincinnya menghitung centang yang sama.
+    final dibaca = materiProvider.bagianDibaca(materi.id);
 
     // 8-E2: isi Detail masuk bertahap saat pertama tampil. 9-E7: setiap baris
     // daftar isi punya gilirannya sendiri, jadi urutannya ditulis eksplisit.
@@ -522,7 +522,12 @@ class _Info extends StatelessWidget {
       children: [
         ItemMasukBertahap(
           indeks: 0,
-          child: _judul(context, materiProvider, dilewati, selesai: selesai),
+          child: _judul(
+            context,
+            materiProvider,
+            dibaca.length,
+            selesai: selesai,
+          ),
         ),
         const SizedBox(height: AppSizes.s),
         ItemMasukBertahap(
@@ -552,10 +557,7 @@ class _Info extends StatelessWidget {
                       nomor: i + 1,
                       judul: bagian.judul,
                       rentang: materi.rentangHalaman(i),
-                      // Bagian sebelum yang terakhir dibuka dianggap sudah
-                      // dibaca; materi yang selesai dibaca: semua bagian
-                      // bercentang.
-                      sudahDibaca: selesai || (dibuka && i < terakhir),
+                      sudahDibaca: dibaca.contains(i),
                       terakhirDibaca: !selesai && dibuka && i == terakhir,
                       onTap: () => onBukaBagian(i),
                     ),
@@ -572,7 +574,7 @@ class _Info extends StatelessWidget {
   Widget _judul(
     BuildContext context,
     MateriProvider materiProvider,
-    int dilewati, {
+    int dibaca, {
     required bool selesai,
   }) {
     final scheme = Theme.of(context).colorScheme;
@@ -618,11 +620,11 @@ class _Info extends StatelessWidget {
               warna: selesai ? warna.aksen : scheme.primary,
               membal: true,
               semanticsLabel: MateriStrings.semantikBagianDibaca(
-                dilewati,
+                dibaca,
                 jumlah,
               ),
               child: Text(
-                MateriStrings.bagianDibaca(dilewati, jumlah),
+                MateriStrings.bagianDibaca(dibaca, jumlah),
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
@@ -733,7 +735,7 @@ class _BarisDaftarIsi extends StatelessWidget {
             children: [
               // 8-E2: centang bulat — sudah dibaca = lingkaran primary berisi
               // centang, belum = lingkaran bergaris berisi nomor.
-              // Umpan balik: berganti dengan fade saat bagian dilewati.
+              // Umpan balik: berganti dengan fade saat bagian selesai dibaca.
               AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.pendek),
                 child: Container(

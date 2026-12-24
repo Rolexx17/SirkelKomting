@@ -204,8 +204,8 @@ PintasanMaskot pintasanJelajah({
   ],
 );
 
-/// Ruang materi. [bacaan] = materi yang terakhir dibaca & belum selesai, di
-/// [bagian] (mulai 0).
+/// Ruang materi. [bacaan] = materi yang terakhir dibaca & belum selesai, yang akan
+/// dilanjutkan di [bagian] (mulai 0).
 PintasanMaskot pintasanRuangMateri({
   Materi? bacaan,
   int bagian = 0,
@@ -337,11 +337,13 @@ const _maksJudul = 24;
 
 // ---------------- Detail materi & Pembaca ----------------
 
-/// Detail materi & Pembaca. [bagian] mulai 0; [adaSirkel] = ada sirkel mendatang
+/// Detail materi & Pembaca. [bagian] = yang sedang atau akan dibaca (mulai 0);
+/// [belumDibaca] = semua yang belum (9-E20); [adaSirkel] = ada sirkel mendatang
 /// untuk mata kuliahnya.
 PintasanMaskot pintasanBacaan(
   Materi materi, {
   required int bagian,
+  required List<int> belumDibaca,
   required bool dibuka,
   required bool selesai,
   required bool adaSirkel,
@@ -352,7 +354,7 @@ PintasanMaskot pintasanBacaan(
       ? MaskotStrings.sisaBaca(
           bagian + 1,
           materi.jumlahBagian,
-          menitSisaBaca(materi, bagian),
+          menitSisaBaca(materi, belumDibaca),
         )
       : MaskotStrings.belumDibaca,
   ikon: Icons.menu_book_outlined,
@@ -366,13 +368,15 @@ PintasanMaskot pintasanBacaan(
   ],
 );
 
-/// Perkiraan menit untuk membaca dari [bagian] (mulai 0) sampai akhir, dengan
-/// kecepatan yang sama dengan [Materi.menitBaca].
-int menitSisaBaca(Materi materi, int bagian) {
+/// Perkiraan menit untuk membaca bagian yang [belumDibaca] (indeks mulai 0),
+/// dengan kecepatan yang sama dengan [Materi.menitBaca]. Ringkasannya berada di
+/// bagian terakhir.
+int menitSisaBaca(Materi materi, List<int> belumDibaca) {
   var kata = 0;
   for (final teks in [
-    for (final b in materi.bagian.skip(bagian)) ...b.semuaTeks,
-    ...materi.ringkasan,
+    for (final i in belumDibaca)
+      if (i < materi.bagian.length) ...materi.bagian[i].semuaTeks,
+    if (belumDibaca.contains(materi.jumlahBagian - 1)) ...materi.ringkasan,
   ]) {
     kata += teks.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).length;
   }

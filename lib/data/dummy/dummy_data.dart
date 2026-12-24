@@ -80,12 +80,13 @@ class _DataPengguna {
   /// Bagian terakhir yang dibuka per materi (id materi → indeks bagian).
   Map<String, int> bagianMateri = {};
 
+  /// 9-E20: bagian yang sudah dibaca per materi (id materi → indeks bagian).
+  /// Materinya tuntas bila semuanya ada di sini.
+  Map<String, Set<int>> bagianDibaca = {};
+
   /// 9-E3: id materi urut waktu dibuka (lama → baru, tanpa duplikat), untuk
   /// kartu "Lanjutkan bacaan" Beranda ([DummyData.materiTerakhirDibaca]).
   List<String> urutanBukaMateri = [];
-
-  /// Id materi yang sudah selesai dibaca sampai bagian terakhir (7-E3).
-  Set<String> materiSelesai = {};
 
   /// true setelah kartu "Baru di Sirkel?" di Beranda ditutup atau Panduan
   /// pengguna dibuka (7-C2).
@@ -584,6 +585,11 @@ class DummyData {
     final posisi = urutanNilai.indexOf(nilai);
     return posisi != -1 && posisi <= urutanNilai.indexOf(nilaiMinimalMentor);
   }
+
+  /// 9-R23: banyak mata kuliah di transkrip [akademik] yang nilainya cukup untuk
+  /// dibimbing.
+  static int jumlahNilaiMentor(DataAkademik akademik) =>
+      akademik.transkrip.values.where(_nilaiMemenuhi).length;
 
   /// Memeriksa apakah pengguna aktif boleh membimbing [mataKuliah]. Urutan
   /// pemeriksaan: semester dulu, lalu ada/tidaknya nilai, lalu besar nilainya.
@@ -1445,12 +1451,40 @@ class DummyData {
     return null;
   }
 
-  /// true bila materi [id] sudah ditandai selesai dibaca (7-E3). Tetap true
-  /// walau materi dibaca lagi dari awal.
-  static bool materiSelesaiDibaca(String id) => _d.materiSelesai.contains(id);
+  /// 9-E20: bagian materi [id] yang sudah dibaca (indeks mulai 0), satu-satunya
+  /// sumber progres baca. Hanya bertambah, jadi membaca lagi tidak mengurangi
+  /// apa pun.
+  static Set<int> bagianDibacaMateri(String id) =>
+      Set.unmodifiable(_d.bagianDibaca[id] ?? const <int>{});
 
-  /// Menandai materi [id] selesai; false bila sudah ditandai sebelumnya.
-  static bool tandaiMateriSelesai(String id) => _d.materiSelesai.add(id);
+  /// Mencatat bagian ke-[bagian] sudah dibaca; false bila sudah tercatat, atau
+  /// materi & bagiannya tidak ada.
+  static bool tandaiBagianDibaca(String id, int bagian) {
+    final materi = cariMateri(id);
+    if (materi == null || bagian < 0 || bagian >= materi.jumlahBagian) {
+      return false;
+    }
+    return _d.bagianDibaca.putIfAbsent(id, () => {}).add(bagian);
+  }
+
+  /// true bila semua bagian materi [id] sudah dibaca (7-E3, 9-E20).
+  static bool materiSelesaiDibaca(String id) {
+    final dibaca = _d.bagianDibaca[id];
+    // Kebanyakan materi belum dibaca sama sekali: tidak perlu dicari.
+    if (dibaca == null || dibaca.isEmpty) return false;
+    final materi = cariMateri(id);
+    return materi != null && dibaca.length >= materi.jumlahBagian;
+  }
+
+  /// Mencatat semua bagian materi [id] sudah dibaca; false bila memang sudah.
+  static bool tandaiMateriSelesai(String id) {
+    if (materiSelesaiDibaca(id)) return false;
+    final jumlah = cariMateri(id)?.jumlahBagian ?? 0;
+    for (var i = 0; i < jumlah; i++) {
+      tandaiBagianDibaca(id, i);
+    }
+    return jumlah > 0;
+  }
 
   // ---------------- Lencana didapat (9-E1) ----------------
   /// Mencatat lencana [id] sebagai sudah didapat pengguna aktif. Mengembalikan

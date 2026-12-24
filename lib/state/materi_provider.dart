@@ -89,10 +89,40 @@ class MateriProvider extends ChangeNotifier {
   /// true bila materi pernah dibuka di Pembaca ("Lanjut baca" di Detail Materi).
   bool pernahDibuka(String id) => DummyData.materiPernahDibuka(id);
 
-  /// true bila materi sudah selesai dibaca (tombol Selesai di bagian terakhir).
+  /// 9-E20: bagian yang sudah dibaca (indeks mulai 0), sumber semua tampilan
+  /// progres: cincin, centang daftar isi, bar kartu, dan sisa waktu baca.
+  Set<int> bagianDibaca(String id) => DummyData.bagianDibacaMateri(id);
+
+  /// Bagian yang belum dibaca, urut dari awal.
+  List<int> bagianBelumDibaca(String id) {
+    final jumlah = cari(id)?.jumlahBagian ?? 0;
+    final dibaca = bagianDibaca(id);
+    return [
+      for (var i = 0; i < jumlah; i++)
+        if (!dibaca.contains(i)) i,
+    ];
+  }
+
+  /// 9-E20: bagian yang dibuka "Lanjut baca": yang terakhir dibuka bila belum
+  /// dibaca, selain itu yang belum dibaca berikutnya, berputar ke awal. 0 bila
+  /// belum pernah dibuka atau sudah tuntas.
+  int bagianLanjut(String id) {
+    final belum = bagianBelumDibaca(id);
+    if (!pernahDibuka(id) || belum.isEmpty) return 0;
+    final terakhir = bagianTerakhir(id);
+    return belum.where((i) => i >= terakhir).firstOrNull ?? belum.first;
+  }
+
+  /// true bila semua bagiannya sudah dibaca.
   bool selesaiDibaca(String id) => DummyData.materiSelesaiDibaca(id);
 
-  /// Menandai materi selesai dibaca (7-E3); diabaikan bila sudah ditandai.
+  /// 9-E20: bagian ke-[bagian] sudah dibuka lalu ditinggalkan; diabaikan bila
+  /// sudah tercatat.
+  void tandaiDibaca(String id, int bagian) {
+    if (DummyData.tandaiBagianDibaca(id, bagian)) notifyListeners();
+  }
+
+  /// Menandai semua bagian materi sudah dibaca; diabaikan bila sudah tuntas.
   void tandaiSelesai(String id) {
     if (DummyData.tandaiMateriSelesai(id)) {
       notifyListeners();
@@ -111,16 +141,15 @@ class MateriProvider extends ChangeNotifier {
   int get jumlahPernahDibuka =>
       semua.where((m) => pernahDibuka(m.id) || selesaiDibaca(m.id)).length;
 
-  /// Progres baca 0–1: bagian terakhir yang dibuka ÷ jumlah bagian (bagian
-  /// yang sudah dilewati); 1 bila selesai dibaca, 0 bila belum pernah dibuka
-  /// atau materi tidak ditemukan.
+  /// Progres baca 0–1: bagian yang sudah dibaca ÷ jumlah bagian; 0 bila materi
+  /// tidak ditemukan.
   double rasioBaca(String id) {
-    if (selesaiDibaca(id)) return 1;
-    final materi = cari(id);
-    if (materi == null || !pernahDibuka(id)) return 0;
-    return (bagianTerakhir(id) / materi.jumlahBagian).clamp(0.0, 1.0);
+    final jumlah = cari(id)?.jumlahBagian;
+    return jumlah == null ? 0 : bagianDibaca(id).length / jumlah;
   }
 
+  /// Bagian yang sedang dibuka. Belum dihitung dibaca sampai ditinggalkan
+  /// ([tandaiDibaca]).
   void catatBagian(String id, int bagian) {
     // Pembukaan pertama di bagian 0 tetap dicatat agar tombol berganti
     // dari "Mulai baca" ke "Lanjut baca".

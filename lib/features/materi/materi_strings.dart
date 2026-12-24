@@ -102,4 +102,9 @@ class MateriStrings {
   static const sebelumnya = 'Sebelumnya';
   static const berikutnya = 'Berikutnya';
   static const selesai = 'Selesai';
+
+  /// 9-E20: tombol di bagian terakhir selama masih ada bagian yang belum dibaca.
+  /// Spasi pertamanya tak terputus, agar dua barisnya "Baca yang" dan
+  /// "terlewat".
+  static const bacaTerlewat = 'Baca\u00A0yang terlewat';
 }
