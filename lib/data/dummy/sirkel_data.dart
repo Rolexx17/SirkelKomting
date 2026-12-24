@@ -1,5 +1,6 @@
 import '../../core/constants/app_assets.dart';
 import '../models/app_user.dart';
+import '../models/sesi.dart';
 import '../models/sirkel.dart';
 import 'akun_data.dart';
 import 'kurikulum_data.dart';
@@ -7,6 +8,78 @@ import 'kurikulum_data.dart';
 /// Rancangan sirkel per prodi: mata kuliah + judul + deskripsi. Waktu, kuota,
 /// mode, dan anggota dihitung di [SirkelData.buat].
 typedef _Rancangan = (String mataKuliah, String judul, String deskripsi);
+
+/// 9-E21: waktu sirkel generator, tersebar tidak berpola 1–42 hari ke depan,
+/// pukul 08.00–20.00, menit 00 atau 30.
+///
+/// Benihnya tetap, jadi urutannya selalu sama. Bilangan acaknya dihitung sendiri
+/// (Lehmer) karena urutan `Random(benih)` tidak dijamin sama di versi Dart lain.
+/// Benih [_benih] dipilih agar setiap minggu berisi, hari-hari awal paling rapat,
+/// dan rekomendasi Beranda Nadia tetap r1, r2, s6 (diperiksa test 9-E21).
+class _PengacakJadwal {
+  /// [tetap]: sirkel yang waktunya ditulis langsung; mentor dan pesertanya sudah
+  /// terisi pada waktu itu.
+  _PengacakJadwal(this._pada, List<Sirkel> tetap) {
+    for (final s in tetap) {
+      for (final orang in [s.mentor, ...s.anggota]) {
+        _catat(orang, s.waktuMulai);
+      }
+    }
+  }
+
+  final DateTime Function(int hari, int jam, [int menit]) _pada;
+
+  /// Id pengguna → waktu mulai sesinya.
+  final Map<String, List<DateTime>> _terisi = {};
+
+  static const _benih = 23;
+  static const _pengali = 48271;
+  static const _modulus = 2147483647;
+  int _nilai = _benih;
+
+  static const _hariTerakhir = 42;
+  static const _hariDekat = 7;
+  static const _jamAwal = 8;
+
+  /// Setengah jam dari pukul 08.00 sampai 20.00.
+  static const _jumlahSlot = 25;
+  static const _ketelitian = 1000;
+
+  int _acak(int batas) {
+    _nilai = _nilai * _pengali % _modulus;
+    return _nilai % batas;
+  }
+
+  /// Hari 1–42, makin ke depan makin jarang: rata-rata garis lurus dan parabola
+  /// dari satu bilangan acak.
+  int _hari() {
+    final u = _acak(_ketelitian);
+    return 1 +
+        _hariTerakhir *
+            u *
+            (_ketelitian + u) ~/
+            (2 * _ketelitian * _ketelitian);
+  }
+
+  void _catat(AppUser orang, DateTime mulai) =>
+      (_terisi[orang.id] ??= []).add(mulai);
+
+  /// Waktu berikutnya untuk sesi [mentor] yang tidak bertabrakan dengan sesinya
+  /// yang lain. [dekat] = dalam 7 hari pertama.
+  DateTime berikutnya(AppUser mentor, {bool dekat = false}) {
+    while (true) {
+      final hari = dekat ? 1 + _acak(_hariDekat) : _hari();
+      final slot = _acak(_jumlahSlot);
+      final mulai = _pada(hari, _jamAwal + slot ~/ 2, slot.isOdd ? 30 : 0);
+      final bentrok = (_terisi[mentor.id] ?? const []).any(
+        (lain) => mulai.difference(lain).abs() < Sesi.durasiBawaan,
+      );
+      if (bentrok) continue;
+      _catat(mentor, mulai);
+      return mulai;
+    }
+  }
+}
 
 /// Data sirkel contoh. Tanggal sesi RELATIF terhadap waktu acuan (saat data
 /// dibuat/di-reset), jadi demo selalu punya sesi mendatang.
@@ -720,7 +793,7 @@ class SirkelData {
     DateTime pada(int hari, int jam, [int menit = 0]) =>
         DateTime(acuan.year, acuan.month, acuan.day + hari, jam, menit);
 
-    return [
+    final tetap = [
       Sirkel(
         id: 's1',
         mataKuliah: 'Kalkulus I',
@@ -916,15 +989,24 @@ class SirkelData {
         mode: ModeBelajar.online,
         kuota: 40,
       ),
-      ..._buatDariRancangan(pada),
-      ..._buatDariRancanganLanjut(pada),
+    ];
+    // 9-E21: sirkel generator mencari tempat di antara jadwal di atas, jadi
+    // pengacaknya dipakai bersama dan urutannya tidak boleh berubah.
+    final acak = _PengacakJadwal(pada, tetap);
+    return [
+      ...tetap,
+      ..._buatDariRancangan(pada, acak),
+      ..._buatDariRancanganLanjut(acak),
     ];
   }
 
-  /// Sirkel dari [_rancanganProdi]. Angka diturunkan dari urutan ke-[g] agar
-  /// hasilnya selalu sama: tanggal 1–21 hari ke depan, jam 08.00–20.00.
+  /// Sirkel dari [_rancanganProdi]. Kuota, peserta, dan mode diturunkan dari
+  /// urutan ke-[g]; waktu yang mendatang dari [acak] (9-E21), yang sudah selesai
+  /// 1–3 hari lalu. Rancangan ke-2 setiap prodi (kursinya masih ada) selalu dalam
+  /// 7 hari pertama.
   static List<Sirkel> _buatDariRancangan(
     DateTime Function(int hari, int jam, [int menit]) pada,
+    _PengacakJadwal acak,
   ) {
     final hasil = <Sirkel>[];
     var g = 0;
@@ -933,11 +1015,10 @@ class SirkelData {
       for (final (i, (mataKuliah, judul, deskripsi)) in daftar.indexed) {
         final selesai = i == 0;
         final (:kuota, :peserta) = _aturanProdi(g, i);
-        final jam = 8 + (g * 5) % 13;
+        final pemandu = mentor[i % mentor.length];
         final waktu = selesai
             ? pada(-1 - g % 3, 10)
-            : pada(1 + (g * 7) % 21, jam, jam < 20 && g.isOdd ? 30 : 0);
-        final pemandu = mentor[i % mentor.length];
+            : acak.berikutnya(pemandu, dekat: i == 2);
         final online = g.isEven;
         final mk = KurikulumData.cari(mataKuliah, prodi: prodi);
 
@@ -966,11 +1047,9 @@ class SirkelData {
   }
 
   /// Sirkel dari [_rancanganLanjut] (7-E1). Urutan ke-[g] melanjutkan
-  /// [_buatDariRancangan]; semuanya mendatang (1–21 hari ke depan, 08.00–20.00)
-  /// dan tidak penuh: sisa 1 s.d. kuota − 2 kursi, sebagian tinggal 1–2 kursi.
-  static List<Sirkel> _buatDariRancanganLanjut(
-    DateTime Function(int hari, int jam, [int menit]) pada,
-  ) {
+  /// [_buatDariRancangan]; semuanya mendatang (waktunya dari [acak]) dan tidak
+  /// penuh: sisa 1 s.d. kuota − 2 kursi, sebagian tinggal 1–2 kursi.
+  static List<Sirkel> _buatDariRancanganLanjut(_PengacakJadwal acak) {
     final hasil = <Sirkel>[];
     var g = _rancanganProdi.values.fold<int>(
       0,
@@ -978,10 +1057,7 @@ class SirkelData {
     );
     for (final (mentor, (mataKuliah, judul, deskripsi)) in _rancanganLanjut) {
       final (:kuota, :peserta) = _aturanLanjut(g);
-      final jam = 8 + (g * 5) % 13;
-      // Pengali 13 (berbeda dari generator lama) dipilih agar tidak ada sesi
-      // satu mentor yang tumpang tindih (diperiksa test 7-E1).
-      final waktu = pada(1 + (g * 13) % 21, jam, jam < 20 && g.isOdd ? 30 : 0);
+      final waktu = acak.berikutnya(mentor);
       final online = g.isEven;
       // Mata kuliah dicari lewat prodi mentor (nama sama di prodi lain tidak dipakai).
       final mk = KurikulumData.cari(mataKuliah, prodi: mentor.prodi);
