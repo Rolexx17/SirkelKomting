@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'core/utils/binding_sirkel.dart';
+import 'core/utils/suara.dart';
 import 'features/maskot/jadwal_fakta.dart';
 import 'shared/widgets/gambar_matang.dart';
 import 'shared/widgets/gerak_diam.dart';
@@ -34,6 +35,9 @@ void main() {
   // 9-R16: maskot bereaksi di rumahnya. Di test tetap mati, dengan alasan yang
   // sama.
   KendaliMaskot.reaksiDiizinkan = true;
+  // 9-J22: suara maskot & Splash. Di test tetap mati. Berkasnya dimuat sisi
+  // Android sendiri, jadi tidak ada yang ditunggu di sini.
+  Suara.diizinkan = true;
   // 9-J11: tidak ditunggu; sampai siap, kacanya kaca biasa.
   unawaited(KacaCair.muat());
   unawaited(KacaIsi.muat());

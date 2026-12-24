@@ -36,6 +36,8 @@ class PengaturanStrings {
   static const maskot = 'Tampilkan maskot';
   // 9-J14: maskot menyapa tanpa diketuk; 9-J20: dan bercerita fakta acak.
   static const sapaanMaskot = 'Sapaan dan fakta acak';
+  // 9-J22: suara pendek.
+  static const suara = 'Suara';
   // 9-C7: gerak & animasi.
   static const gerakSelalu = 'Selalu tampil';
   static const gerakSelaluSub = 'Walau animasi di HP dimatikan';

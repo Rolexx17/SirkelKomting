@@ -20,6 +20,7 @@ import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
 import 'package:sirkel_mobile/core/theme/rute_zoom.dart';
 import 'package:sirkel_mobile/core/theme/transisi_halaman.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
+import 'package:sirkel_mobile/core/utils/suara.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/dummy/kurikulum_data.dart';
@@ -4271,6 +4272,20 @@ void main() {
         bacaLib()['lib/core/constants/app_haptik.dart']!.any(
           (b) => b.contains('HapticFeedback.'),
         ),
+        isTrue,
+      );
+    });
+
+    // 9-J22: satu pintu suara, sehingga semua keadaan diamnya selalu berlaku.
+    test('MethodChannel hanya di lib/core/utils/suara.dart', () {
+      const pintu = 'lib/core/utils/suara.dart';
+      final langgar = cari(
+        RegExp(r'\bMethodChannel\('),
+        dilewati: (path) => path == pintu,
+      );
+      expect(langgar, isEmpty, reason: langgar.join('\n'));
+      expect(
+        bacaLib()[pintu]!.any((b) => b.contains('MethodChannel(')),
         isTrue,
       );
     });
@@ -11489,6 +11504,270 @@ void main() {
       await tester.pumpAndSettle();
       expect(await tungguFakta(tester, 200), isNull);
       await bongkarJ14(tester);
+    });
+
+    // ---- 9-J22: suara pesan-pesan yang sama, lewat perekam panggilan ----
+
+    test('9-J22: setiap suara punya WAV PCM 16-bit mono 44,1 kHz ≤ 1,2 detik, '
+        'terdaftar di pubspec; nama kanalnya sama di sisi Android', () {
+      final berkas = {
+        for (final f in Directory(Suara.folder).listSync().whereType<File>())
+          f.uri.pathSegments.last,
+      };
+      expect(berkas, {for (final n in NadaSuara.values) '${n.berkas}.wav'});
+      for (final nada in NadaSuara.values) {
+        final isi = File(nada.aset).readAsBytesSync();
+        // Kepala WAV: angka 16-bit, byte terkecil lebih dulu.
+        int angka(int letak) => isi[letak] + (isi[letak + 1] << 8);
+        final alasan = nada.berkas;
+        expect(String.fromCharCodes(isi, 0, 4), 'RIFF', reason: alasan);
+        expect(angka(20), 1, reason: '$alasan: PCM');
+        expect(angka(22), 1, reason: '$alasan: mono');
+        expect(angka(24), 44100, reason: alasan);
+        expect(angka(34), 16, reason: '$alasan: 16-bit');
+        expect(isi.length / (44100 * 2), lessThan(1.2), reason: alasan);
+      }
+      expect(
+        File('pubspec.yaml').readAsStringSync(),
+        contains('- ${Suara.folder}'),
+      );
+      final android = File(
+        'android/app/src/main/kotlin/com/sirkelkomting/sirkel_mobile/'
+        'MainActivity.kt',
+      ).readAsStringSync();
+      expect(android, contains('"${Suara.kanal.name}"'));
+      expect(android, contains('getLookupKeyForAsset("assets/suara")'));
+      expect(android, contains('"putar"'));
+    });
+
+    testWidgets('9-J22: di test mati bawaan; paling banyak satu suara per 150 '
+        'ms, yang terlalu cepat dilewati, bukan diantrekan', (tester) async {
+      expect(Suara.diizinkan, isFalse);
+      final suara = nyalakanSuara(tester);
+      Suara.diizinkan = false;
+      Suara.putar(NadaSuara.berhasil);
+      expect(suara, isEmpty);
+
+      Suara.diizinkan = true;
+      Suara.putar(NadaSuara.muncul);
+      Suara.putar(NadaSuara.kabar);
+      await tester.pump(Suara.jarak - const Duration(milliseconds: 1));
+      Suara.putar(NadaSuara.simpan);
+      expect(ambilSuara(suara), ['muncul']);
+      await tester.pump(const Duration(milliseconds: 1));
+      Suara.putar(NadaSuara.pulang);
+      await tester.pump(Suara.jarak * 4);
+      expect(ambilSuara(suara), ['pulang']);
+
+      // Jam HP dimundurkan: tidak diam sampai jamnya terkejar.
+      final dulu = tester.binding.clock.now().subtract(const Duration(days: 1));
+      Suara.jam = () => dulu;
+      Suara.putar(NadaSuara.kabar);
+      expect(ambilSuara(suara), ['kabar']);
+    });
+
+    testWidgets('9-J22: diam tanpa galat: sakelar mati, aplikasi tidak di '
+        'depan, dan sisi Android yang gagal atau tidak ada; pembaca layar '
+        'hanya peringatan & berhasil', (tester) async {
+      final suara = nyalakanSuara(tester);
+      Future<List<String>> semua() async {
+        for (final nada in NadaSuara.values) {
+          Suara.putar(nada);
+          await tester.pump(Suara.jarak);
+        }
+        return ambilSuara(suara);
+      }
+
+      final lengkap = [for (final n in NadaSuara.values) n.berkas];
+      expect(await semua(), lengkap);
+
+      Suara.nyala = false;
+      expect(await semua(), isEmpty);
+      Suara.nyala = true;
+
+      Future<void> keadaanAplikasi(AppLifecycleState keadaan) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            SystemChannels.lifecycle.name,
+            const StringCodec().encodeMessage('$keadaan'),
+            (_) {},
+          );
+      for (final keadaan in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.paused,
+      ]) {
+        await keadaanAplikasi(keadaan);
+        expect(await semua(), isEmpty, reason: '$keadaan');
+      }
+      await keadaanAplikasi(AppLifecycleState.resumed);
+      expect(await semua(), lengkap);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      expect(await semua(), ['berhasil', 'peringatan']);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+
+      final pengirim = tester.binding.defaultBinaryMessenger;
+      pengirim.setMockMethodCallHandler(
+        Suara.kanal,
+        (_) async => throw PlatformException(code: 'uji'),
+      );
+      await semua();
+      expect(tester.takeException(), isNull);
+      // Balasan kosong = tidak ada yang mendengarkan kanalnya.
+      pengirim.setMockMessageHandler(Suara.kanal.name, (_) async => null);
+      await semua();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('9-J22: platform selain Android → diam', (tester) async {
+      final suara = nyalakanSuara(tester);
+      for (final nada in NadaSuara.values) {
+        Suara.putar(nada);
+        await tester.pump(Suara.jarak);
+      }
+      expect(suara, isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('9-J22: tiap pesan berbunyi sekali saat maskotnya keluar, '
+        'menurut jenisnya, dan "pulang" saat menutup', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      expect(suara, isEmpty);
+
+      // Panel: tepat saat diketuk, bukan setelah kartunya terbuka.
+      await tester.tap(rumah);
+      await tester.pump();
+      expect(ambilSuara(suara), ['muncul']);
+      await tester.pumpAndSettle();
+      expect(suara, isEmpty);
+      await tester.tapAt(const Offset(180, 700));
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['pulang']);
+
+      for (final jenis in const [
+        JenisNotifikasi.jadwal,
+        JenisNotifikasi.lencana,
+      ]) {
+        notifikasiJ14(tester).tambah(
+          teks: 'Kabar uji.',
+          pesan: const PesanSingkat(inti: 'Kabar uji', tentang: 'Isinya'),
+          jenis: jenis,
+        );
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['kabar'], reason: '$jenis');
+        await tester.pump(BannerKabar.lamaTampil);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['pulang'], reason: '$jenis');
+      }
+
+      for (final (hati, nama) in const [(true, 'simpan'), (false, 'muncul')]) {
+        PulauAksi.dari(tester.element(rumah))
+            .tampilkan(SirkelStrings.disimpan, hati: hati);
+        // Waktu tetap: pumpAndSettle menunggu hatinya selesai (9-R21).
+        await tester.pump();
+        await tester.pump(AppMotion.pulau);
+        expect(ambilSuara(suara), [nama], reason: 'hati $hati');
+        await tester.pump(AppMotion.pulauAksi);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['pulang'], reason: 'hati $hati');
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets(
+      '9-J22: langsung diganti pesan lain → tanpa "pulang", juga saat '
+      'digeser selagi ada yang mengantre; kabar yang ditahan dialog tidak '
+      'berbunyi dua kali',
+      (tester) async {
+        final suara = nyalakanSuara(tester);
+        await pasangJ14(tester, halamanJ14());
+        final kartu = find.byKey(BannerKabar.kunciKartu);
+
+        PulauAksi.dari(tester.element(rumah)).tampilkan(SirkelStrings.disimpan);
+        await tester.pumpAndSettle();
+        kabarJ14(tester);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['muncul', 'kabar']);
+        // Yang mengantre mengganti isinya.
+        kabarJ14(tester);
+        await tester.pump(BannerKabar.lamaTampil);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['kabar']);
+
+        kabarJ14(tester);
+        await tester.drag(kartu, const Offset(0, -60));
+        await tester.pumpAndSettle();
+        expect(kartu, findsOneWidget);
+        expect(ambilSuara(suara), ['kabar']);
+
+        // Dialog gabung terbuka selagi kabarnya tampil, lalu ditutup.
+        final notifikasi = notifikasiJ14(tester)..tahanKabar();
+        await tester.pumpAndSettle();
+        expect(kartu, findsNothing);
+        notifikasi.lepasKabar();
+        await tester.pumpAndSettle();
+        expect(kartu, findsOneWidget);
+        expect(suara, isEmpty);
+        await tester.pump(BannerKabar.lamaTampil);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['pulang']);
+        await bongkarJ14(tester);
+      },
+    );
+
+    testWidgets('9-J22: sapaan otomatis, fakta acak, dan "Satu lagi" berbunyi '
+        '"muncul"; membuka kartunya tidak', (tester) async {
+      final suara = nyalakanSuara(tester);
+      nyalakanFakta();
+      await pasangJ20(tester);
+      expect(await tungguFakta(tester, 21), isNotNull);
+      expect(ambilSuara(suara), ['muncul']);
+      await tester.pumpAndSettle();
+      await tester.tap(sapaan);
+      await tester.pumpAndSettle();
+      expect(suara, isEmpty);
+      await tester.tap(diSapaan(MaskotStrings.satuLagi));
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['muncul']);
+      await tester.tapAt(const Offset(180, 700));
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['pulang']);
+
+      nyalakanSapaan();
+      await pasangJ14(tester, halamanJ14());
+      await tester.pump(AppMotion.jedaSapaan);
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['muncul']);
+      await tester.pump(AppMotion.sapaan);
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['pulang']);
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J22: gabung → "berhasil" & bentrok → "peringatan", masing-'
+        'masing sekali; menggulir & menutup dialognya diam', (tester) async {
+      final suara = nyalakanSuara(tester);
+      for (final (id, dialog, nama) in const [
+        ('s4', SirkelStrings.gabungJudul, 'berhasil'),
+        ('s7', SirkelStrings.bentrokJudul, 'peringatan'),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pasang(tester, DetailSirkelScreen(sirkelId: id));
+        await tester.pumpAndSettle();
+        await tester.dragFrom(const Offset(180, 420), const Offset(0, -200));
+        await tester.pumpAndSettle();
+        expect(suara, isEmpty, reason: id);
+        await tester.tap(find.text(SirkelStrings.gabung));
+        await tester.pumpAndSettle();
+        expect(find.text(dialog), findsOneWidget);
+        expect(ambilSuara(suara), [nama]);
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(suara, isEmpty, reason: id);
+      }
     });
   });
 

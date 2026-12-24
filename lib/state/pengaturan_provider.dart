@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/utils/suara.dart';
+
 /// 9-C7: gerak & animasi aplikasi.
 /// - [selaluTampil] (bawaan): animasi berjalan walau animasi sistem HP mati;
 /// - [ikutiSistem]: mengikuti pengaturan animasi HP;
@@ -7,10 +9,12 @@ import 'package:flutter/material.dart';
 enum ModeGerak { selaluTampil, ikutiSistem, kurangi }
 
 /// Pengaturan aplikasi: mode tema, gerak & animasi, transparansi, maskot,
-/// notifikasi, dan waktu pengingat sesi.
+/// suara, notifikasi, dan waktu pengingat sesi.
 class PengaturanProvider extends ChangeNotifier {
   /// Dipanggil dengan nama publiknya: `PengaturanProvider(modeGerak: …)`.
-  PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil});
+  PengaturanProvider({this._modeGerak = ModeGerak.selaluTampil}) {
+    Suara.nyala = _suara;
+  }
 
   static const pengingatMinimal = 5;
   static const pengingatMaksimal = 60;
@@ -21,6 +25,7 @@ class PengaturanProvider extends ChangeNotifier {
   bool _kurangiTransparansi = false;
   bool _maskot = true;
   bool _sapaanMaskot = true;
+  bool _suara = true;
   bool _notifikasiAktif = true;
   int _pengingatMenit = pengingatBawaan;
 
@@ -41,6 +46,10 @@ class PengaturanProvider extends ChangeNotifier {
   /// 9-J14: maskot boleh menyapa tanpa diketuk. Hanya berlaku selama [maskot]
   /// menyala; pilihannya tetap tersimpan saat maskotnya dimatikan.
   bool get sapaanMaskot => _sapaanMaskot;
+
+  /// 9-J22: suara pendek aplikasi. Tidak bergantung pada [maskot]: momen berhasil
+  /// dan peringatan juga berbunyi tanpanya.
+  bool get suara => _suara;
   bool get notifikasiAktif => _notifikasiAktif;
 
   /// Menit sebelum sesi dimulai untuk mengingatkan (5–60).
@@ -73,6 +82,12 @@ class PengaturanProvider extends ChangeNotifier {
   void aturSapaanMaskot(bool aktif) {
     if (aktif == _sapaanMaskot) return;
     _sapaanMaskot = aktif;
+    notifyListeners();
+  }
+
+  void aturSuara(bool aktif) {
+    if (aktif == _suara) return;
+    Suara.nyala = _suara = aktif;
     notifyListeners();
   }
 

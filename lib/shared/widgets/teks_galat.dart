@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/utils/suara.dart';
 import 'kendali_maskot.dart';
 import 'reaksi_maskot.dart';
 
@@ -49,7 +50,8 @@ const _posisiGalat = 0.2;
 /// 9.5 (V1): menggulir ke galat pertama (urutan tampil) di dalam [akar] setelah
 /// frame berikutnya. Yang dianggap galat: kolom dengan errorText dan
 /// [TeksGalat]. Tidak melakukan apa pun bila tidak ada galat. 9-R16: maskot di
-/// halaman itu ikut cemas.
+/// halaman itu ikut cemas. 9-J22: dan peringatannya berbunyi sekali, juga untuk
+/// sandi yang salah dan jadwal bentrok di form.
 void gulirKeGalatPertama(BuildContext akar) {
   WidgetsBinding.instance
     ..addPostFrameCallback((_) {
@@ -58,6 +60,7 @@ void gulirKeGalatPertama(BuildContext akar) {
       if (galat == null) return;
       gulirKeBagian(galat);
       KendaliMaskot.bersama.reaksi(ReaksiMaskot.cemas);
+      Suara.putar(NadaSuara.peringatan);
     })
     ..ensureVisualUpdate();
 }

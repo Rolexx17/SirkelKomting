@@ -5,6 +5,7 @@ import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
+import '../../../core/utils/suara.dart';
 import '../../../data/models/materi.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../shared/widgets/cincin_progres.dart';
@@ -32,6 +33,7 @@ Future<PilihanMateriTuntas?> showMateriTuntasSheet(
 }) {
   // 9-E2: getar sekali saat sheet perayaan tampil (peak–end rule).
   AppHaptik.berhasil();
+  Suara.putar(NadaSuara.berhasil);
   // 9-R16: maskotnya bangga, terlihat bila sheetnya segera ditutup.
   KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
   return showSheetPilihan<PilihanMateriTuntas>(

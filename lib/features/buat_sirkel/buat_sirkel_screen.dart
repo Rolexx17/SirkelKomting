@@ -10,6 +10,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/suara.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
@@ -467,6 +468,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // menyusut dan menggambar centang, lalu berpindah ke Detail (tanpa jeda
     // bila gerak dikurangi).
     AppHaptik.berhasil();
+    Suara.putar(NadaSuara.berhasil);
     await _tombol.currentState?.sukses();
     if (!mounted) return;
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.

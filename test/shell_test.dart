@@ -18,6 +18,7 @@ import 'package:sirkel_mobile/core/theme/perilaku_gulir.dart';
 import 'package:sirkel_mobile/core/theme/rute_zoom.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
 import 'package:sirkel_mobile/core/utils/binding_sirkel.dart';
+import 'package:sirkel_mobile/core/utils/suara.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
 import 'package:sirkel_mobile/data/dummy/kurikulum_data.dart';
@@ -11476,6 +11477,7 @@ void main() {
         PengaturanStrings.bagianMaskot,
         PengaturanStrings.maskot,
         PengaturanStrings.sapaanMaskot,
+        PengaturanStrings.suara,
         PengaturanStrings.notifikasi,
         PengaturanStrings.pengingatSesi,
       ]) {
@@ -11484,7 +11486,7 @@ void main() {
       expect(find.byType(RadioListTile<ThemeMode>), findsNothing);
       expect(find.byType(RadioListTile<ModeGerak>), findsNothing);
       expect(find.byType(Slider), findsNothing);
-      expect(find.byType(SwitchListTile), findsNWidgets(2));
+      expect(find.byType(SwitchListTile), findsNWidgets(3));
       expect(find.byIcon(Icons.chevron_right), findsNWidgets(3));
       expect(find.text(MaskotStrings.kenalan), findsNothing);
       expect(find.textContaining('Info singkat'), findsNothing);
@@ -11499,6 +11501,47 @@ void main() {
       );
       expect(sapaan().onChanged, isNull);
       expect(sapaan().value, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('9-J22: sakelar Suara bawaan nyala, baris terakhir kartu '
+        'Maskot; mematikannya diam, menyalakannya memutar contohnya; tidak '
+        'ikut mati bersama maskotnya', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await _pasangC10(tester, const PengaturanScreen(), layar: _hpC10);
+      final pengaturan = providerDari<PengaturanProvider>(tester);
+      final baris = find.widgetWithText(
+        SwitchListTile,
+        PengaturanStrings.suara,
+      );
+      SwitchListTile sakelar() => tester.widget<SwitchListTile>(baris);
+      double atas(String teks) => tester.getTopLeft(find.text(teks)).dy;
+      expect(sakelar().value, isTrue);
+      expect(
+        atas(PengaturanStrings.suara),
+        inExclusiveRange(
+          atas(PengaturanStrings.sapaanMaskot),
+          atas(PengaturanStrings.notifikasi),
+        ),
+      );
+
+      await _ketuk(tester, baris);
+      expect(pengaturan.suara, isFalse);
+      Suara.putar(NadaSuara.berhasil);
+      expect(suara, isEmpty);
+
+      await _ketuk(tester, baris);
+      expect(pengaturan.suara, isTrue);
+      expect(ambilSuara(suara), ['muncul']);
+
+      await _ketuk(
+        tester,
+        find.widgetWithText(SwitchListTile, PengaturanStrings.maskot),
+      );
+      expect(sakelar().value, isTrue);
+      expect(sakelar().onChanged, isNotNull);
+      expect(suara, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });

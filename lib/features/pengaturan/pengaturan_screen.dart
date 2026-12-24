@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/utils/suara.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
@@ -102,6 +103,20 @@ class PengaturanScreen extends StatelessWidget {
                                     .read<PengaturanProvider>()
                                     .aturSapaanMaskot(v)
                               : null,
+                        ),
+                      ),
+                      pemisah,
+                      // P11: Switch suara (9-J22); menyalakannya langsung
+                      // memperdengarkan contohnya.
+                      KetukMengecil(
+                        child: SwitchListTile(
+                          secondary: const Icon(Icons.volume_up_outlined),
+                          title: const Text(PengaturanStrings.suara),
+                          value: pengaturan.suara,
+                          onChanged: (v) {
+                            context.read<PengaturanProvider>().aturSuara(v);
+                            if (v) Suara.putar(NadaSuara.muncul);
+                          },
                         ),
                       ),
                     ],

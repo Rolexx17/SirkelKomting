@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/suara.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/sirkel.dart';
@@ -524,6 +525,7 @@ Future<void> _infoBentrok(
   final pesan = dipandu
       ? SirkelStrings.bentrokPesanDipandu
       : SirkelStrings.bentrokPesan;
+  Suara.putar(NadaSuara.peringatan);
   return tampilkanDialog<void>(
     context,
     builder: (context) => AlertDialog(

@@ -4999,6 +4999,7 @@ void main() {
     ) async {
       await pasangDetailMateri(tester, 'm1');
       final getar = _catatGetar(tester);
+      final suara = nyalakanSuara(tester);
       showMateriTuntasSheet(
         tester.element(find.byType(DetailMateriScreen)),
         materi: DummyData.cariMateri('m1')!,
@@ -5007,6 +5008,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MateriTuntasSheet), findsOneWidget);
       expect(getar, [_getarBerhasil]);
+      // 9-J22: bersama suaranya.
+      expect(ambilSuara(suara), ['berhasil']);
     });
 
     test('keanggotaan: diikuti awal = sirkel yang anggota-nya memuat akun; '
@@ -6681,6 +6684,7 @@ void main() {
 
     testWidgets('terbit berhasil: centang tergambar, lalu pindah ke Detail; '
         'mode Kurangi → langsung', (tester) async {
+      final suara = nyalakanSuara(tester);
       for (final mati in const [false, true]) {
         DummyData.resetUntukTes();
         DummyData.keluarSirkel('s3');
@@ -6716,6 +6720,8 @@ void main() {
           mati ? findsNothing : findsOneWidget,
         );
         expect(DummyData.semuaSirkel.first.judul, 'Kupas Limit');
+        // 9-J22: satu suara, bersama getar dan centangnya.
+        expect(ambilSuara(suara), ['berhasil']);
         // Sirkel yang baru terbit tidak dilaporkan bentrok dengan form-nya.
         expect(find.textContaining('Bentrok dengan sesimu'), findsNothing);
 
@@ -6725,7 +6731,23 @@ void main() {
         expect(find.byType(DetailSirkelScreen), findsOneWidget);
         expect(find.text(BuatSirkelStrings.berhasil), findsOneWidget);
         expect(tester.takeException(), isNull);
+        expect(suara, isEmpty);
       }
+    });
+
+    testWidgets('9-J22: form yang belum lengkap → "peringatan" sekali setiap '
+        'kali dikirim, walau galatnya banyak', (tester) async {
+      final suara = nyalakanSuara(tester);
+      _jadikanMentor();
+      await pasangE97(tester, const BuatSirkelScreen());
+      for (var i = 0; i < 2; i++) {
+        await ketukE97(
+          tester,
+          find.widgetWithText(FilledButton, BuatSirkelStrings.terbitkan),
+        );
+        expect(ambilSuara(suara), ['peringatan'], reason: 'ke-${i + 1}');
+      }
+      expect(find.byType(BuatSirkelScreen), findsOneWidget);
     });
 
     testWidgets('EmptyState: ilustrasi membesar & memudar masuk sekali, teks '

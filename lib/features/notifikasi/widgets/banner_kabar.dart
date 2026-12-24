@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/utils/suara.dart';
 import '../../../data/models/notifikasi.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/gerak_pesan.dart';
@@ -64,6 +65,9 @@ import '../notifikasi_strings.dart';
 /// sampai kartunya ditutup. 9-C22: tombol kembali menutup kartunya lebih dulu.
 /// 9-C24: menggulir halaman di luar kartu juga menutupnya, dalam sentuhan yang
 /// sama ([LuarKartu]).
+///
+/// 9-J22: setiap pesan berbunyi sekali saat maskotnya mulai melompat keluar, dan
+/// sekali lagi saat ia pulang bila tidak langsung diganti pesan lain ([Suara]).
 ///
 /// Rumahnya tidak terlihat (tergulir, atau tertutup dialog, sheet, dan Drawer) →
 /// pesannya muncul dari tengah atas dan menutup ke sana. Pindah halaman atau tab
@@ -257,6 +261,10 @@ class BannerKabarState extends State<BannerKabar>
   /// konfirmasinya (bila ada) sudah masuk.
   String? _kabarSiap;
 
+  /// 9-J22: pesan yang terakhir berbunyi, agar kabar yang sempat ditahan dialog
+  /// lalu tampil lagi tidak berbunyi dua kali.
+  String? _kunciBunyi;
+
   _Sapaan? _sapaan;
   int _nomorSapaan = 0;
 
@@ -383,7 +391,10 @@ class BannerKabarState extends State<BannerKabar>
     _terbang
       ..duration = lama
       ..forward(from: 0).whenComplete(() {
-        if (mounted) _selesaiTerbang(memantul: true);
+        if (!mounted) return;
+        // 9-R25: masih terbang = tidak disela pesan lain.
+        if (_terbangDari != null) Suara.putar(NadaSuara.muncul);
+        _selesaiTerbang(memantul: true);
       });
     return true;
   }
@@ -526,6 +537,7 @@ class BannerKabarState extends State<BannerKabar>
     // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
     // dobel dengan getar gabung (peak–end rule).
     if (isi.kabar?.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
+    _bunyikan(isi);
     _waktu.mulai(
       isi.aksi != null
           ? AppMotion.pulauAksi
@@ -537,6 +549,19 @@ class BannerKabarState extends State<BannerKabar>
     );
     if (_gerak.kartuTerbuka) _waktu.tahan(PenahanWaktu.kartu);
     _aturPenahan();
+  }
+
+  /// 9-J22: satu suara untuk setiap pesan, menurut jenisnya.
+  void _bunyikan(_Isi isi) {
+    if (isi.kunci == _kunciBunyi) return;
+    _kunciBunyi = isi.kunci;
+    Suara.putar(
+      isi.kabar != null
+          ? NadaSuara.kabar
+          : isi.aksi?.hati ?? false
+          ? NadaSuara.simpan
+          : NadaSuara.muncul,
+    );
   }
 
   // ---- 9-C22: tombol kembali ----
@@ -627,6 +652,12 @@ class BannerKabarState extends State<BannerKabar>
   void _tutup({Duration lama = AppMotion.pulauTutup}) {
     if (_gerak.menutup) return;
     _waktu.batal();
+    // 9-J22: kabar yang hanya ditahan dialog akan kembali, dan pesan yang
+    // digeser selagi ada yang mengantre langsung digantikan.
+    if (_isi?.kabar == null || !_notifikasi.kabarDitahan) {
+      _kunciBunyi = null;
+      if (_kandidat == null) Suara.putar(NadaSuara.pulang);
+    }
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
     _keRumah = rumah != null;
     _gerak.tutup(rumah ?? _tengahAtas, AppMotion.durasi(context, lama));
@@ -784,6 +815,7 @@ class BannerKabarState extends State<BannerKabar>
       _isiLama = lamanya == Duration.zero ? null : _isi;
       _isi = _Isi.sapaan(baru);
     });
+    _bunyikan(_Isi.sapaan(baru));
     _gerak.gantiIsi(lamanya, kartuTetap: true);
   }
 
