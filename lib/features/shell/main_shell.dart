@@ -23,10 +23,10 @@ import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
-import '../../state/pengaturan_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../beranda/beranda_screen.dart';
 import '../jelajah/jelajah_screen.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../materi/pembaca_materi_screen.dart';
 import '../materi/ruang_materi_screen.dart';
 import '../profil/profil_screen.dart';
@@ -201,9 +201,6 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// 9-C11: kunci info yang disembunyikan pengguna selama MainShell terpasang.
   final _infoDisembunyikan = <String>{};
 
-  /// Sakelar "Info singkat di atas bar" di Pengaturan.
-  bool _infoNyala = true;
-
   /// 9-R12: true selama tur berjalan (diatur mulaiTur).
   bool _turBerjalan = false;
 
@@ -298,19 +295,18 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     // setelah frame pertama MainShell selesai digambar.
     if (context.read<AuthProvider>().akunBaru) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) mulaiTur(context, shell: this);
+        if (mounted) _turAkunBaru();
       });
     }
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 9-C11: menyalakan sakelar lagi mengembalikan semua info yang pernah
-    // disembunyikan.
-    final nyala = context.watch<PengaturanProvider?>()?.infoSingkat ?? true;
-    if (nyala && !_infoNyala) _infoDisembunyikan.clear();
-    _infoNyala = nyala;
+  /// 9-R24: setelah turnya ditutup, dengan cara apa pun, maskotnya menawarkan
+  /// avatar. Hanya di sini, jadi tur yang diputar ulang dari Menu tidak
+  /// menawarkannya lagi.
+  Future<void> _turAkunBaru() async {
+    await mulaiTur(context, shell: this);
+    if (!mounted || context.read<AuthProvider>().akunBaru) return;
+    KendaliMaskot.bersama.saatMenawarkan?.call(pintasanPilihAvatar);
   }
 
   /// 9-R12: dipanggil mulaiTur saat tur dimulai dan ditutup. Selama tur tidak
@@ -708,7 +704,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
         padding: const EdgeInsets.symmetric(horizontal: _jarakKapsul),
         child: PemantauInfo(
           tab: _index,
-          aktif: _infoNyala && !_turBerjalan,
+          aktif: !_turBerjalan,
           disembunyikan: _infoDisembunyikan,
           builder: (context, info, hadir, adaRuang) {
             // 9-J14: dibaca sapaan otomatis; yang sedang memudar tidak dihitung.
@@ -889,11 +885,13 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
             KapsulInfo.ruangLingkaran * KapsulInfo.menyempit(t) * hadirInfo;
         return Padding(
           padding: EdgeInsets.fromLTRB(kiri, tinggiPenuh - tinggi, kanan, 0),
-          // 9-J13: kaca cair; ikon & label di luar pil hanya onSurface.
+          // 9-J13: kaca cair; ikon & label di luar pil hanya onSurface. 9-J21: isi
+          // di baliknya diburamkan sampai tidak terbaca.
           child: KacaBuram.tipis(
             warna: scheme.surfaceContainer,
             bentuk: _bentukKapsul,
             cair: true,
+            navigasi: true,
             sorotSentuh: true,
             child: TetesanTab(
               jumlah: _ikon.length,

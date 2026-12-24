@@ -42,12 +42,17 @@ import '../notifikasi_strings.dart';
 /// 2. konfirmasi singkat ([PulauAksi]), [AppMotion.pulauAksi] (9-C9);
 /// 3. sapaan saat maskotnya diketuk: pintasan halamannya (9-E14) sebagai PANEL,
 ///    atau satu kalimat bila tidak ada; dan sapaan otomatis (9-J14),
-///    [AppMotion.sapaan];
+///    [AppMotion.sapaan]. Tawaran avatar untuk akun baru (9-R24) memakai panel
+///    yang sama;
 /// 4. fakta acak saat layarnya didiamkan ([JadwalFakta], 9-J20),
 ///    [AppMotion.fakta]. Kartunya punya tombol untuk fakta berikutnya.
 ///
 /// Hanya satu yang tampil pada satu waktu; yang lain menunggu. Pesan berikutnya
 /// mengganti isi kapsul yang sama tanpa menutupnya dulu.
+///
+/// 9-C26: satu pengecualian: kabar yang diakibatkan aksi pengguna (lencana karena
+/// menyimpan materi) menunggu konfirmasi aksinya selesai tampil. Dasar: urutan
+/// sebab–akibat — "Materi disimpan" menjelaskan mengapa lencananya datang.
 ///
 /// 9-C21: semuanya bisa disentuh ([SentuhPesan]): ditekan, waktunya berhenti;
 /// digeser atau dilempar ke atas, ia langsung pulang (yang mengantre tampil
@@ -248,8 +253,15 @@ class BannerKabarState extends State<BannerKabar>
   /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas.
   bool _keRumah = false;
 
+  /// 9-C26: kabar karena aksi yang rangkaian kejadiannya sudah selesai, jadi
+  /// konfirmasinya (bila ada) sudah masuk.
+  String? _kabarSiap;
+
   _Sapaan? _sapaan;
   int _nomorSapaan = 0;
+
+  /// 9-R24: tawaran yang menunggu maskotnya bebas; null = tidak ada.
+  PintasanMaskot? _tawaran;
   bool _nyala = true;
 
   /// 9-J20: fakta acak, dan kapan ia disampaikan.
@@ -274,6 +286,7 @@ class BannerKabarState extends State<BannerKabar>
     _kendali
       ..saatDiketuk = _ketukMaskot
       ..saatMenyapa = _sapaSendiri
+      ..saatMenawarkan = _terimaTawaran
       ..addListener(_saatKendaliBerubah);
     if (_auth.sudahMasuk) _jadwalFakta.mulai();
     // Antrean yang sudah berisi diperiksa setelah frame pertama (setState
@@ -313,6 +326,9 @@ class BannerKabarState extends State<BannerKabar>
       ..pulang(this);
     if (_kendali.saatDiketuk == _ketukMaskot) _kendali.saatDiketuk = null;
     if (_kendali.saatMenyapa == _sapaSendiri) _kendali.saatMenyapa = null;
+    if (_kendali.saatMenawarkan == _terimaTawaran) {
+      _kendali.saatMenawarkan = null;
+    }
     _lepasPenahan();
     _penahan.dispose();
     _terbang.dispose();
@@ -342,6 +358,8 @@ class BannerKabarState extends State<BannerKabar>
   }
 
   void _saatKendaliBerubah() {
+    // Turnya baru hilang dari layar, atau pesan sebelumnya baru pulang.
+    if (_tawaran != null) scheduleMicrotask(_cobaTawaran);
     if (!mounted || _isi == null) return;
     _pastikanKeluar();
     setState(() {});
@@ -385,8 +403,15 @@ class BannerKabarState extends State<BannerKabar>
   /// sapaan.
   _Isi? get _kandidat {
     final kabar = _auth.sudahMasuk ? _notifikasi.kabarAktif : null;
-    if (kabar != null) return _Isi.kabar(kabar);
     final aksi = _notifikasi.aksiAktif;
+    // 9-C26: kabar yang sudah tampil tidak disela lagi, agar tidak terlihat dua
+    // kali.
+    final menunggu =
+        kabar != null &&
+        aksi != null &&
+        _notifikasi.kabarKarenaAksi(kabar.id) &&
+        _isi?.kabar?.id != kabar.id;
+    if (kabar != null && !menunggu) return _Isi.kabar(kabar);
     if (aksi != null) return _Isi.aksi(aksi);
     final sapaan = _sapaan;
     return sapaan == null ? null : _Isi.sapaan(sapaan);
@@ -400,6 +425,7 @@ class BannerKabarState extends State<BannerKabar>
     } else {
       _kendali.sudahDisapa.clear();
       _jadwalFakta.berhenti();
+      _tawaran = null;
     }
     _cek();
   }
@@ -421,6 +447,7 @@ class BannerKabarState extends State<BannerKabar>
     // 9-J14: panel pintasan yang terbuka tidak disela; yang datang menunggu.
     final sapaan = lama?.sapaan;
     if (sapaan != null && sapaan == _sapaan && _gerak.kartuTerbuka) return;
+    if (_tungguKonfirmasi(baru)) return;
     if (baru == null) {
       if (lama != null) _tutup();
     } else if (lama == null) {
@@ -431,6 +458,26 @@ class BannerKabarState extends State<BannerKabar>
       // Kabar yang sempat ditahan (dialog gabung) tampil lagi.
       _buka(baru);
     }
+  }
+
+  /// 9-C26: lencana dicatat begitu simpanannya berubah, sesaat sebelum
+  /// konfirmasinya dikirim di rangkaian kejadian yang sama. Kabarnya baru
+  /// diputuskan setelah rangkaian itu selesai (microtask, belum ada frame), jadi
+  /// urutan masuknya tidak berpengaruh.
+  bool _tungguKonfirmasi(_Isi? baru) {
+    final id = baru?.kabar?.id;
+    if (id == null ||
+        id == _kabarSiap ||
+        id == _isi?.kabar?.id ||
+        !_notifikasi.kabarKarenaAksi(id)) {
+      return false;
+    }
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _kabarSiap = id;
+      _cek();
+    });
+    return true;
   }
 
   void _buka(_Isi isi) {
@@ -603,7 +650,9 @@ class BannerKabarState extends State<BannerKabar>
     // Setelah frame ini, sehingga pesan berikutnya berangkat dari rumahnya.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _dipulangkan = false;
-      if (mounted) _cek();
+      if (!mounted) return;
+      _cek();
+      _cobaTawaran();
     });
   }
 
@@ -680,6 +729,35 @@ class BannerKabarState extends State<BannerKabar>
     );
     _cek();
     return true;
+  }
+
+  /// 9-R24: tawaran datang; ditiadakan bila maskotnya dimatikan.
+  void _terimaTawaran(PintasanMaskot tawaran) {
+    if (!_nyala) return;
+    _tawaran = tawaran;
+    _cobaTawaran();
+  }
+
+  /// Panelnya langsung terbuka, seperti maskot yang diketuk. Selama rumahnya
+  /// belum terlihat atau ada pesan lain, ia menunggu ([_saatKendaliBerubah]).
+  void _cobaTawaran() {
+    final tawaran = _tawaran;
+    if (!mounted || tawaran == null) return;
+    final sumber = _kendali.rumahAktif?.sumberPintasan;
+    if (sumber == null ||
+        _isi != null ||
+        _kandidat != null ||
+        _terbangDari != null ||
+        _dipulangkan ||
+        _notifikasi.kabarDitahan ||
+        !_auth.sudahMasuk ||
+        !_bermaskot ||
+        _kendali.kotakRumah == null) {
+      return;
+    }
+    _tawaran = null;
+    _sapaan = _Sapaan(nomor: ++_nomorSapaan, pintasan: tawaran, sumber: sumber);
+    _cek();
   }
 
   /// 9-J20: satu fakta acak di halaman yang sedang didiamkan; false = sekarang

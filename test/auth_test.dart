@@ -38,6 +38,7 @@ import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_screen.dart';
 import 'package:sirkel_mobile/features/jelajah/jelajah_strings.dart';
+import 'package:sirkel_mobile/features/maskot/maskot_strings.dart';
 import 'package:sirkel_mobile/features/maskot/pintasan_maskot.dart';
 import 'package:sirkel_mobile/features/materi/materi_strings.dart';
 import 'package:sirkel_mobile/features/materi/ruang_materi_screen.dart';
@@ -55,6 +56,7 @@ import 'package:sirkel_mobile/features/profil/profil_screen.dart';
 import 'package:sirkel_mobile/features/profil/profil_strings.dart';
 import 'package:sirkel_mobile/features/profil/simpanan_screen.dart';
 import 'package:sirkel_mobile/features/profil/widgets/lencana_item.dart';
+import 'package:sirkel_mobile/features/profil/widgets/pilih_avatar_sheet.dart';
 import 'package:sirkel_mobile/features/profil/widgets/semua_lencana_sheet.dart';
 import 'package:sirkel_mobile/features/profil/widgets/ubah_sandi_sheet.dart';
 import 'package:sirkel_mobile/features/shell/info_singkat.dart';
@@ -8701,7 +8703,8 @@ void main() {
       expect(ruang(), (kToolbarHeight - TombolKaca.ukuran) / 2);
       await tutup();
 
-      (await buka(AppRoutes.pengaturan)).jumpTo(300);
+      // 9-C27: Pengaturan tidak lagi cukup panjang untuk digulir.
+      (await buka(AppRoutes.bantuan)).jumpTo(300);
       await tester.pumpAndSettle();
       final kotak = tester.getRect(rumah);
       expect(kotak.width, closeTo(RumahMaskot.kecil, 0.01));
@@ -9321,6 +9324,497 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-R24): avatar yang bisa diganti', () {
+    const kucing = 'assets/avatars/kucing.png';
+    const rubah = 'assets/avatars/rubah.png';
+    final sheet = find.byType(PilihAvatarSheet);
+    final aksi = find.byKey(BannerKabar.kunciAksi);
+    final panel = find.byKey(BannerKabar.kunciSapaan);
+
+    Future<void> pasangR24(
+      WidgetTester tester,
+      Widget halaman, {
+      bool sudahMasuk = true,
+      Size ukuran = const Size(360, 800),
+      ThemeMode mode = ThemeMode.light,
+    }) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      _aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      final kunci = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          sudahMasuk: sudahMasuk,
+          MaterialApp(
+            navigatorKey: kunci,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+            builder: BannerKabar.builder(kunci),
+            home: halaman,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> bongkarR24(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    NavigatorState navigatorR24(WidgetTester tester) =>
+        tester.state<NavigatorState>(find.byType(Navigator).first);
+
+    PengaturanProvider pengaturanR24(WidgetTester tester) =>
+        navigatorR24(tester).context.read<PengaturanProvider>();
+
+    /// Ubin di kisi yang dibacakan sebagai [nama].
+    Finder ubinR24(String nama, {bool? terpilih}) => find.descendant(
+      of: sheet,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label == nama &&
+            (terpilih == null || w.properties.selected == terpilih),
+      ),
+    );
+
+    Finder tombolR24(String teks) => find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(FilledButton, teks),
+    );
+
+    /// Avatar setiap orang yang terpasang (juga di tab yang tertutup).
+    Map<String, Set<String>> avatarR24(WidgetTester tester, [Finder? di]) {
+      final semua = find.byType(UserAvatar, skipOffstage: false);
+      final hasil = <String, Set<String>>{};
+      for (final a in tester.widgetList<UserAvatar>(
+        di == null ? semua : find.descendant(of: di, matching: semua),
+      )) {
+        final nama = a.nama;
+        if (nama != null) (hasil[nama] ??= {}).add(a.imagePath);
+      }
+      return hasil;
+    }
+
+    test('12 avatar: berkasnya ada, 300×300, bernama, dan tidak ada yang '
+        'sama', () {
+      const daftar = AppAssets.avatarPilihan;
+      expect(daftar, hasLength(12));
+      expect({for (final a in daftar) a.path}, hasLength(12));
+      expect({for (final a in daftar) a.nama}, hasLength(12));
+      for (final (:path, :nama) in daftar) {
+        expect(nama.trim(), isNotEmpty);
+        final isi = File(path).readAsBytesSync();
+        // IHDR: lebar & tinggi PNG di bita 16–23.
+        int angka(int awal) =>
+            (isi[awal] << 24) |
+            (isi[awal + 1] << 16) |
+            (isi[awal + 2] << 8) |
+            isi[awal + 3];
+        expect((angka(16), angka(20)), (300, 300), reason: path);
+      }
+    });
+
+    test('disimpan per akun: keluar lalu masuk lagi tetap sama, juga setelah '
+        'akun lain masuk; nama mengikuti aturan yang sama', () async {
+      final auth = AuthProvider(sudahMasuk: true, jedaProses: Duration.zero);
+      Future<void> masuk(AppUser akun) async {
+        auth.keluar();
+        expect(
+          await auth.masuk(akun.email, DummyData.kataSandiContoh),
+          HasilMasuk.berhasil,
+        );
+      }
+
+      expect(auth.fotoAsal, AppAssets.avatarNadia);
+      auth
+        ..ubahAvatar(kucing)
+        ..ubahNama('Nadia Baru');
+      await masuk(AkunData.dimas);
+      expect(auth.pengguna!.avatar, AppAssets.avatarDimas);
+      expect(auth.pengguna!.nama, AkunData.dimas.nama);
+      auth.ubahAvatar('');
+
+      await masuk(AkunData.nadia);
+      expect(auth.pengguna!.avatar, kucing);
+      expect(auth.pengguna!.nama, 'Nadia Baru');
+      // Foto asalnya tetap bisa dipilih lagi.
+      expect(auth.fotoAsal, AppAssets.avatarNadia);
+      await masuk(AkunData.dimas);
+      expect(auth.pengguna!.avatar, isEmpty);
+      auth.dispose();
+    });
+
+    test(
+      'nama & avatar baru: SirkelProvider ikut memberi tahu sekali; hal lain '
+      'dan ganti akun tidak',
+      () {
+        final auth = AuthProvider(sudahMasuk: true, jedaProses: Duration.zero);
+        final sirkel = SirkelProvider()..auth = auth;
+        var kali = 0;
+        sirkel.addListener(() => kali++);
+        auth.ubahAvatar(kucing);
+        expect(kali, 1);
+        expect(
+          sirkel
+              .cari('s1')!
+              .anggota
+              .singleWhere((a) => a.id == AkunData.nadia.id)
+              .avatar,
+          kucing,
+        );
+        auth.ubahNama('Nadia Baru');
+        expect(kali, 2);
+        auth
+          ..segarkan()
+          ..keluar();
+        expect(kali, 2);
+        sirkel.dispose();
+        auth.dispose();
+      },
+    );
+
+    testWidgets(
+      'berubah di semua tempatnya tanpa membuka ulang: keempat tab, '
+      'Drawer, kartu & Detail sirkel, kursi, kartu mentor; orang lain tetap',
+      (tester) async {
+        for (final akun in const [AkunData.nadia, AkunData.raka]) {
+          DummyData.resetUntukTes();
+          DummyData.aktifkanAkunUntukTes(akun.email);
+          await pasangR24(tester, const MainShell());
+          final shell = tester.state<MainShellState>(find.byType(MainShell));
+          for (final tab in const [
+            MainShell.tabJelajah,
+            MainShell.tabMateri,
+            MainShell.tabProfil,
+            MainShell.tabBeranda,
+          ]) {
+            shell.pindahTab(tab);
+            await tester.pumpAndSettle();
+          }
+          final sebelum = avatarR24(tester);
+          expect(sebelum[akun.nama], {akun.avatar});
+          expect(sebelum.length, greaterThan(3));
+
+          authDari(tester).ubahAvatar(kucing);
+          await tester.pumpAndSettle();
+          final sesudah = avatarR24(tester);
+          expect(sesudah[akun.nama], {kucing});
+          for (final MapEntry(key: nama, value: avatar) in sebelum.entries) {
+            if (nama == akun.nama) continue;
+            expect(sesudah[nama], avatar, reason: nama);
+          }
+
+          await tester.tap(find.byTooltip(ShellStrings.menu).first);
+          await tester.pumpAndSettle();
+          expect(avatarR24(tester, find.byType(NavigationDrawer)), {
+            akun.nama: {kucing},
+          });
+          navigatorR24(tester).pop();
+          await tester.pumpAndSettle();
+
+          // s1: Raka mentornya, Nadia anggotanya.
+          navigatorR24(tester)
+              .pushNamed(AppRoutes.detailSirkel, arguments: 's1');
+          await tester.pumpAndSettle();
+          await _gulirSampaiUjungR(tester);
+          final diDetail = avatarR24(tester, find.byType(DetailSirkelScreen));
+          expect(diDetail[akun.nama], {kucing}, reason: akun.nama);
+          expect(diDetail[AkunData.sinta.nama], {AkunData.sinta.avatar});
+          expect(tester.takeException(), isNull);
+          await bongkarR24(tester);
+        }
+      },
+    );
+
+    testWidgets('sheetnya: 4 kolom berisi 12 avatar, foto asal (bila ada), dan '
+        'inisial; yang dipakai berbingkai & bercentang; "Tutup" menjadi '
+        '"Simpan" setelah dipilih', (tester) async {
+      final semantik = tester.ensureSemantics();
+      for (final (akun, banyak) in const [
+        (AkunData.nadia, 14),
+        (AkunData.kakakTingkat, 13),
+      ]) {
+        DummyData.resetUntukTes();
+        DummyData.aktifkanAkunUntukTes(akun.email);
+        await pasangR24(
+          tester,
+          const MainShell(initialIndex: MainShell.tabProfil),
+        );
+        final avatar = find.byKey(ProfilScreen.kunciAvatar);
+        expect(tester.getSize(avatar).shortestSide, greaterThanOrEqualTo(48));
+        expect(
+          find.descendant(of: avatar, matching: find.byType(LencanaPensil)),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(avatar).getSemanticsData().label,
+          contains(ProfilStrings.ubahAvatar),
+        );
+        await ketuk(tester, avatar);
+        expect(sheet, findsOneWidget);
+
+        final ubin = find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(InkWell),
+        );
+        expect(ubin, findsNWidgets(banyak));
+        final kiri = <int>{};
+        for (final e in ubin.evaluate()) {
+          final kotak = tester.getRect(find.byWidget(e.widget));
+          expect(kotak.shortestSide, greaterThanOrEqualTo(48));
+          kiri.add(kotak.left.round());
+        }
+        expect(kiri, hasLength(4));
+        for (final a in AppAssets.avatarPilihan) {
+          expect(ubinR24(a.nama), findsOneWidget, reason: a.nama);
+        }
+        final awal = akun.avatar.isEmpty
+            ? ProfilStrings.inisialNama
+            : ProfilStrings.fotoAsal;
+        expect(ubinR24(ProfilStrings.inisialNama), findsOneWidget);
+        expect(
+          ubinR24(ProfilStrings.fotoAsal),
+          akun.avatar.isEmpty ? findsNothing : findsOneWidget,
+        );
+        expect(ubinR24(awal, terpilih: true), findsOneWidget);
+        expect(find.byKey(PilihAvatarSheet.kunciBingkai), findsOneWidget);
+        expect(tombolR24(ProfilStrings.tutup), findsOneWidget);
+
+        String pratinjau() => tester
+            .widget<UserAvatar>(
+              find.descendant(
+                of: find.byKey(PilihAvatarSheet.kunciPratinjau),
+                matching: find.byType(UserAvatar),
+              ),
+            )
+            .imagePath;
+        await ketuk(tester, ubinR24('Kucing'));
+        expect(pratinjau(), kucing);
+        expect(ubinR24('Kucing', terpilih: true), findsOneWidget);
+        expect(ubinR24(awal, terpilih: false), findsOneWidget);
+        expect(find.byKey(PilihAvatarSheet.kunciBingkai), findsOneWidget);
+        // Belum berlaku sebelum disimpan.
+        expect(authDari(tester).pengguna!.avatar, akun.avatar);
+        expect(tombolR24(ProfilStrings.simpan), findsOneWidget);
+        await ketuk(tester, ubinR24(awal));
+        expect(tombolR24(ProfilStrings.tutup), findsOneWidget);
+        await tester.tap(tombolR24(ProfilStrings.tutup));
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        expect(aksi, findsNothing);
+        expect(authDari(tester).pengguna!.avatar, akun.avatar);
+        await bongkarR24(tester);
+      }
+      semantik.dispose();
+    });
+
+    testWidgets('"Simpan": avatarnya berganti dan maskot mengabarkannya; dari '
+        'Profil dan dari sheet Ubah profil; inisial juga bisa dipilih', (
+      tester,
+    ) async {
+      await pasangR24(
+        tester,
+        const MainShell(initialIndex: MainShell.tabProfil),
+      );
+      Future<void> pilih(String nama) async {
+        await ketuk(tester, ubinR24(nama));
+        await tester.tap(tombolR24(ProfilStrings.simpan));
+        await tester.pump();
+        await tester.pump(AppMotion.pulau);
+        expect(
+          find.descendant(
+            of: aksi,
+            matching: find.text(ProfilStrings.avatarDiperbarui),
+          ),
+          findsOneWidget,
+        );
+        await tester.pump(AppMotion.pulauAksi);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        expect(aksi, findsNothing);
+      }
+
+      String diProfil() => tester
+          .widget<UserAvatar>(
+            find.descendant(
+              of: find.byKey(ProfilScreen.kunciAvatar),
+              matching: find.byType(UserAvatar),
+            ),
+          )
+          .imagePath;
+
+      await ketuk(tester, find.byKey(ProfilScreen.kunciAvatar));
+      await pilih('Kucing');
+      expect(diProfil(), kucing);
+
+      await ketuk(tester, find.text(ProfilStrings.ubahProfil));
+      final baris = find.widgetWithText(ListTile, ProfilStrings.ubahAvatar);
+      await ketuk(tester, baris);
+      expect(ubinR24('Kucing', terpilih: true), findsOneWidget);
+      await pilih('Rubah');
+      // Sheet Ubah profilnya masih terbuka dan sudah menampilkan yang baru.
+      expect(
+        tester
+            .widget<UserAvatar>(
+              find.descendant(of: baris, matching: find.byType(UserAvatar)),
+            )
+            .imagePath,
+        rubah,
+      );
+      await ketuk(tester, baris);
+      await pilih(ProfilStrings.inisialNama);
+      navigatorR24(tester).pop();
+      await tester.pumpAndSettle();
+      expect(diProfil(), isEmpty);
+      expect(tester.takeException(), isNull);
+      await bongkarR24(tester);
+    });
+
+    /// Akun yang baru mendaftar, di Beranda dengan kartu sambutan turnya.
+    Future<void> akunBaruR24(WidgetTester tester, {bool maskot = true}) async {
+      DummyData.resetUntukTes();
+      await pasangR24(tester, const Scaffold(), sudahMasuk: false);
+      pengaturanR24(tester).aturMaskot(maskot);
+      final auth = authDari(tester);
+      final daftar = auth.daftar(
+        nama: 'Uji Informatika',
+        nim: '241100123',
+        email: 'ti2024.uji@kampus.ac.id',
+        kataSandi: 'rahasia1',
+      );
+      await tester.pump(auth.jedaProses);
+      expect(await daftar, HasilDaftar.berhasil);
+      navigatorR24(tester).pushReplacementNamed(AppRoutes.home);
+      await tester.pumpAndSettle();
+      expect(auth.akunBaru, isTrue);
+      expect(find.text(TurStrings.sambutanJudul), findsOneWidget);
+      expect(panel, findsNothing);
+    }
+
+    Finder diPanelR24(String teks) =>
+        find.descendant(of: panel, matching: find.text(teks));
+
+    testWidgets('akun baru: tur dilewati → panel "Mau pilih avatarmu dulu?" '
+        'sekali, SnackBarnya tetap; "Pilih avatar" membuka sheetnya; tur '
+        'diputar ulang & masuk lagi → tidak ditawarkan', (tester) async {
+      await akunBaruR24(tester);
+      await tester.tap(find.text(TurStrings.lewati));
+      await tester.pumpAndSettle();
+      expect(diPanelR24(MaskotStrings.tawaranAvatar), findsOneWidget);
+      expect(diPanelR24(MaskotStrings.nantiSaja), findsOneWidget);
+      expect(find.text(TurStrings.turDilewati), findsOneWidget);
+      expect(KendaliMaskot.bersama.kartuTerbuka, isTrue);
+
+      await tester.tap(diPanelR24(MaskotStrings.pilihAvatar));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(sheet, findsOneWidget);
+      // Akun baru belum punya foto: inisialnya yang terpilih.
+      expect(
+        ubinR24(ProfilStrings.inisialNama, terpilih: true),
+        findsOneWidget,
+      );
+      expect(ubinR24(ProfilStrings.fotoAsal), findsNothing);
+      await ketuk(tester, ubinR24('Rubah'));
+      await tester.tap(tombolR24(ProfilStrings.simpan));
+      await tester.pumpAndSettle();
+      final auth = authDari(tester);
+      expect(auth.pengguna!.avatar, rubah);
+      await tester.pump(AppMotion.pulauAksi);
+      await tester.pumpAndSettle();
+
+      final shell = tester.state<MainShellState>(find.byType(MainShell));
+      mulaiTur(shell.context, shell: shell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.lewati));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      expect(panel, findsNothing);
+
+      // Alur keluar_akun.dart & masuk_screen.dart: MainShell lama dibuang dulu,
+      // karena dua MainShell sekaligus berarti GlobalKey TurKunci kembar.
+      navigatorR24(tester)
+          .pushNamedAndRemoveUntil(AppRoutes.masuk, (_) => false);
+      auth.keluar();
+      await tester.pumpAndSettle();
+      expect(find.byType(MainShell, skipOffstage: false), findsNothing);
+      final masuk = auth.masuk('ti2024.uji@kampus.ac.id', 'rahasia1');
+      await tester.pump(auth.jedaProses);
+      expect(await masuk, HasilMasuk.berhasil);
+      navigatorR24(tester)
+          .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      await tester.pumpAndSettle();
+      expect(find.byType(MainShell), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(panel, findsNothing);
+      expect(auth.pengguna!.avatar, rubah);
+      await bongkarR24(tester);
+    });
+
+    testWidgets(
+      'akun baru: "Mulai belajar" juga menawarkan; "Nanti saja" hanya '
+      'menutupnya; maskot dimatikan → tidak ada tawaran',
+      (tester) async {
+        await akunBaruR24(tester);
+        await tester.tap(find.text(TurStrings.mulaiTur));
+        await tester.pumpAndSettle();
+        for (var ke = 1; ke <= jumlahLangkahTur; ke++) {
+          await majuLangkahTur(tester, ke);
+          expect(panel, findsNothing, reason: 'langkah $ke');
+        }
+        await ketuk(tester, find.text(TurStrings.mulaiBelajar));
+        expect(diPanelR24(MaskotStrings.tawaranAvatar), findsOneWidget);
+        await tester.tap(diPanelR24(MaskotStrings.nantiSaja));
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(sheet, findsNothing);
+        expect(authDari(tester).pengguna!.avatar, isEmpty);
+
+        await akunBaruR24(tester, maskot: false);
+        await tester.tap(find.text(TurStrings.lewati));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(panel, findsNothing);
+        expect(find.text(TurStrings.turDilewati), findsOneWidget);
+        // Dinyalakan setelahnya: tawarannya tidak menyusul.
+        pengaturanR24(tester).aturMaskot(true);
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        await bongkarR24(tester);
+      },
+    );
+
+    testWidgets('sheetnya di 360×800 & 915×412, terang & gelap; tombolnya '
+        'selalu terlihat', (tester) async {
+      for (final ukuran in const [Size(360, 800), _hpLandscape]) {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          final alasan = '$ukuran ${mode.name}';
+          await pasangR24(
+            tester,
+            const MainShell(initialIndex: MainShell.tabProfil),
+            ukuran: ukuran,
+            mode: mode,
+          );
+          await ketuk(tester, find.byKey(ProfilScreen.kunciAvatar));
+          await ketuk(tester, ubinR24(ProfilStrings.inisialNama));
+          final tombol = tester.getRect(tombolR24(ProfilStrings.simpan));
+          expect(
+            tombol.bottom,
+            lessThanOrEqualTo(ukuran.height),
+            reason: alasan,
+          );
+          expect(tester.takeException(), isNull, reason: alasan);
+        }
+      }
+      await bongkarR24(tester);
+    });
+  });
+
   // 9-R4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-R4): font besar', () {
@@ -9374,6 +9868,35 @@ void main() {
         siapkan: (tester) async {
           expect(find.text(ProfilStrings.ajakanMentorJudul), findsOneWidget);
           await _gulirSampaiUjungR(tester);
+        },
+      );
+    });
+
+    testWidgets('9-R24: sheet Pilih avatar, dari Profil & Ubah profil', (
+      tester,
+    ) async {
+      await _ujiFontBesarR(
+        tester,
+        'Pilih avatar',
+        () => const ProfilScreen(),
+        siapkan: (tester) async {
+          await ketuk(tester, find.byKey(ProfilScreen.kunciAvatar));
+          // Semuanya: yang terakhir kisinya, yang tidak bergulir sendiri.
+          await _gulirSampaiUjungR(tester);
+          expect(
+            find.widgetWithText(FilledButton, ProfilStrings.tutup),
+            findsOneWidget,
+          );
+        },
+      );
+      await _ujiFontBesarR(
+        tester,
+        'Ubah profil',
+        () => const ProfilScreen(),
+        siapkan: (tester) async {
+          await ketuk(tester, find.text(ProfilStrings.ubahProfil));
+          await _gulirSampaiUjungR(tester, terakhir: true);
+          expect(find.text(ProfilStrings.ubahAvatar), findsOneWidget);
         },
       );
     });

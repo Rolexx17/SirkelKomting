@@ -7,14 +7,17 @@ import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/teks_galat.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import '../../../state/auth_provider.dart';
 import '../../auth/auth_strings.dart';
 import '../../auth/auth_validator.dart';
 import '../profil_strings.dart';
+import 'pilih_avatar_sheet.dart';
 import 'ubah_sandi_sheet.dart';
 
-/// Membuka form Ubah profil: nama bisa diubah; email, NIM, prodi, dan angkatan
-/// hanya dibaca (dari akun kampus & data akademik). Mengembalikan true bila disimpan.
+/// Membuka form Ubah profil: nama & avatar (9-R24, sheetnya sendiri) bisa
+/// diubah; email, NIM, prodi, dan angkatan hanya dibaca (dari akun kampus &
+/// data akademik). Mengembalikan true bila disimpan.
 Future<bool?> showUbahProfilSheet(BuildContext context) {
   // Aman keyboard: kolom nama tetap terlihat di atas keyboard (6-R2).
   return showSheetForm<bool>(context, builder: (_) => const _UbahProfilSheet());
@@ -127,6 +130,22 @@ class _UbahProfilSheetState extends State<_UbahProfilSheet> {
               ),
             ),
             const SizedBox(height: AppSizes.s),
+            // 9-R24: tersimpan dari sheetnya sendiri, tanpa menunggu "Simpan".
+            KetukMengecil(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ExcludeSemantics(
+                  child: UserAvatar(
+                    imagePath: pengguna.avatar,
+                    nama: pengguna.nama,
+                    size: AppSizes.avatarS,
+                  ),
+                ),
+                title: const Text(ProfilStrings.ubahAvatar),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => ubahAvatar(context),
+              ),
+            ),
             KetukMengecil(
               child: ListTile(
                 contentPadding: EdgeInsets.zero,

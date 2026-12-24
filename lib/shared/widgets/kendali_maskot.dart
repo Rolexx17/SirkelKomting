@@ -137,6 +137,10 @@ class KendaliMaskot extends ChangeNotifier {
   /// sekarang belum boleh.
   bool Function(PintasanMaskot pintasan, SumberPintasan sumber)? saatMenyapa;
 
+  /// 9-R24: menawarkan [PintasanMaskot] sebagai panel yang langsung terbuka,
+  /// begitu maskotnya di rumah dan tidak ada pesan lain; diisi BannerKabar.
+  ValueChanged<PintasanMaskot>? saatMenawarkan;
+
   /// Kunci sapaan yang sudah disampaikan selama aplikasi berjalan
   /// ([PintasanMaskot.sapaan]).
   final sudahDisapa = <String>{};

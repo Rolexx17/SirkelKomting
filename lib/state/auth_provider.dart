@@ -127,6 +127,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 9-R24: avatar baru untuk akun ini; kosong = inisial nama. Berubah di semua
+  /// tempat ia tampil, juga di daftar anggota & kartu mentor (dicocokkan lewat id
+  /// di DummyData; SirkelProvider ikut memberi tahu kartunya).
+  void ubahAvatar(String avatar) {
+    DummyData.ubahAvatar(avatar);
+    notifyListeners();
+  }
+
+  /// Foto bawaan akun ini; kosong = tidak punya.
+  String get fotoAsal => DummyData.fotoAsal;
+
   bool cocokKataSandi(String kataSandi) => DummyData.cocokKataSandi(kataSandi);
 
   bool ubahKataSandi({required String lama, required String baru}) {

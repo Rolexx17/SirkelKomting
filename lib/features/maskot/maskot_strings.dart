@@ -90,6 +90,11 @@ class MaskotStrings {
   static const bantuan = 'Bingung? Cari jawabannya di sini';
   static const denah = 'Ikuti garis putus-putusnya ya';
 
+  // ---- 9-R24: tawaran sekali untuk akun baru ----
+  static const tawaranAvatar = 'Mau pilih avatarmu dulu?';
+  static const pilihAvatar = 'Pilih avatar';
+  static const nantiSaja = 'Nanti saja';
+
   // ---- 9-J20: fakta acak ----
   static const satuLagi = 'Satu lagi';
 

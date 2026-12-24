@@ -357,6 +357,11 @@ class DummyData {
 
   /// Pengguna yang mendaftar lewat aplikasi (selain pengguna contoh).
   static List<AppUser> _penggunaBaru = [];
+
+  /// 9-R24: data terbaru pengguna yang pernah mengubah profilnya (id → data),
+  /// agar nama & avatarnya tetap sama setelah keluar lalu masuk lagi, juga bila
+  /// akun lain sempat masuk di antaranya.
+  static Map<String, AppUser> _penggunaDiubah = {};
   static Map<String, _DataPengguna> _dataPengguna = {};
 
   static List<Ulasan> _ulasanTambahan = [];
@@ -403,7 +408,7 @@ class DummyData {
   /// Semua pengguna; pengguna aktif memakai data terbarunya.
   static List<AppUser> get pengguna => [
     for (final p in [...AkunData.semuaPengguna, ..._penggunaBaru])
-      p.id == _aktif.id ? _aktif : p,
+      p.id == _aktif.id ? _aktif : _penggunaDiubah[p.id] ?? p,
   ];
 
   static AppUser? _cariPengguna(String id) =>
@@ -513,10 +518,23 @@ class DummyData {
     _gantiPenggunaAktif(_aktif.copyWith(nama: nama));
   }
 
+  /// 9-R24: mengganti avatar pengguna aktif; kosong = inisial nama.
+  static void ubahAvatar(String avatar) =>
+      _gantiPenggunaAktif(_aktif.copyWith(avatar: avatar));
+
+  /// 9-R24: foto bawaan akun yang aktif; kosong = tidak punya.
+  static String get fotoAsal =>
+      AkunData.semuaPengguna
+          .where((p) => p.id == _aktif.id)
+          .firstOrNull
+          ?.avatar ??
+      '';
+
   /// Mengganti pengguna aktif dan objeknya di `anggota`/`mentor` semua sirkel
   /// (dicocokkan lewat id), karena AppUser immutable dan disimpan sebagai objek.
   static void _gantiPenggunaAktif(AppUser baru) {
     _aktif = baru;
+    _penggunaDiubah[baru.id] = baru;
     _penggunaBaru = [for (final p in _penggunaBaru) p.id == baru.id ? baru : p];
     _sirkel = [
       for (final s in _sirkel)
@@ -1655,6 +1673,7 @@ class DummyData {
     _sirkel = SirkelData.buat(_awalData);
     _akun = List.of(AkunData.akunAwal);
     _penggunaBaru = [];
+    _penggunaDiubah = {};
     _dataPengguna = {};
     _ulasanTambahan = [];
     _laporan = [];

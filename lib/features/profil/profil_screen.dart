@@ -39,6 +39,7 @@ import 'keluar_akun.dart';
 import 'pengajuan_mentor_screen.dart';
 import 'profil_strings.dart';
 import 'widgets/lencana_item.dart';
+import 'widgets/pilih_avatar_sheet.dart';
 import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
 
@@ -51,6 +52,9 @@ class ProfilScreen extends StatefulWidget {
 
   /// Key baris label peran di kepala profil (dipakai test).
   static const kunciLabelPeran = ValueKey('label-peran');
+
+  /// 9-R24: avatar yang membuka "Pilih avatar" (dipakai test).
+  static const kunciAvatar = ValueKey('avatar-profil');
 
   @override
   State<ProfilScreen> createState() => _ProfilScreenState();
@@ -349,23 +353,50 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // Dasar: identitas dari logo + Self-Determination Theory
             // (kompeten) — cincin 3 warna logo terisi sesuai lencana yang
             // sudah didapat.
-            // 9-R10: avatar membal saat disentuh.
+            // 9-R10: avatar membal saat disentuh. 9-R24: dan membuka "Pilih
+            // avatar"; lencana pensilnya memberi tahu.
             KetukMengecil(
               ukuran: UkuranKetuk.tombol,
-              child: UserAvatar(
-                imagePath: pengguna.avatar,
-                size: _ukuranAvatarCincin,
-                nama: pengguna.nama,
-                cincin: CincinAvatar(
-                  nilai: progres.isEmpty ? 0 : didapat / progres.length,
-                  segmen: progres.length,
-                  tebal: _tebalCincinAvatar,
-                  jarak: _jarakCincinAvatar,
-                  warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
-                  warnaLatar: scheme.surfaceContainerHigh,
-                  semanticsLabel: ProfilStrings.lencanaTerkumpul(
-                    didapat,
-                    progres.length,
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  label: ProfilStrings.ubahAvatar,
+                  child: GestureDetector(
+                    key: ProfilScreen.kunciAvatar,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => ubahAvatar(context),
+                    child: Stack(
+                      children: [
+                        UserAvatar(
+                          imagePath: pengguna.avatar,
+                          size: _ukuranAvatarCincin,
+                          nama: pengguna.nama,
+                          cincin: CincinAvatar(
+                            nilai: progres.isEmpty
+                                ? 0
+                                : didapat / progres.length,
+                            segmen: progres.length,
+                            tebal: _tebalCincinAvatar,
+                            jarak: _jarakCincinAvatar,
+                            warnaSegmen: [
+                              scheme.primary,
+                              warna.aksen,
+                              warna.lembut,
+                            ],
+                            warnaLatar: scheme.surfaceContainerHigh,
+                            semanticsLabel: ProfilStrings.lencanaTerkumpul(
+                              didapat,
+                              progres.length,
+                            ),
+                          ),
+                        ),
+                        const Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: LencanaPensil(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

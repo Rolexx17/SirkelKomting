@@ -42,6 +42,12 @@ enum JenisTujuan {
 
   /// [TujuanPintasan.id] = nama isian ([IsianSirkel] atau [IsianPengajuan]).
   isian,
+
+  /// 9-R24: sheet "Pilih avatar".
+  pilihAvatar,
+
+  /// 9-R24: hanya menutup panelnya.
+  nanti,
 }
 
 @immutable
@@ -110,6 +116,29 @@ abstract interface class SumberPintasan {
   PintasanMaskot hitung();
   void jalankan(TujuanPintasan tujuan);
 }
+
+// ---------------- Akun baru ----------------
+
+/// 9-R24: ditawarkan sekali, setelah tur akun baru ditutup.
+///
+/// Dasar: Self-Determination Theory (otonomi) — identitasnya dipilih sendiri, dan
+/// menolaknya semudah menerimanya.
+const pintasanPilihAvatar = PintasanMaskot(
+  MaskotStrings.tawaranAvatar,
+  ikon: Icons.face_outlined,
+  aksi: [
+    AksiPintasan(
+      MaskotStrings.pilihAvatar,
+      Icons.edit_outlined,
+      TujuanPintasan(JenisTujuan.pilihAvatar),
+    ),
+    AksiPintasan(
+      MaskotStrings.nantiSaja,
+      Icons.schedule,
+      TujuanPintasan(JenisTujuan.nanti),
+    ),
+  ],
+);
 
 // ---------------- Tab ----------------
 

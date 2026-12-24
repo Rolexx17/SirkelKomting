@@ -84,6 +84,13 @@ class ProfilStrings {
   static const ubahProfil = 'Ubah profil';
   static const simpan = 'Simpan';
   static const profilDiperbarui = 'Profil diperbarui';
+
+  // 9-R24: avatar yang bisa diganti.
+  static const ubahAvatar = 'Ubah avatar';
+  static const pilihAvatar = 'Pilih avatar';
+  static const fotoAsal = 'Foto akunmu';
+  static const inisialNama = 'Inisial namamu';
+  static const avatarDiperbarui = 'Avatar diperbarui';
   static const labelEmail = 'Email kampus';
   static const emailTerhubung = 'Terhubung dengan akun kampus';
   static const dataAkademik = 'Dari data akademik';

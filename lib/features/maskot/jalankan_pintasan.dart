@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../routes/app_routes.dart';
 import '../materi/pembaca_materi_screen.dart';
 import '../profil/simpanan_screen.dart';
+import '../profil/widgets/pilih_avatar_sheet.dart';
 import '../profil/widgets/semua_lencana_sheet.dart';
 import '../shell/main_shell.dart';
 import 'pintasan_maskot.dart';
@@ -43,6 +44,10 @@ Future<void> jalankanTujuan(BuildContext context, TujuanPintasan tujuan) async {
       );
     case JenisTujuan.lencana when id != null:
       await jalankanAksiLencana(context, id);
+    case JenisTujuan.pilihAvatar:
+      await ubahAvatar(context);
+    case JenisTujuan.nanti:
+      break;
     case JenisTujuan.bacaMateri:
     case JenisTujuan.detailMateri:
     case JenisTujuan.detailSirkel:
