@@ -144,9 +144,9 @@ class TahapPesan {
         _bagian(ms, awal, lama, kurva);
     double naik(double lama, double baru) => 1 - (1 - lama) * (1 - baru);
     final sisa = _sisaSela(ms - mulai * lamaMs);
-    final melompat = bagian(80, 230);
+    final melompat = bagian(_awalLompat, 230);
     final lompat = Curves.easeInOutCubic.transform(melompat);
-    final lebar = bagian(345, 500, const KurvaMembal(pantul));
+    final lebar = bagian(_awalLebar, 500, const KurvaMembal(pantul));
     final belumPergi = 1 - dari.pindah;
     return TahapPesan(
       pipih:
@@ -161,12 +161,15 @@ class TahapPesan {
       lebar: naik(dari.lebar, lebar),
       tegang:
           (menebal * _lengkung(bagian(535, 230)) -
-                  menipis * _lengkung(bagian(345, 190))) *
+                  menipis * _lengkung(bagian(_awalLebar, 190))) *
               (1 - dari.lebar) +
           dari.tegang * sisa,
       baris1: naik(dari.baris1, bagian(425, 220, AppMotion.kurva)),
       baris2: naik(dari.baris2, bagian(470, 220, AppMotion.kurva)),
-      ikon: naik(dari.ikon, bagian(480, 360, const KurvaMembal(pantulIkon))),
+      ikon: naik(
+        dari.ikon,
+        bagian(_awalIkon, 360, const KurvaMembal(pantulIkon)),
+      ),
       gores: naik(dari.gores, bagian(560, 240, AppMotion.kurva)),
     );
   }
@@ -185,7 +188,7 @@ class TahapPesan {
     final sisa = _sisaSela(ms - mulai * lamaMs);
     final melompat = bagian(230, 230);
     final lompat = Curves.easeInOutCubic.transform(melompat);
-    final susut = bagian(50, 220, Curves.easeInOutCubic);
+    final susut = bagian(_awalSusut, 220, Curves.easeInOutCubic);
     return TahapPesan(
       pipih: dari.pipih * sisa,
       pindah: dari.pindah * (1 - lompat),
@@ -233,6 +236,16 @@ class TahapPesan {
   static const tinggiPipih = 0.14;
   static const tambahPanjang = 0.16;
   static const kurangTebal = 0.10;
+
+  /// 9-J23: satu sumber untuk gerak & suaranya: saat (ms) maskotnya mulai
+  /// melompat, kapsulnya mulai melebar, dan ikonnya mulai muncul; lalu, selama
+  /// menutup, saat kapsulnya mulai menyusut.
+  static const _awalLompat = 80, _awalLebar = 345, _awalIkon = 480;
+  static const _awalSusut = 50;
+  static final mulaiLompat = _awalLompat / AppMotion.pulau.inMilliseconds;
+  static final mulaiLebar = _awalLebar / AppMotion.pulau.inMilliseconds;
+  static final mulaiIkon = _awalIkon / AppMotion.pulau.inMilliseconds;
+  static final mulaiSusut = _awalSusut / AppMotion.pulauTutup.inMilliseconds;
 
   /// Kemajuan membuka saat maskotnya sudah sampai dan kapsulnya mulai memekar;
   /// saat kacanya mulai hadir; dan kemajuan menutup saat maskotnya berangkat
@@ -307,11 +320,15 @@ class BentukPesan {
   int get hashCode => Object.hash(kapsul, maskot);
 }
 
+/// 9-J23: saat-saat gerak pesan yang punya suara, urut waktunya: tiga selama
+/// membuka, dua selama menutup ([sampai] = maskotnya di tempat pulangnya).
+enum SaatPesan { lompat, melebar, ikon, menyusut, sampai }
+
 /// 9-C21: penggerak satu pesan maskot: membuka, menutup, berganti isi, mekar
 /// menjadi kartu, dan disentuh jari. Setiap gerak bisa disela: yang baru
 /// berangkat dari bentuk & kecepatan saat itu, bukan dari awal.
 class GerakPesan {
-  GerakPesan(TickerProvider vsync, {this.saatTertutup})
+  GerakPesan(TickerProvider vsync, {this.saatTertutup, this.saatLewat})
     : mekar = AnimationController(vsync: vsync),
       ganti = AnimationController(vsync: vsync, value: 1),
       tekan = AnimationController.unbounded(vsync: vsync),
@@ -329,6 +346,12 @@ class GerakPesan {
   }
 
   final VoidCallback? saatTertutup;
+
+  /// 9-J23: [SaatPesan] yang dilewati di satu frame, dipanggil di frame itu.
+  final void Function(List<SaatPesan> lewat)? saatLewat;
+
+  /// Yang belum dilewati di gerak yang sedang berjalan, dengan kemajuannya.
+  List<(SaatPesan, double)> _menunggu = const [];
 
   /// 0–1 di sepanjang gerak yang sedang berjalan, membuka maupun menutup.
   final AnimationController mekar;
@@ -523,6 +546,12 @@ class GerakPesan {
     _tampil = true;
     _menutup = false;
     _kartuTerbuka = _tungguKartu = kartu;
+    _tunggu([
+      if (bermaskot) (SaatPesan.lompat, TahapPesan.mulaiLompat),
+      // Berbalik arah sebelum sempat menyusut: tidak ada yang melebar.
+      if ((sela?.lebar ?? 0) < 1) (SaatPesan.melebar, TahapPesan.mulaiLebar),
+      (SaatPesan.ikon, TahapPesan.mulaiIkon),
+    ]);
     mekar
       ..duration = lama
       ..forward(from: _mulai);
@@ -542,15 +571,26 @@ class GerakPesan {
     geli.value = 1;
     lepas();
     _pegas(kartu, AppMotion.pegasKartu, 0);
+    _tunggu([
+      // Ditutup sebelum melebar atau melompat: tidak ada yang menyusut atau
+      // pulang.
+      if (sela.lebar > 0) (SaatPesan.menyusut, TahapPesan.mulaiSusut),
+      if (sela.pindah > 0) (SaatPesan.sampai, 1.0),
+    ]);
     mekar
       ..duration = lama
       ..forward(from: _mulai);
   }
 
   /// Isi kapsulnya berganti tanpa menutup. [kartuTetap] (9-J20): kartunya tetap
-  /// terbuka, dan isinya ikut berganti di sana.
+  /// terbuka, dan isinya ikut berganti di sana. 9-J23: ikon yang belum muncul
+  /// milik isi yang lama, jadi saatnya tidak lagi ditunggu.
   void gantiIsi(Duration lama, {bool kartuTetap = false}) {
     isiLama = penuh;
+    _menunggu = [
+      for (final saat in _menunggu)
+        if (saat.$1 != SaatPesan.ikon) saat,
+    ];
     if (!kartuTetap) ciutkanKartu();
     ganti
       ..duration = lama
@@ -606,7 +646,25 @@ class GerakPesan {
     _pegas(kartu, AppMotion.pegasKartu, 1);
   }
 
+  /// 9-J23: yang ditunggu gerak ini; yang sudah lewat saat ia berangkat
+  /// ([_mulai]) tidak ikut.
+  void _tunggu(List<(SaatPesan, double)> semua) => _menunggu = [
+    for (final saat in semua)
+      if (saat.$2 > _mulai) saat,
+  ];
+
+  void _umumkanSaat() {
+    final lewat = [
+      for (final (saat, kemajuan) in _menunggu)
+        if (mekar.value >= kemajuan) saat,
+    ];
+    if (lewat.isEmpty) return;
+    _menunggu = _menunggu.sublist(lewat.length);
+    saatLewat?.call(lewat);
+  }
+
   void _saatMekar() {
+    _umumkanSaat();
     if (!_tungguKartu || mekar.value < TahapPesan.mulaiMekar) return;
     _tungguKartu = false;
     _pegas(kartu, AppMotion.pegasKartu, 1);

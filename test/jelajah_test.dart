@@ -11515,6 +11515,7 @@ void main() {
           f.uri.pathSegments.last,
       };
       expect(berkas, {for (final n in NadaSuara.values) '${n.berkas}.wav'});
+      expect(berkas, hasLength(17));
       for (final nada in NadaSuara.values) {
         final isi = File(nada.aset).readAsBytesSync();
         // Kepala WAV: angka 16-bit, byte terkecil lebih dulu.
@@ -11550,20 +11551,20 @@ void main() {
 
       Suara.diizinkan = true;
       Suara.putar(NadaSuara.muncul);
-      Suara.putar(NadaSuara.kabar);
+      Suara.putar(NadaSuara.berhasil);
       await tester.pump(Suara.jarak - const Duration(milliseconds: 1));
-      Suara.putar(NadaSuara.simpan);
+      Suara.putar(NadaSuara.berhasil);
       expect(ambilSuara(suara), ['muncul']);
       await tester.pump(const Duration(milliseconds: 1));
-      Suara.putar(NadaSuara.pulang);
+      Suara.putar(NadaSuara.peringatan);
       await tester.pump(Suara.jarak * 4);
-      expect(ambilSuara(suara), ['pulang']);
+      expect(ambilSuara(suara), ['peringatan']);
 
       // Jam HP dimundurkan: tidak diam sampai jamnya terkejar.
       final dulu = tester.binding.clock.now().subtract(const Duration(days: 1));
       Suara.jam = () => dulu;
-      Suara.putar(NadaSuara.kabar);
-      expect(ambilSuara(suara), ['kabar']);
+      Suara.putar(NadaSuara.berhasil);
+      expect(ambilSuara(suara), ['berhasil']);
     });
 
     testWidgets('9-J22: diam tanpa galat: sakelar mati, aplikasi tidak di '
@@ -11631,120 +11632,449 @@ void main() {
       expect(suara, isEmpty);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('9-J22: tiap pesan berbunyi sekali saat maskotnya keluar, '
-        'menurut jenisnya, dan "pulang" saat menutup', (tester) async {
+    // ---- 9-J23: suara pesan mengikuti geraknya ----
+
+    const satuFrameJ23 = Duration(milliseconds: 16);
+
+    /// Suara (nama & saatnya, ms) selama [lama] sejak dipanggil, frame demi
+    /// frame. Gerak yang baru dimulai berangkat pada frame pertamanya.
+    Future<List<(String, int)>> rekamJ23(
+      WidgetTester tester,
+      List<PanggilanSuara> suara, [
+      Duration lama = const Duration(seconds: 1),
+    ]) async {
+      final mulai = tester.binding.clock.now();
+      await tester.pump();
+      while (tester.binding.clock.now().difference(mulai) < lama) {
+        await tester.pump(satuFrameJ23);
+      }
+      final hasil = [
+        for (final (nama, saat) in suara)
+          (nama, saat.difference(mulai).inMilliseconds),
+      ];
+      suara.clear();
+      return hasil;
+    }
+
+    /// Nama & urutannya sama, dan masing-masing paling lambat satu frame setelah
+    /// saatnya. [mulaiTimer] = sejak saat ini (ms) geraknya dimulai Timer, yang
+    /// bisa jatuh di antara dua frame.
+    void cocokJ23(
+      List<(String, int)> hasil,
+      List<(String, int)> harapan, {
+      required String alasan,
+      int? mulaiTimer,
+    }) {
+      expect(
+        [for (final (nama, _) in hasil) nama],
+        [for (final (nama, _) in harapan) nama],
+        reason: alasan,
+      );
+      final frame = satuFrameJ23.inMilliseconds;
+      for (final (i, (nama, saat)) in harapan.indexed) {
+        final dariTimer = mulaiTimer != null && saat > mulaiTimer;
+        expect(
+          hasil[i].$2 - saat,
+          inInclusiveRange(0, dariTimer ? frame * 2 : frame),
+          reason: '$alasan: $nama',
+        );
+      }
+    }
+
+    const membukaJ23 = [('lompat', 80), ('buka', 345)];
+    const membukaKabarJ23 = [...membukaJ23, ('kabar', 480)];
+    const menutupJ23 = [('tutup', 50), ('mendarat', 460)];
+
+    /// [harapan] digeser [ms] kemudian.
+    List<(String, int)> geserJ23(List<(String, int)> harapan, int ms) => [
+      for (final (nama, saat) in harapan) (nama, saat + ms),
+    ];
+
+    /// Sampai semua pesannya pergi dan tidak ada gerak yang tersisa.
+    Future<void> habiskanJ23(
+      WidgetTester tester,
+      List<PanggilanSuara> suara,
+    ) async {
+      await tester.pump(BannerKabar.lamaTampil);
+      await tester.pumpAndSettle();
+      expect(keluar, findsNothing);
+      suara.clear();
+    }
+
+    test('9-J23: saatnya sama dengan geraknya: maskot baru melompat, kapsul '
+        'baru melebar & menyusut, dan ikon baru muncul tepat setelahnya', () {
+      final lama = AppMotion.pulau.inMilliseconds;
+      expect(TahapPesan.mulaiLompat * lama, closeTo(80, 1e-9));
+      expect(TahapPesan.mulaiLebar * lama, closeTo(345, 1e-9));
+      expect(TahapPesan.mulaiIkon * lama, closeTo(480, 1e-9));
+      expect(
+        TahapPesan.mulaiSusut * AppMotion.pulauTutup.inMilliseconds,
+        closeTo(50, 1e-9),
+      );
+      for (final (saat, nilai) in <(double, double Function(TahapPesan))>[
+        (TahapPesan.mulaiLompat, (t) => t.pindah),
+        (TahapPesan.mulaiLebar, (t) => t.lebar),
+        (TahapPesan.mulaiIkon, (t) => t.ikon),
+      ]) {
+        expect(nilai(TahapPesan.buka(saat - 0.01)), 0, reason: '$saat');
+        expect(
+          nilai(TahapPesan.buka(saat + 0.03)),
+          greaterThan(0),
+          reason: '$saat',
+        );
+      }
+      expect(TahapPesan.tutup(TahapPesan.mulaiSusut - 0.01).lebar, 1);
+      expect(TahapPesan.tutup(TahapPesan.mulaiSusut + 0.05).lebar, lessThan(1));
+    });
+
+    testWidgets('9-J23: ketuk maskot, simpan, dan salin tautan: melompat, '
+        'membuka, menutup, mendarat, masing-masing sekali, tanpa nada', (
+      tester,
+    ) async {
+      final pengirim = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+      addTearDown(
+        () => pengirim.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
       final suara = nyalakanSuara(tester);
       await pasangJ14(tester, halamanJ14());
       expect(suara, isEmpty);
 
-      // Panel: tepat saat diketuk, bukan setelah kartunya terbuka.
       await tester.tap(rumah);
-      await tester.pump();
-      expect(ambilSuara(suara), ['muncul']);
-      await tester.pumpAndSettle();
-      expect(suara, isEmpty);
+      cocokJ23(await rekamJ23(tester, suara), membukaJ23, alasan: 'panel');
       await tester.tapAt(const Offset(180, 700));
-      await tester.pumpAndSettle();
-      expect(ambilSuara(suara), ['pulang']);
+      cocokJ23(await rekamJ23(tester, suara), menutupJ23, alasan: 'panel');
+      expect(sapaan, findsNothing);
+
+      final tutup = AppMotion.pulauAksi.inMilliseconds;
+      for (final (nama, tampilkan) in <(String, VoidCallback)>[
+        (
+          'simpan',
+          () =>
+              PulauAksi.dari(tester.element(rumah))
+                  .tampilkan(SirkelStrings.disimpan, hati: true),
+        ),
+        ('salin tautan', () => salinTautanSirkel(tester.element(rumah), 's4')),
+      ]) {
+        tampilkan();
+        // Clipboard dijawab lewat microtask; jamnya belum bergerak.
+        await tester.idle();
+        cocokJ23(
+          await rekamJ23(tester, suara, const Duration(seconds: 3)),
+          [...membukaJ23, ...geserJ23(menutupJ23, tutup)],
+          alasan: nama,
+          mulaiTimer: tutup,
+        );
+        await tester.pumpAndSettle();
+        expect(suara, isEmpty, reason: nama);
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: hanya kabar & lencana yang bernada, saat ikonnya '
+        'muncul; lencana karena menyimpan bernada saat ia menggantikan '
+        'konfirmasinya', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      final tutup = BannerKabar.lamaTampil.inMilliseconds;
+      void tambah(JenisNotifikasi jenis, {bool karenaAksi = false}) =>
+          notifikasiJ14(tester).tambah(
+            teks: 'Kabar uji.',
+            pesan: const PesanSingkat(inti: 'Kabar uji', tentang: 'Isinya'),
+            jenis: jenis,
+            karenaAksi: karenaAksi,
+          );
 
       for (final jenis in const [
         JenisNotifikasi.jadwal,
         JenisNotifikasi.lencana,
       ]) {
-        notifikasiJ14(tester).tambah(
-          teks: 'Kabar uji.',
-          pesan: const PesanSingkat(inti: 'Kabar uji', tentang: 'Isinya'),
-          jenis: jenis,
+        tambah(jenis);
+        cocokJ23(
+          await rekamJ23(tester, suara, const Duration(seconds: 5)),
+          [...membukaKabarJ23, ...geserJ23(menutupJ23, tutup)],
+          alasan: '$jenis',
+          mulaiTimer: tutup,
         );
         await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['kabar'], reason: '$jenis');
-        await tester.pump(BannerKabar.lamaTampil);
-        await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['pulang'], reason: '$jenis');
       }
 
-      for (final (hati, nama) in const [(true, 'simpan'), (false, 'muncul')]) {
-        PulauAksi.dari(tester.element(rumah))
-            .tampilkan(SirkelStrings.disimpan, hati: hati);
-        // Waktu tetap: pumpAndSettle menunggu hatinya selesai (9-R21).
-        await tester.pump();
-        await tester.pump(AppMotion.pulau);
-        expect(ambilSuara(suara), [nama], reason: 'hati $hati');
-        await tester.pump(AppMotion.pulauAksi);
-        await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['pulang'], reason: 'hati $hati');
-      }
+      tambah(JenisNotifikasi.lencana, karenaAksi: true);
+      PulauAksi.dari(tester.element(rumah))
+          .tampilkan(SirkelStrings.disimpan, hati: true);
+      final ganti = AppMotion.pulauAksi.inMilliseconds;
+      cocokJ23(
+        await rekamJ23(tester, suara, const Duration(seconds: 7)),
+        [
+          ...membukaJ23,
+          ('kabar', ganti),
+          ...geserJ23(menutupJ23, ganti + tutup),
+        ],
+        alasan: 'simpan lalu lencana',
+        mulaiTimer: ganti,
+      );
+      await tester.pumpAndSettle();
       await bongkarJ14(tester);
     });
 
-    testWidgets(
-      '9-J22: langsung diganti pesan lain → tanpa "pulang", juga saat '
-      'digeser selagi ada yang mengantre; kabar yang ditahan dialog tidak '
-      'berbunyi dua kali',
-      (tester) async {
-        final suara = nyalakanSuara(tester);
-        await pasangJ14(tester, halamanJ14());
-        final kartu = find.byKey(BannerKabar.kunciKartu);
-
-        PulauAksi.dari(tester.element(rumah)).tampilkan(SirkelStrings.disimpan);
-        await tester.pumpAndSettle();
-        kabarJ14(tester);
-        await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['muncul', 'kabar']);
-        // Yang mengantre mengganti isinya.
-        kabarJ14(tester);
-        await tester.pump(BannerKabar.lamaTampil);
-        await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['kabar']);
-
-        kabarJ14(tester);
-        await tester.drag(kartu, const Offset(0, -60));
-        await tester.pumpAndSettle();
-        expect(kartu, findsOneWidget);
-        expect(ambilSuara(suara), ['kabar']);
-
-        // Dialog gabung terbuka selagi kabarnya tampil, lalu ditutup.
-        final notifikasi = notifikasiJ14(tester)..tahanKabar();
-        await tester.pumpAndSettle();
-        expect(kartu, findsNothing);
-        notifikasi.lepasKabar();
-        await tester.pumpAndSettle();
-        expect(kartu, findsOneWidget);
-        expect(suara, isEmpty);
-        await tester.pump(BannerKabar.lamaTampil);
-        await tester.pumpAndSettle();
-        expect(ambilSuara(suara), ['pulang']);
-        await bongkarJ14(tester);
-      },
-    );
-
-    testWidgets('9-J22: sapaan otomatis, fakta acak, dan "Satu lagi" berbunyi '
-        '"muncul"; membuka kartunya tidak', (tester) async {
+    testWidgets('9-J23: fakta & sapaan otomatis tanpa nada; "Satu lagi" '
+        'melompat sekali; membuka kartunya diam', (tester) async {
       final suara = nyalakanSuara(tester);
       nyalakanFakta();
       await pasangJ20(tester);
       expect(await tungguFakta(tester, 21), isNotNull);
-      expect(ambilSuara(suara), ['muncul']);
-      await tester.pumpAndSettle();
+      cocokJ23(await rekamJ23(tester, suara), membukaJ23, alasan: 'fakta');
       await tester.tap(sapaan);
-      await tester.pumpAndSettle();
-      expect(suara, isEmpty);
+      expect(await rekamJ23(tester, suara), isEmpty);
       await tester.tap(diSapaan(MaskotStrings.satuLagi));
-      await tester.pumpAndSettle();
-      expect(ambilSuara(suara), ['muncul']);
+      cocokJ23(await rekamJ23(tester, suara), const [
+        ('lompat', 0),
+      ], alasan: 'Satu lagi');
       await tester.tapAt(const Offset(180, 700));
-      await tester.pumpAndSettle();
-      expect(ambilSuara(suara), ['pulang']);
+      cocokJ23(await rekamJ23(tester, suara), menutupJ23, alasan: 'fakta');
 
       nyalakanSapaan();
       await pasangJ14(tester, halamanJ14());
+      suara.clear();
       await tester.pump(AppMotion.jedaSapaan);
-      await tester.pumpAndSettle();
-      expect(ambilSuara(suara), ['muncul']);
+      final hasil = await rekamJ23(tester, suara, AppMotion.sapaan ~/ 2);
+      expect([for (final (nama, _) in hasil) nama], ['lompat', 'buka']);
       await tester.pump(AppMotion.sapaan);
       await tester.pumpAndSettle();
-      expect(ambilSuara(suara), ['pulang']);
+      expect(ambilSuara(suara), ['tutup', 'mendarat']);
       await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: ditutup di tengah gerak membukanya: hanya yang '
+        'benar-benar terjadi yang berbunyi', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      for (final (saat, membuka, menutup)
+          in <(int, List<String>, List<(String, int)>)>[
+            // Maskotnya belum melompat: tidak ada yang pulang.
+            (48, [], []),
+            // Di udara: ia langsung berbalik.
+            (208, ['lompat'], [('mendarat', 230)]),
+            // Lingkarannya sudah berbingkai, tetapi belum melebar.
+            (320, ['lompat'], [('mendarat', 460)]),
+            (400, ['lompat', 'buka'], menutupJ23),
+          ]) {
+        kabarJ14(tester);
+        final awal = await rekamJ23(
+          tester,
+          suara,
+          Duration(milliseconds: saat),
+        );
+        expect(
+          [for (final (nama, _) in awal) nama],
+          membuka,
+          reason: '$saat ms',
+        );
+        notifikasiJ14(tester).tutupKabar();
+        cocokJ23(await rekamJ23(tester, suara), menutup, alasan: '$saat ms');
+        expect(keluar, findsNothing, reason: '$saat ms');
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: dilempar ke atas: porsi waktunya sama; yang mengantre '
+        'membuka sendiri setelah maskotnya mendarat', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      final kartu = find.byKey(BannerKabar.kunciKartu);
+      final porsi =
+          AppMotion.pulauLempar.inMilliseconds /
+          AppMotion.pulauTutup.inMilliseconds;
+
+      kabarJ14(tester);
+      await rekamJ23(tester, suara);
+      await tester.drag(kartu, const Offset(0, -60));
+      cocokJ23(await rekamJ23(tester, suara), [
+        ('tutup', (50 * porsi).floor()),
+        ('mendarat', AppMotion.pulauLempar.inMilliseconds),
+      ], alasan: 'dilempar');
+      expect(kartu, findsNothing);
+
+      kabarJ14(tester);
+      kabarJ14(tester);
+      await rekamJ23(tester, suara);
+      await tester.drag(kartu, const Offset(0, -60));
+      final hasil = await rekamJ23(
+        tester,
+        suara,
+        const Duration(milliseconds: 1500),
+      );
+      expect(
+        [for (final (nama, _) in hasil) nama],
+        ['tutup', 'mendarat', 'lompat', 'buka', 'kabar'],
+      );
+      await habiskanJ23(tester, suara);
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: isinya diganti tanpa menutup: "kabar" untuk kabar, '
+        '"lompat" untuk yang lain, sekali, juga di tengah membuka', (
+      tester,
+    ) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      void konfirmasi() =>
+          PulauAksi.dari(tester.element(rumah))
+              .tampilkan(SirkelStrings.disimpan);
+
+      konfirmasi();
+      await rekamJ23(tester, suara);
+      konfirmasi();
+      cocokJ23(await rekamJ23(tester, suara), const [
+        ('lompat', 0),
+      ], alasan: 'konfirmasi berikutnya');
+      kabarJ14(tester);
+      cocokJ23(await rekamJ23(tester, suara), const [
+        ('kabar', 0),
+      ], alasan: 'kabar');
+      await habiskanJ23(tester, suara);
+
+      // Belum melebar saat diganti: kapsulnya tetap berbunyi saat melebar, dan
+      // kabarnya tidak dua kali.
+      konfirmasi();
+      const sela = 208;
+      cocokJ23(
+        await rekamJ23(tester, suara, const Duration(milliseconds: sela)),
+        const [('lompat', 80)],
+        alasan: 'sebelum diganti',
+      );
+      kabarJ14(tester);
+      cocokJ23(await rekamJ23(tester, suara), const [
+        ('kabar', 0),
+        ('buka', 345 - sela),
+      ], alasan: 'diganti di tengah membuka');
+      await habiskanJ23(tester, suara);
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: kabar yang ditahan dialog menghilang & tampil lagi '
+        'tanpa suara, juga setelah ada konfirmasi di antaranya', (
+      tester,
+    ) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      final kartu = find.byKey(BannerKabar.kunciKartu);
+      for (final diselingi in const [false, true]) {
+        final alasan = 'diselingi $diselingi';
+        kabarJ14(tester);
+        cocokJ23(
+          await rekamJ23(tester, suara),
+          membukaKabarJ23,
+          alasan: alasan,
+        );
+        final notifikasi = notifikasiJ14(tester)..tahanKabar();
+        expect(await rekamJ23(tester, suara), isEmpty, reason: alasan);
+        expect(kartu, findsNothing, reason: alasan);
+        if (diselingi) {
+          PulauAksi.dari(tester.element(rumah))
+              .tampilkan(SirkelStrings.disimpan);
+          cocokJ23(await rekamJ23(tester, suara), membukaJ23, alasan: alasan);
+        }
+        notifikasi.lepasKabar();
+        expect(await rekamJ23(tester, suara), isEmpty, reason: alasan);
+        expect(kartu, findsOneWidget, reason: alasan);
+        // Menutupnya sendiri berbunyi seperti biasa.
+        notifikasi.tutupKabar();
+        cocokJ23(await rekamJ23(tester, suara), menutupJ23, alasan: alasan);
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: rumah tidak terlihat → tanpa "mendarat"; maskot '
+        'dimatikan → tanpa "lompat" & "mendarat"', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ14());
+      const hanyaTutup = [('tutup', 50)];
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      showDialog<void>(
+        context: tester.element(rumah),
+        builder: (_) => const AlertDialog(title: Text('uji')),
+      );
+      await tester.pumpAndSettle();
+      kabarJ14(tester);
+      cocokJ23(
+        await rekamJ23(tester, suara),
+        membukaKabarJ23,
+        alasan: 'rumah tertutup',
+      );
+      notifikasiJ14(tester).tutupKabar();
+      cocokJ23(
+        await rekamJ23(tester, suara),
+        hanyaTutup,
+        alasan: 'rumah tertutup',
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      navigator.context.read<PengaturanProvider>().aturMaskot(false);
+      await tester.pumpAndSettle();
+      kabarJ14(tester);
+      // Tanpa lompatan, geraknya berangkat dari saat kacanya hadir (150 ms).
+      cocokJ23(await rekamJ23(tester, suara), const [
+        ('buka', 345 - 150),
+        ('kabar', 480 - 150),
+      ], alasan: 'maskot dimatikan');
+      notifikasiJ14(tester).tutupKabar();
+      cocokJ23(
+        await rekamJ23(tester, suara),
+        hanyaTutup,
+        alasan: 'maskot dimatikan',
+      );
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: mode Kurangi, atau satu frame 1.000 ms: hanya yang '
+        'terpenting yang berbunyi', (tester) async {
+      final suara = nyalakanSuara(tester);
+      for (final kurangi in const [true, false]) {
+        await pasangJ14(tester, halamanJ14(), animasiMati: kurangi);
+        for (final (nama, tampilkan) in <(String, VoidCallback)>[
+          ('kabar', () => kabarJ14(tester)),
+          (
+            'buka',
+            () =>
+                PulauAksi.dari(tester.element(rumah))
+                    .tampilkan(SirkelStrings.disimpan),
+          ),
+        ]) {
+          final alasan = '$nama, Kurangi $kurangi';
+          tampilkan();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(ambilSuara(suara), [nama], reason: alasan);
+          // Timernya habis di pump pertama; yang kedua menyelesaikan geraknya.
+          await tester.pump(BannerKabar.lamaTampil);
+          await tester.pump(const Duration(seconds: 1));
+          expect(ambilSuara(suara), ['tutup'], reason: alasan);
+          await tester.pumpAndSettle();
+          expect(keluar, findsNothing, reason: alasan);
+        }
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J23: rangkaian pesan tidak menahan peringatan & berhasil, '
+        'dan tidak ditahan olehnya', (tester) async {
+      final suara = nyalakanSuara(tester);
+      const sebentar = Duration(milliseconds: 50);
+      for (final nada in const [NadaSuara.peringatan, NadaSuara.berhasil]) {
+        Suara.putar(NadaSuara.buka);
+        await tester.pump(sebentar);
+        Suara.putar(nada);
+        await tester.pump(sebentar);
+        Suara.putar(NadaSuara.kabar);
+        // Batasnya tetap berlaku di antara keduanya.
+        Suara.putar(NadaSuara.peringatan);
+        expect(ambilSuara(suara), ['buka', nada.berkas, 'kabar']);
+        await tester.pump(Suara.jarak);
+      }
     });
 
     testWidgets('9-J22: gabung → "berhasil" & bentrok → "peringatan", masing-'

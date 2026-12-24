@@ -11533,7 +11533,7 @@ void main() {
 
       await _ketuk(tester, baris);
       expect(pengaturan.suara, isTrue);
-      expect(ambilSuara(suara), ['muncul']);
+      expect(ambilSuara(suara), ['buka']);
 
       await _ketuk(
         tester,

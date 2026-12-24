@@ -115,7 +115,7 @@ class PengaturanScreen extends StatelessWidget {
                           value: pengaturan.suara,
                           onChanged: (v) {
                             context.read<PengaturanProvider>().aturSuara(v);
-                            if (v) Suara.putar(NadaSuara.muncul);
+                            if (v) Suara.putar(NadaSuara.buka);
                           },
                         ),
                       ),

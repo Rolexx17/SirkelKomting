@@ -4,14 +4,16 @@ import 'package:flutter/widgets.dart';
 
 /// 9-J22: suara pendek Sirkel; namanya = nama berkas di `assets/suara/`.
 enum NadaSuara {
-  /// Panel, sapaan, fakta acak, dan konfirmasi tanpa hati.
+  /// Logo Splash mendarat di rumah maskot di Onboarding.
   muncul('muncul'),
 
-  /// Kabar notifikasi, termasuk lencana.
-  kabar('kabar'),
-
-  /// Konfirmasi "disimpan" (dengan hati).
-  simpan('simpan'),
+  // 9-J23: pesan maskot, bersama geraknya (BannerKabar). Hanya kabar notifikasi,
+  // termasuk lencana, yang bernada.
+  lompat('lompat', rangkaian: true),
+  buka('buka', rangkaian: true),
+  kabar('kabar', rangkaian: true),
+  tutup('tutup', rangkaian: true),
+  mendarat('mendarat', rangkaian: true),
 
   /// Gabung sirkel, materi tuntas, sirkel terbit.
   berhasil('berhasil', penting: true),
@@ -19,30 +21,29 @@ enum NadaSuara {
   /// Bentrok jadwal, galat form, sandi salah.
   peringatan('peringatan', penting: true),
 
-  /// Pesannya menutup dan tidak langsung diganti pesan lain.
-  pulang('pulang'),
-
   // 9-R25: cerita Splash, urut waktunya.
-  pembukaRuas1('pembuka_ruas1', pembuka: true),
-  pembukaRuas2('pembuka_ruas2', pembuka: true),
-  pembukaRuas3('pembuka_ruas3', pembuka: true),
-  pembukaMaskot('pembuka_maskot', pembuka: true),
-  pembukaTeman1('pembuka_teman1', pembuka: true),
-  pembukaTeman2('pembuka_teman2', pembuka: true),
-  pembukaTeman3('pembuka_teman3', pembuka: true),
-  pembukaLengkap('pembuka_lengkap', pembuka: true),
-  pembukaTerbang('pembuka_terbang', pembuka: true);
+  pembukaRuas1('pembuka_ruas1', rangkaian: true),
+  pembukaRuas2('pembuka_ruas2', rangkaian: true),
+  pembukaRuas3('pembuka_ruas3', rangkaian: true),
+  pembukaMaskot('pembuka_maskot', rangkaian: true),
+  pembukaTeman1('pembuka_teman1', rangkaian: true),
+  pembukaTeman2('pembuka_teman2', rangkaian: true),
+  pembukaTeman3('pembuka_teman3', rangkaian: true),
+  pembukaLengkap('pembuka_lengkap', rangkaian: true),
+  pembukaTerbang('pembuka_terbang', rangkaian: true);
 
-  const NadaSuara(this.berkas, {this.penting = false, this.pembuka = false});
+  const NadaSuara(this.berkas, {this.penting = false, this.rangkaian = false});
 
   final String berkas;
 
   /// true = tetap berbunyi selama pembaca layar aktif.
   final bool penting;
 
-  /// true = bagian cerita Splash: jaraknya sudah diatur ceritanya, jadi tidak
-  /// ikut dibatasi [Suara.jarak].
-  final bool pembuka;
+  /// true = bagian dari rangkaian gerak (cerita Splash, pesan maskot) yang
+  /// jaraknya sudah diatur geraknya. Tidak dibatasi [Suara.jarak], dan tidak
+  /// membatasi yang lain: 9-J23: peringatan & momen berhasil tidak tertahan
+  /// olehnya.
+  final bool rangkaian;
 
   String get aset => '${Suara.folder}$berkas.wav';
 }
@@ -55,7 +56,8 @@ enum NadaSuara {
 /// - sakelar "Suara" di Pengaturan mati ([nyala]);
 /// - aplikasi tidak di depan, atau platformnya bukan Android;
 /// - pembaca layar aktif, kecuali yang [NadaSuara.penting];
-/// - kurang dari [jarak] sejak suara sebelumnya (satu kejadian = satu suara);
+/// - kurang dari [jarak] sejak suara sebelumnya, di luar yang
+///   [NadaSuara.rangkaian];
 /// - HP dalam mode senyap atau getar (diperiksa MainActivity.kt).
 ///
 /// KESELAMATAN TEST: [diizinkan] bawaannya false, jadi kanalnya tidak dipanggil.
@@ -108,14 +110,16 @@ abstract final class Suara {
 
   static void putar(NadaSuara nada) {
     if (!_bisa || (_pembacaLayar && !nada.penting)) return;
-    final sekarang = jam();
-    final lalu = _terakhir;
-    if (!nada.pembuka && lalu != null) {
-      final selisih = sekarang.difference(lalu);
-      // Negatif = jam HP dimundurkan: jangan diam sampai jamnya terkejar.
-      if (!selisih.isNegative && selisih < jarak) return;
+    if (!nada.rangkaian) {
+      final sekarang = jam();
+      final lalu = _terakhir;
+      if (lalu != null) {
+        final selisih = sekarang.difference(lalu);
+        // Negatif = jam HP dimundurkan: jangan diam sampai jamnya terkejar.
+        if (!selisih.isNegative && selisih < jarak) return;
+      }
+      _terakhir = sekarang;
     }
-    _terakhir = sekarang;
     _kirim(nada.berkas);
   }
 
