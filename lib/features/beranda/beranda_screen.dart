@@ -159,6 +159,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
 
+  /// 9-C25: kartu sesinya membesar menjadi Detail sirkel.
+  Future<void> _bukaDetailSesi(BuildContext kartu) {
+    final asal = kartu.widget as HariIniCard;
+    return bukaDetailSirkelDari(
+      kartu,
+      id: asal.sirkel.id,
+      pratinjau: asal.gambar,
+      radius: AppSizes.radiusSorotan,
+    );
+  }
+
   /// 9-C2 (U1): "Cari sirkel" di kartu ajakan → tab Jelajah, ber-filter mata
   /// kuliah KRS pertama yang punya sirkel mendatang (bila tidak ada, semua).
   void _cariSirkel() {
@@ -173,8 +184,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// 9-C2 (U2): bintang di kartu ajakan diketuk → sheet penilaian dengan
-  /// bintang itu sudah terisi. Setelah terkirim, kartu hilang sendiri karena
-  /// sesi tidak lagi "perlu dinilai".
+  /// bintang itu sudah terisi (9-C25: 0 = kartunya yang diketuk, belum terisi).
+  /// Setelah terkirim, kartu hilang sendiri karena sesi tidak lagi "perlu
+  /// dinilai".
   Future<void> _nilaiSesi(Sesi sesi, int bintang) async {
     AppHaptik.ringan();
     await showPenilaianSheet(context, sesi: sesi, bintangAwal: bintang);
@@ -278,6 +290,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   label: BerandaScreen.labelSesi(sesi.waktu, sekarang),
                   sekarang: sekarang,
                   onBukaSesi: () => _bukaSesi(sirkelSesi, sesi),
+                  onBuka: _bukaDetailSesi,
                 )
               : null;
 
@@ -755,6 +768,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           sesi: dinilai,
           sekarang: sekarang,
           onPilihBintang: (bintang) => _nilaiSesi(dinilai, bintang),
+          onBuka: () => _nilaiSesi(dinilai, 0),
         ),
       );
     }

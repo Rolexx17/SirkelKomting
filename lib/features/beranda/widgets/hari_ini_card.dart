@@ -10,6 +10,7 @@ import '../../../data/util/waktu_data.dart';
 import '../../../shared/widgets/avatar_stack.dart';
 import '../../../shared/widgets/cincin_progres.dart';
 import '../../../shared/widgets/kartu_kaca.dart';
+import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/label_status.dart';
 import '../../../shared/widgets/sesi_card.dart';
 import '../../../state/auth_provider.dart';
@@ -27,6 +28,7 @@ class HariIniCard extends StatelessWidget {
     required this.label,
     required this.sekarang,
     required this.onBukaSesi,
+    this.onBuka,
   });
 
   final Sirkel sirkel;
@@ -43,6 +45,22 @@ class HariIniCard extends StatelessWidget {
   /// Dipanggil tombol sesi online ("Masuk sesi"/"Detail sesi"): membuka sheet
   /// sesi. Sesi offline memakai "Lihat denah" yang langsung membuka denah.
   final VoidCallback onBukaSesi;
+
+  /// 9-C25: kartu diketuk di luar tombolnya; menerima context kartu ini agar
+  /// Detail sirkel bisa membesar dari letaknya. null = gambar saja.
+  ///
+  /// Dasar: hukum Fitts & konsistensi (Nielsen 4) — kartu sirkel lain membuka
+  /// Detail di mana pun diketuk, jadi kartu terbesar di Beranda juga.
+  final ValueChanged<BuildContext>? onBuka;
+
+  /// 9-C25: gambar kartu ini saja, untuk gerak zoom ke Detail sirkel.
+  HariIniCard get gambar => HariIniCard(
+    sirkel: sirkel,
+    sesi: sesi,
+    label: label,
+    sekarang: sekarang,
+    onBukaSesi: () {},
+  );
 
   /// Diameter cincin hitung mundur.
   static const ukuranCincin = 76.0;
@@ -77,6 +95,8 @@ class HariIniCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final teks = warna.onSorotan;
     final teksLembut = teks.withValues(alpha: _opasitasLembut);
+    final buka = onBuka;
+    final ketuk = buka == null ? null : () => buka(context);
 
     final online = sirkel.mode == ModeBelajar.online;
     final mode = online ? BerandaStrings.online : BerandaStrings.offline;
@@ -134,109 +154,133 @@ class HariIniCard extends StatelessWidget {
       ],
     );
 
-    // P5: Container berhias (WadahKaca berwarna sorotan, sudut 28) menjadi
-    // latar kartu (9-E15).
-    return WadahKaca(
-      ragam: RagamKaca.utama,
-      warna: bahan.pekat(warna.sorotan),
-      bentuk: bahan.bentukUtama(AppSizes.radiusSorotan),
-      padding: const EdgeInsets.all(AppSizes.l),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    barisAtas,
-                    const SizedBox(height: AppSizes.sm),
-                    // Eyebrow mata kuliah (labelSmall kapital); boleh dua
-                    // baris agar tidak terpotong (9-C5, V3).
-                    Text(
-                      sirkel.mataKuliah.toUpperCase(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelSmall?.copyWith(color: teksLembut),
+    final isi = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  barisAtas,
+                  const SizedBox(height: AppSizes.sm),
+                  // Eyebrow mata kuliah (labelSmall kapital); boleh dua
+                  // baris agar tidak terpotong (9-C5, V3).
+                  Text(
+                    sirkel.mataKuliah.toUpperCase(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(color: teksLembut),
+                  ),
+                  const SizedBox(height: AppSizes.xs),
+                  Text(
+                    sirkel.judul,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleLarge?.copyWith(
+                      color: teks,
+                      fontWeight: FontWeight.w800,
                     ),
-                    const SizedBox(height: AppSizes.xs),
-                    Text(
-                      sirkel.judul,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleLarge?.copyWith(
-                        color: teks,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: AppSizes.xs),
-                    Text(
-                      BerandaStrings.barengMentor(sirkel.mentor.nama),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: teksLembut),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: AppSizes.xs),
+                  Text(
+                    BerandaStrings.barengMentor(sirkel.mentor.nama),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: teksLembut),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSizes.sm),
-              // 9-R14: tanpa GerakDiam napas lagi. Beranda paling banyak dua
-              // gerak diam; latar halamannya sendiri diam (9-J15).
-              _CincinHitungMundur(sesi: sesi, sekarang: sekarang),
-            ],
-          ),
-          const SizedBox(height: AppSizes.m),
-          Row(
-            children: [
-              // Tombol diukur lebih dulu; avatar + teks mengecil bila ruang
-              // sempit (layar 320 px).
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Dasar: Self-Determination Theory (terhubung) — wajah
-                        // teman satu sirkel tampil di kartu.
-                        AvatarStack(
-                          images: avatar,
-                          // 9-C3: inisial untuk peserta tanpa foto.
-                          nama: [for (final a in tampil) a.nama],
-                          size: _ukuranAvatar,
-                          extra: sisaAnggota,
-                          warnaLatar: warna.sorotan,
-                        ),
-                        const SizedBox(width: AppSizes.s),
-                        Text(
-                          teksAnggota,
-                          maxLines: 1,
-                          style: text.labelMedium?.copyWith(color: teks),
-                        ),
-                      ],
-                    ),
+            ),
+            const SizedBox(width: AppSizes.sm),
+            // 9-R14: tanpa GerakDiam napas lagi. Beranda paling banyak dua
+            // gerak diam; latar halamannya sendiri diam (9-J15).
+            _CincinHitungMundur(sesi: sesi, sekarang: sekarang),
+          ],
+        ),
+        const SizedBox(height: AppSizes.m),
+        Row(
+          children: [
+            // Tombol diukur lebih dulu; avatar + teks mengecil bila ruang
+            // sempit (layar 320 px).
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Dasar: Self-Determination Theory (terhubung) — wajah
+                      // teman satu sirkel tampil di kartu.
+                      AvatarStack(
+                        images: avatar,
+                        // 9-C3: inisial untuk peserta tanpa foto.
+                        nama: [for (final a in tampil) a.nama],
+                        size: _ukuranAvatar,
+                        extra: sisaAnggota,
+                        warnaLatar: warna.sorotan,
+                      ),
+                      const SizedBox(width: AppSizes.s),
+                      Text(
+                        teksAnggota,
+                        maxLines: 1,
+                        style: text.labelMedium?.copyWith(color: teks),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: AppSizes.sm),
-              // 6-C6: aksi sesi sama dengan SesiCard (TombolAksiSesi); di atas
-              // kartu sorotan warnanya dibalik agar kontras.
-              TombolAksiSesi(
-                sirkel: sirkel,
-                sesi: sesi,
-                sekarang: sekarang,
-                onBukaSesi: onBukaSesi,
-                style: FilledButton.styleFrom(
-                  backgroundColor: warna.onSorotan,
-                  foregroundColor: warna.sorotan,
-                ),
+            ),
+            const SizedBox(width: AppSizes.sm),
+            // 6-C6: aksi sesi sama dengan SesiCard (TombolAksiSesi); di atas
+            // kartu sorotan warnanya dibalik agar kontras.
+            TombolAksiSesi(
+              sirkel: sirkel,
+              sesi: sesi,
+              sekarang: sekarang,
+              onBukaSesi: onBukaSesi,
+              style: FilledButton.styleFrom(
+                backgroundColor: warna.onSorotan,
+                foregroundColor: warna.sorotan,
               ),
-            ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    // P5: Container berhias (WadahKaca berwarna sorotan, sudut 28) menjadi
+    // latar kartu (9-E15).
+    // 9-C25: InkWell di dalam Material transparan, agar riaknya di atas
+    // hiasannya dan terpotong sudut kartunya. Tombol di dalamnya menang atas
+    // InkWell ini dan menjadi sasaran tersendiri bagi pembaca layar.
+    return KetukMengecil(
+      enabled: ketuk != null,
+      child: WadahKaca(
+        ragam: RagamKaca.utama,
+        warna: bahan.pekat(warna.sorotan),
+        bentuk: bahan.bentukUtama(AppSizes.radiusSorotan),
+        child: Semantics(
+          container: true,
+          button: ketuk != null,
+          onTapHint: ketuk == null ? null : BerandaStrings.membukaDetailSirkel,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: ketuk,
+              customBorder: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.l),
+                child: isi,
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

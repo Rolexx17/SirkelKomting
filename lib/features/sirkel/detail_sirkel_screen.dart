@@ -69,14 +69,29 @@ const _tumpukLembar = AppSizes.xl;
 /// [SirkelCard.onBuka].
 Future<void> bukaDetailSirkel(BuildContext kartu) {
   final asal = kartu.widget as SirkelCard;
-  return bukaDenganZoom(
+  return bukaDetailSirkelDari(
     kartu,
-    asal: kartu,
-    nama: AppRoutes.detailSirkel,
-    argumen: asal.sirkel.id,
+    id: asal.sirkel.id,
     pratinjau: asal.gambar,
   );
 }
+
+/// 9-C25: sama dengan [bukaDetailSirkel], untuk kartu selain [SirkelCard]
+/// (kartu sesi Beranda). [kartu] = context kartunya, [pratinjau] = gambarnya
+/// tanpa aksi, dan [radius] = sudutnya.
+Future<void> bukaDetailSirkelDari(
+  BuildContext kartu, {
+  required String id,
+  required Widget pratinjau,
+  double radius = AppSizes.radiusM,
+}) => bukaDenganZoom(
+  kartu,
+  asal: kartu,
+  nama: AppRoutes.detailSirkel,
+  argumen: id,
+  pratinjau: pratinjau,
+  radius: radius,
+);
 
 /// Layar Detail Sirkel. Id sirkel dikirim lewat argumen route `/detail-sirkel`
 /// (String), atau lewat [sirkelId], lalu datanya dibaca dari SirkelProvider

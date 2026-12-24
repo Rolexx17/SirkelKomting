@@ -257,44 +257,55 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // 9-C2: satu helper bersama dengan ajakan penilaian Beranda.
     final kapan = kapanSesiLalu(sesi.waktu, sekarang);
 
-    return KartuKaca(
-      margin: EdgeInsets.zero,
-      ragam: RagamKaca.warna,
-      color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSizes.m,
-          AppSizes.s,
-          AppSizes.s,
-          AppSizes.s,
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
-                child: Text(
-                  SirkelSayaStrings.tanyaPenilaian(sirkel.mataKuliah, kapan),
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onTertiaryContainer,
+    // 9-C25: seluruh kartunya bisa diketuk, bukan hanya tombolnya. Tujuannya
+    // sama, jadi bagi pembaca layar cukup tombolnya.
+    return KetukMengecil(
+      child: KartuKaca(
+        margin: EdgeInsets.zero,
+        ragam: RagamKaca.warna,
+        color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
+        child: InkWell(
+          onTap: () => _beriNilai(sesi),
+          excludeFromSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.m,
+              AppSizes.s,
+              AppSizes.s,
+              AppSizes.s,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
+                const SizedBox(width: AppSizes.sm),
+                Expanded(
+                  // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+                    child: Text(
+                      SirkelSayaStrings.tanyaPenilaian(
+                        sirkel.mataKuliah,
+                        kapan,
+                      ),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: AppSizes.s),
-            KetukMengecil(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onTertiaryContainer,
+                const SizedBox(width: AppSizes.s),
+                KetukMengecil(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onTertiaryContainer,
+                    ),
+                    onPressed: () => _beriNilai(sesi),
+                    child: const Text(SirkelSayaStrings.beriNilai),
+                  ),
                 ),
-                onPressed: () => _beriNilai(sesi),
-                child: const Text(SirkelSayaStrings.beriNilai),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

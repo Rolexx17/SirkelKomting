@@ -93,6 +93,7 @@ import 'package:sirkel_mobile/shared/widgets/jalur_status.dart';
 import 'package:sirkel_mobile/shared/widgets/judul_besar.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_buram.dart';
 import 'package:sirkel_mobile/shared/widgets/kaca_cair.dart';
+import 'package:sirkel_mobile/shared/widgets/kartu_kaca.dart';
 import 'package:sirkel_mobile/shared/widgets/kendali_maskot.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_mengecil.dart';
 import 'package:sirkel_mobile/shared/widgets/ketuk_tutup_keyboard.dart';
@@ -11115,6 +11116,219 @@ void main() {
     });
   });
 
+  group('Iterasi 9 (9-C25): kartu sesi Beranda membuka Detail', () {
+    final kartu = find.byType(HariIniCard);
+    Finder diKartu(Finder f) => find.descendant(of: kartu, matching: f);
+
+    Future<void> bongkarC25(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    /// Kartu sesi [sirkel] dengan penghitung ketukan kartu & tombolnya.
+    Future<void> pasangKartuC25(
+      WidgetTester tester,
+      Sirkel sirkel, {
+      required VoidCallback kartuDiketuk,
+      required VoidCallback sesiDibuka,
+    }) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(
+            theme: AppTheme.light(),
+            routes: {AppRoutes.denah: (_) => const DenahScreen()},
+            home: Scaffold(
+              body: Center(
+                child: HariIniCard(
+                  sirkel: sirkel,
+                  sesi: sirkel.sesi,
+                  label: BerandaStrings.hariIni,
+                  sekarang: sirkel.waktuMulai.subtract(const Duration(days: 2)),
+                  onBukaSesi: sesiDibuka,
+                  onBuka: (_) => kartuDiketuk(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('diketuk di judul, pil waktu, atau ruang kosongnya → Detail '
+        'sirkelnya membesar dari kartu; kembali → Beranda', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final sirkel = tester.widget<HariIniCard>(kartu).sirkel;
+      final kotak = tester.getRect(kartu);
+      for (final titik in [
+        tester.getCenter(diKartu(find.text(sirkel.judul))),
+        // Sudut kiri atas (pil waktu) dan ruang di atas tombolnya.
+        kotak.topLeft + const Offset(36, 32),
+        kotak.bottomRight - const Offset(8, 60),
+      ]) {
+        await tester.tapAt(titik);
+        await tester.pumpAndSettle();
+        final detail = find.byType(DetailSirkelScreen);
+        expect(detail, findsOneWidget, reason: '$titik');
+        final rute = ModalRoute.of(tester.element(detail));
+        expect(rute, isA<RuteZoom<dynamic>>(), reason: '$titik');
+        expect(rute?.settings.arguments, sirkel.id, reason: '$titik');
+        Navigator.of(tester.element(detail)).pop();
+        await tester.pumpAndSettle();
+        expect(detail, findsNothing, reason: '$titik');
+        expect(kartu, findsOneWidget, reason: '$titik');
+        expect(tester.takeException(), isNull, reason: '$titik');
+      }
+      await bongkarC25(tester);
+    });
+
+    testWidgets('tombol di dalamnya tetap ke tujuannya sendiri: Detail sesi '
+        '(online) & Lihat denah (offline)', (tester) async {
+      var kartuDiketuk = 0;
+      var sesiDibuka = 0;
+      await pasangKartuC25(
+        tester,
+        DummyData.cariSirkel('s1')!,
+        kartuDiketuk: () => kartuDiketuk++,
+        sesiDibuka: () => sesiDibuka++,
+      );
+      await tester.tap(find.text(SirkelSayaStrings.detailSesi));
+      await tester.pumpAndSettle();
+      expect((kartuDiketuk, sesiDibuka), (0, 1));
+      await tester.tap(find.text('Limit & Turunan'));
+      await tester.pumpAndSettle();
+      expect((kartuDiketuk, sesiDibuka), (1, 1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pasangKartuC25(
+        tester,
+        DummyData.cariSirkel('s3')!,
+        kartuDiketuk: () => kartuDiketuk++,
+        sesiDibuka: () => sesiDibuka++,
+      );
+      await tester.tap(find.text(SirkelSayaStrings.lihatDenah));
+      await tester.pumpAndSettle();
+      expect(find.byType(DenahScreen), findsOneWidget);
+      expect((kartuDiketuk, sesiDibuka), (1, 1));
+    });
+
+    testWidgets('efek tekan: menekan kartunya mengecilkan kartu; menekan '
+        'tombolnya hanya mengecilkan tombol', (tester) async {
+      await pasangKartuC25(
+        tester,
+        DummyData.cariSirkel('s1')!,
+        kartuDiketuk: () {},
+        sesiDibuka: () {},
+      );
+      final luar = diKartu(find.byType(KetukMengecil)).first;
+      double skala() => tester.state<KetukMengecilState>(luar).skala;
+
+      final jari = await tester.startGesture(
+        tester.getCenter(find.text('Limit & Turunan')),
+      );
+      await tester.pump();
+      await tester.pump(AppMotion.tekan);
+      expect(skala(), lessThan(1));
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(skala(), closeTo(1, 0.001));
+
+      final jariTombol = await tester.startGesture(
+        tester.getCenter(find.text(SirkelSayaStrings.detailSesi)),
+      );
+      await tester.pump();
+      await tester.pump(AppMotion.tekan);
+      expect(skala(), 1);
+      await jariTombol.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('pembaca layar: dua sasaran, kartunya dan tombolnya', (
+      tester,
+    ) async {
+      final semantik = tester.ensureSemantics();
+      await pasangKartuC25(
+        tester,
+        DummyData.cariSirkel('s1')!,
+        kartuDiketuk: () {},
+        sesiDibuka: () {},
+      );
+      final simpulKartu = tester.getSemantics(find.text('Limit & Turunan'));
+      final simpulTombol = tester.getSemantics(
+        find.text(SirkelSayaStrings.detailSesi),
+      );
+      expect(simpulKartu.id, isNot(simpulTombol.id));
+      expect(simpulKartu, isSemantics(isButton: true, hasTapAction: true));
+      expect(simpulTombol, isSemantics(isButton: true, hasTapAction: true));
+      expect(simpulKartu.label, contains('Limit & Turunan'));
+      expect(simpulKartu.label, isNot(contains(SirkelSayaStrings.detailSesi)));
+      expect(simpulTombol.label, contains(SirkelSayaStrings.detailSesi));
+      semantik.dispose();
+    });
+
+    testWidgets('tur langkah 1: ketukan di kartunya memajukan tur, tidak '
+        'membuka Detail', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final titik = tester.getCenter(kartu);
+      mulaiTur(tester.element(find.byType(BerandaScreen)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TurStrings.mulaiTur));
+      await tester.pumpAndSettle();
+      await tester.tapAt(titik);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailSirkelScreen), findsNothing);
+      await bongkarC25(tester);
+    });
+
+    testWidgets('kartu penilaian Beranda: diketuk di luar bintangnya → sheet '
+        'penilaian yang masih kosong', (tester) async {
+      await pasangShell(tester, const Size(360, 800));
+      final ajakan = find.byType(AjakanPenilaianCard);
+      final teks = find
+          .descendant(of: ajakan, matching: find.byType(Text))
+          .first;
+      await _gulirKeTengahC92(tester, teks);
+      await tester.tap(teks);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(Icons.star_rounded)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('kartu penilaian Sirkel saya: diketuk di teksnya → sheet '
+        'penilaian, sama dengan tombolnya', (tester) async {
+      aturUkuran(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          MaterialApp(theme: AppTheme.light(), home: const SirkelSayaScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await bukaTabRiwayat(tester);
+      final tombol = find.widgetWithText(
+        TextButton,
+        SirkelSayaStrings.beriNilai,
+      );
+      final teks = find
+          .descendant(
+            of: find
+                .ancestor(of: tombol, matching: find.byType(KartuKaca))
+                .first,
+            matching: find.byType(Text),
+          )
+          .first;
+      await _gulirKeTengahC92(tester, teks);
+      await tester.tap(teks);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text(SirkelSayaStrings.beriNilaiJudul), findsOneWidget);
+    });
+  });
+
   // 9-C4 (A1): grup font besar PALING AKHIR file, karena font aplikasi yang
   // dimuat berlaku untuk test sesudahnya dalam isolate yang sama.
   group('Iterasi 9 (9-C4): font besar', () {
@@ -11144,6 +11358,40 @@ void main() {
           await _gulirSampaiUjungC(tester);
         },
       );
+    });
+
+    // 9-C25: skala 1,3 hanya bermakna dengan font aplikasi.
+    testWidgets('Beranda dengan kartu sesinya: 360×800 & 915×412, skala 1,0 & '
+        '1,3, terang & gelap', (tester) async {
+      await _muatFontAplikasiC(tester);
+      final kartu = find.byType(HariIniCard);
+      for (final ukuran in const [Size(360, 800), _hpLandscape]) {
+        for (final skala in const [1.0, 1.3]) {
+          for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+            await _pasangC10(
+              tester,
+              const MainShell(),
+              layar: (
+                ukuran: ukuran,
+                aman: const EdgeInsets.symmetric(vertical: _paddingSistem),
+              ),
+              skala: skala,
+              mode: mode,
+            );
+            final alasan = '$ukuran, $skala, $mode';
+            expect(kartu, findsOneWidget, reason: alasan);
+            await tester.tap(
+              find.descendant(of: kartu, matching: find.byType(TombolAksiSesi)),
+              warnIfMissed: false,
+            );
+            await tester.pumpAndSettle();
+            expect(find.byType(DetailSirkelScreen), findsNothing);
+            expect(tester.takeException(), isNull, reason: alasan);
+          }
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     // 9-C5 (V3): teks penting Beranda utuh di huruf besar.
