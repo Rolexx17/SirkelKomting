@@ -20,8 +20,8 @@ import 'maskot_strings.dart';
 Future<void> showKenalanMaskot(BuildContext context) =>
     showSheetIsi<void>(context, builder: (_) => const KenalanMaskot());
 
-/// Baris yang membuka [showKenalanMaskot], sama di Bantuan & FAQ dan di
-/// Pengaturan. Tetap ada selama maskotnya dimatikan.
+/// Baris yang membuka [showKenalanMaskot], di Bantuan & FAQ (9-C27: tidak lagi
+/// di Pengaturan). Tetap ada selama maskotnya dimatikan.
 class BarisKenalanMaskot extends StatelessWidget {
   const BarisKenalanMaskot({super.key, this.warnaIkon});
 

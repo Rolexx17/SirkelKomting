@@ -6,20 +6,21 @@ import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../state/pengaturan_provider.dart';
-import '../maskot/kenalan_sheet.dart';
 import 'pengaturan_strings.dart';
-import 'widgets/lingkaran_tema.dart';
+import 'widgets/pengaturan_sheet.dart';
 
-/// Layar Pengaturan: tema (Radio) + info singkat (Switch, 9-C11) & maskot
-/// (Switch, 9-R14), gerak & animasi (Radio, 9-C7) + kurangi transparansi
-/// (Switch, 9-C8), dan pengingat sesi (Switch + Slider).
+/// Layar Pengaturan. 9-C27: hanya baris utamanya, dalam tiga kartu bergrup:
+/// Tampilan, Maskot, dan Notifikasi. Yang punya beberapa pilihan menulis nilainya
+/// saat ini dan membuka sheetnya (pengaturan_sheet.dart); yang hanya nyala atau
+/// mati langsung sakelar.
+///
+/// Dasar: penyingkapan bertahap (progressive disclosure) & hukum Hick — yang
+/// terlihat hanya enam keputusan, dan rinciannya muncul saat dicari.
+///
 /// Nilai dibaca & disimpan di PengaturanProvider, jadi langsung berlaku di
 /// seluruh aplikasi (tema MaterialApp, pengingat di Notifikasi).
 class PengaturanScreen extends StatelessWidget {
   const PengaturanScreen({super.key});
-
-  /// Langkah Slider pengingat (menit).
-  static const _langkahMenit = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -37,79 +38,52 @@ class PengaturanScreen extends StatelessWidget {
       endIndent: AppSizes.m,
       color: scheme.surfaceContainerHigh,
     );
-    final aktif = pengaturan.notifikasiAktif;
-    final menit = pengaturan.pengingatMenit;
 
     return Scaffold(
       // 9-C6: judul besar gaya iOS; isi masuk bertahap di bawahnya.
-      body: CustomScrollView(
-        slivers: [
-          const SliverJudulBesar(judul: PengaturanStrings.judul),
-          SliverIsiHalaman(
-            children: [
-              _Judul(PengaturanStrings.tampilan, gaya: judulBagian),
-              // 8-C3: setiap bagian dalam kartu bergrup (sudut 24) dengan
-              // pemisah warna permukaan.
-              KartuKaca(
-                // P11: Radio tema; RadioGroup (Flutter ≥ 3.35) memegang pilihan.
-                child: RadioGroup<ThemeMode>(
-                  groupValue: pengaturan.modeTema,
-                  onChanged: (mode) {
-                    if (mode == null) return;
-                    final pengaturan = context.read<PengaturanProvider>();
-                    // 9-C9: tema baru membesar dari titik yang disentuh.
-                    LingkaranTema.ganti(
-                      context,
-                      () => pengaturan.aturModeTema(mode),
-                    );
-                  },
+      // Barisnya rata dengan pemisahnya; judul terpanjangnya mendapat ruang.
+      body: ListTileTheme.merge(
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
+        child: CustomScrollView(
+          slivers: [
+            const SliverJudulBesar(judul: PengaturanStrings.judul),
+            SliverIsiHalaman(
+              children: [
+                _Judul(PengaturanStrings.tampilan, gaya: judulBagian),
+                // 8-C3: setiap bagian dalam kartu bergrup (sudut 24) dengan
+                // pemisah warna permukaan.
+                KartuKaca(
                   child: Column(
                     children: [
-                      const KetukMengecil(
-                        child: RadioListTile<ThemeMode>(
-                          value: ThemeMode.light,
-                          secondary: Icon(Icons.light_mode_outlined),
-                          title: Text(PengaturanStrings.terang),
-                        ),
+                      _Baris(
+                        ikon: Icons.palette_outlined,
+                        judul: PengaturanStrings.tema,
+                        nilai: PengaturanStrings.namaTema(pengaturan.modeTema),
+                        onTap: () => showTemaSheet(context),
                       ),
                       pemisah,
-                      const KetukMengecil(
-                        child: RadioListTile<ThemeMode>(
-                          value: ThemeMode.dark,
-                          secondary: Icon(Icons.dark_mode_outlined),
-                          title: Text(PengaturanStrings.gelap),
+                      _Baris(
+                        ikon: Icons.animation,
+                        judul: PengaturanStrings.gerakDanKaca,
+                        nilai: PengaturanStrings.nilaiGerakDanKaca(
+                          pengaturan.modeGerak,
+                          kurangiTransparansi: pengaturan.kurangiTransparansi,
                         ),
+                        onTap: () => showGerakSheet(context),
                       ),
-                      pemisah,
-                      const KetukMengecil(
-                        child: RadioListTile<ThemeMode>(
-                          value: ThemeMode.system,
-                          secondary: Icon(Icons.brightness_auto_outlined),
-                          title: Text(PengaturanStrings.ikutiSistem),
-                        ),
-                      ),
-                      pemisah,
-                      // P11: Switch info singkat di atas kapsul tab.
-                      KetukMengecil(
-                        child: SwitchListTile(
-                          secondary: const Icon(Icons.short_text),
-                          title: const Text(PengaturanStrings.infoSingkat),
-                          subtitle: const Text(
-                            PengaturanStrings.infoSingkatSub,
-                          ),
-                          value: pengaturan.infoSingkat,
-                          onChanged: (v) => context
-                              .read<PengaturanProvider>()
-                              .aturInfoSingkat(v),
-                        ),
-                      ),
-                      pemisah,
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSizes.sm),
+                _Judul(PengaturanStrings.bagianMaskot, gaya: judulBagian),
+                KartuKaca(
+                  child: Column(
+                    children: [
                       // P11: Switch maskot (9-R14).
                       KetukMengecil(
                         child: SwitchListTile(
                           secondary: const Icon(Icons.face_outlined),
                           title: const Text(PengaturanStrings.maskot),
-                          subtitle: const Text(PengaturanStrings.maskotSub),
                           value: pengaturan.maskot,
                           onChanged: (v) =>
                               context.read<PengaturanProvider>().aturMaskot(v),
@@ -122,9 +96,6 @@ class PengaturanScreen extends StatelessWidget {
                         child: SwitchListTile(
                           secondary: const Icon(Icons.chat_bubble_outline),
                           title: const Text(PengaturanStrings.sapaanMaskot),
-                          subtitle: const Text(
-                            PengaturanStrings.sapaanMaskotSub,
-                          ),
                           value: pengaturan.maskot && pengaturan.sapaanMaskot,
                           onChanged: pengaturan.maskot
                               ? (v) => context
@@ -133,146 +104,56 @@ class PengaturanScreen extends StatelessWidget {
                               : null,
                         ),
                       ),
-                      pemisah,
-                      // 9-C23: tetap ada selama maskotnya dimatikan.
-                      const BarisKenalanMaskot(),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSizes.m),
-              _Judul(PengaturanStrings.gerak, gaya: judulBagian),
-              KartuKaca(
-                // 9-C7: langsung berlaku di seluruh aplikasi (GerakAplikasi).
-                child: RadioGroup<ModeGerak>(
-                  groupValue: pengaturan.modeGerak,
-                  onChanged: (mode) {
-                    if (mode != null) {
-                      context.read<PengaturanProvider>().aturModeGerak(mode);
-                    }
-                  },
-                  child: Column(
-                    children: [
-                      const KetukMengecil(
-                        child: RadioListTile<ModeGerak>(
-                          value: ModeGerak.selaluTampil,
-                          secondary: Icon(Icons.animation),
-                          title: Text(PengaturanStrings.gerakSelalu),
-                          subtitle: Text(PengaturanStrings.gerakSelaluSub),
-                        ),
-                      ),
-                      pemisah,
-                      const KetukMengecil(
-                        child: RadioListTile<ModeGerak>(
-                          value: ModeGerak.ikutiSistem,
-                          secondary: Icon(Icons.settings_suggest_outlined),
-                          title: Text(PengaturanStrings.gerakSistem),
-                          subtitle: Text(PengaturanStrings.gerakSistemSub),
-                        ),
-                      ),
-                      pemisah,
-                      const KetukMengecil(
-                        child: RadioListTile<ModeGerak>(
-                          value: ModeGerak.kurangi,
-                          secondary: Icon(Icons.motion_photos_off_outlined),
-                          title: Text(PengaturanStrings.gerakKurangi),
-                          subtitle: Text(PengaturanStrings.gerakKurangiSub),
-                        ),
-                      ),
-                      pemisah,
-                      // P11: Switch bahan kaca (aksesibilitas).
-                      KetukMengecil(
-                        child: SwitchListTile(
-                          secondary: const Icon(Icons.blur_off),
-                          title: const Text(
-                            PengaturanStrings.kurangiTransparansi,
-                          ),
-                          subtitle: const Text(
-                            PengaturanStrings.kurangiTransparansiSub,
-                          ),
-                          value: pengaturan.kurangiTransparansi,
-                          onChanged: (v) => context
-                              .read<PengaturanProvider>()
-                              .aturKurangiTransparansi(v),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: AppSizes.sm),
+                _Judul(PengaturanStrings.notifikasi, gaya: judulBagian),
+                KartuKaca(
+                  child: _Baris(
+                    ikon: Icons.notifications_active_outlined,
+                    judul: PengaturanStrings.pengingatSesi,
+                    nilai: pengaturan.notifikasiAktif
+                        ? PengaturanStrings.menitSebelumnya(
+                            pengaturan.pengingatMenit,
+                          )
+                        : PengaturanStrings.mati,
+                    onTap: () => showPengingatSheet(context),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSizes.m),
-              _Judul(PengaturanStrings.notifikasi, gaya: judulBagian),
-              KartuKaca(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // P11: Switch pengingat sesi.
-                    KetukMengecil(
-                      child: SwitchListTile(
-                        secondary: const Icon(
-                          Icons.notifications_active_outlined,
-                        ),
-                        title: const Text(PengaturanStrings.pengingatSesi),
-                        subtitle: const Text(
-                          PengaturanStrings.pengingatSesiSub,
-                        ),
-                        value: aktif,
-                        onChanged: (v) => context
-                            .read<PengaturanProvider>()
-                            .aturNotifikasiAktif(v),
-                      ),
-                    ),
-                    pemisah,
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSizes.m,
-                        AppSizes.sm,
-                        AppSizes.m,
-                        0,
-                      ),
-                      child: Text(
-                        PengaturanStrings.ingatkan(menit),
-                        style: text.bodyLarge?.copyWith(
-                          color: aktif
-                              ? null
-                              : scheme.onSurface.withValues(alpha: 0.38),
-                        ),
-                      ),
-                    ),
-                    // P11: Slider 5–60 menit, langkah 5, label nilai.
-                    // Nonaktif (onChanged null) bila pengingat dimatikan.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSizes.s,
-                        0,
-                        AppSizes.s,
-                        AppSizes.s,
-                      ),
-                      child: Slider(
-                        value: menit.toDouble(),
-                        min: PengaturanProvider.pengingatMinimal.toDouble(),
-                        max: PengaturanProvider.pengingatMaksimal.toDouble(),
-                        divisions:
-                            (PengaturanProvider.pengingatMaksimal -
-                                PengaturanProvider.pengingatMinimal) ~/
-                            _langkahMenit,
-                        label: PengaturanStrings.menit(menit),
-                        onChanged: aktif
-                            ? (v) => context
-                                  .read<PengaturanProvider>()
-                                  .aturPengingatMenit(v.round())
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// 9-C27: satu baris yang membuka sheet; [nilai] = pilihannya saat ini.
+class _Baris extends StatelessWidget {
+  const _Baris({
+    required this.ikon,
+    required this.judul,
+    required this.nilai,
+    required this.onTap,
+  });
+
+  final IconData ikon;
+  final String judul;
+  final String nilai;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => KetukMengecil(
+    child: ListTile(
+      leading: Icon(ikon),
+      title: Text(judul),
+      subtitle: Text(nilai),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    ),
+  );
 }
 
 /// Judul bagian pengaturan.
