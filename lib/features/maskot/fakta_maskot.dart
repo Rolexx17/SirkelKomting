@@ -64,8 +64,8 @@ class FaktaMaskot {
     ),
     FaktaMaskot(
       'Situs web pertama masih bisa dibuka',
-      'Tim Berners-Lee membuatnya di CERN pada awal 1990-an. Alamatnya '
-          'info.cern.ch.',
+      'Tim Berners-Lee membuatnya di CERN pada 1990. Salinan tahun 1992-nya '
+          'masih ada di info.cern.ch.',
     ),
     FaktaMaskot(
       'Git jadi dalam hitungan hari',
