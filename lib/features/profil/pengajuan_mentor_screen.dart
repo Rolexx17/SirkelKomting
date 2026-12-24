@@ -31,6 +31,7 @@ import '../../state/auth_provider.dart';
 import '../maskot/jalankan_pintasan.dart';
 import '../maskot/maskot_strings.dart';
 import '../maskot/pintasan_maskot.dart';
+import '../shell/main_shell.dart';
 import 'profil_strings.dart';
 
 /// Membuka halaman pengajuan mentor (route [AppRoutes.pengajuanMentor]).
@@ -76,10 +77,13 @@ enum _Tahap { data, tidakMemenuhi, pilih }
 
 /// Pengajuan mentor 2 tahap (simulasi tanpa backend).
 ///
+/// 9-R23: semua syarat (semester ≥ 3, IPK ≥ 3,00, dan paling sedikit satu nilai
+/// A- ke atas) diperiksa saat halaman dibuka, dari pintu mana pun. Bila ada yang
+/// kurang, langsung tampil hasil "Belum memenuhi syarat" tanpa formulir.
+///
 /// Tahap 1 "Data pengajuan mentor": ringkasan akademik (hanya-baca),
 /// ketersediaan hari & jam, mode, alasan, unggah transkrip, dan persetujuan →
-/// "Kirim data" → dialog verifikasi ±3 detik. Bila semester < 3 atau IPK < 3,00
-/// tampil hasil "Belum memenuhi syarat"; bila memenuhi lanjut ke tahap 2.
+/// "Kirim data" → dialog verifikasi ±3 detik → tahap 2.
 /// Tahap 2 "Pilih mata kuliah": mata kuliah bernilai minimal A-, syarat &
 /// ketentuan (wajib disetujui), dan benefit mentor → "Ajukan N mata kuliah".
 ///
@@ -113,6 +117,55 @@ class PengajuanMentorScreen extends StatefulWidget {
 
   /// Key indikator tahap "1 / 2" (8-R3, dipakai test).
   static const kunciIndikatorTahap = ValueKey('indikator-tahap-pengajuan');
+
+  /// 9-R23: isi halaman "Belum memenuhi syarat". Setiap baris menulis nilai
+  /// pengguna saat ini dan batasnya; yang belum terpenuhi paling atas, dengan
+  /// urutan sesamanya tetap. `penutup` = kapan syarat itu bisa terpenuhi.
+  ///
+  /// Dasar: visibilitas status (Nielsen 1) — jarak ke syaratnya terbaca dari dua
+  /// angka di satu baris, tanpa mencari datanya di tempat lain.
+  static List<({bool terpenuhi, String teks, String penutup})> daftarSyarat(
+    DataAkademik akademik,
+  ) {
+    const semesterMinimal = DummyData.semesterMinimalMentor;
+    const nilaiMinimal = DummyData.nilaiMinimalMentor;
+    final ipkMinimal = ProfilStrings.angkaIpk(AuthProvider.ipkMinimalMentor);
+    final (:semester, :ipk, :nilai) = AuthProvider.periksaSyaratMentor(
+      akademik,
+    );
+    final syarat = [
+      (
+        terpenuhi: semester,
+        teks: ProfilStrings.syaratSemester(
+          AppStrings.labelSemester(akademik.semester),
+          semesterMinimal,
+        ),
+        penutup: ProfilStrings.bisaMulaiSemester(semesterMinimal),
+      ),
+      (
+        terpenuhi: ipk,
+        teks: akademik.transkrip.isEmpty
+            ? ProfilStrings.syaratIpkKosong(ipkMinimal)
+            : ProfilStrings.syaratIpk(
+                ProfilStrings.angkaIpk(akademik.ipk),
+                ipkMinimal,
+              ),
+        penutup: ProfilStrings.bisaSetelahIpk(ipkMinimal),
+      ),
+      (
+        terpenuhi: nilai,
+        teks: ProfilStrings.syaratJumlahNilai(
+          DummyData.jumlahNilaiMentor(akademik),
+          nilaiMinimal,
+        ),
+        penutup: ProfilStrings.bisaSetelahNilai(nilaiMinimal),
+      ),
+    ];
+    return [
+      ...syarat.where((s) => !s.terpenuhi),
+      ...syarat.where((s) => s.terpenuhi),
+    ];
+  }
 
   @override
   State<PengajuanMentorScreen> createState() => _PengajuanMentorScreenState();
@@ -177,7 +230,14 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
     // P9: argumen route dibaca sekali dari RouteSettings.
     final argumen =
         widget.argumen ?? ModalRoute.of(context)?.settings.arguments;
-    if (argumen is! PengajuanMentorArgumen || !argumen.kelola) return;
+    if (argumen is! PengajuanMentorArgumen || !argumen.kelola) {
+      // 9-R23: syaratnya diperiksa sebelum ada yang diisi. Dasar: pencegahan
+      // galat (Nielsen 5) — formulir yang pasti ditolak tidak pernah tampil.
+      if (!context.read<AuthProvider>().memenuhiSyaratMentor()) {
+        _tahap = _Tahap.tidakMemenuhi;
+      }
+      return;
+    }
     _kelola = true;
     final mk = argumen.mataKuliah;
     // Mata kuliah dari Jelajah langsung tercentang bila memang bisa ditambahkan.
@@ -351,7 +411,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       barrierDismissible: false,
       builder: (_) => _DialogVerifikasi(
         lama: widget.lamaVerifikasi,
-        hasil: auth.memenuhiSyaratUmumMentor,
+        hasil: auth.memenuhiSyaratMentor,
       ),
     );
     if (!mounted) return;
@@ -537,12 +597,7 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
       _Tahap.tidakMemenuhi => (
         ProfilStrings.hasilJudul,
         _tahapTidakMemenuhi(context, akademik),
-        KetukMengecil(
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(ProfilStrings.kembali),
-          ),
-        ),
+        _aksiTidakMemenuhi(context),
       ),
       _Tahap.pilih => (
         ProfilStrings.pilihJudul,
@@ -580,8 +635,8 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // 8-R3: indikator tahap pil "1 / 2" (mode kelola tanpa
-                        // tahap).
-                        if (!_kelola) ...[
+                        // tahap). 9-R23: halaman hasil bukan sebuah tahap.
+                        if (!_kelola && _tahap != _Tahap.tidakMemenuhi) ...[
                           _IndikatorTahap(ke: _tahap == _Tahap.pilih ? 2 : 1),
                           const SizedBox(height: AppSizes.m),
                         ],
@@ -912,66 +967,76 @@ class _PengajuanMentorScreenState extends State<PengajuanMentorScreen>
 
   Widget _tahapTidakMemenuhi(BuildContext context, DataAkademik akademik) {
     final text = Theme.of(context).textTheme;
-    final ipkMinimal = ProfilStrings.angkaIpk(AuthProvider.ipkMinimalMentor);
-    final semesterCukup = akademik.semester >= DummyData.semesterMinimalMentor;
-    final ipkCukup = akademik.ipk >= AuthProvider.ipkMinimalMentor;
-    // 8-R3: daftar syarat umum bercentang bulat. Syarat terpenuhi → nama
-    // syaratnya; belum terpenuhi → alasan beserta nilai pengguna.
-    // Dasar: show, don't tell — yang kurang langsung terlihat dari centangnya.
-    final syarat = [
-      (
-        semesterCukup,
-        semesterCukup
-            ? ProfilStrings.syaratSemester(DummyData.semesterMinimalMentor)
-            : ProfilStrings.alasanSemester(
-                DummyData.semesterMinimalMentor,
-                akademik.semester,
-              ),
-      ),
-      (
-        ipkCukup,
-        ipkCukup
-            ? ProfilStrings.syaratIpk(ipkMinimal)
-            : akademik.transkrip.isEmpty
-            ? ProfilStrings.alasanIpkKosong(ipkMinimal)
-            : ProfilStrings.alasanIpk(
-                ipkMinimal,
-                ProfilStrings.angkaIpk(akademik.ipk),
-              ),
-      ),
-    ];
+    final syarat = PengajuanMentorScreen.daftarSyarat(akademik);
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSizes.m),
       child: EmptyState(
         ikon: Icons.school_outlined,
         title: ProfilStrings.belumMemenuhiJudul,
-        message: ProfilStrings.belumMemenuhiPesan,
-        action: Padding(
-          padding: const EdgeInsets.only(top: AppSizes.s),
-          child: _KartuBagian(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (terpenuhi, teks) in syarat)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
-                    child: Row(
-                      children: [
-                        CentangBulat(terpenuhi: terpenuhi),
-                        const SizedBox(width: AppSizes.sm),
-                        Flexible(child: Text(teks, style: text.bodyMedium)),
-                      ],
+        action: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSizes.m,
+          children: [
+            _KartuBagian(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final s in syarat)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSizes.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          CentangBulat(terpenuhi: s.terpenuhi),
+                          const SizedBox(width: AppSizes.sm),
+                          Expanded(child: Text(s.teks, style: text.bodyMedium)),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
+            // Penutup satu kalimat: kapan pengguna bisa mencoba lagi.
+            Text(
+              syarat.first.penutup,
+              textAlign: TextAlign.center,
+              style: text.titleSmall,
+            ),
+          ],
         ),
       ),
     );
   }
+
+  /// 9-R23: jalan keluar dari halaman hasil: kembali, atau mencari sirkel untuk
+  /// diikuti dulu.
+  Widget _aksiTidakMemenuhi(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSizes.xs,
+    children: [
+      KetukMengecil(
+        child: FilledButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text(ProfilStrings.kembali),
+        ),
+      ),
+      KetukMengecil(
+        child: TextButton(
+          onPressed: () => MainShell.kembaliKeShell(
+            context,
+            (shell) => shell.bukaJelajah(),
+            tabCadangan: MainShell.tabJelajah,
+          ),
+          child: const Text(AppStrings.cariSirkel),
+        ),
+      ),
+    ],
+  );
 
   // ---------------- Tahap 2 ----------------
 
@@ -1502,7 +1567,6 @@ class CentangBulat extends StatelessWidget {
   final bool terpenuhi;
 
   static const _ukuran = 24.0;
-  static const _tebalGaris = 2.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1516,14 +1580,13 @@ class CentangBulat extends StatelessWidget {
         height: _ukuran,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: terpenuhi ? scheme.primary : null,
-          border: terpenuhi
-              ? null
-              : Border.all(color: scheme.outline, width: _tebalGaris),
+          color: terpenuhi ? scheme.primary : scheme.errorContainer,
         ),
-        child: terpenuhi
-            ? Icon(Icons.check, size: AppSizes.iconS, color: scheme.onPrimary)
-            : null,
+        child: Icon(
+          terpenuhi ? Icons.check : Icons.close,
+          size: AppSizes.iconS,
+          color: terpenuhi ? scheme.onPrimary : scheme.onErrorContainer,
+        ),
       ),
     );
   }

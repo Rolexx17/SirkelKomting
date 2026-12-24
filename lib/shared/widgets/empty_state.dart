@@ -21,7 +21,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.title,
-    required this.message,
+    this.message,
     this.action,
     this.ringkas = false,
     this.ikon = Icons.add,
@@ -29,7 +29,9 @@ class EmptyState extends StatelessWidget {
   });
 
   final String title;
-  final String message;
+
+  /// null = tanpa pesan (9-R23: penjelasannya di dalam [action]).
+  final String? message;
 
   /// Widget opsional di bawah pesan (misalnya TextButton "Sesi berikutnya"),
   /// supaya jaraknya sama di semua layar yang memakai EmptyState.
@@ -99,15 +101,19 @@ class EmptyState extends StatelessWidget {
               style: gayaJudul?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-          const SizedBox(height: AppSizes.xs),
-          ItemMasukBertahap(
-            indeks: 2,
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          if (message case final pesan?) ...[
+            const SizedBox(height: AppSizes.xs),
+            ItemMasukBertahap(
+              indeks: 2,
+              child: Text(
+                pesan,
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          ),
+          ],
           if (action != null) ...[
             SizedBox(height: ringkas ? AppSizes.xs : AppSizes.s),
             // 9-E9: tombol aksi membesar masuk dengan satu pantulan.

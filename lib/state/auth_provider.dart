@@ -138,15 +138,24 @@ class AuthProvider extends ChangeNotifier {
   // ---------------- Akademik & mentor ----------------
   DataAkademik get akademik => DummyData.akademikAktif();
 
-  /// IPK minimal syarat umum mentor (selain semester minimal di DummyData).
+  /// IPK minimal mentor (selain semester & nilai minimal di DummyData).
   static const ipkMinimalMentor = 3.0;
 
-  /// Syarat umum mentor (dicek di tahap 1 pengajuan): semester ≥ 3 dan IPK ≥ 3,00.
-  bool memenuhiSyaratUmumMentor({DateTime? sekarang}) {
-    final data = DummyData.akademikAktif(sekarang: sekarang);
-    return data.semester >= DummyData.semesterMinimalMentor &&
-        data.ipk >= ipkMinimalMentor;
-  }
+  /// 9-R23: syarat pengajuan mentor: semester ≥ 3, IPK ≥ 3,00, dan paling sedikit
+  /// satu mata kuliah bernilai cukup. true = terpenuhi.
+  static ({bool semester, bool ipk, bool nilai}) periksaSyaratMentor(
+    DataAkademik data,
+  ) => (
+    semester: data.semester >= DummyData.semesterMinimalMentor,
+    ipk: data.ipk >= ipkMinimalMentor,
+    nilai: DummyData.jumlahNilaiMentor(data) > 0,
+  );
+
+  /// true bila semua syarat [periksaSyaratMentor] terpenuhi. Diperiksa saat
+  /// halaman pengajuan dibuka, dan sekali lagi setelah "Kirim data".
+  bool memenuhiSyaratMentor({DateTime? sekarang}) =>
+      periksaSyaratMentor(DummyData.akademikAktif(sekarang: sekarang)) ==
+      (semester: true, ipk: true, nilai: true);
 
   /// Data pengajuan mentor per akun (id pengguna → data).
   final Map<String, PengajuanMentor> _pengajuan = {};
