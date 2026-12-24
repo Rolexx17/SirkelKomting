@@ -48,6 +48,9 @@ class LogoSirkel extends StatefulWidget {
   static const _awalTitik = _jedaRuas * 2 + _durasiRuas;
   static const _total = _awalTitik + _durasiTitik;
 
+  /// 9-R25: saat (ms) setiap ruas mulai tergambar, untuk suara Splash.
+  static const mulaiRuas = [0, _jedaRuas, _jedaRuas * 2];
+
   @override
   State<LogoSirkel> createState() => _LogoSirkelState();
 }

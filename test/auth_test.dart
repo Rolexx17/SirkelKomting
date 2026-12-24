@@ -15,6 +15,7 @@ import 'package:sirkel_mobile/core/constants/app_strings.dart';
 import 'package:sirkel_mobile/core/theme/app_theme.dart';
 import 'package:sirkel_mobile/core/theme/bahan_isi.dart';
 import 'package:sirkel_mobile/core/theme/warna_sirkel.dart';
+import 'package:sirkel_mobile/core/utils/suara.dart';
 import 'package:sirkel_mobile/data/dummy/akademik_data.dart';
 import 'package:sirkel_mobile/data/dummy/akun_data.dart';
 import 'package:sirkel_mobile/data/dummy/dummy_data.dart';
@@ -691,8 +692,11 @@ void main() {
     testWidgets('sandi salah: pesan di kolom sandi, hilang saat sandi diubah', (
       tester,
     ) async {
+      final suara = nyalakanSuara(tester);
       await isiDanMasuk(tester, AkunData.nadia.email, 'salah123');
 
+      // 9-J22: satu peringatan, tepat saat pesannya tampil.
+      expect(ambilSuara(suara), ['peringatan']);
       expect(find.text(AuthStrings.sandiSalah), findsOneWidget);
       expect(errorKolom(tester, 0), isNull);
       expect(errorKolom(tester, 1), AuthStrings.sandiSalah);
@@ -6250,7 +6254,8 @@ void main() {
     });
 
     // 9-R14: menggantikan logo yang membesar (9-R9); logonya kini terbang ke
-    // maskot (diuji bersama BannerKabar di shell_test).
+    // maskot. Geraknya diuji di shell_test ("dari Splash ke Onboarding"),
+    // suaranya di grup 9-R14 file ini (9-R25).
     testWidgets('Splash tanpa lapisan maskot: Onboarding memudar masuk tanpa '
         'membesar; mode Kurangi → langsung berpindah', (tester) async {
       await pasang(tester, const SplashScreen());
@@ -7031,6 +7036,185 @@ void main() {
       await tester.pump(AppMotion.splash);
       expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    // ---- 9-R25: pembuka bersuara, lewat perekam panggilan (9-J22) ----
+
+    const satuFrame = Duration(milliseconds: 16);
+
+    /// Splash di bawah BannerKabar seperti SirkelApp, jadi logonya terbang ke
+    /// rumah maskot di Onboarding. Ceritanya mulai pada frame ini.
+    Future<void> pasangSplashR25(
+      WidgetTester tester, {
+      bool animasiMati = false,
+    }) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      _aturLayarUji(tester, const Size(360, 800));
+      addTearDown(tester.view.reset);
+      final kunci = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        pasangDenganProvider(
+          sudahMasuk: false,
+          MaterialApp(
+            navigatorKey: kunci,
+            theme: AppTheme.light(),
+            routes: {...AppRoutes.routes}..remove(AppRoutes.splash),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animasiMati),
+              child: BannerKabar(navigatorKey: kunci, child: child!),
+            ),
+            home: const SplashScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> bongkarR25(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    test(
+      '9-R25: KurvaMembal.sampai = saat pertama kali mencapai tujuannya',
+      () {
+        for (final lonjakan in const [0.03, 0.05, 0.1]) {
+          final kurva = KurvaMembal(lonjakan);
+          final sampai = kurva.sampai;
+          expect(sampai, inExclusiveRange(0, 1), reason: '$lonjakan');
+          expect(
+            kurva.transform(sampai),
+            closeTo(1, 1e-9),
+            reason: '$lonjakan',
+          );
+          for (var t = 0.01; t < sampai - 0.005; t += 0.01) {
+            expect(kurva.transform(t), lessThan(1), reason: '$lonjakan, $t');
+          }
+          expect(kurva.transform(sampai + 0.02), greaterThan(1));
+        }
+      },
+    );
+
+    testWidgets(
+      '9-R25: tiap langkah cerita berbunyi tepat sekali, urut, paling '
+      'lambat satu frame setelah geraknya; lalu terbang & mendarat',
+      (tester) async {
+        /// Saat (ms) avatar yang berangkat pada [awal] pertama kali sampai.
+        double mendarat(int awal, int lama) =>
+            awal + lama * const KurvaMembal(0.03).sampai;
+        final harapan = [
+          ('pembuka_ruas1', 0.0),
+          ('pembuka_ruas2', 150.0),
+          ('pembuka_ruas3', 300.0),
+          ('pembuka_maskot', 950.0),
+          ('pembuka_teman1', mendarat(1400, 420)),
+          ('pembuka_teman2', mendarat(1700, 420)),
+          ('pembuka_teman3', mendarat(2100, 500)),
+          ('pembuka_lengkap', 2600.0),
+          ('pembuka_terbang', AppMotion.splash.inMilliseconds.toDouble()),
+          (
+            'muncul',
+            (AppMotion.splash + AppMotion.terbang).inMilliseconds.toDouble(),
+          ),
+        ];
+        expect(LogoSirkel.mulaiRuas, [0, 150, 300]);
+
+        final suara = nyalakanSuara(tester);
+        await pasangSplashR25(tester);
+        final mulai = tester.binding.clock.now();
+        final akhir = AppMotion.splash + AppMotion.terbang + satuFrame * 10;
+        for (var t = Duration.zero; t < akhir; t += satuFrame) {
+          await tester.pump(satuFrame);
+        }
+        expect(
+          [for (final (nama, _) in suara) nama],
+          [for (final (nama, _) in harapan) nama],
+        );
+        for (final (i, (nama, saat)) in harapan.indexed) {
+          final berbunyi = suara[i].$2.difference(mulai).inMicroseconds / 1000;
+          // Terbangnya sendiri baru mulai pada frame berikutnya.
+          final batas = nama == 'muncul' ? 3 : 1;
+          expect(
+            berbunyi - saat,
+            inInclusiveRange(-1, satuFrame.inMilliseconds * batas + 1),
+            reason: nama,
+          );
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(OnboardingScreen), findsOneWidget);
+        await tester.pump(AppMotion.splash);
+        expect(suara, hasLength(harapan.length));
+        await bongkarR25(tester);
+      },
+    );
+
+    testWidgets('9-R25: frame yang terlambat tidak menghilangkan atau '
+        'mengulang suara', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangSplashR25(tester);
+      expect(ambilSuara(suara), ['pembuka_ruas1']);
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(ambilSuara(suara), [
+        'pembuka_ruas2',
+        'pembuka_ruas3',
+        'pembuka_maskot',
+      ]);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(suara, isEmpty);
+      await bongkarR25(tester);
+    });
+
+    testWidgets('9-R25: layar diketuk → sisanya tidak diputar, hanya terbang & '
+        'mendarat', (tester) async {
+      final suara = nyalakanSuara(tester);
+      await pasangSplashR25(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ambilSuara(suara), [
+        'pembuka_ruas1',
+        'pembuka_ruas2',
+        'pembuka_ruas3',
+      ]);
+      await tester.tapAt(const Offset(20, 700));
+      await tester.tapAt(const Offset(180, 200));
+      await tester.pumpAndSettle();
+      await tester.pump(AppMotion.splash);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(ambilSuara(suara), ['pembuka_terbang', 'muncul']);
+      await bongkarR25(tester);
+    });
+
+    testWidgets('9-R25: mode Kurangi → hanya "lengkap" sekali; sakelar mati '
+        'atau pembaca layar → diam', (tester) async {
+      final suara = nyalakanSuara(tester);
+      Future<List<String>> sampaiOnboarding({bool animasiMati = false}) async {
+        await pasangSplashR25(tester, animasiMati: animasiMati);
+        await tester.pump(AppMotion.splash);
+        await tester.pumpAndSettle();
+        expect(find.byType(OnboardingScreen), findsOneWidget);
+        return ambilSuara(suara);
+      }
+
+      expect(await sampaiOnboarding(animasiMati: true), ['pembuka_lengkap']);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      expect(await sampaiOnboarding(), isEmpty);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+
+      // Provider yang baru menyalakannya lagi, jadi dimatikan setelahnya.
+      await pasangSplashR25(tester);
+      suara.clear();
+      Suara.nyala = false;
+      await tester.pump(AppMotion.splash);
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(suara, isEmpty);
+      await bongkarR25(tester);
     });
 
     test('BentukRaut: berpindah halus di antara dua raut; lirikan ≤ 3% '

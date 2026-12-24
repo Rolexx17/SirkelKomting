@@ -8,6 +8,7 @@ import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/suara.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/logo_sirkel.dart';
@@ -26,6 +27,8 @@ import '../notifikasi/widgets/banner_kabar.dart';
 /// 9-R18: panggungnya cakram kaca cair yang membal masuk. Kacanya mengangkat
 /// latar primary mendekati surface, jadi logonya memakai warna aslinya, sama
 /// dengan maskot di halaman berikutnya.
+///
+/// 9-R25: setiap langkah ceritanya berbunyi sekali, tepat saat geraknya terlihat.
 ///
 /// 9-R6: pil SDG 4 tembus pandang dengan kotak merah kecil "4" (aksen resmi
 /// SDG, bukan blok merah).
@@ -93,6 +96,28 @@ class _SplashScreenState extends State<SplashScreen>
   static const _jarakAtas = 0.6;
   static const _mendarat = KurvaMembal(0.03);
 
+  /// 9-R25: suara ceritanya dan saatnya (ms), urut waktu. Teman berbunyi saat
+  /// menyentuh celahnya, bukan saat berangkat.
+  static final _suara = <(NadaSuara, int)>[
+    for (final (i, nada) in const [
+      NadaSuara.pembukaRuas1,
+      NadaSuara.pembukaRuas2,
+      NadaSuara.pembukaRuas3,
+    ].indexed)
+      (nada, LogoSirkel.mulaiRuas[i]),
+    (NadaSuara.pembukaMaskot, _jadiMaskot),
+    for (final (i, nada) in const [
+      NadaSuara.pembukaTeman1,
+      NadaSuara.pembukaTeman2,
+      NadaSuara.pembukaTeman3,
+    ].indexed)
+      (nada, _saatMendarat(_teman[i])),
+    (NadaSuara.pembukaLengkap, _lengkap),
+  ];
+
+  static int _saatMendarat((String, double, int, int) teman) =>
+      teman.$3 + (teman.$4 * _mendarat.sampai).round();
+
   static const _naikTeks = 12.0;
 
   /// Onboarding memudar masuk selama logonya terbang.
@@ -105,6 +130,9 @@ class _SplashScreenState extends State<SplashScreen>
   );
   Timer? _timer;
   bool _selesai = false;
+
+  /// 9-R25: suara berikutnya di [_suara].
+  int _suaraKe = 0;
 
   /// true setelah logonya menjadi milik lapisan maskot.
   bool _diserahkan = false;
@@ -124,14 +152,28 @@ class _SplashScreenState extends State<SplashScreen>
         AppMotion.durasi(context, AppMotion.splashCerita) == Duration.zero;
     if (diam) {
       _cerita.value = 1;
+      Suara.putar(NadaSuara.pembukaLengkap);
     } else {
-      _cerita.forward();
+      _cerita
+        ..addListener(_bunyikan)
+        ..forward();
     }
     // P1 (lifecycle): Timer dibuat sekali saat layar pertama kali dibangun.
     _timer = Timer(
       diam ? AppMotion.splashSingkat : AppMotion.splash,
       _keOnboarding,
     );
+  }
+
+  /// 9-R25: suara yang saatnya baru terlewati di frame ini. Dipicu nilai
+  /// ceritanya, bukan Timer, jadi tetap bersama geraknya walau ada frame yang
+  /// terlambat. Setelah layarnya dilewati, sisanya tidak diputar.
+  void _bunyikan() {
+    while (!_selesai &&
+        _suaraKe < _suara.length &&
+        _ms >= _suara[_suaraKe].$2) {
+      Suara.putar(_suara[_suaraKe++].$1);
+    }
   }
 
   void _keOnboarding() {
@@ -148,7 +190,11 @@ class _SplashScreenState extends State<SplashScreen>
             wujud: _wujud,
           ) ??
           false;
-      if (diterima) setState(() => _diserahkan = true);
+      if (diterima) {
+        // 9-R25: "muncul" menyusul saat ia mendarat di rumahnya (BannerKabar).
+        Suara.putar(NadaSuara.pembukaTerbang);
+        setState(() => _diserahkan = true);
+      }
     }
     // 9-R8: halaman pertama muncul dengan pudar mulus dari latar Splash (bukan
     // bergeser seperti halaman lain, karena Splash tidak bisa dikembalikan).

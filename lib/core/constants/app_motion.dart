@@ -430,11 +430,21 @@ class KurvaMembal extends Curve {
 
   final double lonjakan;
 
+  /// 9-R25: porsi durasinya (0–1) saat pertama kali mencapai tujuannya, tepat
+  /// sebelum lonjakannya: saat sesuatu yang datang menyentuh tempatnya.
+  double get sampai {
+    final redam = AppMotion.redamUntuk(lonjakan);
+    final akar = math.sqrt(1 - redam * redam);
+    return (math.pi - math.atan(akar / redam)) / (_omega(redam) * akar);
+  }
+
+  /// Sisa ayunan di akhir durasi ±0,3% dari jarak.
+  static double _omega(double redam) => 5.8 / redam;
+
   @override
   double transformInternal(double t) {
     final redam = AppMotion.redamUntuk(lonjakan);
-    // Sisa ayunan di akhir durasi ±0,3% dari jarak.
-    final omega = 5.8 / redam;
+    final omega = _omega(redam);
     final akar = math.sqrt(1 - redam * redam);
     final fase = omega * akar * t;
     return 1 -
