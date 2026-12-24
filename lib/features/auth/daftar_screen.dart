@@ -25,6 +25,7 @@ import 'auth_validator.dart';
 import 'ketentuan_screen.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/indikator_sandi.dart';
+import 'widgets/tautan_akun.dart';
 
 /// Halaman Daftar: nama, NIM, email, kata sandi, dan persetujuan.
 /// Prodi, angkatan, dan KRS dibaca dari data akademik NIM (simulasi SIAKAD).
@@ -77,6 +78,16 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _emailController.dispose();
     _sandiController.dispose();
     super.dispose();
+  }
+
+  /// 9-R22: Daftar dibuka dari Masuk, jadi cukup kembali ke sana.
+  void _keMasuk() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed(AppRoutes.masuk);
+    }
   }
 
   /// Membuka Ketentuan penggunaan; "Saya mengerti" sekaligus mencentang persetujuan.
@@ -294,29 +305,34 @@ class _DaftarScreenState extends State<DaftarScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSizes.l),
+                // 9-R6 (V1): tombol hanya nonaktif saat memproses, bukan karena
+                // isian atau persetujuan belum lengkap.
+                TombolProses(
+                  key: _tombol,
+                  label: AuthStrings.buatAkun,
+                  memproses: memproses,
+                  onPressed: _buatAkun,
+                ),
+                // 9-R22: di dalam kartunya, tepat di bawah tombolnya. Ruang ketuk
+                // tautannya sendiri 12 di atas teksnya, jadi jaraknya
+                // AppSizes.m.
+                const SizedBox(height: AppSizes.xs),
+                TautanAkun(
+                  tanya: AuthStrings.sudahPunyaAkun,
+                  tautan: AuthStrings.masuk,
+                  onKetuk: _keMasuk,
+                ),
+                Text(
+                  AuthStrings.infoMentor,
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        // 9-R6 (V1): tombol hanya nonaktif saat memproses, bukan karena isian
-        // atau persetujuan belum lengkap.
-        bawah: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TombolProses(
-              key: _tombol,
-              label: AuthStrings.buatAkun,
-              memproses: memproses,
-              onPressed: _buatAkun,
-            ),
-            const SizedBox(height: AppSizes.s),
-            Text(
-              AuthStrings.infoMentor,
-              textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
         ),
       ),
     );
