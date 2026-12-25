@@ -39,6 +39,7 @@ import '../tur/tur_pengenalan.dart';
 import 'app_drawer.dart';
 import 'info_singkat.dart';
 import 'kapsul_info.dart';
+import 'ke_atas.dart';
 import 'rumah_rail.dart';
 import 'shell_strings.dart';
 import 'tetesan_tab.dart';
@@ -274,6 +275,11 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// 9-C28: pintasan setiap tab, untuk maskot di rail.
   final _pintasanTab = [for (final _ in _label) PenampungPintasan()];
 
+  /// 9-C30: isi setiap tab, untuk menemukan gulirannya.
+  final _kunciTab = [
+    for (final label in _label) GlobalKey(debugLabel: 'tab-$label'),
+  ];
+
   /// 9-C28: true selama rail yang memegang rumah maskot; diputuskan di
   /// [_kerangka].
   bool _maskotDiRail = false;
@@ -456,11 +462,24 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   }
 
   /// 9-C6: ketukan pengguna di bar/rail: getar ringan sekali per pergantian
-  /// tab; mengetuk tab yang sedang aktif tidak melakukan apa pun.
+  /// tab. 9-C30: tab yang sedang terbuka menggulir halamannya ke puncak; saringan
+  /// & isiannya tetap. Pembaca layar memakai tindakan yang sama.
   void _ketukTab(int index) {
-    if (index == _index) return;
+    if (index == _index) {
+      _keAtas();
+      return;
+    }
     AppHaptik.ringan();
     pindahTab(index);
+  }
+
+  void _keAtas() {
+    final tab = _kunciTab[_index].currentContext;
+    if (tab == null) return;
+    KendaliMaskot.bersama.tutupKartu?.call();
+    if (!KeAtas.gulir(tab)) return;
+    AppHaptik.ringan();
+    _aturKapsul(ramping: false);
   }
 
   /// 9-C9: jari menahan & menyeret di atas kapsul (selebar [lebar]) → tetesannya
@@ -496,7 +515,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
         if (sirkel == null) return;
         await showSesiSheet(context, sirkel: sirkel, sesi: sirkel.sesi);
       case JenisInfo.pengajuan:
-        _ketukTab(MainShell.tabProfil);
+        if (_index != MainShell.tabProfil) _ketukTab(MainShell.tabProfil);
       case JenisInfo.sesi:
         await Navigator.of(context)
             .pushNamed(AppRoutes.detailSirkel, arguments: info.id);
@@ -603,7 +622,11 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
           const RuangMateriScreen(),
           const ProfilScreen(),
         ].indexed)
-          WadahPintasan(penampung: _pintasanTab[i], child: tab),
+          WadahPintasan(
+            key: _kunciTab[i],
+            penampung: _pintasanTab[i],
+            child: tab,
+          ),
       ],
     );
     // 9-R11: isinya tidak dipudarkan dengan FadeTransition, karena bar & FAB
