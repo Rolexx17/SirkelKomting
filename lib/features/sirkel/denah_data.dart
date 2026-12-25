@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 // Data denah Gedung Utama untuk layar Denah lokasi (6-J4). Koordinat memakai
-// satuan denah: lebar 100 × tinggi 66. Bangunan menempati x 0–76, y 0–60;
-// pita y 60–66 di bawahnya untuk penanda "Kamu di sini" di pintu masuk, dan
-// x 80–98 di Lt. 1 untuk Taman Kampus (area luar). Painter mengalikan satuan
-// ini dengan lebar kanvas, jadi denah selalu proporsional di semua ukuran layar.
+// satuan denah: bangunan menempati x 0–76, y 0–60. Di Lt. 1 ada juga Taman
+// Kampus di kanannya (area luar), dan penanda "Kamu di sini" di bawah pintu
+// masuk. Painter mengalikan satuan ini dengan skala yang memuat isi lantainya
+// (LantaiDenah.batas), jadi denah selalu proporsional di semua ukuran layar.
 
 /// Jenis ruang menentukan warna isi dan label di denah.
 enum JenisRuang { ruang, toilet, lift, tangga, luar, terbuka }
@@ -44,6 +44,22 @@ class LantaiDenah {
 
   RuangDenah? cari(String nama) =>
       ruang.where((r) => r.nama == nama).firstOrNull;
+
+  /// true = lantai pintu masuk, tempat penanda "Kamu di sini".
+  bool get berpintuMasuk => nomor == DenahData.lantaiMasuk;
+
+  /// 9-J26: kotak terkecil yang memuat semua isi lantai ini (satuan denah):
+  /// bangunan, setiap ruang, dan penandanya. Denah digambar menurut kotak ini,
+  /// jadi setiap lantai sebesar mungkin dan tepat di tengah ruangnya.
+  Rect get batas {
+    var kotak = DenahData.bangunan;
+    for (final r in ruang) {
+      kotak = kotak.expandToInclude(r.kotak);
+    }
+    return berpintuMasuk
+        ? kotak.expandToInclude(DenahData.kotakPenanda)
+        : kotak;
+  }
 }
 
 /// Ruang tujuan sesi offline: dipetakan dari teks lokasi sirkel.
@@ -74,9 +90,6 @@ class TujuanDenah {
 class DenahData {
   DenahData._();
 
-  /// Lebar & tinggi kanvas dalam satuan denah.
-  static const lebar = 100.0, tinggi = 66.0;
-
   /// Batas bangunan (di luar ini halaman/area luar).
   static const bangunan = Rect.fromLTRB(0, 0, 76, 60);
 
@@ -85,6 +98,10 @@ class DenahData {
 
   /// Pintu masuk utama di dinding bawah lobi; titik "Kamu di sini".
   static const pintuMasuk = Offset(38, 60);
+  static const lantaiMasuk = 1;
+
+  /// Pita di bawah dinding untuk titik & tulisan "Kamu di sini".
+  static const kotakPenanda = Rect.fromLTRB(34, 60, 72, 66);
 
   /// Pintu samping di ujung kanan koridor Lt. 1 (menuju Taman Kampus).
   static const pintuSamping = Offset(76, koridorY);
@@ -273,8 +290,8 @@ class DenahData {
       if (pintu.dy != koridorY) pintu else Offset(pintu.dx + 6, koridorY),
     ];
 
-    if (lantaiNomor == 1) {
-      if (tujuan.lantai == 1) return koridorKe(pintuMasuk);
+    if (lantaiNomor == lantaiMasuk) {
+      if (tujuan.lantai == lantaiMasuk) return koridorKe(pintuMasuk);
       return [
         pintuMasuk,
         Offset(pintuMasuk.dx, koridorY),

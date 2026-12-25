@@ -44,12 +44,16 @@ Future<void> bukaDenah(BuildContext context, Sirkel sirkel) {
 /// Layar Denah lokasi: denah Gedung Utama per lantai (TabBar), ruang tujuan
 /// disorot dengan pin, titik "Kamu di sini", rute putus-putus, dan kartu info.
 ///
-/// 9-J7: tampilan imersif. Denah memenuhi layar sampai ke tepi atasnya, jadi
-/// memakai AppBar ringkas, bukan judul besar (pengecualian bernama di test aturan
-/// kode). 9-C18: tombol, kapsul judul, dan panel lantainya mengambang di atas
-/// denah. Pin tujuan jatuh memantul sekali saat dibuka.
-/// 9-J8: kartu info berupa kaca di atas denah; saat denah diperbesar atau
-/// digeser, gambarnya terlihat samar di balik kartu.
+/// 9-J7: tampilan imersif, jadi memakai AppBar ringkas, bukan judul besar
+/// (pengecualian bernama di test aturan kode). 9-C18: tombol, kapsul judul, dan
+/// panel lantainya mengambang di atas denah. Pin tujuan jatuh memantul sekali
+/// saat dibuka. 9-J8: kartu infonya berupa kaca.
+///
+/// 9-J26: denahnya diam: setiap lantai sebesar mungkin dan tepat di tengah
+/// ruang di antara panel lantai & kartu info (landscape: di kolom kirinya), dan
+/// tulisannya terbaca tanpa diperbesar.
+/// Dasar: show don't tell — seluruh rute terlihat sekaligus, tanpa gestur yang
+/// harus dicoba dulu.
 class DenahScreen extends StatelessWidget {
   const DenahScreen({super.key, this.argumen});
 
@@ -156,11 +160,11 @@ class DenahScreen extends StatelessWidget {
           top: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Geser antar-lantai lewat tab saja, agar seret di denah dipakai
-              // InteractiveViewer untuk menggeser/zoom.
+              // 9-J26: lantai berganti lewat tab saja.
               final denah = TabBarView(
-                // Denah yang diperbesar boleh lewat di balik kartu info
-                // (kartunya digambar setelah denah).
+                // Lantai yang sedang bergeser tidak terpotong di tepi kolomnya;
+                // di landscape ia lewat di balik kartu info (kartunya digambar
+                // setelah denah).
                 clipBehavior: Clip.none,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
@@ -176,8 +180,10 @@ class DenahScreen extends StatelessWidget {
               // diturunkan setinggi bar (padding atas dari Scaffold).
               final tinggiBar = MediaQuery.paddingOf(context).top;
               final info = SingleChildScrollView(
+                // Potret: jarak ke denah sudah milik denahnya, jadi denah tepat
+                // di tengah antara panel lantai dan kartu ini.
                 padding: const EdgeInsets.all(AppSizes.m)
-                    .copyWith(top: AppSizes.m + (landscape ? tinggiBar : 0)),
+                    .copyWith(top: landscape ? AppSizes.m + tinggiBar : 0),
                 child: ItemMasukBertahap(
                   indeks: 1,
                   child: _KartuInfo(
@@ -205,6 +211,9 @@ class DenahScreen extends StatelessWidget {
                       maxHeight: constraints.maxHeight * _porsiInfoPotret,
                     ),
                     child: Center(
+                      // Setinggi isinya, jadi kartunya tepat di bawah layar dan
+                      // sisa ruangnya untuk denah.
+                      heightFactor: 1,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           maxWidth: AppSizes.maxContentWidth,
@@ -223,7 +232,8 @@ class DenahScreen extends StatelessWidget {
   }
 }
 
-/// Denah satu lantai yang bisa di-zoom & digeser (InteractiveViewer).
+/// Denah satu lantai: gambar yang diam di tengah ruangnya (9-J26), sebesar
+/// isinya ([LantaiDenah.batas]).
 ///
 /// 9-J7: di lantai tujuan, pin jatuh dengan pegas setelah halaman selesai
 /// masuk, memantul, lalu diam; getar ringan sekali saat mendarat. Lantai
@@ -242,8 +252,6 @@ class _DenahLantai extends StatefulWidget {
 
 class _DenahLantaiState extends State<_DenahLantai>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
-  static const _zoomMaks = 4.0;
-
   // unbounded: pegas boleh melewati 0 (dipantulkan ke atas oleh painter).
   late final AnimationController _jatuh = AnimationController.unbounded(
     vsync: this,
@@ -315,30 +323,26 @@ class _DenahLantaiState extends State<_DenahLantai>
     final lantai = widget.lantai;
     final tujuan = widget.tujuan;
     final ruangDiSini = _lantaiTujuan ? tujuan?.ruang : null;
-    return InteractiveViewer(
-      clipBehavior: Clip.none,
-      maxScale: _zoomMaks,
-      boundaryMargin: const EdgeInsets.all(AppSizes.xxl),
-      child: Padding(
-        // Posisi awal denah di bawah bar judul; saat digeser atau diperbesar
-        // denah lewat di balik kacanya.
-        padding: const EdgeInsets.all(AppSizes.m)
-            .copyWith(top: AppSizes.m + MediaQuery.paddingOf(context).top),
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: DenahData.lebar / DenahData.tinggi,
-            child: Semantics(
-              label: SirkelStrings.semantikDenah(lantai.nomor, ruangDiSini),
-              child: CustomPaint(
-                painter: DenahPainter(
-                  lantai: lantai,
-                  tujuan: tujuan,
-                  scheme: theme.colorScheme,
-                  gayaTeks: theme.textTheme.labelSmall ?? const TextStyle(),
-                  warnaPin: context.warna.aksen,
-                  warnaTitikPin: context.warna.onAksen,
-                  jatuhPin: _jatuh,
-                ),
+    return Padding(
+      // Di bawah bar judul & panel lantai. Garis tepi dan pin yang jatuh boleh
+      // sedikit melewati kotak gambarnya, ke dalam jarak ini.
+      padding: const EdgeInsets.all(AppSizes.m)
+          .copyWith(top: AppSizes.m + MediaQuery.paddingOf(context).top),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: lantai.batas.width / lantai.batas.height,
+          child: Semantics(
+            label: SirkelStrings.semantikDenah(lantai.nomor, ruangDiSini),
+            child: CustomPaint(
+              painter: DenahPainter(
+                lantai: lantai,
+                tujuan: tujuan,
+                scheme: theme.colorScheme,
+                gayaTeks: theme.textTheme.labelSmall ?? const TextStyle(),
+                skalaTeks: MediaQuery.textScalerOf(context),
+                warnaPin: context.warna.aksen,
+                warnaTitikPin: context.warna.onAksen,
+                jatuhPin: _jatuh,
               ),
             ),
           ),
