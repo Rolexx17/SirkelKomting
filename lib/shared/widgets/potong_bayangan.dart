@@ -20,6 +20,22 @@ class PotongBayangan extends CustomClipper<Rect> {
   bool shouldReclip(PotongBayangan lama) => lama.porsi != porsi;
 }
 
+/// 9-C31: potongan ClipRect yang hanya memotong di sisi kiri & kanan, sehingga
+/// deretan mendatar berhenti di tepinya tanpa memotong bayangan di atas & bawah
+/// kartunya.
+class PotongSamping extends CustomClipper<Rect> {
+  const PotongSamping();
+
+  @override
+  Rect getClip(Size size) {
+    final ruang = RagamBayangan.kartu.jangkauan;
+    return Rect.fromLTRB(0, -ruang, size.width, size.height + ruang);
+  }
+
+  @override
+  bool shouldReclip(PotongSamping lama) => false;
+}
+
 /// Pengganti SizeTransition untuk kartu: [child] membuka dari atas sambil
 /// memudar masuk, dan bayangannya tidak terpotong setelah terbuka penuh.
 class MembukaHalus extends AnimatedWidget {
