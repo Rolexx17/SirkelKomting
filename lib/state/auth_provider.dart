@@ -7,6 +7,7 @@ import '../data/models/akun.dart';
 import '../data/models/app_user.dart';
 import '../data/models/data_akademik.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import '../data/models/pengajuan_mentor.dart';
 import 'notifikasi_provider.dart';
 
@@ -126,6 +127,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 9-R24: avatar baru untuk akun ini; kosong = inisial nama. Berubah di semua
+  /// tempat ia tampil, juga di daftar anggota & kartu mentor (dicocokkan lewat id
+  /// di DummyData; SirkelProvider ikut memberi tahu kartunya).
+  void ubahAvatar(String avatar) {
+    DummyData.ubahAvatar(avatar);
+    notifyListeners();
+  }
+
+  /// Foto bawaan akun ini; kosong = tidak punya.
+  String get fotoAsal => DummyData.fotoAsal;
+
   bool cocokKataSandi(String kataSandi) => DummyData.cocokKataSandi(kataSandi);
 
   bool ubahKataSandi({required String lama, required String baru}) {
@@ -137,15 +149,24 @@ class AuthProvider extends ChangeNotifier {
   // ---------------- Akademik & mentor ----------------
   DataAkademik get akademik => DummyData.akademikAktif();
 
-  /// IPK minimal syarat umum mentor (selain semester minimal di DummyData).
+  /// IPK minimal mentor (selain semester & nilai minimal di DummyData).
   static const ipkMinimalMentor = 3.0;
 
-  /// Syarat umum mentor (dicek di tahap 1 pengajuan): semester ≥ 3 dan IPK ≥ 3,00.
-  bool memenuhiSyaratUmumMentor({DateTime? sekarang}) {
-    final data = DummyData.akademikAktif(sekarang: sekarang);
-    return data.semester >= DummyData.semesterMinimalMentor &&
-        data.ipk >= ipkMinimalMentor;
-  }
+  /// 9-R23: syarat pengajuan mentor: semester ≥ 3, IPK ≥ 3,00, dan paling sedikit
+  /// satu mata kuliah bernilai cukup. true = terpenuhi.
+  static ({bool semester, bool ipk, bool nilai}) periksaSyaratMentor(
+    DataAkademik data,
+  ) => (
+    semester: data.semester >= DummyData.semesterMinimalMentor,
+    ipk: data.ipk >= ipkMinimalMentor,
+    nilai: DummyData.jumlahNilaiMentor(data) > 0,
+  );
+
+  /// true bila semua syarat [periksaSyaratMentor] terpenuhi. Diperiksa saat
+  /// halaman pengajuan dibuka, dan sekali lagi setelah "Kirim data".
+  bool memenuhiSyaratMentor({DateTime? sekarang}) =>
+      periksaSyaratMentor(DummyData.akademikAktif(sekarang: sekarang)) ==
+      (semester: true, ipk: true, nilai: true);
 
   /// Data pengajuan mentor per akun (id pengguna → data).
   final Map<String, PengajuanMentor> _pengajuan = {};
@@ -197,6 +218,7 @@ class AuthProvider extends ChangeNotifier {
     if (diajukan.isEmpty) return false;
     notifikasi?.tambah(
       teks: teksPengajuanTambahan(diajukan.length),
+      pesan: PesanSingkat.tambahanDikirim(diajukan.length),
       jenis: JenisNotifikasi.mentor,
       // 9-C1: gema aksi pengguna (sudah ada umpan balik), tanpa banner.
       tampilkanBanner: false,
@@ -219,6 +241,7 @@ class AuthProvider extends ChangeNotifier {
     if (hasil == HasilLepasMataKuliah.berhasil) {
       notifikasi?.tambah(
         teks: teksBerhentiMemandu(mataKuliah),
+        pesan: PesanSingkat.berhentiMemandu(mataKuliah),
         jenis: JenisNotifikasi.mentor,
         tampilkanBanner: false,
       );
@@ -242,6 +265,7 @@ class AuthProvider extends ChangeNotifier {
     notifikasi?.tambah(
       teks:
           'Pengajuan mentor untuk ${diajukan.length} mata kuliah sedang diverifikasi.',
+      pesan: PesanSingkat.pengajuanDikirim(diajukan.length),
       jenis: JenisNotifikasi.mentor,
       tampilkanBanner: false,
     );
@@ -303,6 +327,7 @@ class AuthProvider extends ChangeNotifier {
         if (baru) {
           notifikasi?.tambah(
             teks: teksTambahanTerverifikasi(t.mataKuliah),
+            pesan: PesanSingkat.tambahanDisetujui(t.mataKuliah),
             jenis: JenisNotifikasi.mentor,
           );
         }

@@ -5,19 +5,23 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/angka_berjalan.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/section_header.dart';
@@ -26,12 +30,16 @@ import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
+import '../shell/main_shell.dart';
 import '../tur/tur_kunci.dart';
 import 'lencana_progres.dart';
 import 'keluar_akun.dart';
 import 'pengajuan_mentor_screen.dart';
 import 'profil_strings.dart';
 import 'widgets/lencana_item.dart';
+import 'widgets/pilih_avatar_sheet.dart';
 import 'widgets/semua_lencana_sheet.dart';
 import 'widgets/ubah_profil_sheet.dart';
 
@@ -44,6 +52,9 @@ class ProfilScreen extends StatefulWidget {
 
   /// Key baris label peran di kepala profil (dipakai test).
   static const kunciLabelPeran = ValueKey('label-peran');
+
+  /// 9-R24: avatar yang membuka "Pilih avatar" (dipakai test).
+  static const kunciAvatar = ValueKey('avatar-profil');
 
   @override
   State<ProfilScreen> createState() => _ProfilScreenState();
@@ -123,8 +134,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // 6-R5: dialog Keluar yang sama dengan Drawer.
   Future<void> _keluar() => konfirmasiKeluarAkun(context);
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di Profil.
+  PintasanMaskot _pintasan() => pintasanProfil(
+    progresLencanaSaatIni(),
+    context.read<AuthProvider>().statusMentor,
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     // Didengarkan agar statistik (sirkel, jam belajar) dan jumlah simpanan ikut berubah.
     context.watch<SirkelProvider>();
@@ -311,13 +335,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
     // setiap profil berasal dari fotonya sendiri (akun tanpa foto: polos).
     return PanelKacaGambar(
       path: pengguna.avatar,
-      warna: pengguna.avatar.isEmpty
-          ? scheme.surfaceContainerLow
-          : scheme.surface,
-      alfa: LatarBuram.alfaPekat,
+      // Tanpa foto: kaca isi biasa, seperti kartu lainnya.
+      warna: pengguna.avatar.isEmpty ? context.kacaIsi.kartu : null,
+      pekat: true,
       bentuk: _bentukKartu,
-      // 9-R10: latar identitas hanyut sangat pelan.
-      hanyut: true,
+      // 9-R10: latar identitas hanyut sangat pelan. 9-C15: diam selama ada
+      // jam pasir yang berjalan (paling banyak dua gerak diam per layar).
+      hanyut:
+          statusMentor != StatusMentor.menunggu &&
+          context.read<AuthProvider>().mataKuliahMenunggu.isEmpty,
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -327,23 +353,50 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // Dasar: identitas dari logo + Self-Determination Theory
             // (kompeten) — cincin 3 warna logo terisi sesuai lencana yang
             // sudah didapat.
-            // 9-R10: avatar membal saat disentuh.
+            // 9-R10: avatar membal saat disentuh. 9-R24: dan membuka "Pilih
+            // avatar"; lencana pensilnya memberi tahu.
             KetukMengecil(
               ukuran: UkuranKetuk.tombol,
-              child: UserAvatar(
-                imagePath: pengguna.avatar,
-                size: _ukuranAvatarCincin,
-                nama: pengguna.nama,
-                cincin: CincinAvatar(
-                  nilai: progres.isEmpty ? 0 : didapat / progres.length,
-                  segmen: progres.length,
-                  tebal: _tebalCincinAvatar,
-                  jarak: _jarakCincinAvatar,
-                  warnaSegmen: [scheme.primary, warna.aksen, warna.lembut],
-                  warnaLatar: scheme.surfaceContainerHigh,
-                  semanticsLabel: ProfilStrings.lencanaTerkumpul(
-                    didapat,
-                    progres.length,
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  label: ProfilStrings.ubahAvatar,
+                  child: GestureDetector(
+                    key: ProfilScreen.kunciAvatar,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => ubahAvatar(context),
+                    child: Stack(
+                      children: [
+                        UserAvatar(
+                          imagePath: pengguna.avatar,
+                          size: _ukuranAvatarCincin,
+                          nama: pengguna.nama,
+                          cincin: CincinAvatar(
+                            nilai: progres.isEmpty
+                                ? 0
+                                : didapat / progres.length,
+                            segmen: progres.length,
+                            tebal: _tebalCincinAvatar,
+                            jarak: _jarakCincinAvatar,
+                            warnaSegmen: [
+                              scheme.primary,
+                              warna.aksen,
+                              warna.lembut,
+                            ],
+                            warnaLatar: scheme.surfaceContainerHigh,
+                            semanticsLabel: ProfilStrings.lencanaTerkumpul(
+                              didapat,
+                              progres.length,
+                            ),
+                          ),
+                        ),
+                        const Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: LencanaPensil(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -532,7 +585,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               warnaTeks: scheme.onPrimaryContainer,
             ),
           ),
-          const SizedBox(width: AppSizes.s),
+          const SizedBox(width: AppSizes.sm),
           Expanded(
             child: UbinStat(
               label: ProfilStrings.statJamBelajar,
@@ -545,13 +598,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
               warnaTeks: warna.onAksenContainer,
             ),
           ),
-          const SizedBox(width: AppSizes.s),
+          const SizedBox(width: AppSizes.sm),
           Expanded(
             child: UbinStat(
               label: ProfilStrings.statMateriDisimpan,
               nilai: AngkaBerjalan(materi),
-              warnaLatar: scheme.surfaceContainerLow,
-              warnaTeks: scheme.onSurface,
             ),
           ),
         ],
@@ -567,9 +618,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final rating = DummyData.ratingMentor(id);
     const target = DummyData.jamMinimalSertifikat;
 
-    return Card(
-      shape: _bentukKartu,
-      margin: EdgeInsets.zero,
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -672,9 +721,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final ukuran = LencanaItem.ukuranUntukSel(lebarIsi / kolom);
     final daftar = progres.take(kolom).toList();
 
-    return Card(
-      shape: _bentukKartu,
-      margin: EdgeInsets.zero,
+    return KartuKaca(
       child: Padding(
         padding: const EdgeInsets.all(_paddingKartu),
         child: Column(
@@ -741,61 +788,55 @@ class _ProfilScreenState extends State<ProfilScreen> {
       indent: _indenPemisah,
       color: scheme.surfaceContainerHighest,
     );
-    // 9-R9: kaca tipis bertepi cahaya; tanpa blur karena latarnya polos.
-    return KacaBuram.tipis(
-      warna: scheme.surfaceContainerLow,
-      bentuk: _bentukKartu,
-      buram: false,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            KetukMengecil(
-              child: ListTile(
-                leading: const Icon(Icons.groups),
-                title: const Text(ProfilStrings.menuSirkelSaya),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _bukaSirkelSaya,
-              ),
+    // 9-E15: satu kartu kaca isi untuk seluruh menu.
+    return KartuKaca(
+      child: Column(
+        children: [
+          KetukMengecil(
+            child: ListTile(
+              leading: const Icon(Icons.groups),
+              title: const Text(ProfilStrings.menuSirkelSaya),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _bukaSirkelSaya,
             ),
-            pemisah,
-            KetukMengecil(
-              child: ListTile(
-                leading: const Icon(Icons.bookmarks_outlined),
-                title: const Text(ProfilStrings.menuSimpanan),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
-                    Badge.count(
-                      count: jumlahSimpanan,
-                      isLabelVisible: jumlahSimpanan > 0,
-                    ),
-                    const SizedBox(width: AppSizes.s),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: _bukaSimpanan,
+          ),
+          pemisah,
+          KetukMengecil(
+            child: ListTile(
+              leading: const Icon(Icons.bookmarks_outlined),
+              title: const Text(ProfilStrings.menuSimpanan),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // P4: Badge jumlah item tersimpan; disembunyikan bila 0.
+                  Badge.count(
+                    count: jumlahSimpanan,
+                    isLabelVisible: jumlahSimpanan > 0,
+                  ),
+                  const SizedBox(width: AppSizes.s),
+                  const Icon(Icons.chevron_right),
+                ],
               ),
+              onTap: _bukaSimpanan,
             ),
-            pemisah,
-            KetukMengecil(
-              child: ListTile(
-                leading: const Icon(Icons.logout),
-                iconColor: scheme.error,
-                textColor: scheme.error,
-                title: const Text(ProfilStrings.keluar),
-                onTap: _keluar,
-              ),
+          ),
+          pemisah,
+          KetukMengecil(
+            child: ListTile(
+              leading: const Icon(Icons.logout),
+              iconColor: scheme.error,
+              textColor: scheme.error,
+              title: const Text(ProfilStrings.keluar),
+              onTap: _keluar,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 8-R2: kartu sorotan Profil (latar `sorotan`, sudut 28): judul ExtraBold,
+/// 8-R2: kartu sorotan Profil (kaca isi `sorotan`, sudut 28): judul ExtraBold,
 /// isi, lalu satu tombol aksi.
 class _KartuSorotan extends StatelessWidget {
   const _KartuSorotan({
@@ -811,29 +852,40 @@ class _KartuSorotan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = context.warna;
+    final bahan = context.kacaIsi;
     final text = Theme.of(context).textTheme;
+    final bentuk = bahan.bentukUtama(AppSizes.radiusSorotan);
     // 9-J6: Material (bukan Container), agar lapisan tekan baris "Memandu N
     // sirkel" tergambar di atas latar kartu, bukan tertutup olehnya.
-    return Material(
-      color: warna.sorotan,
-      borderRadius: BorderRadius.circular(AppSizes.radiusSorotan),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.l),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              judul,
-              style: text.titleLarge?.copyWith(
-                color: warna.onSorotan,
-                fontWeight: FontWeight.w800,
-              ),
+    return BayanganKaca(
+      bentuk: bentuk,
+      child: Material(
+        color: bahan.pekat(warna.sorotan),
+        shape: bentuk,
+        child: AlasKaca(
+          ragam: RagamKaca.utama,
+          warna: warna.sorotan,
+          bentuk: bentuk,
+          bertinta: true,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  judul,
+                  style: text.titleLarge?.copyWith(
+                    color: warna.onSorotan,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.xs),
+                isi,
+                const SizedBox(height: AppSizes.m),
+                aksi,
+              ],
             ),
-            const SizedBox(height: AppSizes.xs),
-            isi,
-            const SizedBox(height: AppSizes.m),
-            aksi,
-          ],
+          ),
         ),
       ),
     );

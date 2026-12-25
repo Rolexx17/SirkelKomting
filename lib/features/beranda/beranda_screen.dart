@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/kurikulum_data.dart';
@@ -15,18 +15,23 @@ import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/cover_image.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
-import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
+import '../../shared/widgets/tombol_kaca.dart';
 import '../../shared/widgets/ubin_stat.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../../state/auth_provider.dart';
@@ -34,6 +39,8 @@ import '../../state/materi_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../jelajah/aksi_mata_kuliah.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../materi/pembaca_materi_screen.dart';
 import '../notifikasi/notifikasi_screen.dart';
 import '../profil/lencana_progres.dart';
@@ -52,7 +59,7 @@ import 'widgets/hari_ini_card.dart';
 import 'widgets/lanjut_baca_card.dart';
 import 'widgets/mata_kuliah_sheet.dart';
 
-/// Tab Beranda: sapaan, kartu sesi berikutnya, carousel mata kuliah, jadwal
+/// Tab Beranda: sapaan, kartu sesi berikutnya, deretan mata kuliah, jadwal
 /// terdekat (layar lebar), dan rekomendasi sirkel. Navigasi bawah dipegang MainShell.
 /// Data dibaca dari Provider (Auth, Sirkel, Notifikasi), jadi Beranda ikut
 /// berubah setelah gabung/keluar sirkel atau membaca notifikasi.
@@ -86,6 +93,9 @@ class BerandaScreen extends StatefulWidget {
     return null;
   }
 
+  /// 9-C31: deretan kartu "Mata kuliahmu" (dipakai test).
+  static const kunciMataKuliah = ValueKey('deretan-mata-kuliah');
+
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
@@ -96,16 +106,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   static const _ukuranTitikBadge = 6.0;
 
-  /// 9-C5 (V3): lebar teks item carousel mata kuliah pada skala 1,0. Nama
+  /// 9-C5 (V3): lebar teks kartu mata kuliah pada skala 1,0. Nama
   /// terpanjang di kurikulum muat dua baris; ikut skala teks pengguna.
   static const _lebarTeksMk = 164.0;
 
-  /// Item = teks + padding teks (8 + 8) + padding bawaan CarouselView (4 + 4)
-  /// → 188 pada skala 1,0 (sebelumnya 140).
-  static const _paddingItemMk = AppSizes.s * 2 + AppSizes.xs * 2;
+  /// Kartu = teks + padding teks (12 + 12) → 188 pada skala 1,0, berjarak
+  /// [_jarakKartuMk]. 9-E16: 8 → 12, karena tepi kartunya bening. 9-C31:
+  /// jaraknya 12, sama dengan kartu lain (9-E17).
+  static const _paddingItemMk = AppSizes.sm * 2;
+  static const _jarakKartuMk = AppSizes.sm;
+
+  /// 9-C31: ruang di atas & bawah kartunya.
+  static const _ruangKartuMk = AppSizes.xs;
   static const _tinggiSampulMk = 84.0;
 
-  /// 8-C2: sudut kartu carousel mata kuliah (lebih kecil dari kartu 24 karena
+  /// 8-C2: sudut kartu mata kuliah (lebih kecil dari kartu 24 karena
   /// kartunya kecil).
   static const _radiusKartuMk = 20.0;
 
@@ -114,13 +129,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const _tebalCincinAvatar = 3.0;
   static const _jarakCincinAvatar = 2.0;
 
-  /// 9-C7: avatar kecil di bar ringkas, dan baris maksimum ringkasan minggu.
+  /// 9-C7: avatar kecil di bar ringkas (hanya bila maskot dimatikan), dan baris
+  /// maksimum ringkasan minggu.
   static const _ukuranAvatarRingkas = 28.0;
   static const _barisRingkasan = 2;
-
-  /// 9-C8: tinggi latar buram di bawah status bar: bar ringkas, sapaan, dan
-  /// bagian atas kartu sesi.
-  static const _tinggiLatar = 300.0;
 
   /// Tinggi bar progres lencana di ubin bento.
   static const _tinggiBarLencana = 6.0;
@@ -139,7 +151,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// 9-C5: ikon kecil di depan "N sirkel" dan "N materi".
   static const _ukuranIkonRingkasan = 14.0;
 
-  /// Mata kuliah yang tampil di carousel: awalnya seluruh KRS pengguna aktif
+  /// Mata kuliah yang tampil di deretannya: awalnya seluruh KRS pengguna aktif
   /// (data akademik), lalu bisa disaring lewat sheet "Atur".
   late List<String> _mataKuliah;
 
@@ -153,6 +165,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   Future<void> _bukaSesi(Sirkel sirkel, Sesi sesi) =>
       showSesiSheet(context, sirkel: sirkel, sesi: sesi);
+
+  /// 9-C25: kartu sesinya membesar menjadi Detail sirkel.
+  Future<void> _bukaDetailSesi(BuildContext kartu) {
+    final asal = kartu.widget as HariIniCard;
+    return bukaDetailSirkelDari(
+      kartu,
+      id: asal.sirkel.id,
+      pratinjau: asal.gambar,
+      radius: AppSizes.radiusSorotan,
+    );
+  }
 
   /// 9-C2 (U1): "Cari sirkel" di kartu ajakan → tab Jelajah, ber-filter mata
   /// kuliah KRS pertama yang punya sirkel mendatang (bila tidak ada, semua).
@@ -168,8 +191,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// 9-C2 (U2): bintang di kartu ajakan diketuk → sheet penilaian dengan
-  /// bintang itu sudah terisi. Setelah terkirim, kartu hilang sendiri karena
-  /// sesi tidak lagi "perlu dinilai".
+  /// bintang itu sudah terisi (9-C25: 0 = kartunya yang diketuk, belum terisi).
+  /// Setelah terkirim, kartu hilang sendiri karena sesi tidak lagi "perlu
+  /// dinilai".
   Future<void> _nilaiSesi(Sesi sesi, int bintang) async {
     AppHaptik.ringan();
     await showPenilaianSheet(context, sesi: sesi, bintangAwal: bintang);
@@ -220,8 +244,28 @@ class _BerandaScreenState extends State<BerandaScreen> {
     PulauAksi.dari(context).tampilkan(BerandaStrings.aturTersimpan);
   }
 
+  /// 9-E14: yang dikatakan maskot saat diketuk di Beranda.
+  PintasanMaskot _pintasan() {
+    final krs = context.read<AuthProvider>().akademik.krs;
+    final sirkel = context.read<SirkelProvider>();
+    return pintasanBeranda(
+      belumDibaca: context.read<NotifikasiProvider>().jumlahBelumDibaca,
+      adaSirkelKrs: sirkel.mendatang().any((s) => krs.contains(s.mataKuliah)),
+      sirkelTersimpan: sirkel.tersimpan.length,
+      materiTersimpan: context.read<MateriProvider>().tersimpan.length,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: (tujuan) => jalankanTujuan(context, tujuan),
+    // Kartu sesinya sudah di halaman ini.
+    sesiTerlihat: (_) => true,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     // Jadwal dihitung sekali per build dari waktu sekarang (data milik Ethan).
     final sirkelProvider = context.watch<SirkelProvider>();
     final sekarang = DateTime.now();
@@ -253,9 +297,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   label: BerandaScreen.labelSesi(sesi.waktu, sekarang),
                   sekarang: sekarang,
                   onBukaSesi: () => _bukaSesi(sirkelSesi, sesi),
+                  onBuka: _bukaDetailSesi,
                 )
               : null;
 
+          final mataKuliah = _bagianMataKuliah(context);
           final kiri = <Widget>[
             // 7-C2: kartu sambutan kecil untuk akun baru setelah tur selesai.
             if (context.watch<AuthProvider>().tampilKartuPanduan) ...[
@@ -278,10 +324,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             _ajakanPenilaian(context, sesiDinilai, sekarang),
             _lanjutBaca(context),
             const SizedBox(height: AppSizes.xl),
-            KeyedSubtree(
-              key: TurKunci.berandaMataKuliah,
-              child: _carouselMataKuliah(context),
-            ),
+            mataKuliah,
             // P7: ≥ 840 kolom kiri diisi "Jadwal terdekat" agar tidak ada ruang kosong.
             if (ukuran == WindowSize.expanded && sesiBerikutnya.isNotEmpty) ...[
               const SizedBox(height: AppSizes.xl),
@@ -289,20 +332,33 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ],
           ];
 
+          // 9-C31: jarak tepi halaman milik setiap bagian, bukan daftarnya,
+          // agar deretan mata kuliah bisa tergulir sampai ke tepi layar.
+          final kiriBerjarak = [
+            for (final bagian in kiri)
+              identical(bagian, mataKuliah) ? bagian : _berjarak(bagian),
+          ];
+          // Lebar isi satu kolom di susunan dua kolom.
+          final lebarKolom = math.max(
+            0.0,
+            (constraints.maxWidth - AppSizes.pagePadding * 2 - AppSizes.xl) / 2,
+          );
+
           // 9-C7: sapaan + nama = judul besar ala iOS. Digulir, ia menyusut
-          // menjadi bar kaca berisi avatar kecil, "Beranda", dan lonceng.
-          final halaman = CustomScrollView(
+          // menjadi bar kaca berisi maskot, "Beranda", dan lonceng.
+          // 9-J15: latarnya LatarHalaman milik MainShell.
+          return CustomScrollView(
             slivers: [
               _judulBesar(context),
               SliverTarikSegarkan(onSegarkan: _segarkan),
               SliverPadding(
                 // 9-C6: ruang bawah + tinggi bar navigasi kaca (padding bawah
                 // MediaQuery), agar isi terakhir bisa digulir ke atas bar.
-                padding: EdgeInsets.fromLTRB(
-                  AppSizes.pagePadding,
-                  AppSizes.s,
-                  AppSizes.pagePadding,
-                  AppSizes.pagePadding + MediaQuery.paddingOf(context).bottom,
+                padding: EdgeInsets.only(
+                  top: AppSizes.s,
+                  bottom:
+                      AppSizes.pagePadding +
+                      MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverToBoxAdapter(
                   // 8-C2: isi Beranda masuk bertahap saat pertama tampil,
@@ -316,23 +372,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
+                            SizedBox(
+                              width: lebarKolom + AppSizes.pagePadding * 2,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: kiri,
+                                children: kiriBerjarak,
                               ),
                             ),
-                            const SizedBox(width: AppSizes.xl),
-                            Expanded(child: _rekomendasi(context, kolom: 1)),
+                            const SizedBox(
+                              width: AppSizes.xl - AppSizes.pagePadding,
+                            ),
+                            SizedBox(
+                              width: lebarKolom,
+                              child: _rekomendasi(context, kolom: 1),
+                            ),
                           ],
                         )
                       else ...[
-                        ...kiri,
+                        ...kiriBerjarak,
                         const SizedBox(height: AppSizes.xl),
                         // P7: 600–839 rekomendasi 2 kolom; < 600 satu kolom.
-                        _rekomendasi(
-                          context,
-                          kolom: ukuran == WindowSize.medium ? 2 : 1,
+                        _berjarak(
+                          _rekomendasi(
+                            context,
+                            kolom: ukuran == WindowSize.medium ? 2 : 1,
+                          ),
                         ),
                       ],
                     ],
@@ -341,27 +405,33 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ],
           );
-          // 9-C8: warna halaman datang dari gambar nyata yang sedang relevan:
-          // sampul sesi terdekat, diburamkan besar di belakang sapaan.
-          return LatarKepala(
-            path: _gambarLatar(context, sirkelSesi),
-            tinggi: MediaQuery.paddingOf(context).top + _tinggiLatar,
-            // 9-C9: latar hanyut sangat pelan saat Beranda diam.
-            hanyut: true,
-            child: halaman,
-          );
         },
       ),
     );
   }
 
-  /// 9-C8: gambar latar kepala: sampul sesi terdekat, avatar pengguna bila
-  /// tidak ada sesi, atau ilustrasi aplikasi untuk akun tanpa foto.
-  String _gambarLatar(BuildContext context, Sirkel? sirkelSesi) {
-    if (sirkelSesi != null) return sirkelSesi.cover;
-    final avatar = context.watch<AuthProvider>().pengguna?.avatar ?? '';
-    return avatar.isEmpty ? AppAssets.onboarding1 : avatar;
-  }
+  /// Jarak halaman di kiri & kanan satu bagian.
+  static Widget _berjarak(Widget bagian) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
+    child: bagian,
+  );
+
+  /// Bagian "Mata kuliahmu". 9-C31: deretannya selebar layar, sedangkan yang
+  /// disorot tur tetap selebar isi halamannya.
+  Widget _bagianMataKuliah(BuildContext context) => Stack(
+    children: [
+      Positioned(
+        left: AppSizes.pagePadding,
+        right: AppSizes.pagePadding,
+        top: 0,
+        bottom: 0,
+        child: IgnorePointer(
+          child: SizedBox.expand(key: TurKunci.berandaMataKuliah),
+        ),
+      ),
+      _mataKuliahmu(context),
+    ],
+  );
 
   /// 9-C7: tarik-untuk-segarkan. Pengingat sesi (N menit sebelum mulai) dan
   /// kabar mentor dihitung ulang dari jam sekarang, jadi bisa muncul lewat
@@ -372,8 +442,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// 9-C7: kepala Beranda sebagai [SliverJudulBesar] khusus: avatar bercincin,
-  /// sapaan, nama, dan ringkasan minggu ini; bar ringkasnya avatar kecil +
-  /// "Beranda". Ikon menu (ponsel) dan lonceng tetap di bar saat digulir.
+  /// sapaan, nama, dan ringkasan minggu ini; bar ringkasnya maskot + "Beranda"
+  /// (9-C16; tanpa maskot: avatar kecil). Ikon menu (ponsel) dan lonceng tetap di
+  /// bar saat digulir.
   /// Dasar: Apple HIG — kontinuitas ruang: identitas pengguna ikut menyusut
   /// ke bar, bukan hilang.
   Widget _judulBesar(BuildContext context) {
@@ -476,13 +547,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
       judul: ShellStrings.beranda,
       halamanTab: true,
       bisaDisegarkan: true,
-      tembusDiPuncak: true,
       lebarIsi: double.infinity,
       // P9: ikon menu membuka Drawer MainShell. Di layar lebar Drawer dibuka
       // dari ikon menu di NavigationRail, jadi di sini hanya untuk ponsel.
       leading: context.isCompact
           ? Builder(
-              builder: (context) => KetukMengecil(
+              builder: (context) => TombolBar(
                 child: IconButton(
                   tooltip: ShellStrings.menu,
                   icon: const Icon(Icons.menu),
@@ -495,25 +565,29 @@ class _BerandaScreenState extends State<BerandaScreen> {
         _lonceng(context),
         const SizedBox(width: AppSizes.s),
       ],
-      judulRingkas: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          UserAvatar(
-            imagePath: pengguna.avatar,
-            nama: pengguna.nama,
-            size: _ukuranAvatarRingkas,
-          ),
-          const SizedBox(width: AppSizes.s),
-          Flexible(
-            child: Text(
-              ShellStrings.beranda,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleMedium,
+      // 9-C16: tempat avatar kecilnya ditinggali maskot; dua lingkaran
+      // bersebelahan terlalu ramai. 9-C28: kecuali maskotnya di rail.
+      judulRingkas: context.maskotDiJudul
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                UserAvatar(
+                  imagePath: pengguna.avatar,
+                  nama: pengguna.nama,
+                  size: _ukuranAvatarRingkas,
+                ),
+                const SizedBox(width: AppSizes.s),
+                Flexible(
+                  child: Text(
+                    ShellStrings.beranda,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
       kepala: KepalaBesar(
         tinggi: (lebar) => math.max(_ukuranAvatarHeader, tinggiTeks(lebar)),
         isi: kepala,
@@ -522,21 +596,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// Lonceng ber-badge titik di bar atas (tetap terlihat saat digulir).
+  /// 9-C18: selalu di lingkaran kacanya, juga di puncak halaman.
   Widget _lonceng(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     // P10: Selector — hanya lonceng yang dibangun ulang saat jumlah belum
     // dibaca berubah (bukan seluruh header/Beranda).
     return Selector<NotifikasiProvider, int>(
       selector: (_, n) => n.jumlahBelumDibaca,
-      builder: (context, belumDibaca, _) => KetukMengecil(
+      builder: (context, belumDibaca, _) => TombolKaca(
         child: IconButton(
           tooltip: BerandaStrings.tooltipNotifikasi,
           onPressed: _bukaNotifikasi,
-          // 8-C2: lonceng dalam lingkaran surfaceContainerHigh 44.
-          style: IconButton.styleFrom(
-            backgroundColor: scheme.surfaceContainerHigh,
-            fixedSize: const Size.square(AppSizes.circleButton),
-          ),
           // P3: Badge titik tampil hanya bila masih ada notifikasi belum dibaca.
           // Umpan balik: titik mengecil sampai hilang setelah semua dibaca.
           icon: TweenAnimationBuilder<double>(
@@ -715,11 +784,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       switchInCurve: AppMotion.kurva,
       switchOutCurve: AppMotion.kurva,
-      transitionBuilder: (child, animasi) => SizeTransition(
-        sizeFactor: animasi,
-        alignment: Alignment.topLeft,
-        child: FadeTransition(opacity: animasi, child: child),
-      ),
+      transitionBuilder: (child, animasi) =>
+          MembukaHalus(animasi: animasi, child: child),
       child: isi,
     );
   }
@@ -750,6 +816,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           sesi: dinilai,
           sekarang: sekarang,
           onPilihBintang: (bintang) => _nilaiSesi(dinilai, bintang),
+          onBuka: () => _nilaiSesi(dinilai, 0),
         ),
       );
     }
@@ -757,31 +824,31 @@ class _BerandaScreenState extends State<BerandaScreen> {
       duration: AppMotion.durasi(context, AppMotion.sedang),
       switchInCurve: AppMotion.kurva,
       switchOutCurve: AppMotion.kurva,
-      transitionBuilder: (child, animasi) => SizeTransition(
-        sizeFactor: animasi,
-        // Pengganti axisAlignment -1 (rata atas) sejak Flutter 3.41.
-        alignment: Alignment.topLeft,
-        child: FadeTransition(opacity: animasi, child: child),
-      ),
+      transitionBuilder: (child, animasi) =>
+          MembukaHalus(animasi: animasi, child: child),
       child: isi,
     );
   }
 
-  Widget _carouselMataKuliah(BuildContext context) {
+  Widget _mataKuliahmu(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    // P7: tinggi carousel ikut skala teks pengguna agar nama mata kuliah tidak terpotong.
+    // P7: tinggi deretan ikut skala teks pengguna agar nama mata kuliah tidak terpotong.
     // Tinggi = sampul + nama 2 baris (9-C5) + jarak + ringkasan (7-C1) +
-    // padding teks (atas-bawah) + padding bawaan item CarouselView (4 + 4).
+    // padding teks (atas-bawah) + ruang kartu (4 + 4).
     final skala = MediaQuery.textScalerOf(context);
     final tinggiNama = skala.scale(_tinggiNamaMk) * _barisNamaMk;
     final tinggiTeks =
         tinggiNama + AppSizes.xs + skala.scale(_tinggiRingkasanMk);
-    final lebarItem =
+    final lebarKartu =
         _lebarTeksMk * skala.scale(AppSizes.m) / AppSizes.m + _paddingItemMk;
-    final tinggiCarousel =
-        _tinggiSampulMk + tinggiTeks + AppSizes.s * 2 + AppSizes.xs * 2;
+    final tinggiDeretan =
+        _tinggiSampulMk +
+        tinggiTeks +
+        AppSizes.s +
+        AppSizes.sm +
+        _ruangKartuMk * 2;
     final krsKosong = context.watch<AuthProvider>().akademik.krs.isEmpty;
 
     // 7-C1: jumlah sirkel mendatang & materi per mata kuliah (ringkasan kartu
@@ -798,82 +865,117 @@ class _BerandaScreenState extends State<BerandaScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Keterangan "KRS 2026/2027 Ganjil" menunjukkan data dari sistem akademik.
-        SectionHeader(
-          title: BerandaStrings.mataKuliahmu,
-          subtitle: BerandaStrings.krs(labelTahunAkademik(DateTime.now())),
-          actionLabel: krsKosong ? null : BerandaStrings.atur,
-          onAction: _aturMataKuliah,
+        _berjarak(
+          SectionHeader(
+            title: BerandaStrings.mataKuliahmu,
+            subtitle: BerandaStrings.krs(labelTahunAkademik(DateTime.now())),
+            actionLabel: krsKosong ? null : BerandaStrings.atur,
+            onAction: _aturMataKuliah,
+          ),
         ),
         const SizedBox(height: AppSizes.s),
         if (krsKosong)
-          Text(
-            BerandaStrings.krsKosong,
-            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          _berjarak(
+            Text(
+              BerandaStrings.krsKosong,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           )
         else
           SizedBox(
-            height: tinggiCarousel,
-            // P6: CarouselView Material 3. Berbeda dengan ListView horizontal, setiap
-            // item sudah berbentuk kartu yang bisa diketuk (onTap), dan efek riak
-            // disediakan otomatis.
-            // 9-C5 (V3): shrinkExtent = itemExtent, jadi item di tepi tidak
-            // menyempit (nama mata kuliah tidak disusun ulang lalu terpotong);
-            // item berikutnya mengintip sebagai tanda bisa digeser.
-            child: CarouselView(
-              itemExtent: lebarItem,
-              shrinkExtent: lebarItem,
-              backgroundColor: scheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_radiusKartuMk),
+            height: tinggiDeretan,
+            // 9-C31: P5: ListView mendatar. CarouselView tidak punya jarak awal di
+            // deretannya, jadi kartunya terpotong di margin halaman; di sini
+            // kartu pertama sejajar judulnya dan deretannya tergulir sampai ke
+            // tepi layar beserta bayangannya.
+            // 9-C5 (V3): kartunya tidak pernah menyempit; yang berikutnya
+            // mengintip sebagai tanda bisa digeser.
+            child: ClipRect(
+              clipper: const PotongSamping(),
+              child: ListView.builder(
+                key: BerandaScreen.kunciMataKuliah,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                // Jarak setelah kartu terakhir sudah termasuk di sini.
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.pagePadding,
+                  _ruangKartuMk,
+                  AppSizes.pagePadding - _jarakKartuMk,
+                  _ruangKartuMk,
+                ),
+                itemExtent: lebarKartu + _jarakKartuMk,
+                itemCount: _mataKuliah.length,
+                itemBuilder: (context, i) {
+                  final mk = _mataKuliah[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: _jarakKartuMk),
+                    child: _kartuMataKuliah(
+                      mk,
+                      sirkel: jumlahSirkel(mk),
+                      materi: jumlahMateri(mk),
+                      tinggiNama: tinggiNama,
+                    ),
+                  );
+                },
               ),
-              // 7-C1: kartu membuka sheet "Lihat sirkel / Lihat materi"
-              // (tanpa jalan buntu), bukan langsung Jelajah yang bisa kosong.
-              onTap: (i) {
-                final mk = _mataKuliah[i];
-                _bukaMataKuliah(mk, jumlahSirkel(mk), jumlahMateri(mk));
-              },
-              children: [
-                for (final mk in _mataKuliah)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: CoverImage(
-                          path: KurikulumData.sampul(mk),
-                          radius: 0,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(AppSizes.s),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Tinggi tetap dua baris: ringkasan semua kartu
-                            // sejajar walau namanya hanya satu baris.
-                            SizedBox(
-                              height: tinggiNama,
-                              child: Text(
-                                mk,
-                                maxLines: _barisNamaMk,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSizes.xs),
-                            _ringkasan(jumlahSirkel(mk), jumlahMateri(mk)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
             ),
           ),
       ],
     );
   }
+
+  /// 7-C1: diketuk, kartunya membuka sheet "Lihat sirkel / Lihat materi" (tanpa
+  /// jalan buntu), bukan langsung Jelajah yang bisa kosong. 9-E15: kaca isi,
+  /// sampulnya disisipkan di dalamnya.
+  Widget _kartuMataKuliah(
+    String mk, {
+    required int sirkel,
+    required int materi,
+    required double tinggiNama,
+  }) => KartuKaca(
+    shape: context.kacaIsi.bentuk(_radiusKartuMk),
+    child: InkWell(
+      onTap: () => _bukaMataKuliah(mk, sirkel, materi),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SampulSisipan(
+              radiusKartu: _radiusKartuMk,
+              child: CoverImage(path: KurikulumData.sampul(mk), radius: 0),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.sm,
+              AppSizes.s,
+              AppSizes.sm,
+              AppSizes.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Tinggi tetap dua baris: ringkasan semua kartu sejajar walau
+                // namanya hanya satu baris.
+                SizedBox(
+                  height: tinggiNama,
+                  child: Text(
+                    mk,
+                    maxLines: _barisNamaMk,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: AppSizes.xs),
+                _ringkasan(sirkel, materi),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   /// 9-C5: "N sirkel" dan "N materi" berikon (ringkas, tidak terpotong), atau
   /// "Belum ada sirkel" bila keduanya 0. Wrap: turun baris bila tidak muat.
@@ -908,10 +1010,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final warna = context.warna;
     final text = Theme.of(context).textTheme;
 
-    // 8-C2: latar aksenContainer (warna logo), sudut 24 dari tema kartu.
-    return Card(
+    // 8-C2: latar aksenContainer (warna logo); bentuk kacanya dari tema kartu.
+    return KartuKaca(
       margin: EdgeInsets.zero,
-      color: warna.aksenContainer,
+      ragam: RagamKaca.warna,
+      color: context.kacaIsi.berwarna(warna.aksenContainer),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSizes.m,
@@ -924,9 +1027,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
             Icon(Icons.auto_stories_outlined, color: warna.onAksenContainer),
             const SizedBox(width: AppSizes.sm),
             Expanded(
-              child: Text(
-                BerandaStrings.panduanSambutan,
-                style: text.bodyMedium?.copyWith(color: warna.onAksenContainer),
+              // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSizes.s),
+                child: Text(
+                  BerandaStrings.panduanSambutan,
+                  style: text.bodyMedium?.copyWith(
+                    color: warna.onAksenContainer,
+                  ),
+                ),
               ),
             ),
             KetukMengecil(
@@ -979,7 +1088,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ).cari(sesi.sirkelId)
               case final sirkel?)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSizes.s),
+              padding: const EdgeInsets.only(bottom: AppSizes.sm),
               child: SesiCard(
                 sirkel: sirkel,
                 sesi: sesi,
@@ -1027,7 +1136,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             title: BerandaStrings.rekomendasiKosongJudul,
             message: BerandaStrings.rekomendasiKosongPesan,
             ringkas: true,
-            // Latar kepala & cincin sesi sudah bergerak: paling banyak dua.
+            // Paling banyak dua gerak diam di Beranda.
             mengapung: false,
             action: KetukMengecil(
               child: OutlinedButton(

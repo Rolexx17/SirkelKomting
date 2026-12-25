@@ -19,6 +19,8 @@ import '../features/sirkel/denah_screen.dart';
 import '../features/sirkel/detail_sirkel_screen.dart';
 import '../features/sirkel_saya/sirkel_saya_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../shared/widgets/latar_buram.dart';
+import 'gambar_latar.dart';
 
 /// Nama route (path) semua layar dan tabel pemetaannya ke widget layar (Bagian 12.5).
 class AppRoutes {
@@ -58,11 +60,14 @@ class AppRoutes {
   // `pushNamed(route, arguments: id)`. Id (String) tersimpan di RouteSettings,
   // lalu layar tujuan membacanya lewat `ModalRoute.of(context)?.settings.arguments`.
   // Karena itu cukup tabel `routes` biasa, tanpa onGenerateRoute.
+  //
+  // 9-J15: setiap halaman dibungkus LatarHalaman di sini, satu-satunya tempat selain
+  // MainShell (gambarnya mengikuti tab). Splash berlatar primary penuh.
   static final Map<String, WidgetBuilder> routes = {
     splash: (_) => const SplashScreen(),
-    onboarding: (_) => const OnboardingScreen(),
-    masuk: (_) => const MasukScreen(),
-    daftar: (_) => const DaftarScreen(),
+    onboarding: _berlatar(gambarLatarAwal, const OnboardingScreen()),
+    masuk: _berlatar(gambarLatarAwal, const MasukScreen()),
+    daftar: _berlatar(gambarLatarAwal, const DaftarScreen()),
     // 7.4: argumen int (opsional) = tab awal, dipakai MainShell.kembaliKeShell
     // bila halaman tanpa MainShell di bawahnya perlu kembali ke tab tertentu.
     home: (context) => MainShell(
@@ -71,19 +76,36 @@ class AppRoutes {
         _ => MainShell.tabBeranda,
       },
     ),
-    notifikasi: (_) => const NotifikasiScreen(),
-    sirkelSaya: (_) => const SirkelSayaScreen(),
-    detailSirkel: (_) => const DetailSirkelScreen(),
-    buatSirkel: (_) => const BuatSirkelScreen(),
-    detailMateri: (_) => const DetailMateriScreen(),
-    pembacaMateri: (_) => const PembacaMateriRute(),
-    pengajuanMentor: (_) => const PengajuanMentorScreen(),
-    denah: (_) => const DenahScreen(),
-    simpanan: (_) => const SimpananScreen(),
-    pengaturan: (_) => const PengaturanScreen(),
-    bantuan: (_) => const BantuanScreen(),
-    tentang: (_) => const TentangScreen(),
-    ketentuan: (_) => const KetentuanScreen(),
-    panduan: (_) => const PanduanScreen(),
+    notifikasi: _berlatar(gambarLatarUmum, const NotifikasiScreen()),
+    sirkelSaya: _berlatar(gambarLatarUmum, const SirkelSayaScreen()),
+    detailSirkel: _berlatar(gambarLatarSirkel, const DetailSirkelScreen()),
+    buatSirkel: _berlatar(gambarLatarUmum, const BuatSirkelScreen()),
+    detailMateri: _berlatar(gambarLatarMateri, const DetailMateriScreen()),
+    // 9-J17: tanpa cincin, agar halaman bacaan tetap tenang.
+    pembacaMateri: _berlatar(
+      gambarLatarMateri,
+      const PembacaMateriRute(),
+      cincin: false,
+    ),
+    pengajuanMentor: _berlatar(gambarLatarUmum, const PengajuanMentorScreen()),
+    denah: _berlatar(gambarLatarUmum, const DenahScreen()),
+    simpanan: _berlatar(gambarLatarUmum, const SimpananScreen()),
+    pengaturan: _berlatar(gambarLatarUmum, const PengaturanScreen()),
+    bantuan: _berlatar(gambarLatarUmum, const BantuanScreen()),
+    tentang: _berlatar(gambarLatarUmum, const TentangScreen()),
+    ketentuan: _berlatar(gambarLatarUmum, const KetentuanScreen()),
+    panduan: _berlatar(gambarLatarUmum, const PanduanScreen()),
   };
+
+  /// Halaman [layar] di atas LatarHalaman bergambar [gambar]. Builder: hanya
+  /// latarnya yang dibangun ulang saat gambarnya berganti.
+  static WidgetBuilder _berlatar(
+    String Function(BuildContext context) gambar,
+    Widget layar, {
+    bool cincin = true,
+  }) =>
+      (_) => Builder(
+        builder: (context) =>
+            LatarHalaman(path: gambar(context), cincin: cincin, child: layar),
+      );
 }

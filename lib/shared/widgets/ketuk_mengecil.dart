@@ -4,6 +4,10 @@ import 'package:flutter/gestures.dart' show kPressTimeout, kTouchSlop;
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
+import '../../core/theme/bahan_isi.dart';
+import 'alas_kaca.dart';
+import 'kaca_buram.dart';
+import 'kaca_isi.dart';
 
 /// 9-J9: seberapa dalam elemen ditekan dan setinggi apa pantulannya. Makin
 /// kecil elemennya, makin besar geraknya, agar sama-sama terlihat.
@@ -76,6 +80,15 @@ class KetukMengecil extends StatefulWidget {
     FloatingActionButton() ||
     Switch() => UkuranKetuk.tombol,
     _ => UkuranKetuk.kartu,
+  };
+
+  static bool _chip(Widget child) => switch (child) {
+    RawChip() ||
+    FilterChip() ||
+    ChoiceChip() ||
+    InputChip() ||
+    ActionChip() => true,
+    _ => false,
   };
 
   /// false bila [child] adalah kontrol yang sedang nonaktif.
@@ -204,7 +217,33 @@ class KetukMengecilState extends State<KetukMengecil>
       onPointerMove: _geser,
       onPointerUp: _lepas,
       onPointerCancel: _dibatalkan,
-      child: ScaleTransition(scale: _skala, child: widget.child),
+      child: ScaleTransition(scale: _skala, child: _berkaca(context)),
+    );
+  }
+
+  /// 9-J17: kartu & tombol di dalamnya membelok lebih kuat selama ditekan.
+  /// 9-E16: semua chip dibungkus widget ini, jadi alas kacanya dipasang di
+  /// sini, di satu tempat.
+  Widget _berkaca(BuildContext context) {
+    // 9-J18: semua tombol juga dibungkus widget ini, jadi bayangannya di sini.
+    final isi = switch (widget.child) {
+      final ButtonStyleButton tombol => BayanganTombol(
+        aktif: tombol.enabled,
+        child: tombol,
+      ),
+      final lain => lain,
+    };
+    if (!KacaIsi.diizinkan) return isi;
+    return LingkupKetuk(
+      skala: _skala,
+      ditekan: _ukuran.tekan,
+      child: KetukMengecil._chip(widget.child)
+          ? AlasBelakang(
+              sasaran: SasaranAlas.badanChip,
+              bentuk: context.kacaIsi.kapsul,
+              child: isi,
+            )
+          : isi,
     );
   }
 }

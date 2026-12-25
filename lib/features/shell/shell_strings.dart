@@ -8,6 +8,12 @@ class ShellStrings {
   static const profil = 'Profil';
   static const menu = 'Menu';
 
+  // 9-C11: info singkat di atas kapsul tab.
+  /// Tooltip & label pembaca layar, contoh "Limit & Turunan, Besok, 19.00".
+  static String infoSingkat(String judul, String keterangan) =>
+      '$judul, $keterangan';
+  static const sembunyikan = 'Sembunyikan';
+
   // Drawer
   static const sirkelSaya = 'Sirkel saya';
   static const simpanan = 'Simpanan';

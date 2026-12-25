@@ -5,19 +5,25 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/alas_kaca.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
 import '../../shared/widgets/tarik_segarkan.dart';
@@ -26,6 +32,9 @@ import '../../state/auth_provider.dart';
 import '../../state/notifikasi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../buat_sirkel/buka_buat_sirkel.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
+import '../shell/main_shell.dart';
 import '../sirkel/detail_sirkel_screen.dart';
 import '../sirkel/sirkel_layout.dart';
 import '../sirkel/sirkel_strings.dart';
@@ -140,6 +149,7 @@ class JelajahScreen extends StatefulWidget {
     super.key,
     this.kataKunciAwal = '',
     this.mataKuliahAwal,
+    this.krsAwal = false,
     this.hariIni,
   });
 
@@ -149,6 +159,9 @@ class JelajahScreen extends StatefulWidget {
   /// Filter mata kuliah awal, misalnya saat kartu "Mata kuliahmu" di Beranda
   /// diketuk (7-J2). Tampil sebagai InputChip; kolom cari tetap kosong.
   final String? mataKuliahAwal;
+
+  /// 9-E14: true = chip "KRS saya" menyala sejak awal.
+  final bool krsAwal;
 
   /// Tanggal acuan waktu "Hari ini" & "Minggu ini". null = hari ini; diisi
   /// tanggal tetap saat test.
@@ -211,6 +224,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     if (mataKuliah != null) {
       _filter = FilterSirkel(mataKuliah: {mataKuliah});
     }
+    if (widget.krsAwal) _filter = _filter.denganKrs(true, _krs);
   }
 
   @override
@@ -334,12 +348,64 @@ class _JelajahScreenState extends State<JelajahScreen> {
   /// 9-J3: chip "KRS saya" — KRS dibaca saat diketuk, jadi selalu milik
   /// pengguna yang sedang masuk.
   void _pilihKrs(bool aktif) {
-    final krs = context.read<AuthProvider>().akademik.krs.toSet();
+    final krs = _krs;
     _ubahHasil(() => _filter = _filter.denganKrs(aktif, krs));
   }
 
+  Set<String> get _krs => context.read<AuthProvider>().akademik.krs.toSet();
+
+  /// 9-E14: false = daftarnya kosong; "Atur ulang filter" sudah ada di sana.
+  bool _adaHasil = false;
+
+  /// 9-E14: yang dikatakan maskot saat diketuk di Jelajah.
+  PintasanMaskot _pintasan() {
+    final sirkel = context.read<SirkelProvider>();
+    final sekarang = DateTime.now();
+    return pintasanJelajah(
+      muat: hitungSirkelMuat(
+        sirkel.mendatang(sekarang),
+        krs: _krs,
+        sekarang: sekarang,
+        diikuti: sirkel.sudahGabung,
+        bentrok: sirkel.cariBentrok,
+      ),
+      sudahDitampilkan: _filter.hanyaKrs && _filter.hanyaAdaKursi,
+      bisaAturUlang:
+          _adaHasil && (_filter.aktif || _cari.text.trim().isNotEmpty),
+      sirkelTersimpan: sirkel.tersimpan.length,
+    );
+  }
+
+  void _jalankanPintasan(TujuanPintasan tujuan) {
+    switch (tujuan.jenis) {
+      case JenisTujuan.tampilkanMuat:
+        final krs = _krs;
+        _ubahHasil(() {
+          _cari.clear();
+          _filter = FilterSirkel(
+            hanyaAdaKursi: true,
+            hanyaKrs: true,
+            krs: krs,
+            urutan: _filter.urutan,
+          );
+        });
+      case JenisTujuan.aturUlangFilter:
+        _aturUlangSemua();
+      case _:
+        jalankanTujuan(context, tujuan);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LingkupPintasan(
+    hitung: _pintasan,
+    jalankan: _jalankanPintasan,
+    sesiTerlihat: MainShell.maybeOf(context)?.sesiDiInfo,
+    daftarKartu: true,
+    child: _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final sirkelProvider = context.watch<SirkelProvider>();
     // Sirkel yang sudah selesai tidak tampil di Jelajah.
     final mendatang = sirkelProvider.mendatang();
@@ -349,6 +415,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
       filter: _filter,
       hariIni: widget.hariIni,
     );
+    _adaHasil = hasil.isNotEmpty;
 
     // Bila waktu cepat sendiri sudah membuat hasil kosong (misalnya malam hari
     // atau hari Minggu), tampilkan pesan khusus, bukan pesan pencarian biasa.
@@ -404,7 +471,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
     // cari yang menempel; bar ringkas ditiadakan dan chip ikut tergulir.
     final chipMenempel = !landscapeHp(context);
     final tinggiChip = _tinggiChip(context);
-    const tinggiCari = AppSizes.searchBarHeight + AppSizes.s;
+    const tinggiCari = AppSizes.s + AppSizes.searchBarHeight + AppSizes.s;
 
     return Scaffold(
       // 7-J1: FAB Buat sirkel melayang di kanan bawah Jelajah pada semua ukuran
@@ -423,8 +490,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
             )
           : null,
       body: SafeArea(
-        // Tepi atas diurus SliverJudulBesar (bar kacanya sampai ke balik
-        // status bar), tepi bawah oleh ruangBawah.
+        // Tepi atas diurus SliverJudulBesar, tepi bawah oleh ruangBawah.
         top: false,
         bottom: false,
         // P6: CustomScrollView agar judul, chip, dan grid ikut tergulir bersama
@@ -440,9 +506,6 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 subjudul: JelajahStrings.subjudul,
                 halamanTab: true,
                 bisaDisegarkan: true,
-                // 9-J8: kaca tipis; kolom cari & chip di atasnya punya latar
-                // sendiri, jadi teksnya tetap terbaca.
-                varianKaca: VarianKaca.tipis,
                 tinggiBar: chipMenempel ? kToolbarHeight : 0,
                 lebarIsi: double.infinity,
                 bawah: PreferredSize(
@@ -452,7 +515,13 @@ class _JelajahScreenState extends State<JelajahScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(height: tinggiCari, child: _barisCari(context)),
+                      SizedBox(
+                        height: tinggiCari,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSizes.s),
+                          child: _barisCari(context),
+                        ),
+                      ),
                       if (chipMenempel)
                         SizedBox(
                           height: tinggiChip,
@@ -582,6 +651,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
 
   /// Kolom cari, tombol "Batal" (hanya saat mencari), dan tombol filter.
   Widget _barisCari(BuildContext context) {
+    final bahan = context.kacaIsi;
     // GlobalKey kolom cari & tombol filter dipakai tur pengenalan.
     final cari = SearchBar(
       key: TurKunci.cariJelajah,
@@ -594,7 +664,16 @@ class _JelajahScreenState extends State<JelajahScreen> {
       ),
       leading: const Icon(Icons.search),
       // Pencarian langsung: setiap ketikan membangun ulang daftar.
-      onChanged: (_) => _ubahHasil(() {}),
+      onChanged: (_) {
+        _ubahHasil(() {});
+        // 9-R16: maskot melirik ke kolomnya.
+        KendaliMaskot.bersama.reaksi(
+          ReaksiMaskot.cari,
+          sasaran: KendaliMaskot.titikTengah(
+            TurKunci.cariJelajah.currentContext,
+          ),
+        );
+      },
       onSubmitted: (_) => setState(_catatPencarian),
     );
     // 8-J2: tombol filter bulat tonal di samping kolom cari, dengan Badge
@@ -610,7 +689,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             fixedSize: const Size.square(AppSizes.searchBarHeight),
-          ),
+            // 9-J15: kaca isi, sama dengan kolom cari di sampingnya.
+            backgroundColor: bahan.isian,
+            shape: bahan.kapsul,
+          ).copyWith(backgroundBuilder: bahan.solid ? null : AlasTombol.ikon),
           onPressed: _bukaFilter,
         ),
       ),
@@ -643,7 +725,15 @@ class _JelajahScreenState extends State<JelajahScreen> {
           padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
           child: Row(
             children: [
-              Expanded(child: cari),
+              // 9-E16: SearchBar tidak punya tempat untuk alas, jadi alasnya di
+              // belakang.
+              Expanded(
+                child: AlasBelakang(
+                  sasaran: SasaranAlas.utuh,
+                  bentuk: bahan.kapsul,
+                  child: cari,
+                ),
+              ),
               batal,
               const SizedBox(width: AppSizes.s),
               filter,
@@ -872,7 +962,7 @@ class _JelajahScreenState extends State<JelajahScreen> {
                 avatar: Icon(Icons.menu_book, color: scheme.onPrimary),
                 label: Text(mk),
                 labelStyle: TextStyle(color: scheme.onPrimary),
-                backgroundColor: scheme.primary,
+                backgroundColor: context.kacaIsi.utama,
                 deleteIconColor: scheme.onPrimary,
                 side: BorderSide.none,
                 onDeleted: () => _hapusMataKuliah(mk),
@@ -886,7 +976,10 @@ class _JelajahScreenState extends State<JelajahScreen> {
           PegasTerpilih(
             terpilih: _filter.hanyaKrs,
             child: FilterChip(
-              avatar: const Icon(Icons.school_outlined),
+              avatar: Icon(
+                Icons.school_outlined,
+                color: _filter.hanyaKrs ? scheme.onPrimary : null,
+              ),
               label: const Text(JelajahStrings.chipKrs),
               selected: _filter.hanyaKrs,
               onSelected: _pilihKrs,
@@ -935,8 +1028,9 @@ class _JelajahScreenState extends State<JelajahScreen> {
 /// kartu. Lebarnya mengikuti label yang beranimasi (0 ms bila animasi mati),
 /// jadi tidak memakai `isExtended` yang berganti seketika.
 ///
-/// 9-J8: berbahan kaca bertint primary; kartu di belakangnya terlihat samar,
-/// sedangkan ikon & teksnya onPrimary (kontras ≥ 4,5:1, diuji).
+/// 9-J8: berbahan kaca. 9-J13: kaca cair tanpa warna primary, agar kartu di
+/// belakangnya terlihat dan tertekuk di tepinya; ikon & teksnya onSurface
+/// (kontras ≥ 4,5:1, diuji) dan hurufnya tebal.
 /// 9-J9: membal saat diketuk; [onPressed] menerima context tombol ini agar
 /// halaman Buat sirkel membesar dari kotaknya.
 class _FabBuatSirkel extends StatelessWidget {
@@ -952,8 +1046,8 @@ class _FabBuatSirkel extends StatelessWidget {
       onPressed: () => onPressed(context),
       tooltip: JelajahStrings.buatSirkel,
       // Alfa 0: latar sebenarnya digambar KacaBuram.
-      backgroundColor: scheme.primary.withValues(alpha: 0),
-      foregroundColor: scheme.onPrimary,
+      backgroundColor: scheme.surfaceContainer.withValues(alpha: 0),
+      foregroundColor: scheme.onSurface,
       // Tanpa label: ikon 24 + padding 16 + 16 = 56 → lingkaran.
       extendedPadding: const EdgeInsets.symmetric(horizontal: AppSizes.m),
       extendedIconLabelSpacing: 0,
@@ -975,8 +1069,8 @@ class _FabBuatSirkel extends StatelessWidget {
     return KetukMengecil(
       ukuran: UkuranKetuk.tombol,
       child: KacaBuram.tipis(
-        warna: scheme.primary,
-        alfa: KacaBuram.alfaTint(scheme.brightness),
+        warna: scheme.surfaceContainer,
+        cair: true,
         sorotSentuh: true,
         child: tombol,
       ),
@@ -992,8 +1086,8 @@ class _GambarFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ColoredBox(
-      color: scheme.primary,
-      child: Center(child: Icon(Icons.add, color: scheme.onPrimary)),
+      color: scheme.surfaceContainerHigh,
+      child: Center(child: Icon(Icons.add, color: scheme.onSurface)),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
@@ -83,10 +84,10 @@ class _MataKuliahSheet extends StatelessWidget {
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSizes.l,
+          AppSizes.tepiPermukaan,
           0,
-          AppSizes.l,
-          AppSizes.l,
+          AppSizes.tepiPermukaan,
+          AppSizes.tepiPermukaan,
         ),
         child: bertahapkan(
           Column(
@@ -122,12 +123,7 @@ class _MataKuliahSheet extends StatelessWidget {
               ] else ...[
                 // 8-C2: dua pilihan dalam satu kartu bergrup (sudut 24), ikon
                 // dalam lingkaran tonal.
-                Material(
-                  color: scheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                KartuKaca(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

@@ -35,7 +35,7 @@ class _AnggotaSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.pagePadding,
+              horizontal: AppSizes.tepiPermukaan,
             ),
             child: Text(
               SirkelStrings.anggota(sirkel.anggota.length, sirkel.kuota),
@@ -52,7 +52,7 @@ class _AnggotaSheet extends StatelessWidget {
               children: [
                 if (sirkel.anggota.isEmpty)
                   const Padding(
-                    padding: EdgeInsets.all(AppSizes.pagePadding),
+                    padding: EdgeInsets.all(AppSizes.tepiPermukaan),
                     child: EmptyState(
                       ikon: Icons.group_add_outlined,
                       title: SirkelStrings.belumAdaAnggota,
@@ -97,7 +97,7 @@ class _BarisOrang extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.pagePadding,
+        horizontal: AppSizes.tepiPermukaan,
       ),
       // Nama ikut dikirim: akun baru tanpa foto tampil sebagai inisial.
       leading: UserAvatar(

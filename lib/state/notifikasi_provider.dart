@@ -2,11 +2,12 @@ import 'package:flutter/foundation.dart';
 
 import '../data/dummy/dummy_data.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import 'pengaturan_provider.dart';
 
 /// State global notifikasi pengguna aktif: daftar, jumlah belum dibaca (badge),
 /// tandai dibaca, tambah notifikasi (dipanggil provider lain), dan 9-C1:
-/// antrean kabar baru untuk banner di atas layar (BannerKabar).
+/// antrean kabar baru yang disampaikan maskot (BannerKabar).
 class NotifikasiProvider extends ChangeNotifier {
   NotifikasiProvider() {
     aturUlangKabar();
@@ -24,7 +25,13 @@ class NotifikasiProvider extends ChangeNotifier {
   /// Akun pemilik [_terlihat]; berganti akun → kunci dihitung ulang.
   String? _akunTerlihat;
   final List<Notifikasi> _antrean = [];
+
+  /// 9-C26: id kabar di antrean yang muncul karena aksi pengguna.
+  final Set<String> _karenaAksi = {};
   bool _layarNotifikasiTerbuka = false;
+
+  /// true selama layar Notifikasi terbuka.
+  bool get layarNotifikasiTerbuka => _layarNotifikasiTerbuka;
 
   /// 9-R2: banyak penahan banner yang aktif (lihat [tahanKabar]).
   int _penahan = 0;
@@ -33,6 +40,10 @@ class NotifikasiProvider extends ChangeNotifier {
   /// banner sedang ditahan (9-R2).
   Notifikasi? get kabarAktif =>
       _penahan > 0 || _antrean.isEmpty ? null : _antrean.first;
+
+  /// 9-C26: true bila kabar [id] akibat aksi pengguna (lencana dari menyimpan
+  /// materi), jadi ia menunggu konfirmasi aksinya selesai tampil.
+  bool kabarKarenaAksi(String id) => _karenaAksi.contains(id);
 
   /// true selama banner ditahan (mis. dialog gabung terbuka).
   bool get kabarDitahan => _penahan > 0;
@@ -70,6 +81,7 @@ class NotifikasiProvider extends ChangeNotifier {
       ..clear()
       ..addAll(DummyData.notifikasi.map(_kunci));
     _antrean.clear();
+    _karenaAksi.clear();
     _aksi = null;
   }
 
@@ -98,23 +110,25 @@ class NotifikasiProvider extends ChangeNotifier {
         if (n.belumDibaca) n.id,
     };
     _antrean.removeWhere((n) => !belumDibaca.contains(n.id));
+    _karenaAksi.removeWhere((id) => !_antrean.any((n) => n.id == id));
   }
 
   // ---------------- Pulau aksi (9-C9) ----------------
-  // Konfirmasi singkat ("Sirkel disimpan") di pulau yang sama dengan kabar.
+  // Konfirmasi singkat ("Sirkel disimpan") dari maskot yang sama dengan kabar.
   // Bukan notifikasi: tidak masuk daftar dan tidak menambah badge.
   int _nomorAksi = 0;
-  ({int nomor, String teks})? _aksi;
+  ({int nomor, String teks, bool hati})? _aksi;
 
   /// true selama BannerKabar terpasang (diatur olehnya); bila false,
   /// PulauAksi menampilkan konfirmasinya sendiri di Overlay.
   bool pulauTerpasang = false;
 
   /// Konfirmasi yang menunggu atau sedang tampil; hanya satu (yang terbaru).
-  ({int nomor, String teks})? get aksiAktif => _aksi;
+  ({int nomor, String teks, bool hati})? get aksiAktif => _aksi;
 
-  void tampilkanAksi(String teks) {
-    _aksi = (nomor: ++_nomorAksi, teks: teks);
+  /// 9-R16: [hati] = maskotnya menyampaikannya dengan tanda hati (disimpan).
+  void tampilkanAksi(String teks, {bool hati = false}) {
+    _aksi = (nomor: ++_nomorAksi, teks: teks, hati: hati);
     notifyListeners();
   }
 
@@ -129,7 +143,7 @@ class NotifikasiProvider extends ChangeNotifier {
   /// Menutup kabar aktif (habis waktu, digeser, atau diketuk); antrean maju.
   void tutupKabar() {
     if (_antrean.isEmpty) return;
-    _antrean.removeAt(0);
+    _karenaAksi.remove(_antrean.removeAt(0).id);
     notifyListeners();
   }
 
@@ -139,6 +153,7 @@ class NotifikasiProvider extends ChangeNotifier {
     _layarNotifikasiTerbuka = terbuka;
     if (terbuka && _antrean.isNotEmpty) {
       _antrean.clear();
+      _karenaAksi.clear();
       notifyListeners();
     }
   }
@@ -192,26 +207,40 @@ class NotifikasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menambah notifikasi baru di urutan teratas (belum dibaca).
+  /// Menambah notifikasi baru di urutan teratas (belum dibaca). [teks] untuk
+  /// layar Notifikasi, [pesan] untuk maskot (9-E13).
   ///
   /// 9-C1: [tampilkanBanner] false untuk gema aksi pengguna yang SUDAH diberi
   /// umpan balik saat itu (dialog gabung, SnackBar terbit/laporan/lepas,
   /// halaman hasil pengajuan). Notifikasi turunan yang ikut muncul karena aksi
   /// yang sama (misalnya pengingat sesi baru) juga tidak dimunculkan.
+  ///
+  /// 9-C26: [karenaAksi] true untuk kabar yang diakibatkan aksi pengguna dan
+  /// konfirmasinya tampil di pulau aksi: sebabnya disampaikan dulu.
   void tambah({
     required String teks,
+    required PesanSingkat pesan,
     required JenisNotifikasi jenis,
     String? gambar,
     String? sirkelId,
     bool tampilkanBanner = true,
+    bool karenaAksi = false,
   }) {
     DummyData.tambahNotifikasi(
       teks: teks,
+      pesan: pesan,
       jenis: jenis,
       gambar: gambar,
       sirkelId: sirkelId,
     );
+    final sebelumnya = {for (final n in _antrean) n.id};
     _periksaKabar(tampilkan: tampilkanBanner);
+    if (karenaAksi) {
+      _karenaAksi.addAll([
+        for (final n in _antrean)
+          if (!sebelumnya.contains(n.id) && n.jenis == jenis) n.id,
+      ]);
+    }
     notifyListeners();
   }
 

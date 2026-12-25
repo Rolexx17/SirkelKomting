@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +15,7 @@ import '../../state/sirkel_provider.dart';
 import 'avatar_stack.dart';
 import 'cover_image.dart';
 import 'ikon_simpan.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'menu_konteks.dart';
@@ -22,6 +25,9 @@ import 'ukuran_halus.dart';
 import 'user_avatar.dart';
 
 /// Kartu ringkasan satu sirkel. Dipakai di Beranda, Jelajah, Sirkel Saya, dan Simpanan.
+///
+/// 9-E15: kartu kaca isi (warna & tepi cahaya dari tema) dengan sampul yang
+/// disisipkan di dalamnya ([SampulSisipan]).
 ///
 /// 8-J2 (clean-playful): sampul berpil (kiri atas mode + lokasi singkat,
 /// kanan atas status/sisa kursi kritis + penanda simpan), badan dengan eyebrow
@@ -102,6 +108,7 @@ class SirkelCard extends StatelessWidget {
   /// Porsi lebar maksimum teks sisa kursi di baris keterisian; teksnya
   /// mengecil bila lebih panjang, sehingga bar selalu punya ruang.
   static const _porsiSisa = 0.6;
+  static const _lebarBarMinimum = 24.0;
 
   /// 9-J7: di bawah lebar isi ini (× skala teks) wajah anggota disembunyikan
   /// lebih dulu, agar bar dan sisa kursi tetap terbaca di kartu sempit.
@@ -115,7 +122,11 @@ class SirkelCard extends StatelessWidget {
   /// Sampul kartu. Umpan balik: cross-fade saat sampul diganti (pratinjau Buat
   /// Sirkel).
   Widget _sampul(BuildContext context) {
-    final tinggi = compact ? AppSizes.coverCardCompact : AppSizes.coverCard;
+    // 9-E15: jarak tepi atas diambil dari tinggi sampul, jadi tinggi kartu (dan
+    // sel grid yang menghitungnya) tidak berubah.
+    final tinggi =
+        (compact ? AppSizes.coverCardCompact : AppSizes.coverCard) -
+        AppSizes.sisipanSampul;
     final gambar = AnimatedSwitcher(
       duration: AppMotion.durasi(context, AppMotion.sedang),
       child: sirkel.cover.isEmpty
@@ -273,56 +284,71 @@ class SirkelCard extends StatelessWidget {
     final skala =
         MediaQuery.textScalerOf(context).scale(AppSizes.m) / AppSizes.m;
     final tampil = sirkel.anggota.take(_maksAvatar).toList();
+    final sisaOrang = sirkel.anggota.length - tampil.length;
+    final lebarAvatar = AvatarStack.lebarUntuk(
+      tampil.length + (sisaOrang > 0 ? 1 : 0),
+      size: AppSizes.avatarS,
+    );
     // P7: LayoutBuilder membaca lebar kartu untuk memutuskan isi baris.
     return LayoutBuilder(
-      builder: (context, batas) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSizes.avatarS),
-        child: Row(
-          children: [
-            if (tampil.isNotEmpty &&
-                batas.maxWidth >= _lebarTanpaAvatar * skala) ...[
-              AvatarStack(
-                images: [for (final a in tampil) a.avatar],
-                // 9-C3: inisial untuk peserta tanpa foto.
-                nama: [for (final a in tampil) a.nama],
-                size: AppSizes.avatarS,
-                extra: sirkel.anggota.length - tampil.length,
-              ),
-              const SizedBox(width: AppSizes.s),
-            ],
-            // Bar tipis anggota ÷ kuota, merah bila kritis.
-            Expanded(
-              child: LinearProgressIndicator(
-                value: rasioKeterisian(sirkel),
-                minHeight: _tinggiBar,
-                borderRadius: BorderRadius.circular(_tinggiBar / 2),
-                color: kritis ? scheme.error : scheme.primary,
-                backgroundColor: scheme.surfaceContainerHighest,
-                semanticsLabel: SirkelStrings.semantikKeterisian(
-                  sirkel.anggota.length,
-                  sirkel.kuota,
+      builder: (context, batas) {
+        final tampilAvatar =
+            tampil.isNotEmpty && batas.maxWidth >= _lebarTanpaAvatar * skala;
+        // 9-C10: deretan avatar lebih lebar, jadi teks sisa kursi menyisakan
+        // ruang untuk bar.
+        final lebarSisa = math.min(
+          batas.maxWidth * _porsiSisa,
+          batas.maxWidth -
+              (tampilAvatar ? lebarAvatar + AppSizes.s : 0) -
+              AppSizes.s -
+              _lebarBarMinimum,
+        );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.avatarS),
+          child: Row(
+            children: [
+              if (tampilAvatar) ...[
+                AvatarStack(
+                  images: [for (final a in tampil) a.avatar],
+                  // 9-C3: inisial untuk peserta tanpa foto.
+                  nama: [for (final a in tampil) a.nama],
+                  size: AppSizes.avatarS,
+                  extra: sisaOrang,
                 ),
-              ),
-            ),
-            if (tampilSisa) ...[
-              const SizedBox(width: AppSizes.s),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: batas.maxWidth * _porsiSisa,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    SirkelStrings.sisaKursi(sirkel.sisaKursi),
-                    style: Theme.of(context).textTheme.labelMedium,
+                const SizedBox(width: AppSizes.s),
+              ],
+              // Bar tipis anggota ÷ kuota, merah bila kritis.
+              Expanded(
+                child: LinearProgressIndicator(
+                  value: rasioKeterisian(sirkel),
+                  minHeight: _tinggiBar,
+                  borderRadius: BorderRadius.circular(_tinggiBar / 2),
+                  color: kritis ? scheme.error : scheme.primary,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  semanticsLabel: SirkelStrings.semantikKeterisian(
+                    sirkel.anggota.length,
+                    sirkel.kuota,
                   ),
                 ),
               ),
+              if (tampilSisa) ...[
+                const SizedBox(width: AppSizes.s),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: math.max(0, lebarSisa)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      SirkelStrings.sisaKursi(sirkel.sisaKursi),
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -411,7 +437,7 @@ class SirkelCard extends StatelessWidget {
     final kartu = KetukMengecil(
       enabled: ketuk != null,
       lepasSaatDitahan: menuKonteks,
-      child: Card(
+      child: KartuKaca(
         child: InkWell(
           onTap: ketuk,
           child: Column(
@@ -420,27 +446,31 @@ class SirkelCard extends StatelessWidget {
             children: [
               // P6: Stack menumpuk pil mode/lokasi di kiri atas dan status +
               // penanda simpan di kanan atas sampul.
-              Stack(
-                children: [
-                  _sampul(context),
-                  Positioned(
-                    left: AppSizes.sm,
-                    top: AppSizes.sm,
-                    right: AppSizes.sm,
-                    // 8.2b: lebar pil dibaca agar baris tidak pernah
-                    // overflow. Prioritas: status kanan (data asli) tetap
-                    // terbaca; lokasi di pil mode disembunyikan lebih dulu
-                    // saat sempit; semua teks pil satu baris + elipsis.
-                    child: LayoutBuilder(
-                      builder: (context, batas) => _barisPil(
-                        context,
-                        lebar: batas.maxWidth,
-                        status: statusSampul,
-                        disimpan: disimpan,
+              // 9-E15: sampul disisipkan 8 px di dalam kartu kaca; sudutnya
+              // sepusat dengan sudut kartu, dan pilnya sepusat dengan sampul.
+              SampulSisipan(
+                child: Stack(
+                  children: [
+                    _sampul(context),
+                    Positioned(
+                      left: AppSizes.xs,
+                      top: AppSizes.xs,
+                      right: AppSizes.xs,
+                      // 8.2b: lebar pil dibaca agar baris tidak pernah
+                      // overflow. Prioritas: status kanan (data asli) tetap
+                      // terbaca; lokasi di pil mode disembunyikan lebih dulu
+                      // saat sempit; semua teks pil satu baris + elipsis.
+                      child: LayoutBuilder(
+                        builder: (context, batas) => _barisPil(
+                          context,
+                          lebar: batas.maxWidth,
+                          status: statusSampul,
+                          disimpan: disimpan,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(

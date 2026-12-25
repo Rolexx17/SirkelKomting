@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/theme/warna_sirkel.dart';
+import 'kendali_maskot.dart';
 import 'logo_sirkel.dart';
+import 'reaksi_maskot.dart';
 
 /// 9-J7: tarik-untuk-segarkan gaya iOS. Letakkan tepat di bawah
 /// SliverJudulBesar (dengan `bisaDisegarkan: true`): celah berisi indikator
@@ -18,7 +20,8 @@ import 'logo_sirkel.dart';
 /// selesai bila gerak dikurangi). Getar saat tarikan cukup jauh sudah
 /// dilakukan CupertinoSliverRefreshControl, jadi tidak ditambah AppHaptik.
 ///
-/// 9-C9: indikatornya cincin logo Sirkel ([CincinTarik]).
+/// 9-C9: indikatornya cincin logo Sirkel ([CincinTarik]). 9-R16: maskot melihat
+/// ke sana, lalu senang setelah selesai.
 ///
 /// Dasar: Apple HIG — manipulasi langsung: isi ditarik dengan jari dan
 /// menjawab saat itu juga.
@@ -26,6 +29,9 @@ class SliverTarikSegarkan extends StatelessWidget {
   const SliverTarikSegarkan({super.key, required this.onSegarkan});
 
   final VoidCallback onSegarkan;
+
+  /// Dari maskot di kanan judul ke indikator di tengah bawahnya.
+  static const _arahIndikator = Offset(-2, 1);
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +46,11 @@ class SliverTarikSegarkan extends StatelessWidget {
       ),
       onRefresh: () async {
         final jeda = AppMotion.durasi(context, AppMotion.segarkan);
+        final maskot = KendaliMaskot.bersama
+          ..reaksi(ReaksiMaskot.segarkan, arah: _arahIndikator);
         onSegarkan();
         await Future<void>.delayed(jeda);
+        maskot.reaksi(ReaksiMaskot.segar);
       },
     );
   }

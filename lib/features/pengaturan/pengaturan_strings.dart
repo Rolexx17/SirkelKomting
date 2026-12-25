@@ -1,3 +1,7 @@
+import 'package:flutter/material.dart' show ThemeMode;
+
+import '../../state/pengaturan_provider.dart' show ModeGerak;
+
 /// Teks statis layar Pengaturan, Bantuan & FAQ, dan Tentang Sirkel.
 class PengaturanStrings {
   PengaturanStrings._();
@@ -8,8 +12,33 @@ class PengaturanStrings {
   static const terang = 'Terang';
   static const gelap = 'Gelap';
   static const ikutiSistem = 'Ikuti sistem';
+
+  // 9-C27: baris yang membuka sheet, dan nilainya saat ini.
+  static const tema = 'Tema';
+  static String namaTema(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => terang,
+    ThemeMode.dark => gelap,
+    ThemeMode.system => ikutiSistem,
+  };
+  static const gerakDanKaca = 'Gerak dan kaca';
+  static String namaGerak(ModeGerak mode) => switch (mode) {
+    ModeGerak.selaluTampil => gerakSelalu,
+    ModeGerak.ikutiSistem => gerakSistem,
+    ModeGerak.kurangi => gerakKurangi,
+  };
+  static String nilaiGerakDanKaca(
+    ModeGerak mode, {
+    required bool kurangiTransparansi,
+  }) => '${namaGerak(mode)}${kurangiTransparansi ? ', tanpa kaca' : ''}';
+
+  static const bagianMaskot = 'Maskot';
+  // 9-R14: maskot di judul setiap halaman (9-C16).
+  static const maskot = 'Tampilkan maskot';
+  // 9-J14: maskot menyapa tanpa diketuk; 9-J20: dan bercerita fakta acak.
+  static const sapaanMaskot = 'Sapaan dan fakta acak';
+  // 9-J22: suara pendek.
+  static const suara = 'Suara';
   // 9-C7: gerak & animasi.
-  static const gerak = 'Gerak & animasi';
   static const gerakSelalu = 'Selalu tampil';
   static const gerakSelaluSub = 'Walau animasi di HP dimatikan';
   static const gerakSistem = ikutiSistem;
@@ -23,6 +52,9 @@ class PengaturanStrings {
       'Bar, sheet, dan dialog kaca menjadi warna solid';
   static const notifikasi = 'Notifikasi';
   static const pengingatSesi = 'Pengingat sesi';
+  static String menitSebelumnya(int menit) => '$menit menit sebelumnya';
+  static const mati = 'Mati';
+  static const ingatkanSaya = 'Ingatkan saya';
   static const pengingatSesiSub = 'Kabar di Notifikasi sebelum sesi dimulai';
   static String ingatkan(int menit) => 'Ingatkan $menit menit sebelum sesi';
   static String menit(int n) => '$n menit';

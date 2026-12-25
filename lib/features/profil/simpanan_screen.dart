@@ -3,18 +3,22 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/models/materi.dart';
 import '../../data/models/sirkel.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/materi_card.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/pulau_aksi.dart';
 import '../../shared/widgets/reaksi_gulir.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/sliver_daftar_kartu.dart';
+import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/materi_provider.dart';
 import '../../state/sirkel_provider.dart';
 import '../materi/detail_materi_screen.dart';
@@ -53,6 +57,9 @@ List<String> sisipkanKembali(List<String> daftar, String id, int posisi) {
 class SimpananScreen extends StatefulWidget {
   const SimpananScreen({super.key});
 
+  /// Argumen route: langsung membuka tab Materi (9-E14).
+  static const tabMateri = 1;
+
   @override
   State<SimpananScreen> createState() => _SimpananScreenState();
 }
@@ -76,23 +83,22 @@ class _SimpananScreenState extends State<SimpananScreen> {
     if (hasil.posisi == -1) return;
     _aturTersimpan(hasil.daftar, sirkel: sirkel);
 
+    PulauAksi.dari(context).tutup();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            sirkel ? ProfilStrings.sirkelDihapus : ProfilStrings.materiDihapus,
-          ),
-          action: SnackBarAction(
-            label: ProfilStrings.urungkan,
-            onPressed: () {
-              if (!mounted) return;
-              _aturTersimpan(
-                sisipkanKembali(_idTersimpan(sirkel: sirkel), id, hasil.posisi),
-                sirkel: sirkel,
-              );
-            },
-          ),
+        snackBarUrungkan(
+          context,
+          teks: sirkel
+              ? ProfilStrings.sirkelDihapus
+              : ProfilStrings.materiDihapus,
+          onUrungkan: () {
+            if (!mounted) return;
+            _aturTersimpan(
+              sisipkanKembali(_idTersimpan(sirkel: sirkel), id, hasil.posisi),
+              sirkel: sirkel,
+            );
+          },
         ),
       );
   }
@@ -124,22 +130,32 @@ class _SimpananScreenState extends State<SimpananScreen> {
 
     return DefaultTabController(
       length: 2,
+      initialIndex: switch (ModalRoute.settingsOf(context)?.arguments) {
+        SimpananScreen.tabMateri => SimpananScreen.tabMateri,
+        _ => 0,
+      },
       animationDuration: AppMotion.durasi(context, AppMotion.panjang),
-      // 9-R8: judul besar tergulir, TabBar menempel di bar kaca.
+      // 9-R8: judul besar tergulir, TabBar menempel di kepala halaman.
       child: HalamanTabJudulBesar(
         judul: ProfilStrings.simpananJudul,
         // Pindah tab lewat TabBar saja: geser mendatar dipakai Dismissible
         // (geser kartu ke kiri untuk menghapus).
         bisaDigeser: false,
-        tabBar: TabBar(
-          // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-          indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
-          indicatorAnimation: TabIndicatorAnimation.elastic,
-          onTap: getarTab,
-          tabs: [
-            Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
-            Tab(text: ProfilStrings.tabMateri(materi.length)),
-          ],
+        // 9-C19: wadahnya sama dengan Sirkel saya.
+        tabBar: TabTersegmen(
+          tabBar: TabBar(
+            // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+            indicator: IndikatorKaca.untuk(
+              Theme.of(context).colorScheme,
+              solid: context.kacaIsi.solid,
+            ),
+            indicatorAnimation: TabIndicatorAnimation.elastic,
+            onTap: getarTab,
+            tabs: [
+              Tab(text: ProfilStrings.tabSirkel(sirkel.length)),
+              Tab(text: ProfilStrings.tabMateri(materi.length)),
+            ],
+          ),
         ),
         tab: [
           _isiTab(
@@ -261,7 +277,9 @@ class _SimpananScreenState extends State<SimpananScreen> {
   double _tinggiBarAtas(BuildContext context) =>
       MediaQuery.viewPaddingOf(context).top +
       kToolbarHeight +
-      kTextTabBarHeight;
+      kTextTabBarHeight +
+      TabTersegmen.jarakDalam * 2 +
+      SliverJudulBesar.sisipBawah * 2;
 
   Widget _gridSirkel(BuildContext context, List<Sirkel> daftar) {
     // P7: 1 kolom di ponsel, 2 di 600–839, 3 di ≥ 840 (sama dengan Jelajah).

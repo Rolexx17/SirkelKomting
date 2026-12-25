@@ -16,8 +16,8 @@ import '../../core/constants/app_motion.dart';
 /// jumlah lencana); [nilai] mengisi ruas berurutan searah jarum jam.
 ///
 /// Isi beranimasi dari 0 ke [nilai] saat pertama tampil, dan dari nilai lama
-/// ke nilai baru saat [nilai] berubah ([AppMotion.cincin]); 0 ms bila
-/// animasi dimatikan.
+/// ke nilai baru saat [nilai] berubah (selama [lama]); 0 ms bila animasi
+/// dimatikan.
 class CincinProgres extends StatelessWidget {
   const CincinProgres({
     super.key,
@@ -30,6 +30,8 @@ class CincinProgres extends StatelessWidget {
     this.warnaSegmen,
     this.segmen,
     this.membal = false,
+    this.lama = AppMotion.cincin,
+    this.isiPenuh = false,
     this.child,
   });
 
@@ -62,13 +64,33 @@ class CincinProgres extends StatelessWidget {
   /// materi tuntas).
   final bool membal;
 
-  /// Isi di tengah cincin.
+  /// 9-R12: lama gerak ke nilai baru. Cincin yang nilainya berubah setiap
+  /// detik memakai durasi pendek agar geraknya tidak saling menyambung.
+  final Duration lama;
+
+  /// 9-E12: true = [child] sendiri berbentuk lingkaran dan mengatur jaraknya
+  /// dari cincin (avatar), jadi boleh mengisi seluruh bagian dalamnya.
+  final bool isiPenuh;
+
+  /// Isi di tengah cincin. 9-E12: dibatasi ke persegi selebar [porsiIsi] dari
+  /// diameter dalam cincin dan mengecil bila tidak muat, sehingga tidak pernah
+  /// menyentuh cincinnya (kecuali [isiPenuh]).
   final Widget? child;
+
+  /// Sisi persegi isi terhadap diameter dalam. Persegi terbesar di dalam
+  /// lingkaran bersisi 0,707 diameternya, jadi keempat sudutnya selalu di dalam.
+  static const porsiIsi = 0.70;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final target = nilai.isNaN ? 0.0 : nilai.clamp(0.0, 1.0);
+    final isiTengah = child == null || isiPenuh
+        ? child
+        : SizedBox.square(
+            dimension: math.max(0, ukuran - tebal * 2) * porsiIsi,
+            child: FittedBox(fit: BoxFit.scaleDown, child: child),
+          );
 
     return Semantics(
       container: true,
@@ -80,7 +102,7 @@ class CincinProgres extends StatelessWidget {
         // pernah null (jebakan assertion di brief).
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: target),
-          duration: AppMotion.durasi(context, AppMotion.cincin),
+          duration: AppMotion.durasi(context, lama),
           curve: membal ? AppMotion.kurvaMembalTipis : AppMotion.kurva,
           builder: (context, isi, tengah) => CustomPaint(
             painter: PelukisCincin(
@@ -94,7 +116,7 @@ class CincinProgres extends StatelessWidget {
             ),
             child: tengah,
           ),
-          child: child == null ? null : Center(child: child),
+          child: isiTengah == null ? null : Center(child: isiTengah),
         ),
       ),
     );

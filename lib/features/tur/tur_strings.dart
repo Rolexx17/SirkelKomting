@@ -1,6 +1,6 @@
 /// Teks statis tur pengenalan akun baru (7-R2: judul + manfaat; 9-R1: petunjuk
 /// "Ketuk tab …" hanya untuk langkah tab, langkah lain memakai tombol Lanjut;
-/// 9-R6: tur bisa dilewati dan petunjuk tab menyebut letak tabnya).
+/// 9-R6: tur bisa dilewati; 9-R15: letak tabnya ditunjuk panah, bukan kata).
 class TurStrings {
   TurStrings._();
 
@@ -14,6 +14,9 @@ class TurStrings {
   static const turDilewati =
       'Tur bisa dibuka lagi dari Menu → Panduan aplikasi';
 
+  // 9-R15: elemen yang disorot diketuk, tetapi aksinya akan meninggalkan tur.
+  static const setelahTur = 'Bisa kamu coba setelah tur';
+
   // Kartu sambutan (sebelum langkah 1)
   static const sambutanJudul = 'Selamat datang di Sirkel';
   static const sambutanIsi =
@@ -23,6 +26,10 @@ class TurStrings {
 
   // Kartu ringkasan (penutup)
   static const ringkasanJudul = 'Kamu siap belajar bareng!';
+
+  // 9-R16: hanya bila maskotnya dinyalakan.
+  static const perkenalanMaskot =
+      'Aku ada di samping judul. Ketuk aku kalau butuh jalan pintas';
   static const ringkasanCari = 'Cari & gabung sirkel';
   static const ringkasanJadwal = 'Ikuti jadwal & lihat denah';
   static const ringkasanMateri = 'Baca materi';
@@ -38,8 +45,7 @@ class TurStrings {
   // Langkah 2 — tab Jelajah (tab)
   static const jelajahJudul = 'Jelajah';
   static const jelajahIsi = 'Semua sirkel yang bisa kamu ikuti ada di sini.';
-  static const jelajahPetunjuk = 'Ketuk tab Jelajah di bawah';
-  static const jelajahPetunjukSamping = 'Ketuk tab Jelajah di samping';
+  static const jelajahPetunjuk = 'Ketuk tab Jelajah';
 
   // Langkah 3–4 — Jelajah (lihat)
   static const cariJudul = 'Cari & saring';
@@ -52,18 +58,18 @@ class TurStrings {
   // Langkah 5 — tab Materi (tab)
   static const materiJudul = 'Ruang materi';
   static const materiIsi = 'Baca ringkasan materi tiap mata kuliah kapan saja.';
-  static const materiPetunjuk = 'Ketuk tab Materi di bawah';
-  static const materiPetunjukSamping = 'Ketuk tab Materi di samping';
+  static const materiPetunjuk = 'Ketuk tab Materi';
 
-  // Langkah 6 — Ruang materi (lihat)
+  // Langkah 6 — Ruang materi (lihat; chipnya sungguh bisa dicoba)
   static const krsJudul = 'KRS saya';
   static const krsIsi = 'Materi mata kuliah KRS-mu ada di sini.';
+  static const krsNyalaJudul = 'Ini materi KRS-mu';
+  static const krsNyalaIsi = 'Hanya mata kuliah semester ini yang tampil.';
 
   // Langkah 7 — tab Profil (tab)
   static const profilJudul = 'Profil';
   static const profilIsi = 'Lihat status mentor, lencana, dan simpananmu.';
-  static const profilPetunjuk = 'Ketuk tab Profil di bawah';
-  static const profilPetunjukSamping = 'Ketuk tab Profil di samping';
+  static const profilPetunjuk = 'Ketuk tab Profil';
 
   // Langkah 8 — Profil (lihat; peserta: Jadi mentor, mentor: status mentor)
   static const mentorJudul = 'Jadi mentor';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
@@ -10,6 +11,7 @@ import '../../features/sirkel/denah_screen.dart';
 import '../../features/sirkel_saya/jadwal_util.dart';
 import '../../features/sirkel_saya/sirkel_saya_strings.dart';
 import 'avatar_stack.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'label_status.dart';
 import 'mode_badge.dart';
@@ -157,11 +159,11 @@ class SesiCard extends StatelessWidget {
       ),
     );
 
-    // Warna latar kartu dari CardTheme (surfaceContainerLow), sama dengan
-    // bingkai AvatarStack di atas.
+    // 9-E15: kaca isi dari CardTheme. Kartu ini tidak bersampul; blok tanggalnya
+    // sudah berjarak 12 dari tepi.
     return KetukMengecil(
       enabled: onTap != null,
-      child: Card(
+      child: KartuKaca(
         child: InkWell(onTap: onTap, child: isi),
       ),
     );
@@ -269,9 +271,12 @@ class _BarisAksi extends StatelessWidget {
           // memakai label status bersama (tertiary + ikon).
           child: Align(
             alignment: Alignment.centerLeft,
-            child: sesiBerlangsung(sesi.waktu, sekarang)
+            child: sesiBerlangsung(sesi.waktu, sekarang, durasi: sesi.durasi)
                 ? LabelStatus(JenisStatus.berlangsung, gaya: gaya)
-                : Text(teksMulai(sesi.waktu, sekarang), style: gaya),
+                : Text(
+                    teksMulai(sesi.waktu, sekarang, durasi: sesi.durasi),
+                    style: gaya,
+                  ),
           ),
         ),
         const SizedBox(width: AppSizes.s),
@@ -309,7 +314,7 @@ class TombolAksiSesi extends StatelessWidget {
   final DateTime sekarang;
   final VoidCallback onBukaSesi;
 
-  /// Gaya tambahan, misalnya latar surface di atas kartu primary Beranda.
+  /// Pengganti gaya tonal bawaan, misalnya di atas kartu primary Beranda.
   final ButtonStyle? style;
 
   @override
@@ -317,13 +322,23 @@ class TombolAksiSesi extends StatelessWidget {
     final online = sirkel.mode == ModeBelajar.online;
     final (label, ikon) = !online
         ? (SirkelSayaStrings.lihatDenah, Icons.map_outlined)
-        : bisaMasukSesi(sesi.waktu, sekarang)
+        : bisaMasukSesi(sesi.waktu, sekarang, durasi: sesi.durasi)
         ? (SirkelSayaStrings.masukSesi, Icons.videocam)
         : (SirkelSayaStrings.detailSesi, Icons.info_outline);
 
+    // 9-J15: tema FilledButton berlaku juga untuk varian tonal, jadi warna
+    // tonalnya ditulis di sini.
+    final scheme = Theme.of(context).colorScheme;
     return KetukMengecil(
       child: FilledButton.tonalIcon(
-        style: style,
+        style:
+            style ??
+            FilledButton.styleFrom(
+              backgroundColor: context.kacaIsi.berwarna(
+                scheme.secondaryContainer,
+              ),
+              foregroundColor: scheme.onSecondaryContainer,
+            ),
         onPressed: online ? onBukaSesi : () => bukaDenah(context, sirkel),
         icon: Icon(ikon),
         // Umpan balik: label berganti halus (misalnya "Detail sesi" →

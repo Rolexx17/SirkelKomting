@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
+import 'alas_kaca.dart';
 import 'kaca_buram.dart';
+import 'kata_utuh.dart';
 import 'ketuk_mengecil.dart';
 
 /// Ubin bento angka (8-C1): label kecil (maks 2 baris agar tidak terpotong di
-/// ukuran huruf HP sungguhan, 9-C5 V3), nilai besar ExtraBold, keterangan
+/// ukuran huruf HP sungguhan, 9-C5 V3; 9-E18: mengecil sedikit bila satu katanya
+/// lebih lebar daripada ubin, [KataUtuh]), nilai besar ExtraBold, keterangan
 /// opsional, dan [child] opsional di bawahnya (mis. bar progres). Dipakai
 /// Beranda, Profil, dan sheet Materi tuntas (8.2).
 ///
@@ -20,6 +24,7 @@ class UbinStat extends StatelessWidget {
     this.warnaLatar,
     this.warnaTeks,
     this.besar = false,
+    this.rapat = false,
     this.onTap,
     this.child,
   }) : assert(nilai is String || nilai is Widget);
@@ -33,7 +38,8 @@ class UbinStat extends StatelessWidget {
   /// Keterangan kecil di bawah nilai.
   final String? keterangan;
 
-  /// Latar ubin (WarnaSirkel/colorScheme); null = surfaceContainerLow.
+  /// Warna ubin (WarnaSirkel/colorScheme), dijadikan kaca isi berwarna; null =
+  /// kaca kartu biasa.
   final Color? warnaLatar;
 
   /// Warna semua teks; null = onSurface. Harus berkontras ≥ 4,5 terhadap
@@ -42,6 +48,10 @@ class UbinStat extends StatelessWidget {
 
   /// true = nilai displaySmall (36), false = headlineMedium (28).
   final bool besar;
+
+  /// 9-J16: jarak kiri-kanan isinya 12, bukan 16: tiga ubin berjajar di sheet
+  /// selebar HP, yang isinya lebih menjorok daripada halaman.
+  final bool rapat;
 
   /// Ubin bisa diketuk (efek tekan + semantics tombol) bila tidak null.
   final VoidCallback? onTap;
@@ -53,7 +63,9 @@ class UbinStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final latar = warnaLatar ?? scheme.surfaceContainerLow;
+    final bahan = context.kacaIsi;
+    final warna = warnaLatar;
+    final latar = warna == null ? bahan.kartu : bahan.berwarna(warna);
     final teks = warnaTeks ?? scheme.onSurface;
     final gayaNilai = (besar ? text.displaySmall : text.headlineMedium)
         ?.copyWith(color: teks, fontWeight: FontWeight.w800);
@@ -61,18 +73,23 @@ class UbinStat extends StatelessWidget {
     final tambahan = child;
 
     final teksUbin = Padding(
-      padding: const EdgeInsets.all(AppSizes.m),
+      padding: EdgeInsets.symmetric(
+        horizontal: rapat ? AppSizes.sm : AppSizes.m,
+        vertical: AppSizes.m,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: text.labelMedium?.copyWith(
-              color: teks,
-              fontWeight: FontWeight.w700,
+          KataUtuh(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(
+                color: teks,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: AppSizes.xs),
@@ -103,36 +120,34 @@ class UbinStat extends StatelessWidget {
       ),
     );
 
-    final bentuk = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppSizes.radiusM),
-    );
-    // 9-R9: tepi cahaya kaca. Latarnya tetap pekat: tidak ada gambar di
-    // baliknya, dan warna ubin dipilih berkontras ≥ 4,5 dengan teksnya.
-    final isi = Stack(
-      fit: StackFit.passthrough,
-      children: [
-        teksUbin,
-        Positioned.fill(child: TepiCahaya(bentuk: bentuk)),
-      ],
-    );
-    final ketuk = onTap;
-    if (ketuk == null) {
-      return Material(
+    // 9-E15: kaca isi; tepi cahayanya digambar bentuknya sendiri.
+    final bentuk = bahan.bentuk();
+    // 9-J18: bayangannya di luar potongan ubinnya.
+    Widget ubin(Widget isi) => BayanganKaca(
+      bentuk: bentuk,
+      child: Material(
         color: latar,
         shape: bentuk,
         clipBehavior: Clip.antiAlias,
         child: isi,
-      );
+      ),
+    );
+    // 9-E16: alasnya membelokkan latar halaman.
+    Widget beralas(Widget isi) => AlasKaca(
+      ragam: warna == null ? RagamKaca.kartu : RagamKaca.warna,
+      warna: latar,
+      bentuk: bentuk,
+      bertinta: true,
+      child: isi,
+    );
+    final ketuk = onTap;
+    if (ketuk == null) {
+      return ubin(beralas(teksUbin));
     }
     return Semantics(
       button: true,
       child: KetukMengecil(
-        child: Material(
-          color: latar,
-          shape: bentuk,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: ketuk, child: isi),
-        ),
+        child: ubin(beralas(InkWell(onTap: ketuk, child: teksUbin))),
       ),
     );
   }

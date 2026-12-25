@@ -5,13 +5,17 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/warna_sirkel.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/info_row.dart';
+import '../../shared/widgets/jalur_status.dart';
 import '../../shared/widgets/kaca_buram.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/tombol_kaca.dart';
 import '../../state/sirkel_provider.dart';
 import 'denah_data.dart';
@@ -40,9 +44,10 @@ Future<void> bukaDenah(BuildContext context, Sirkel sirkel) {
 /// Layar Denah lokasi: denah Gedung Utama per lantai (TabBar), ruang tujuan
 /// disorot dengan pin, titik "Kamu di sini", rute putus-putus, dan kartu info.
 ///
-/// 9-J7: tampilan imersif. Denah memenuhi layar sampai ke balik bar judul
-/// (KacaBuram), jadi memakai AppBar ringkas, bukan judul besar (pengecualian
-/// bernama di test aturan kode). Pin tujuan jatuh memantul sekali saat dibuka.
+/// 9-J7: tampilan imersif. Denah memenuhi layar sampai ke tepi atasnya, jadi
+/// memakai AppBar ringkas, bukan judul besar (pengecualian bernama di test aturan
+/// kode). 9-C18: tombol, kapsul judul, dan panel lantainya mengambang di atas
+/// denah. Pin tujuan jatuh memantul sekali saat dibuka.
 /// 9-J8: kartu info berupa kaca di atas denah; saat denah diperbesar atau
 /// digeser, gambarnya terlihat samar di balik kartu.
 class DenahScreen extends StatelessWidget {
@@ -53,6 +58,9 @@ class DenahScreen extends StatelessWidget {
 
   /// Key kartu info ruang tujuan (dipakai test).
   static const kunciInfo = ValueKey('denah-info');
+
+  /// Jarak TabBar lantai (sudut 24) dari tepi panelnya (sudut 28): sepusat.
+  static const _sisipPanel = AppSizes.xs;
 
   /// Lebar kartu info di samping denah saat landscape.
   static const _lebarInfo = 340.0;
@@ -86,25 +94,62 @@ class DenahScreen extends StatelessWidget {
       child: Scaffold(
         extendBodyBehindAppBar: true,
         appBar: AppBar(
-          // Alfa 0: latar sebenarnya digambar KacaBuram.
+          // Alfa 0: tanpa latar, tetapi ikon status bar mengikuti surface.
           backgroundColor: Theme.of(context).colorScheme.surface
               .withValues(alpha: 0),
-          flexibleSpace: const KacaBuram(
-            garisBawah: true,
-            child: SizedBox.expand(),
+          centerTitle: true,
+          titleSpacing: AppSizes.s,
+          clipBehavior: Clip.none,
+          flexibleSpace: const Align(
+            alignment: Alignment.topCenter,
+            child: JalurStatus(),
           ),
           leading: ModalRoute.of(context)?.canPop ?? false
-              ? const TombolKaca(diAtasBar: true, child: BackButton())
+              ? const TombolKaca(child: BackButton())
               : null,
-          title: Text(lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi),
-          bottom: TabBar(
-            // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya & Simpanan.
-            indicator: IndikatorKaca.untuk(Theme.of(context).colorScheme),
-            indicatorAnimation: TabIndicatorAnimation.elastic,
-            onTap: getarTab,
-            tabs: [
-              for (final l in lantai) Tab(text: SirkelStrings.lantai(l.nomor)),
-            ],
+          // Halaman ini tanpa judul besar, jadi kapsulnya selalu tampil.
+          title: KapsulJudul(
+            tampil: true,
+            awalan: context.maskotNyala
+                ? const RumahMaskot(ukuran: RumahMaskot.kecil)
+                : null,
+            child: Text(
+              lokasi.isEmpty ? SirkelStrings.denahJudul : lokasi,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(
+              kTextTabBarHeight + _sisipPanel * 2,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSizes.s),
+              child: KacaBuram.permukaan(
+                child: Material(
+                  // Lapisan tekan tab tergambar di atas kacanya.
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: const EdgeInsets.all(_sisipPanel),
+                    child: TabBar(
+                      // 9-C8: pil kaca yang meregang, sama dengan Sirkel saya &
+                      // Simpanan.
+                      indicator: IndikatorKaca.untuk(
+                        Theme.of(context).colorScheme,
+                        solid: context.kacaIsi.solid,
+                      ),
+                      indicatorAnimation: TabIndicatorAnimation.elastic,
+                      onTap: getarTab,
+                      tabs: [
+                        for (final l in lantai)
+                          Tab(text: SirkelStrings.lantai(l.nomor)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         body: SafeArea(

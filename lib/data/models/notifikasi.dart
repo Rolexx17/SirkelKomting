@@ -1,3 +1,5 @@
+import 'pesan_singkat.dart';
+
 /// Jenis notifikasi; menentukan gambar/ikon yang ditampilkan di daftar Notifikasi.
 /// `mentor` dipakai untuk kabar pengajuan mentor (tanpa gambar).
 enum JenisNotifikasi { sesi, materi, diterima, lencana, jadwal, mentor }
@@ -7,6 +9,7 @@ class Notifikasi {
   const Notifikasi({
     required this.id,
     required this.teks,
+    required this.pesan,
     required this.waktu,
     required this.grup,
     required this.jenis,
@@ -19,6 +22,11 @@ class Notifikasi {
 
   /// Bagian yang dicetak tebal ditandai `**...**`, sama seperti penulisan di brief.
   final String teks;
+
+  /// 9-E13: dua baris pendeknya untuk pesan maskot; wajib untuk setiap kabar.
+  final PesanSingkat pesan;
+  String get inti => pesan.inti;
+  String get tentang => pesan.tentang;
   final String waktu;
 
   /// Nama grup tampilan: "Hari ini" atau "Minggu ini".
@@ -37,6 +45,7 @@ class Notifikasi {
     return Notifikasi(
       id: id,
       teks: teks,
+      pesan: pesan,
       waktu: waktu,
       grup: grup,
       jenis: jenis,

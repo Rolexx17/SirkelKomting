@@ -4,9 +4,12 @@ import 'package:flutter/rendering.dart';
 import '../../core/constants/app_motion.dart';
 
 /// 9-J9: kartu di daftar vertikal yang bereaksi saat digulir: begitu tepinya
-/// masuk layar, kartu membesar 0,94 → 1 dan memudar masuk 0,7 → 1 dalam
-/// [AppMotion.zonaTepi] pertama. Di tengah layar ukurannya tepat 1; kartu
-/// pertama di puncak dan kartu terakhir di ujung tampil penuh.
+/// masuk layar, kartu membesar 0,94 → 1 dalam [AppMotion.zonaTepi] pertama. Di
+/// tengah layar ukurannya tepat 1; kartu pertama di puncak dan kartu terakhir
+/// di ujung tampil penuh.
+///
+/// 9-E16: tidak lagi memudar. Opasitas menggambar setiap kartu di tepi layar ke
+/// lapisan sementara, dan membuat alas kacanya keruh.
 ///
 /// Dihitung dari letaknya saat menggambar (paint), tanpa setState per kartu dan
 /// tanpa mengubah layout. Efeknya hanya gambar: kotak ketuk, semantics, dan
@@ -157,8 +160,6 @@ class RenderReaksiGulir extends _RenderIkutGulir {
 
   double get skala =>
       AppMotion.skalaTepi + (1 - AppMotion.skalaTepi) * _kehadiran;
-  double get opasitas =>
-      AppMotion.opasitasTepi + (1 - AppMotion.opasitasTepi) * _kehadiran;
 
   double _hitung() {
     if (posisi == null) return 1;
@@ -171,7 +172,6 @@ class RenderReaksiGulir extends _RenderIkutGulir {
   }
 
   final _lapisanSkala = LayerHandle<TransformLayer>();
-  final _lapisanPudar = LayerHandle<OpacityLayer>();
 
   @override
   bool get alwaysNeedsCompositing => child != null && posisi != null;
@@ -181,7 +181,6 @@ class RenderReaksiGulir extends _RenderIkutGulir {
     _kehadiran = _hitung();
     if (_kehadiran == 1) {
       _lapisanSkala.layer = null;
-      _lapisanPudar.layer = null;
       super.paint(context, offset);
       return;
     }
@@ -190,26 +189,18 @@ class RenderReaksiGulir extends _RenderIkutGulir {
       ..translateByDouble(tengah.dx, tengah.dy, 0, 1)
       ..scaleByDouble(skala, skala, 1, 1)
       ..translateByDouble(-tengah.dx, -tengah.dy, 0, 1);
-    _lapisanPudar.layer = context.pushOpacity(
+    _lapisanSkala.layer = context.pushTransform(
+      true,
       offset,
-      (opasitas * 255).round(),
-      (context, offset) {
-        _lapisanSkala.layer = context.pushTransform(
-          true,
-          offset,
-          bentuk,
-          super.paint,
-          oldLayer: _lapisanSkala.layer,
-        );
-      },
-      oldLayer: _lapisanPudar.layer,
+      bentuk,
+      super.paint,
+      oldLayer: _lapisanSkala.layer,
     );
   }
 
   @override
   void dispose() {
     _lapisanSkala.layer = null;
-    _lapisanPudar.layer = null;
     super.dispose();
   }
 }

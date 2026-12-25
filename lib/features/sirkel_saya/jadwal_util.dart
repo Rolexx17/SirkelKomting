@@ -50,10 +50,6 @@ int jumlahMinggu(DateTime sekarang, int rentangHari) {
   return jumlahHariMenuju(seninDari(akhir), seninDari(sekarang)) ~/ 7 + 1;
 }
 
-/// Lama sesi bawaan. Diambil dari model [Sesi] (milik data) agar hanya ada satu
-/// sumber: jadwal di DummyData dan tampilan di sini selalu memakai angka yang sama.
-const durasiSesi = Sesi.durasiBawaan;
-
 /// Pengguna boleh masuk mulai 15 menit sebelum sesi dimulai.
 const batasMasukAwal = Duration(minutes: 15);
 
@@ -66,25 +62,43 @@ String kapanSesiLalu(DateTime waktu, DateTime sekarang) {
   return SirkelSayaStrings.hariLalu(namaHari(waktu));
 }
 
-/// true bila sesi yang mulai pada [waktu] sedang berjalan pada [sekarang].
-bool sesiBerlangsung(DateTime waktu, DateTime sekarang) =>
-    !sekarang.isBefore(waktu) && sekarang.isBefore(waktu.add(durasiSesi));
+// 9-C12: mentor bisa membuat sesi 60, 90, atau 120 menit, jadi pemanggil
+// mengirim durasi sesinya sendiri ([Sesi.durasi]) ke tiga fungsi di bawah ini.
 
-/// true bila [sekarang] berada di rentang 15 menit sebelum mulai sampai sesi selesai.
-bool bisaMasukSesi(DateTime waktu, DateTime sekarang) =>
+/// true bila sesi yang mulai pada [waktu] selama [durasi] sedang berjalan pada
+/// [sekarang].
+bool sesiBerlangsung(
+  DateTime waktu,
+  DateTime sekarang, {
+  Duration durasi = Sesi.durasiBawaan,
+}) => !sekarang.isBefore(waktu) && sekarang.isBefore(waktu.add(durasi));
+
+/// true bila [sekarang] berada di rentang 15 menit sebelum mulai sampai sesi
+/// selesai ([waktu] + [durasi]).
+bool bisaMasukSesi(
+  DateTime waktu,
+  DateTime sekarang, {
+  Duration durasi = Sesi.durasiBawaan,
+}) =>
     !sekarang.isBefore(waktu.subtract(batasMasukAwal)) &&
-    sekarang.isBefore(waktu.add(durasiSesi));
+    sekarang.isBefore(waktu.add(durasi));
 
 /// Keterangan kapan sesi dimulai, dihitung dari selisih [waktu] dan [sekarang]:
-/// sudah mulai tapi belum selesai → "Sedang berlangsung";
+/// sudah mulai tapi belum selesai → "Sedang berlangsung"; sudah lewat [durasi]
+/// → "Sudah selesai" (9-C12);
 /// < 60 menit → "Mulai dalam N menit"; < 24 jam → "Mulai dalam N jam";
 /// besok → "Besok, 19.00"; ≥ 2 hari → "Mulai N hari lagi".
-String teksMulai(DateTime waktu, DateTime sekarang) {
+String teksMulai(
+  DateTime waktu,
+  DateTime sekarang, {
+  Duration durasi = Sesi.durasiBawaan,
+}) {
   // Diperiksa paling awal: selisih sesi yang sudah mulai bernilai negatif.
-  if (sesiBerlangsung(waktu, sekarang)) {
+  if (sesiBerlangsung(waktu, sekarang, durasi: durasi)) {
     // Satu sumber teks dengan LabelStatus (6-C6/6-J5).
     return SirkelStrings.sedangBerlangsung;
   }
+  if (!sekarang.isBefore(waktu)) return SirkelStrings.sudahSelesai;
 
   final selisih = waktu.difference(sekarang);
   if (selisih.inMinutes < 60) {

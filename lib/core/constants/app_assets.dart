@@ -16,6 +16,23 @@ class AppAssets {
   static const avatarLia = 'assets/avatars/lia.png';
   static const avatarKevin = 'assets/avatars/kevin.png';
 
+  /// 9-R24: avatar yang bisa dipilih di sheet "Pilih avatar", urut abjad.
+  /// `nama` dibacakan pembaca layar.
+  static const avatarPilihan = <({String path, String nama})>[
+    (path: 'assets/avatars/aksolotl.png', nama: 'Aksolotl'),
+    (path: 'assets/avatars/anjing.png', nama: 'Anjing'),
+    (path: 'assets/avatars/beruang.png', nama: 'Beruang'),
+    (path: 'assets/avatars/burung_hantu.png', nama: 'Burung hantu'),
+    (path: 'assets/avatars/harimau.png', nama: 'Harimau'),
+    (path: 'assets/avatars/katak.png', nama: 'Katak'),
+    (path: 'assets/avatars/kelinci.png', nama: 'Kelinci'),
+    (path: 'assets/avatars/koala.png', nama: 'Koala'),
+    (path: 'assets/avatars/kucing.png', nama: 'Kucing'),
+    (path: 'assets/avatars/panda.png', nama: 'Panda'),
+    (path: 'assets/avatars/pinguin.png', nama: 'Pinguin'),
+    (path: 'assets/avatars/rubah.png', nama: 'Rubah'),
+  ];
+
   static const coverKalkulus = 'assets/covers/kalkulus.png';
   static const coverStrukdat = 'assets/covers/strukdat.png';
   static const coverBasisData = 'assets/covers/basisdata.png';

@@ -5,11 +5,14 @@ import '../../../core/constants/app_haptik.dart';
 import '../../../core/constants/app_motion.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/theme/warna_sirkel.dart';
+import '../../../core/utils/suara.dart';
 import '../../../data/models/materi.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
 import '../../../shared/widgets/cincin_progres.dart';
+import '../../../shared/widgets/kendali_maskot.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/konfeti.dart';
+import '../../../shared/widgets/reaksi_maskot.dart';
 import '../../../shared/widgets/sheet_form.dart';
 import '../../../shared/widgets/ubin_stat.dart';
 import '../../../state/materi_provider.dart';
@@ -30,6 +33,9 @@ Future<PilihanMateriTuntas?> showMateriTuntasSheet(
 }) {
   // 9-E2: getar sekali saat sheet perayaan tampil (peak–end rule).
   AppHaptik.berhasil();
+  Suara.putar(NadaSuara.berhasil);
+  // 9-R16: maskotnya bangga, terlihat bila sheetnya segera ditutup.
+  KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
   return showSheetPilihan<PilihanMateriTuntas>(
     context,
     builder: (_) => MateriTuntasSheet(materi: materi, adaSirkel: adaSirkel),
@@ -71,10 +77,10 @@ class MateriTuntasSheet extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -128,6 +134,7 @@ class MateriTuntasSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinBagian,
                     // 9-E7: angka berhitung sekali saat sheet tampil.
                     nilai: AngkaBerjalan(materi.jumlahBagian),
@@ -135,18 +142,20 @@ class MateriTuntasSheet extends StatelessWidget {
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinMenitBaca,
                     nilai: AngkaBerjalan(materi.menitBaca),
                     warnaLatar: warna.aksenContainer,
                     warnaTeks: warna.onAksenContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: MateriStrings.ubinTotalTuntas,
                     nilai: AngkaBerjalan(totalTuntas),
                     warnaLatar: warna.lembutContainer,

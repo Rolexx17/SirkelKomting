@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
-import '../../core/constants/app_strings.dart';
 import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/sirkel_provider.dart';
 import 'sirkel_strings.dart';
 
@@ -21,17 +21,17 @@ void toggleSimpanSirkel(BuildContext context, String id) {
   // 9-C9: berhasil tanpa aksi lanjutan → pulau aksi; yang bisa diurungkan
   // tetap SnackBar (P14).
   if (provider.disimpan(id)) {
-    PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan);
+    PulauAksi.dari(context).tampilkan(SirkelStrings.disimpan, hati: true);
     return;
   }
+  // 9-C14: "disimpan" yang masih tampil di maskot sudah tidak berlaku.
+  PulauAksi.dari(context).tutup();
   messenger.showSnackBar(
-    SnackBar(
-      content: const Text(SirkelStrings.dihapusDariSimpanan),
-      action: SnackBarAction(
-        label: AppStrings.urungkan,
-        // Provider global, jadi tetap aman walau layar sudah ditutup.
-        onPressed: () => _urungkanHapus(provider, id, posisi),
-      ),
+    snackBarUrungkan(
+      context,
+      teks: SirkelStrings.dihapusDariSimpanan,
+      // Provider global, jadi tetap aman walau layar sudah ditutup.
+      onUrungkan: () => _urungkanHapus(provider, id, posisi),
     ),
   );
 }

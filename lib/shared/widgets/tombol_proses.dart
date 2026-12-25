@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/bahan_isi.dart';
+import 'kaca_buram.dart';
+import 'kartu_kaca.dart';
 import 'ketuk_mengecil.dart';
 import 'momen_sukses.dart';
 import 'spinner_tombol.dart';
@@ -121,6 +124,9 @@ class TombolProsesState extends State<TombolProses>
     final scheme = Theme.of(context).colorScheme;
     final pendek = AppMotion.durasi(context, AppMotion.pendek);
     final sibuk = _sibuk;
+    final bahan = context.kacaIsi;
+    final kapsul = bahan.kapsulUtama;
+    final tepi = kapsul is BentukKaca ? kapsul : null;
     final isi = Semantics(
       liveRegion: sibuk,
       label: _berhasil
@@ -164,18 +170,27 @@ class TombolProsesState extends State<TombolProses>
       enabled: widget.onPressed != null && !sibuk,
       child: AnimatedBuilder(
         animation: _bentuk,
-        builder: (context, isi) => FilledButton(
-          onPressed: sibuk ? null : widget.onPressed,
-          style: FilledButton.styleFrom(
-            shape: BentukProses(_bentuk.value),
-            // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
-            animationDuration: Duration.zero,
-            // Selama proses warnanya tetap aktif: ini bukan tombol nonaktif.
-            disabledBackgroundColor: sibuk ? scheme.primary : null,
-            disabledForegroundColor: sibuk ? scheme.onPrimary : null,
-          ),
-          child: isi,
-        ),
+        builder: (context, isi) {
+          final bentuk = BentukProses(_bentuk.value, tepi: tepi);
+          return BayanganTombol(
+            aktif: sibuk || widget.onPressed != null,
+            child: FilledButton(
+              onPressed: sibuk ? null : widget.onPressed,
+              style: FilledButton.styleFrom(
+                shape: bentuk,
+                // Bentuknya sudah digerakkan pegas, bukan oleh tombol.
+                animationDuration: Duration.zero,
+                // Selama proses warnanya tetap aktif: ini bukan tombol
+                // nonaktif.
+                disabledBackgroundColor: sibuk ? bahan.utama : null,
+                disabledForegroundColor: sibuk ? scheme.onPrimary : null,
+                // 9-E16: alas kacanya ikut menyusut bersama tombolnya.
+                backgroundBuilder: AlasTombol.proses(bentuk, sibuk: sibuk),
+              ),
+              child: isi,
+            ),
+          );
+        },
         child: isi,
       ),
     );
@@ -185,12 +200,16 @@ class TombolProsesState extends State<TombolProses>
 /// Bentuk pil yang menyusut ke lingkaran di tengahnya sesuai [susut] (0–1).
 /// Publik agar lebarnya bisa diperiksa test.
 @immutable
-class BentukProses extends OutlinedBorder {
-  const BentukProses(this.susut, {super.side});
+class BentukProses extends OutlinedBorder implements BentukBerkotak {
+  const BentukProses(this.susut, {super.side, this.tepi});
 
   final double susut;
 
+  /// 9-J15: tepi cahaya yang ikut menyusut; null = tanpa (Kurangi transparansi).
+  final BentukKaca? tepi;
+
   /// Kotak yang benar-benar tergambar di dalam tombol [rect].
+  @override
   Rect kotak(Rect rect) => Rect.fromCenter(
     center: rect.center,
     width: math.max(
@@ -213,19 +232,24 @@ class BentukProses extends OutlinedBorder {
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _jalur(rect);
 
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) =>
+      tepi?.paint(canvas, kotak(rect), textDirection: textDirection);
 
   @override
   BentukProses copyWith({BorderSide? side}) =>
-      BentukProses(susut, side: side ?? this.side);
+      BentukProses(susut, side: side ?? this.side, tepi: tepi);
 
   @override
-  BentukProses scale(double t) => BentukProses(susut, side: side.scale(t));
+  BentukProses scale(double t) =>
+      BentukProses(susut, side: side.scale(t), tepi: tepi);
 
   @override
   bool operator ==(Object other) =>
-      other is BentukProses && other.susut == susut && other.side == side;
+      other is BentukProses &&
+      other.susut == susut &&
+      other.side == side &&
+      other.tepi == tepi;
 
   @override
-  int get hashCode => Object.hash(susut, side);
+  int get hashCode => Object.hash(susut, side, tepi);
 }

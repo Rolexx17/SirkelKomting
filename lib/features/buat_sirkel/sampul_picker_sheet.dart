@@ -50,10 +50,10 @@ class _SampulPickerSheet extends StatelessWidget {
     // overflow di landscape yang pendek.
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -50,6 +50,9 @@ class _UbahSandiSheetState extends State<_UbahSandiSheet> {
       gulirKeGalatPertama(context);
       return;
     }
+    // 9-R17: sejak ini sandi lama tidak cocok lagi. Tanpa ini, isi sheet yang
+    // dibangun ulang saat keyboard menutup akan menampilkan "sandi lama salah".
+    setState(() => _modeValidasi = AutovalidateMode.disabled);
     context.read<AuthProvider>().ubahKataSandi(
       lama: _lama.text,
       baru: _baru.text,

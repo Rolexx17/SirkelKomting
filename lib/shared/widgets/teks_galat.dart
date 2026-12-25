@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/utils/suara.dart';
+import 'kendali_maskot.dart';
+import 'reaksi_maskot.dart';
 
 // 9.5 (V1): ATURAN TOMBOL KIRIM (berlaku untuk semua form)
 // - Tombol kirim/ajukan/buat tidak dinonaktifkan karena isian kurang. Saat
@@ -46,22 +49,29 @@ const _posisiGalat = 0.2;
 
 /// 9.5 (V1): menggulir ke galat pertama (urutan tampil) di dalam [akar] setelah
 /// frame berikutnya. Yang dianggap galat: kolom dengan errorText dan
-/// [TeksGalat]. Tidak melakukan apa pun bila tidak ada galat.
+/// [TeksGalat]. Tidak melakukan apa pun bila tidak ada galat. 9-R16: maskot di
+/// halaman itu ikut cemas. 9-J22: dan peringatannya berbunyi sekali, juga untuk
+/// sandi yang salah dan jadwal bentrok di form.
 void gulirKeGalatPertama(BuildContext akar) {
   WidgetsBinding.instance
     ..addPostFrameCallback((_) {
       if (!akar.mounted) return;
       final galat = _galatPertama(akar);
       if (galat == null) return;
-      Scrollable.ensureVisible(
-        galat,
-        alignment: _posisiGalat,
-        duration: AppMotion.durasi(akar, AppMotion.sedang),
-        curve: AppMotion.kurva,
-      );
+      gulirKeBagian(galat);
+      KendaliMaskot.bersama.reaksi(ReaksiMaskot.cemas);
+      Suara.putar(NadaSuara.peringatan);
     })
     ..ensureVisualUpdate();
 }
+
+/// 9-E14: menggulir ke [bagian] sebuah form, di letak yang sama dengan galat.
+void gulirKeBagian(BuildContext bagian) => Scrollable.ensureVisible(
+  bagian,
+  alignment: _posisiGalat,
+  duration: AppMotion.durasi(bagian, AppMotion.sedang),
+  curve: AppMotion.kurva,
+);
 
 Element? _galatPertama(BuildContext akar) {
   Element? hasil;

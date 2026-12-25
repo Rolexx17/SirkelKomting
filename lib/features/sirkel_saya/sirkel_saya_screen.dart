@@ -3,14 +3,19 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../data/models/sesi.dart';
 import '../../data/models/sirkel.dart';
 import '../../data/util/waktu_data.dart';
+import '../../shared/widgets/bar_mengambang.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
+import '../../shared/widgets/pil_kaca.dart';
 import '../../shared/widgets/pil_meleleh.dart';
+import '../../shared/widgets/potong_bayangan.dart';
 import '../../shared/widgets/sesi_card.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../state/sirkel_provider.dart';
@@ -192,47 +197,44 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     ]..sort((a, b) => b.sesi.waktu.compareTo(a.sesi.waktu));
 
     // P7: seluruh Scaffold (termasuk AppBar) dibatasi 560 px dan ditengahkan di atas
-    // latar surface, sehingga judul AppBar sejajar dengan isi di layar lebar.
-    return ColoredBox(
-      color: scheme.surface,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
-          // besar tergulir, TabBar menempel di bar kaca.
-          child: DefaultTabController(
-            length: 3,
-            animationDuration: AppMotion.durasi(context, AppMotion.panjang),
-            child: HalamanTabJudulBesar(
-              judul: SirkelSayaStrings.judul,
-              tabBar: _TabTersegmen(
-                tabBar: TabBar(
-                  // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
-                  indicator: IndikatorKaca.untuk(scheme),
-                  indicatorAnimation: TabIndicatorAnimation.elastic,
-                  onTap: getarTab,
-                  tabs: [
-                    const Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.jadwal,
-                    ),
-                    Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.diikuti(diikuti.length),
-                    ),
-                    Tab(
-                      height: _tinggiTab,
-                      text: SirkelSayaStrings.riwayat(riwayat.length),
-                    ),
-                  ],
+    // LatarHalaman, sehingga judul AppBar sejajar dengan isi di layar lebar.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+        // P9: TabBar + TabBarView (Jadwal · Diikuti · Riwayat). 9-C7: judul
+        // besar tergulir, TabBar menempel di kepala halaman.
+        child: DefaultTabController(
+          length: 3,
+          animationDuration: AppMotion.durasi(context, AppMotion.panjang),
+          child: HalamanTabJudulBesar(
+            judul: SirkelSayaStrings.judul,
+            tabBar: TabTersegmen(
+              tabBar: TabBar(
+                // 9-C8: pil kaca yang meregang saat meluncur antar-tab.
+                indicator: IndikatorKaca.untuk(
+                  scheme,
+                  solid: context.kacaIsi.solid,
                 ),
+                indicatorAnimation: TabIndicatorAnimation.elastic,
+                onTap: getarTab,
+                tabs: [
+                  const Tab(height: _tinggiTab, text: SirkelSayaStrings.jadwal),
+                  Tab(
+                    height: _tinggiTab,
+                    text: SirkelSayaStrings.diikuti(diikuti.length),
+                  ),
+                  Tab(
+                    height: _tinggiTab,
+                    text: SirkelSayaStrings.riwayat(riwayat.length),
+                  ),
+                ],
               ),
-              tab: [
-                _tabJadwal(context, sesi, terdekat, sekarang),
-                _tabDiikuti(diikuti),
-                _tabRiwayat(context, riwayat, sekarang),
-              ],
             ),
+            tab: [
+              _tabJadwal(context, sesi, terdekat, sekarang),
+              _tabDiikuti(diikuti),
+              _tabRiwayat(context, riwayat, sekarang),
+            ],
           ),
         ),
       ),
@@ -255,39 +257,55 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
     // 9-C2: satu helper bersama dengan ajakan penilaian Beranda.
     final kapan = kapanSesiLalu(sesi.waktu, sekarang);
 
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: scheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSizes.m,
-          AppSizes.s,
-          AppSizes.s,
-          AppSizes.s,
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
-            const SizedBox(width: AppSizes.sm),
-            Expanded(
-              child: Text(
-                SirkelSayaStrings.tanyaPenilaian(sirkel.mataKuliah, kapan),
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onTertiaryContainer,
-                ),
-              ),
+    // 9-C25: seluruh kartunya bisa diketuk, bukan hanya tombolnya. Tujuannya
+    // sama, jadi bagi pembaca layar cukup tombolnya.
+    return KetukMengecil(
+      child: KartuKaca(
+        margin: EdgeInsets.zero,
+        ragam: RagamKaca.warna,
+        color: context.kacaIsi.berwarna(scheme.tertiaryContainer),
+        child: InkWell(
+          onTap: () => _beriNilai(sesi),
+          excludeFromSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.m,
+              AppSizes.s,
+              AppSizes.s,
+              AppSizes.s,
             ),
-            const SizedBox(width: AppSizes.s),
-            KetukMengecil(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onTertiaryContainer,
+            child: Row(
+              children: [
+                Icon(Icons.star_rounded, color: scheme.onTertiaryContainer),
+                const SizedBox(width: AppSizes.sm),
+                Expanded(
+                  // 9-E16: bersama padding kartunya, teks berjarak 12 dari tepi.
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSizes.xs),
+                    child: Text(
+                      SirkelSayaStrings.tanyaPenilaian(
+                        sirkel.mataKuliah,
+                        kapan,
+                      ),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
                 ),
-                onPressed: () => _beriNilai(sesi),
-                child: const Text(SirkelSayaStrings.beriNilai),
-              ),
+                const SizedBox(width: AppSizes.s),
+                KetukMengecil(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onTertiaryContainer,
+                    ),
+                    onPressed: () => _beriNilai(sesi),
+                    child: const Text(SirkelSayaStrings.beriNilai),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -327,8 +345,8 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
         ? sesiBerikutnyaSetelah(sesi, terpilih)
         : null;
 
-    // 8-C3: jarak atas 0 (wadah tab pil sudah memberi jarak bawah) dan jarak
-    // di bawah strip minggu 16 (dulu 20), mengimbangi tab setinggi 48 agar
+    // 8-C3: jarak atas 0 (kepala halaman sudah memberi jarak bawah) dan jarak di
+    // bawah strip minggu 12 (9-C18; dulu 16), mengimbangi tab setinggi 48 agar
     // tombol "Sesi berikutnya" tetap terlihat tanpa gulir di 360×800.
     return _isiJadwal([
       Row(
@@ -381,10 +399,11 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
           ),
         ),
       ),
-      const SizedBox(height: AppSizes.m),
+      const SizedBox(height: AppSizes.sm),
       // Umpan balik: judul tanggal + daftar sesi berganti dengan geser + fade
       // sesuai arah (tanggal maju → masuk dari kanan).
       ClipRect(
+        clipper: const PotongBayangan(),
         child: AnimatedSwitcher(
           duration: AppMotion.durasi(context, AppMotion.sedang),
           switchInCurve: AppMotion.kurva,
@@ -712,7 +731,7 @@ class _SirkelSayaScreenState extends State<SirkelSayaScreen> {
               onBuka: bukaDetailSirkel,
             ),
             if (!mentor && !dibatalkan) ...[
-              const SizedBox(height: AppSizes.s),
+              const SizedBox(height: AppSizes.sm),
               // Umpan balik: kartu penilaian berganti menjadi bintang setelah dinilai.
               AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.sedang),
@@ -752,61 +771,29 @@ class _NilaiDiberikan extends StatelessWidget {
     return Semantics(
       label: SirkelSayaStrings.nilaimuSemantik(bintang),
       excludeSemantics: true,
-      child: Row(
-        children: [
-          Text(
-            SirkelSayaStrings.nilaimu,
-            style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: PilKaca(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                SirkelSayaStrings.nilaimu,
+                style: text.labelLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: AppSizes.s),
+              for (var i = 1; i <= _jumlahBintang; i++)
+                Icon(
+                  i <= bintang
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: AppSizes.xl,
+                  color: scheme.tertiary,
+                ),
+            ],
           ),
-          const SizedBox(width: AppSizes.s),
-          for (var i = 1; i <= _jumlahBintang; i++)
-            Icon(
-              i <= bintang ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: AppSizes.xl,
-              color: scheme.tertiary,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 8-C3: TabBar di dalam wadah pil (surfaceContainerHigh) sehingga tampak
-/// seperti tombol tersegmen; indikatornya pil kaca (9-C8).
-class _TabTersegmen extends StatelessWidget implements PreferredSizeWidget {
-  const _TabTersegmen({required this.tabBar});
-
-  final TabBar tabBar;
-
-  /// Jarak wadah ke tab (2) dan ke isi di bawahnya (4): tinggi total bagian
-  /// bawah AppBar = 48 + 2 (garis indikator TabBar) + 2×2 + 4 = 58, hanya
-  /// 10 px di atas TabBar polos dulu (48); selisihnya dibayar di _tabJadwal.
-  static const _jarakDalam = AppSizes.xs / 2;
-  static const _jarakBawah = AppSizes.xs;
-
-  @override
-  Size get preferredSize => Size.fromHeight(
-    tabBar.preferredSize.height + _jarakDalam * 2 + _jarakBawah,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        _jarakBawah,
-      ),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: scheme.surfaceContainerHigh,
-          shape: const StadiumBorder(),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(_jarakDalam),
-          child: tabBar,
         ),
       ),
     );

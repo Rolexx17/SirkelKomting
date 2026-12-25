@@ -18,6 +18,9 @@ class AuthStrings {
   static const belumPunyaAkun = 'Belum punya akun? ';
   static const daftar = 'Daftar';
 
+  /// 9-R22: tautan di Daftar; kata berikutnya [masuk].
+  static const sudahPunyaAkun = 'Sudah punya akun? ';
+
   // Lupa kata sandi (bottom sheet)
   static const lupaSandiJudul = 'Atur ulang kata sandi';
   static const lupaSandiPesan =

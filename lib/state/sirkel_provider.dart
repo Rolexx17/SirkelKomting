@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/dummy/dummy_data.dart';
+import '../data/models/app_user.dart';
 import '../data/models/notifikasi.dart';
+import '../data/models/pesan_singkat.dart';
 import '../data/models/sesi.dart';
 import '../data/models/sirkel.dart';
+import 'auth_provider.dart';
 import 'notifikasi_provider.dart';
 
 /// State global sirkel: daftar (mendatang/selesai/diikuti), gabung/keluar,
@@ -13,6 +16,34 @@ class SirkelProvider extends ChangeNotifier {
 
   /// Diisi ChangeNotifierProxyProvider; dipakai untuk notifikasi gabung/laporan/terbit.
   NotifikasiProvider? notifikasi;
+
+  AuthProvider? _auth;
+  AppUser? _pengguna;
+
+  /// Diisi ChangeNotifierProxyProvider. 9-R24: nama atau avatar pengguna aktif
+  /// berubah → kartu, daftar anggota, dan kursi yang memuatnya ikut dibangun
+  /// ulang. Datanya sendiri sudah diganti lewat id di DummyData.
+  set auth(AuthProvider? baru) {
+    if (identical(baru, _auth)) return;
+    _auth?.removeListener(_penggunaBerubah);
+    _auth = baru;
+    _pengguna = baru?.pengguna;
+    baru?.addListener(_penggunaBerubah);
+  }
+
+  void _penggunaBerubah() {
+    final lama = _pengguna;
+    final baru = _pengguna = _auth?.pengguna;
+    // Ganti akun membangun ulang semuanya lewat halamannya sendiri.
+    if (lama == null || lama.id != baru?.id || identical(lama, baru)) return;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _auth?.removeListener(_penggunaBerubah);
+    super.dispose();
+  }
 
   List<Sirkel> get semua => DummyData.semuaSirkel;
 
@@ -71,6 +102,7 @@ class SirkelProvider extends ChangeNotifier {
     notifikasi?.tambah(
       teks:
           'Kamu bergabung ke sirkel **${sirkel.mataKuliah} · ${sirkel.judul}**.',
+      pesan: PesanSingkat.gabung(sirkel.judul),
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: id,
@@ -128,6 +160,7 @@ class SirkelProvider extends ChangeNotifier {
       teks:
           'Laporanmu tentang sirkel **${sirkel.mataKuliah} · ${sirkel.judul}** '
           'sudah diterima dan akan ditinjau.',
+      pesan: PesanSingkat.laporanDiterima(sirkel.judul),
       jenis: JenisNotifikasi.diterima,
       gambar: sirkel.cover,
       sirkelId: sirkelId,
@@ -197,6 +230,7 @@ class SirkelProvider extends ChangeNotifier {
     if (id == null) return hasil;
     notifikasi?.tambah(
       teks: 'Sirkel **$judul** berhasil diterbitkan.',
+      pesan: PesanSingkat.terbit(judul),
       jenis: JenisNotifikasi.diterima,
       gambar: cover,
       sirkelId: id,
@@ -250,6 +284,7 @@ class SirkelProvider extends ChangeNotifier {
     final sirkel = cari(id)!;
     notifikasi?.tambah(
       teks: 'Sirkel **${sirkel.judul}** dibatalkan. Anggota sudah dikabari.',
+      pesan: PesanSingkat.dibatalkan(sirkel.judul),
       jenis: JenisNotifikasi.jadwal,
       gambar: sirkel.cover,
       sirkelId: id,

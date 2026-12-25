@@ -14,6 +14,9 @@ class ProfilStrings {
   // peran Profil & Drawer serta teks bawaan LabelStatus menunggu.
   static const peranMenunggu = 'Sedang ditinjau';
 
+  /// 9-R12: judul info singkat selama pengajuan pertama ditinjau.
+  static const pengajuanMentor = 'Pengajuan mentor';
+
   /// 8-R2: kepala Profil, contoh "Sistem Informasi · Semester 1".
   static String prodiSemester(String prodi, String semester) =>
       '$prodi · $semester';
@@ -81,6 +84,13 @@ class ProfilStrings {
   static const ubahProfil = 'Ubah profil';
   static const simpan = 'Simpan';
   static const profilDiperbarui = 'Profil diperbarui';
+
+  // 9-R24: avatar yang bisa diganti.
+  static const ubahAvatar = 'Ubah avatar';
+  static const pilihAvatar = 'Pilih avatar';
+  static const fotoAsal = 'Foto akunmu';
+  static const inisialNama = 'Inisial namamu';
+  static const avatarDiperbarui = 'Avatar diperbarui';
   static const labelEmail = 'Email kampus';
   static const emailTerhubung = 'Terhubung dengan akun kampus';
   static const dataAkademik = 'Dari data akademik';
@@ -107,7 +117,8 @@ class ProfilStrings {
       '$peranMenunggu: ${mataKuliah.join(', ')}';
   static const manfaatMentor = 'Manfaat mentor';
   static const statSesiDipandu = 'Sesi dipandu';
-  static const statJamMembimbing = 'Jam membimbing';
+  // 9-E18: di ubin & kolom sempit "membimbing" terpotong di 360 px.
+  static const statJamMembimbing = 'Jam memandu';
   static const statRating = 'Rating';
   static const tandaKosong = '–';
   static String angkaRating(double r) =>
@@ -170,21 +181,31 @@ class ProfilStrings {
   // Pengajuan mentor — hasil tidak memenuhi syarat umum
   static const hasilJudul = 'Hasil pemeriksaan';
   static const belumMemenuhiJudul = 'Belum memenuhi syarat';
-  static const belumMemenuhiPesan =
-      'Kamu bisa mengajukan lagi setelah syarat terpenuhi.';
-  static String alasanSemester(int minimal, int semester) =>
-      'Minimal semester $minimal (kamu semester $semester)';
-  static String alasanIpk(String minimal, String ipk) =>
-      'IPK minimal $minimal (IPK kamu $ipk)';
-  static String alasanIpkKosong(String minimal) =>
-      'IPK minimal $minimal (belum ada nilai)';
+
+  // 9-R23: nilai pengguna saat ini · batasnya. [semester] sudah berupa teks
+  // ("Semester 1" atau "Tingkat akhir").
+  static String syaratSemester(String semester, int minimal) =>
+      '$semester · minimal semester $minimal';
+  static String syaratIpk(String ipk, String minimal) =>
+      'IPK $ipk · minimal $minimal';
+  static String syaratIpkKosong(String minimal) =>
+      'Belum ada IPK · minimal $minimal';
+  static String syaratJumlahNilai(int jumlah, String nilai) => jumlah == 0
+      ? 'Belum ada nilai $nilai ke atas · minimal 1'
+      : '$jumlah mata kuliah bernilai $nilai ke atas · minimal 1';
+
+  // 9-R23: satu kalimat penutup, sesuai syarat pertama yang belum terpenuhi.
+  static String bisaMulaiSemester(int minimal) =>
+      'Kamu bisa mengajukan mulai semester $minimal';
+  static String bisaSetelahIpk(String minimal) =>
+      'Kamu bisa mengajukan setelah IPK-mu mencapai $minimal';
+  static String bisaSetelahNilai(String nilai) =>
+      'Kamu bisa mengajukan setelah ada nilai $nilai ke atas';
   static const kembali = 'Kembali';
 
   // 8-R3: indikator tahap & daftar syarat bercentang bulat
   static String tahapKe(int ke, int total) => '$ke / $total';
   static String tahapSemantik(int ke, int total) => 'Tahap $ke dari $total';
-  static String syaratSemester(int minimal) => 'Minimal semester $minimal';
-  static String syaratIpk(String minimal) => 'IPK minimal $minimal';
   static const syaratTerpenuhi = 'Terpenuhi';
   static const syaratBelumTerpenuhi = 'Belum terpenuhi';
 

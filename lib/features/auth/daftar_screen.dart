@@ -6,13 +6,16 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
+import '../../core/utils/responsive.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/akun.dart';
 import '../../data/models/data_akademik.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/centang_wajib.dart';
-import '../../shared/widgets/ketuk_mengecil.dart';
+import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
@@ -22,6 +25,7 @@ import 'auth_validator.dart';
 import 'ketentuan_screen.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/indikator_sandi.dart';
+import 'widgets/tautan_akun.dart';
 
 /// Halaman Daftar: nama, NIM, email, kata sandi, dan persetujuan.
 /// Prodi, angkatan, dan KRS dibaca dari data akademik NIM (simulasi SIAKAD).
@@ -47,6 +51,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
   bool _sudahKirim = false;
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
+  /// 9-R17: true sejak isian lolos validasi dan dikirim. Isiannya tidak
+  /// divalidasi lagi, karena akun yang baru saja dibuat form ini akan terbaca
+  /// "sudah terdaftar". Kembali false hanya bila pendaftarannya ditolak.
+  bool _mengirim = false;
+
   // 7-R1: pengenal ketukan untuk tautan "ketentuan penggunaan" di kalimat persetujuan.
   late final TapGestureRecognizer _ketukKetentuan;
 
@@ -71,6 +80,16 @@ class _DaftarScreenState extends State<DaftarScreen> {
     super.dispose();
   }
 
+  /// 9-R22: Daftar dibuka dari Masuk, jadi cukup kembali ke sana.
+  void _keMasuk() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed(AppRoutes.masuk);
+    }
+  }
+
   /// Membuka Ketentuan penggunaan; "Saya mengerti" sekaligus mencentang persetujuan.
   Future<void> _bukaKetentuan() async {
     final mengerti = await bukaKetentuanDariDaftar(context);
@@ -91,6 +110,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
+    setState(() => _mengirim = true);
     // Akun baru menjadi pengguna aktif dan selalu mulai sebagai peserta;
     // pengajuan mentor dilakukan dari Profil (butuh pemeriksaan nilai).
     final nim = _nimController.text.trim();
@@ -101,6 +121,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
       kataSandi: _sandiController.text,
     );
     if (!mounted) return;
+    if (hasil != HasilDaftar.berhasil) setState(() => _mengirim = false);
     switch (hasil) {
       case HasilDaftar.berhasil:
         break;
@@ -142,29 +163,43 @@ class _DaftarScreenState extends State<DaftarScreen> {
 
     return Scaffold(
       body: AuthFormLayout(
+        // Tombol kembali ada di layout (bukan AppBar) supaya ikut berada di
+        // panel kanan saat tampilan dua panel di layar lebar.
+        kembali: AbsorbPointer(
+          absorbing: memproses,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: AuthStrings.kembali,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
         isi: AbsorbPointer(
           absorbing: memproses,
           child: Form(
             key: _formKey,
-            autovalidateMode: _modeValidasi,
+            autovalidateMode: _mengirim
+                ? AutovalidateMode.disabled
+                : _modeValidasi,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Tombol kembali ada di dalam form (bukan AppBar) supaya ikut
-                // berada di panel kanan saat tampilan dua panel di layar lebar.
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: KetukMengecil(
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      tooltip: AuthStrings.kembali,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSizes.s),
                 // 8-R3: judul halaman headlineMedium ExtraBold (dari tema).
-                Text(AuthStrings.daftarJudul, style: text.headlineMedium),
+                // 9-C16: tanpa logo di layar ini, jadi maskot di kanan judulnya;
+                // di layar ≥ 840 ia di panel brand.
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        AuthStrings.daftarJudul,
+                        style: text.headlineMedium,
+                      ),
+                    ),
+                    if (context.maskotNyala && !context.isExpanded) ...const [
+                      SizedBox(width: AppSizes.sm),
+                      RumahMaskot(),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: AppSizes.s),
                 Text(
                   AuthStrings.daftarSubjudul,
@@ -190,7 +225,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   keyboardType: TextInputType.number,
                   maxLength: AuthValidator.panjangNim,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: AuthValidator.nim,
+                  validator: (nilai) =>
+                      AuthValidator.nim(nilai, periksaTerdaftar: !_mengirim),
                   errorText: _errorNim,
                   onChanged: (_) {
                     if (_errorNim != null) setState(() => _errorNim = null);
@@ -200,7 +236,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _nimController,
                   builder: (context, nilai, _) =>
-                      _RingkasAkademik(nim: nilai.text),
+                      _RingkasAkademik(nim: nilai.text, mengirim: _mengirim),
                 ),
                 const SizedBox(height: AppSizes.m),
                 AppTextField(
@@ -209,7 +245,10 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   // Email baru: wajib .ac.id dan belum dipakai akun lain.
-                  validator: AuthValidator.emailBaru,
+                  validator: (nilai) => AuthValidator.emailBaru(
+                    nilai,
+                    periksaTerdaftar: !_mengirim,
+                  ),
                   errorText: _errorEmail,
                   onChanged: (_) {
                     if (_errorEmail != null) setState(() => _errorEmail = null);
@@ -266,29 +305,34 @@ class _DaftarScreenState extends State<DaftarScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSizes.l),
+                // 9-R6 (V1): tombol hanya nonaktif saat memproses, bukan karena
+                // isian atau persetujuan belum lengkap.
+                TombolProses(
+                  key: _tombol,
+                  label: AuthStrings.buatAkun,
+                  memproses: memproses,
+                  onPressed: _buatAkun,
+                ),
+                // 9-R22: di dalam kartunya, tepat di bawah tombolnya. Ruang ketuk
+                // tautannya sendiri 12 di atas teksnya, jadi jaraknya
+                // AppSizes.m.
+                const SizedBox(height: AppSizes.xs),
+                TautanAkun(
+                  tanya: AuthStrings.sudahPunyaAkun,
+                  tautan: AuthStrings.masuk,
+                  onKetuk: _keMasuk,
+                ),
+                Text(
+                  AuthStrings.infoMentor,
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        // 9-R6 (V1): tombol hanya nonaktif saat memproses, bukan karena isian
-        // atau persetujuan belum lengkap.
-        bawah: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TombolProses(
-              key: _tombol,
-              label: AuthStrings.buatAkun,
-              memproses: memproses,
-              onPressed: _buatAkun,
-            ),
-            const SizedBox(height: AppSizes.s),
-            Text(
-              AuthStrings.infoMentor,
-              textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
         ),
       ),
     );
@@ -298,13 +342,16 @@ class _DaftarScreenState extends State<DaftarScreen> {
 /// Kartu kecil "Prodi · Angkatan X · Semester S · N mata kuliah KRS"; kosong bila NIM
 /// belum dikenali.
 class _RingkasAkademik extends StatelessWidget {
-  const _RingkasAkademik({required this.nim});
+  const _RingkasAkademik({required this.nim, required this.mengirim});
 
   final String nim;
 
+  /// 9-R17: true = kartunya tetap tampil walau NIM ini baru saja terdaftar.
+  final bool mengirim;
+
   @override
   Widget build(BuildContext context) {
-    final akademik = AuthValidator.nim(nim) == null
+    final akademik = AuthValidator.nim(nim, periksaTerdaftar: !mengirim) == null
         ? DummyData.cariDataAkademik(nim)
         : null;
 
@@ -328,9 +375,10 @@ class _RingkasAkademik extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: AppSizes.s),
-      child: Card.filled(
+      child: KartuKaca(
         margin: EdgeInsets.zero,
-        color: scheme.secondaryContainer,
+        ragam: RagamKaca.warna,
+        color: context.kacaIsi.berwarna(scheme.secondaryContainer),
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.sm),
           child: Row(

@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/utils/suara.dart';
 import '../../data/models/sirkel.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/dialog_sirkel.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/konfeti.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../state/auth_provider.dart';
 import 'ajak_teman.dart';
 import 'sirkel_strings.dart';
@@ -21,6 +24,9 @@ Future<void> showGabungDialog(BuildContext context, Sirkel sirkel) {
   // 9-J2: getar sekali di momen puncak gabung, bersamaan dengan konfeti
   // (peak–end rule, umpan balik multisensori).
   AppHaptik.berhasil();
+  Suara.putar(NadaSuara.berhasil);
+  // 9-R16: maskotnya bangga, terlihat bila dialognya segera ditutup.
+  KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
   return tampilkanDialog<void>(
     context,
     builder: (_) => _GabungDialog(sirkel: sirkel),

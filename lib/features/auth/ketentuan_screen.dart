@@ -4,6 +4,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/judul_besar.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import 'auth_strings.dart';
@@ -66,7 +67,7 @@ class KetentuanScreen extends StatelessWidget {
               // 8-R3: semua poin dalam satu kartu bergrup (sudut 24) dengan
               // pemisah warna permukaan; nomor poin dalam lingkaran
               // primaryContainer.
-              Card(
+              KartuKaca(
                 key: KetentuanScreen.kunciKartuPoin,
                 child: Column(
                   children: [

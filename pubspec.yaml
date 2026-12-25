@@ -32,6 +32,14 @@ flutter:
     - assets/illustrations/
     - assets/avatars/
     - assets/covers/
+    # 9-J22: suara pendek; dimuat SoundPool di MainActivity.kt.
+    - assets/suara/
+
+  # 9-J11: tepi kaca yang membelokkan gambar di belakangnya (KacaCair).
+  # 9-J17: kartu & tombol yang membelokkan latar halamannya (KacaIsi).
+  shaders:
+    - shaders/kaca_cair.frag
+    - shaders/kaca_isi.frag
 
   # Nama family harus sama dengan AppTheme.fontFamily.
   fonts:

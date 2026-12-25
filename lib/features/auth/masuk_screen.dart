@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +17,7 @@ import 'auth_validator.dart';
 import 'widgets/auth_brand_panel.dart';
 import 'widgets/auth_form_layout.dart';
 import 'widgets/lupa_sandi_sheet.dart';
+import 'widgets/tautan_akun.dart';
 
 /// Halaman Masuk: form email kampus + kata sandi. Hanya akun terdaftar yang bisa
 /// masuk (AuthProvider); pesan "Email belum terdaftar"/"Kata sandi salah" tampil
@@ -40,9 +40,6 @@ class _MasukScreenState extends State<MasukScreen> {
 
   final _tombol = GlobalKey<TombolProsesState>();
 
-  // Pengenal ketukan khusus untuk kata "Daftar" di RichText.
-  late final TapGestureRecognizer _ketukDaftar;
-
   // Sebelum tombol Masuk ditekan, error tidak ditampilkan; sesudahnya diperbarui saat mengetik.
   AutovalidateMode _modeValidasi = AutovalidateMode.disabled;
 
@@ -51,15 +48,7 @@ class _MasukScreenState extends State<MasukScreen> {
   String? _errorSandi;
 
   @override
-  void initState() {
-    super.initState();
-    _ketukDaftar = TapGestureRecognizer()..onTap = _keDaftar;
-  }
-
-  @override
   void dispose() {
-    // Recognizer tidak dibuang otomatis oleh RichText, jadi wajib di-dispose di sini.
-    _ketukDaftar.dispose();
     _emailController.dispose();
     _sandiController.dispose();
     super.dispose();
@@ -135,10 +124,9 @@ class _MasukScreenState extends State<MasukScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: AppSizes.l),
                 // P7: di layar ≥ 840 logo sudah tampil di panel brand (kiri),
                 // jadi logo di atas form disembunyikan agar tidak muncul dua kali.
-                // 8-R3: LogoSirkel + wordmark (dulu logo PNG).
+                // 8-R3: logo + wordmark (dulu logo PNG). 9-C16: logonya maskot.
                 if (!context.isExpanded) ...const [
                   Align(alignment: Alignment.centerLeft, child: MerekSirkel()),
                   SizedBox(height: AppSizes.xxl),
@@ -205,34 +193,16 @@ class _MasukScreenState extends State<MasukScreen> {
                   memproses: memproses,
                   onPressed: _masuk,
                 ),
+                // 9-R22: di dalam kartunya, tepat di bawah tombolnya. Ruang ketuk
+                // tautannya sendiri 12 di atas teksnya, jadi jaraknya
+                // AppSizes.m.
+                const SizedBox(height: AppSizes.xs),
+                TautanAkun(
+                  tanya: AuthStrings.belumPunyaAkun,
+                  tautan: AuthStrings.daftar,
+                  onKetuk: _keDaftar,
+                ),
               ],
-            ),
-          ),
-        ),
-        bawah: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSizes.s),
-            // P3: RichText = satu paragraf dengan beberapa TextSpan bergaya berbeda.
-            // Berbeda dengan Text.rich, RichText tidak mewarisi DefaultTextStyle dan
-            // skala teks, jadi gaya dasar dan textScaler diisi manual dari tema.
-            child: RichText(
-              textAlign: TextAlign.center,
-              textScaler: MediaQuery.textScalerOf(context),
-              text: TextSpan(
-                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-                children: [
-                  const TextSpan(text: AuthStrings.belumPunyaAkun),
-                  // Hanya span ini yang punya recognizer, jadi hanya "Daftar" yang bisa diketuk.
-                  TextSpan(
-                    text: AuthStrings.daftar,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary,
-                    ),
-                    recognizer: _ketukDaftar,
-                  ),
-                ],
-              ),
             ),
           ),
         ),

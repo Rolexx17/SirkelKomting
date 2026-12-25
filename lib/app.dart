@@ -36,16 +36,17 @@ class SirkelApp extends StatelessWidget {
   }
 }
 
-/// MaterialApp yang dibangun ulang hanya bila mode tema di PengaturanProvider berubah.
+/// MaterialApp yang dibangun ulang hanya bila mode tema atau "Kurangi
+/// transparansi" di PengaturanProvider berubah.
 class _AplikasiBertema extends StatelessWidget {
   const _AplikasiBertema();
 
   /// 9-C1: Navigator aplikasi, dipakai BannerKabar (berada di atas Navigator)
-  /// untuk membuka tujuan saat banner diketuk.
+  /// untuk membuka tujuan saat kabarnya diketuk.
   static final _kunciNavigator = GlobalKey<NavigatorState>();
 
-  /// Ketuk area kosong di layar mana pun menutup keyboard. 9-C1: banner kabar
-  /// baru dipasang di atasnya (hanya tampil saat sudah masuk).
+  /// Ketuk area kosong di layar mana pun menutup keyboard. 9-C16: semua pesan
+  /// maskot dipasang di atasnya.
   static final _lapisan = BannerKabar.builder(
     _kunciNavigator,
     dalam: KetukTutupKeyboard.builder,
@@ -56,11 +57,15 @@ class _AplikasiBertema extends StatelessWidget {
     final modeTema = context.select<PengaturanProvider, ThemeMode>(
       (p) => p.modeTema,
     );
+    // 9-J15: kartu, tombol, dan kolom solid tanpa tepi cahaya.
+    final solid = context.select<PengaturanProvider, bool>(
+      (p) => p.kurangiTransparansi,
+    );
     return MaterialApp(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(solid: solid),
+      darkTheme: AppTheme.dark(solid: solid),
       themeMode: modeTema,
       // 9-C9: warnanya langsung berganti; geraknya dari LingkaranTema.
       themeAnimationStyle: AnimationStyle.noAnimation,
@@ -68,7 +73,7 @@ class _AplikasiBertema extends StatelessWidget {
       scrollBehavior: const PerilakuGulirSirkel(),
       navigatorKey: _kunciNavigator,
       // 9-C7: pengaturan Gerak & animasi berlaku untuk semua yang di bawahnya
-      // (Navigator, banner). Builder: context di bawah GerakAplikasi.
+      // (Navigator, pesan maskot). Builder: context di bawah GerakAplikasi.
       builder: (context, child) => GerakAplikasi(
         // 9-C9: tema baru membesar sebagai lingkaran dari titik sentuh.
         child: LingkaranTema(

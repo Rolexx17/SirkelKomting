@@ -69,7 +69,12 @@ class PelukisCentang extends CustomPainter {
       sisi / 2 * math.max(0, _masukLingkaran.transform(progres)),
       Paint()..color = warnaLatar,
     );
-    final tarik = _tarikGaris.transform(progres);
+    gariskan(canvas, sisi, _tarikGaris.transform(progres), warnaGaris);
+  }
+
+  /// Garis centang di kotak bersisi [sisi], tergambar sejauh [tarik] (0–1).
+  /// 9-C21: juga dipakai ikon pesan maskot.
+  static void gariskan(Canvas canvas, double sisi, double tarik, Color warna) {
     if (tarik <= 0) return;
     final jalur = Path()
       ..moveTo(sisi * 0.29, sisi * 0.52)
@@ -79,7 +84,7 @@ class PelukisCentang extends CustomPainter {
     canvas.drawPath(
       ukuran.extractPath(0, ukuran.length * tarik),
       Paint()
-        ..color = warnaGaris
+        ..color = warna
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round

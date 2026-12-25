@@ -439,9 +439,9 @@ class _FilterSheetState extends State<_FilterSheet> {
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
+                AppSizes.tepiPermukaan,
                 0,
-                AppSizes.pagePadding,
+                AppSizes.tepiPermukaan,
                 AppSizes.m,
               ),
               child: bertahapkan(
@@ -496,6 +496,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                     KetukMengecil(
                       child: SegmentedButton<_PilihanMode>(
                         expandedInsets: EdgeInsets.zero,
+                        // Labelnya di tengah; jarak kecil ini hanya batas
+                        // terdekatnya, agar "Offline" bercentang muat di HP.
+                        style: SegmentedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSizes.xs,
+                          ),
+                        ),
                         segments: const [
                           ButtonSegment(
                             value: _PilihanMode.semua,
@@ -551,8 +558,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                         if (_tanggal case final tanggal?)
                           KetukMengecil(
                             child: InputChip(
-                              avatar: const Icon(Icons.event),
+                              avatar: Icon(
+                                Icons.event,
+                                color: scheme.onPrimary,
+                              ),
                               label: Text(formatTanggalSingkat(tanggal)),
+                              deleteIconColor: scheme.onPrimary,
                               selected: true,
                               showCheckmark: false,
                               onPressed: _pilihTanggal,
@@ -640,10 +651,10 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSizes.pagePadding,
+              AppSizes.tepiPermukaan,
               AppSizes.s,
-              AppSizes.pagePadding,
-              AppSizes.pagePadding,
+              AppSizes.tepiPermukaan,
+              AppSizes.tepiPermukaan,
             ),
             child: Row(
               children: [
@@ -659,6 +670,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                 Expanded(
                   child: KetukMengecil(
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSizes.m,
+                        ),
+                      ),
                       onPressed: () => Navigator.of(context).pop(_filter),
                       // Umpan balik: angka hasil berganti (geser naik + fade)
                       // setiap pilihan filter diubah.

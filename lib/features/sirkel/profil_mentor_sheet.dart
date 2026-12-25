@@ -6,6 +6,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/ulasan.dart';
 import '../../shared/widgets/angka_berjalan.dart';
+import '../../shared/widgets/kartu_kaca.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/label_status.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
@@ -67,10 +68,10 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
       builder: (context, scroll) => ListView(
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(
-          AppSizes.pagePadding,
+          AppSizes.tepiPermukaan,
           0,
-          AppSizes.pagePadding,
-          AppSizes.pagePadding,
+          AppSizes.tepiPermukaan,
+          AppSizes.tepiPermukaan,
         ),
         children: bertahapkanAnak([
           // Dasar: identitas dari logo + show, don't tell — cincin hanya untuk
@@ -160,24 +161,27 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
               children: [
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.sesiDipandu,
                     nilai: AngkaBerjalan(DummyData.sesiDipandu(mentor.id)),
                     warnaLatar: scheme.primaryContainer,
                     warnaTeks: scheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.jamMembimbing,
                     nilai: AngkaBerjalan(DummyData.jamMembimbing(mentor.id)),
                     warnaLatar: warna.aksenContainer,
                     warnaTeks: warna.onAksenContainer,
                   ),
                 ),
-                const SizedBox(width: AppSizes.s),
+                const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: UbinStat(
+                    rapat: true,
                     label: SirkelStrings.ulasan,
                     nilai: AngkaBerjalan(ulasan.length),
                     warnaLatar: warna.lembutContainer,
@@ -206,7 +210,7 @@ class _ProfilMentorSheetState extends State<_ProfilMentorSheet> {
             )
           else
             // 8-J3: ulasan dalam kartu bergrup dengan pemisah.
-            Card(
+            KartuKaca(
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.m),
                 child: Column(

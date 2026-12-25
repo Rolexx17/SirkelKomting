@@ -3,7 +3,9 @@ import 'package:flutter/scheduler.dart';
 
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
+import '../../core/theme/bahan_isi.dart';
 import 'kaca_buram.dart';
+import 'kaca_cair.dart';
 
 /// 9-C8: gerak pil penanda yang "meleleh": tepi depan berangkat lebih dulu ke
 /// arah tujuan sehingga pil melebar, lalu tepi belakang menyusul dan pil
@@ -107,26 +109,23 @@ class _PilMelelehState extends State<PilMeleleh>
   }
 }
 
-/// 9-C8: pil meleleh di belakang deretan [jumlah] kolom sama lebar (tab bawah,
-/// strip tanggal): menempati kolom ke-[indeks] dengan jarak [jarak] dari tepi
-/// kolomnya.
+/// 9-C8: pil meleleh di belakang deretan [jumlah] kolom sama lebar (strip
+/// tanggal; tab bawah memakai TetesanTab): menempati kolom ke-[indeks] dengan
+/// jarak [jarak] dari tepi kolomnya.
 class PilKolom extends StatefulWidget {
   const PilKolom({
     super.key,
     required this.jumlah,
     required this.indeks,
     required this.warna,
+    this.bentuk = const StadiumBorder(),
     this.jarak = EdgeInsets.zero,
-    this.seret,
   });
-
-  /// 9-C9: letak pil (dalam kolom, boleh pecahan) selama jari menyeretnya;
-  /// null = di [indeks]. Dilepas → pil meluncur dari letak jari ke kolomnya.
-  final ValueNotifier<double?>? seret;
 
   final int jumlah;
   final int indeks;
   final Color warna;
+  final ShapeBorder bentuk;
   final EdgeInsets jarak;
 
   @override
@@ -146,25 +145,14 @@ class _PilKolomState extends State<PilKolom> {
         final berubah = _ukuran != null && _ukuran != ukuran;
         _ukuran = ukuran;
         final lebar = ukuran.width / widget.jumlah;
-        Widget pil(double? diseret) => PilMeleleh(
+        return PilMeleleh(
           kotak: widget.jarak.deflateRect(
-            Rect.fromLTWH(
-              lebar * (diseret ?? widget.indeks),
-              0,
-              lebar,
-              ukuran.height,
-            ),
+            Rect.fromLTWH(lebar * widget.indeks, 0, lebar, ukuran.height),
           ),
           warna: widget.warna,
-          langsung: berubah || diseret != null,
+          bentuk: widget.bentuk,
+          langsung: berubah,
         );
-        final seret = widget.seret;
-        return seret == null
-            ? pil(null)
-            : ValueListenableBuilder<double?>(
-                valueListenable: seret,
-                builder: (context, diseret, _) => pil(diseret),
-              );
       },
     );
   }
@@ -181,6 +169,7 @@ class PilTerukur extends StatefulWidget {
     required this.indeks,
     required this.ukuranPil,
     required this.warna,
+    this.bentuk = const StadiumBorder(),
     required this.child,
   });
 
@@ -188,6 +177,7 @@ class PilTerukur extends StatefulWidget {
   final int indeks;
   final Size ukuranPil;
   final Color warna;
+  final ShapeBorder bentuk;
   final Widget child;
 
   @override
@@ -242,6 +232,7 @@ class _PilTerukurState extends State<PilTerukur> {
               : PilMeleleh(
                   kotak: kotak,
                   warna: widget.warna,
+                  bentuk: widget.bentuk,
                   langsung: _langsung,
                 ),
         ),
@@ -252,29 +243,30 @@ class _PilTerukurState extends State<PilTerukur> {
 }
 
 /// 9-C8: indikator TabBar berbahan kaca: pil berwarna [warna] dengan tepi
-/// cahaya ([terang] di atas, [redup] di bawah). Dipakai bersama
+/// cahaya [terang] ([CahayaKaca]). Dipakai bersama
 /// `TabIndicatorAnimation.elastic`, sehingga pil meluncur sambil meregang.
 class IndikatorKaca extends Decoration {
-  const IndikatorKaca({
-    required this.warna,
-    required this.terang,
-    required this.redup,
-  });
+  const IndikatorKaca({required this.warna, required this.terang});
 
   /// Indikator TabBar aplikasi: primaryContainer (teks onPrimaryContainer dari
   /// tema) dengan tepi cahaya [TepiCahaya].
-  factory IndikatorKaca.untuk(ColorScheme scheme) {
-    final (terang, redup) = TepiCahaya.warna(scheme);
+  /// 9-J15: [solid] (Kurangi transparansi) = pekat tanpa tepi cahaya.
+  factory IndikatorKaca.untuk(ColorScheme scheme, {bool solid = false}) {
+    final (terang, _) = CahayaKaca.warna(scheme.brightness);
+    if (solid) {
+      return IndikatorKaca(
+        warna: scheme.primaryContainer,
+        terang: terang.withValues(alpha: 0),
+      );
+    }
     return IndikatorKaca(
-      warna: scheme.primaryContainer,
+      warna: scheme.primaryContainer.withValues(alpha: BahanIsi.alfaWarna),
       terang: terang,
-      redup: redup,
     );
   }
 
   final Color warna;
   final Color terang;
-  final Color redup;
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
@@ -282,13 +274,10 @@ class IndikatorKaca extends Decoration {
 
   @override
   bool operator ==(Object other) =>
-      other is IndikatorKaca &&
-      other.warna == warna &&
-      other.terang == terang &&
-      other.redup == redup;
+      other is IndikatorKaca && other.warna == warna && other.terang == terang;
 
   @override
-  int get hashCode => Object.hash(warna, terang, redup);
+  int get hashCode => Object.hash(warna, terang);
 }
 
 class _PelukisIndikator extends BoxPainter {
@@ -304,17 +293,8 @@ class _PelukisIndikator extends BoxPainter {
       Radius.circular(kotak.height / 2),
     );
     canvas.drawRRect(pil, Paint()..color = hias.warna);
-    canvas.drawRRect(
-      pil.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [hias.terang, hias.redup],
-        ).createShader(kotak),
-    );
+    // 9-J15: tepi cahaya yang sama dengan kaca isi lainnya.
+    BentukKaca.kapsul(terang: hias.terang).paint(canvas, kotak);
   }
 }
 

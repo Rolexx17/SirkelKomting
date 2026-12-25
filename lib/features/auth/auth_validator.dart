@@ -26,9 +26,10 @@ class AuthValidator {
   }
 
   /// Email untuk akun baru (Daftar): aturan [email] ditambah belum terdaftar.
-  static String? emailBaru(String? nilai) {
+  /// 9-R17: [periksaTerdaftar] false selama form mengirim, lihat [nim].
+  static String? emailBaru(String? nilai, {bool periksaTerdaftar = true}) {
     final pesan = email(nilai);
-    if (pesan != null) return pesan;
+    if (pesan != null || !periksaTerdaftar) return pesan;
     return DummyData.emailTerdaftar(nilai!.trim())
         ? AuthStrings.emailTerdaftar
         : null;
@@ -58,13 +59,18 @@ class AuthValidator {
 
   /// NIM: wajib, 9 angka, angkatannya sudah dimulai dan masih aktif (pesan dari
   /// data akademik), dan belum terdaftar.
-  static String? nim(String? nilai) {
+  ///
+  /// 9-R17: [periksaTerdaftar] false setelah form Daftar terkirim, karena akun
+  /// yang baru dibuat form itu sendiri akan dianggap sudah terdaftar.
+  static String? nim(String? nilai, {bool periksaTerdaftar = true}) {
     final teks = nilai?.trim() ?? '';
     if (teks.isEmpty) return AuthStrings.nimWajib;
     if (!_polaNim.hasMatch(teks)) return AuthStrings.nimFormat;
     final alasan = DummyData.alasanNimDitolak(teks);
     if (alasan != null) return alasan;
-    if (DummyData.nimTerdaftar(teks)) return AuthStrings.nimTerdaftar;
+    if (periksaTerdaftar && DummyData.nimTerdaftar(teks)) {
+      return AuthStrings.nimTerdaftar;
+    }
     return null;
   }
 

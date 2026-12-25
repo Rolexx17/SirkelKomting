@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import 'gerak_diam.dart';
 import 'ilustrasi_kursi.dart';
-import 'kaca_buram.dart';
+import 'kartu_kaca.dart';
 import 'masuk_bertahap.dart';
 
 /// Tampilan "kosong" rata tengah: ilustrasi, judul, pesan, dan tombol opsional.
@@ -20,7 +21,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.title,
-    required this.message,
+    this.message,
     this.action,
     this.ringkas = false,
     this.ikon = Icons.add,
@@ -28,7 +29,9 @@ class EmptyState extends StatelessWidget {
   });
 
   final String title;
-  final String message;
+
+  /// null = tanpa pesan (9-R23: penjelasannya di dalam [action]).
+  final String? message;
 
   /// Widget opsional di bawah pesan (misalnya TextButton "Sesi berikutnya"),
   /// supaya jaraknya sama di semua layar yang memakai EmptyState.
@@ -70,19 +73,15 @@ class EmptyState extends StatelessWidget {
           child: child,
         ),
       ),
-      // 9-E8: ilustrasi berdiri di atas lingkaran kaca tipis. Tanpa blur
-      // (latarnya polos); versi ringkas tanpa lingkaran agar aksinya
-      // tetap terlihat tanpa menggulir.
+      // 9-E8: ilustrasi berdiri di atas lingkaran kaca (9-E15: kaca isi);
+      // versi ringkas tanpa lingkaran agar aksinya tetap terlihat tanpa
+      // menggulir.
       child: ringkas
           ? IlustrasiKursi(ukuran: _ukuranIlustrasiRingkas, ikon: ikon)
-          : KacaBuram.tipis(
-              bentuk: const CircleBorder(),
-              warna: scheme.surfaceContainerHigh,
-              buram: false,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.m),
-                child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),
-              ),
+          : WadahKaca(
+              bentuk: context.kacaIsi.kapsul,
+              padding: const EdgeInsets.all(AppSizes.m),
+              child: IlustrasiKursi(ukuran: _ukuranIlustrasi, ikon: ikon),
             ),
     );
     return Center(
@@ -102,15 +101,19 @@ class EmptyState extends StatelessWidget {
               style: gayaJudul?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-          const SizedBox(height: AppSizes.xs),
-          ItemMasukBertahap(
-            indeks: 2,
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          if (message case final pesan?) ...[
+            const SizedBox(height: AppSizes.xs),
+            ItemMasukBertahap(
+              indeks: 2,
+              child: Text(
+                pesan,
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          ),
+          ],
           if (action != null) ...[
             SizedBox(height: ringkas ? AppSizes.xs : AppSizes.s),
             // 9-E9: tombol aksi membesar masuk dengan satu pantulan.

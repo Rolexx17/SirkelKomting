@@ -15,16 +15,31 @@ enum RagamDiam {
   apung(AppMotion.apung),
 
   /// Membesar paling jauh [GerakDiam.skalaNapas], untuk satu penanda waktu.
-  napas(AppMotion.napas);
+  napas(AppMotion.napas),
 
-  const RagamDiam(this.lama);
+  /// 9-C15: digambar sendiri lewat [GerakDiam.bangun] (IkonJamPasir). Menandai
+  /// proses yang sedang berjalan, jadi tidak berhenti setelah
+  /// [AppMotion.batasDiam].
+  jamPasir(AppMotion.jamPasir, tanpaBatas: true),
+
+  /// 9-R21: "z" di atas kepala maskot yang tidur, digambar sendiri lewat
+  /// [GerakDiam.bangun] (MaskotSirkel). Justru berjalan saat layarnya didiamkan,
+  /// jadi tidak berhenti setelah [AppMotion.batasDiam].
+  mendengkur(AppMotion.mendengkur, tanpaBatas: true);
+
+  const RagamDiam(this.lama, {this.tanpaBatas = false});
 
   /// Lama satu putaran (pergi lalu kembali ke posisi diam).
   final Duration lama;
+
+  /// true = tetap berjalan walau layar lama tidak disentuh; semua syarat
+  /// berhenti lainnya tetap berlaku.
+  final bool tanpaBatas;
 }
 
 /// 9-J9: SATU-SATUNYA gerak yang berulang saat layar diam (selain denyut tur).
-/// Paling banyak dua per layar, dan tidak pernah di dalam isi daftar.
+/// Paling banyak dua per layar, ditambah "z" maskot selama ia tidur (9-R21), dan
+/// tidak pernah di dalam isi daftar.
 ///
 /// BERHENTI di posisi diamnya, tanpa ticker, bila salah satu benar:
 /// - gerak dikurangi, atau pembaca layar aktif;
@@ -32,12 +47,15 @@ enum RagamDiam {
 ///   tidak terlihat (IndexedStack tidak mematikan ticker sendiri, tetapi
 ///   memberi tahu lewat [Visibility]);
 /// - isi sedang digulir;
-/// - [AppMotion.batasDiam] tanpa sentuhan (hidup lagi saat disentuh).
+/// - [AppMotion.batasDiam] tanpa sentuhan (hidup lagi saat disentuh), kecuali
+///   [RagamDiam.tanpaBatas].
 ///
 /// Kinerja: satu elemen yang bergerak membuat seluruh frame digambar ulang,
 /// termasuk setiap BackdropFilter di layar itu. Karena itu syarat berhentinya
-/// ketat. [child] dibungkus RepaintBoundary dan hanya digeser dari luar, jadi
-/// gambar buram tidak diburamkan ulang setiap frame.
+/// ketat. [child] dibungkus RepaintBoundary dan hanya digeser dari luar: yang
+/// dihemat hanya menyusun ulang perintah gambarnya. Impeller tidak menyimpan
+/// hasil gambarnya (tanpa raster cache), jadi blur di dalam [child] tetap
+/// dihitung setiap frame; blur yang tetap dimatangkan dulu dengan GambarMatang.
 ///
 /// KESELAMATAN TEST: [diizinkan] bawaannya false, sehingga pumpAndSettle tidak
 /// menggantung. Hanya `main.dart` yang menyalakannya.
@@ -49,8 +67,17 @@ class GerakDiam extends StatefulWidget {
     super.key,
     required this.ragam,
     this.digulir,
-    required this.child,
-  });
+    required Widget this.child,
+  }) : builder = null;
+
+  /// 9-C15: gerak yang digambar [builder] dari putarannya (0–1, 0 = diam),
+  /// bukan geseran & skala sebuah child.
+  const GerakDiam.bangun({
+    super.key,
+    required this.ragam,
+    this.digulir,
+    required Widget Function(BuildContext context, double putaran) this.builder,
+  }) : child = null;
 
   final RagamDiam ragam;
 
@@ -58,7 +85,8 @@ class GerakDiam extends StatefulWidget {
   /// (latar di belakang CustomScrollView). Gulir yang membungkus widget ini
   /// dipantau sendiri.
   final ValueNotifier<bool>? digulir;
-  final Widget child;
+  final Widget? child;
+  final Widget Function(BuildContext context, double putaran)? builder;
 
   /// Dinyalakan sekali di main.dart sebelum runApp.
   static bool diizinkan = false;
@@ -153,6 +181,7 @@ class GerakDiamState extends State<GerakDiam>
 
   void _hitungDiam() {
     _batasDiam?.cancel();
+    if (widget.ragam.tanpaBatas) return;
     _batasDiam = Timer(AppMotion.batasDiam, () {
       _menganggur = true;
       _perbarui();
@@ -234,11 +263,21 @@ class GerakDiamState extends State<GerakDiam>
       ),
       RagamDiam.apung => (Offset(0, -GerakDiam.tinggiApung * naik), 1.0),
       RagamDiam.napas => (Offset.zero, 1 + (GerakDiam.skalaNapas - 1) * naik),
+      RagamDiam.jamPasir || RagamDiam.mendengkur => (Offset.zero, 1.0),
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final bangun = widget.builder;
+    if (bangun != null) {
+      return RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _putaran,
+          builder: (context, _) => bangun(context, _putaran.value),
+        ),
+      );
+    }
     return AnimatedBuilder(
       animation: _putaran,
       builder: (context, isi) {

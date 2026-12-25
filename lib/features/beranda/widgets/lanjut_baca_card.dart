@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/materi.dart';
 import '../../../shared/widgets/cover_image.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../beranda_strings.dart';
 
@@ -55,7 +56,7 @@ class LanjutBacaCard extends StatelessWidget {
       excludeSemantics: true,
       onTap: ketuk,
       child: KetukMengecil(
-        child: Card(
+        child: KartuKaca(
           margin: EdgeInsets.zero,
           child: InkWell(
             onTap: ketuk,

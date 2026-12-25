@@ -47,6 +47,9 @@ class BerandaStrings {
   static String kamuDanTeman(int teman) =>
       teman <= 0 ? 'Baru kamu' : 'Kamu + $teman teman';
   static const hariLagi = 'hari lagi';
+
+  /// 9-C25: petunjuk ketuk kartu sesi bagi pembaca layar.
+  static const membukaDetailSirkel = 'membuka detail sirkel';
   static const hariIniKecil = 'hari ini';
   static String semantikHariLagi(int n) => 'Sesi $n hari lagi';
   static String semantikHariIni(String jam) => 'Sesi hari ini pukul $jam';

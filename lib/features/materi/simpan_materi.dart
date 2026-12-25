@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_haptik.dart';
-import '../../core/constants/app_strings.dart';
 import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/materi_provider.dart';
 import 'materi_strings.dart';
 
 /// Menyimpan materi [id] atau menghapusnya dari simpanan, dengan umpan balik
 /// yang sama di Detail materi dan menu konteks MateriCard (9-E7; pola sama
 /// dengan toggleSimpanSirkel): getar ringan, lalu pulau aksi (disimpan) atau
-/// SnackBar (dihapus). Menghapus bisa diurungkan (9-E2, U4), kembali ke posisinya semula di Simpanan.
+/// SnackBar (dihapus). Menghapus bisa diurungkan (9-E2, U4), kembali ke
+/// posisinya semula di Simpanan.
 void toggleSimpanMateri(BuildContext context, String id) {
   final provider = context.read<MateriProvider>();
   final messenger = ScaffoldMessenger.of(context);
@@ -20,17 +21,17 @@ void toggleSimpanMateri(BuildContext context, String id) {
   messenger.hideCurrentSnackBar();
   // 9-C9: sama dengan toggleSimpanSirkel.
   if (provider.disimpan(id)) {
-    PulauAksi.dari(context).tampilkan(MateriStrings.disimpan);
+    PulauAksi.dari(context).tampilkan(MateriStrings.disimpan, hati: true);
     return;
   }
+  // 9-C14: "disimpan" yang masih tampil di maskot sudah tidak berlaku.
+  PulauAksi.dari(context).tutup();
   messenger.showSnackBar(
-    SnackBar(
-      content: const Text(MateriStrings.dihapusDariSimpanan),
-      action: SnackBarAction(
-        label: AppStrings.urungkan,
-        // Provider global, jadi tetap aman walau layar sudah ditutup.
-        onPressed: () => _urungkanHapus(provider, id, posisi),
-      ),
+    snackBarUrungkan(
+      context,
+      teks: MateriStrings.dihapusDariSimpanan,
+      // Provider global, jadi tetap aman walau layar sudah ditutup.
+      onUrungkan: () => _urungkanHapus(provider, id, posisi),
     ),
   );
 }

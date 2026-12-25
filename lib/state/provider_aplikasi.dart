@@ -53,9 +53,17 @@ class ProviderAplikasi extends StatelessWidget {
           update: (_, notifikasi, auth) => auth!..notifikasi = notifikasi,
         ),
         ChangeNotifierProvider(create: (_) => MateriProvider()),
-        ChangeNotifierProxyProvider<NotifikasiProvider, SirkelProvider>(
+        // 9-R24: mendengarkan Auth, karena nama & avatar pengguna aktif juga
+        // tampil di kartu sirkel dan daftar anggotanya.
+        ChangeNotifierProxyProvider2<
+          NotifikasiProvider,
+          AuthProvider,
+          SirkelProvider
+        >(
           create: (_) => SirkelProvider(),
-          update: (_, notifikasi, sirkel) => sirkel!..notifikasi = notifikasi,
+          update: (_, notifikasi, auth, sirkel) => sirkel!
+            ..notifikasi = notifikasi
+            ..auth = auth,
         ),
       ],
       // 9-R2: satu pemeriksa lencana baru di bawah semua provider (gabung,

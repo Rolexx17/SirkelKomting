@@ -5,6 +5,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../data/models/app_user.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/angka_berjalan.dart';
+import '../../../shared/widgets/kartu_kaca.dart';
 import '../../../shared/widgets/ketuk_mengecil.dart';
 import '../../../shared/widgets/masuk_bertahap.dart';
 import '../../../shared/widgets/sheet_form.dart';
@@ -44,6 +45,16 @@ import 'lencana_item.dart';
       ),
       _ => null,
     };
+
+/// 9-R12: tab yang dibuka [jalankanAksiLencana] untuk lencana [id]; null bila
+/// aksinya membuka halaman, bukan tab.
+int? tabAksiLencana(String id) => switch (id) {
+  IdLencana.sirkelPertama ||
+  IdLencana.anggotaAktif ||
+  IdLencana.penjelajah => MainShell.tabJelajah,
+  IdLencana.kolektorMateri => MainShell.tabMateri,
+  _ => null,
+};
 
 /// 9-R3: menjalankan aksi lencana [id] dari [context] (layar di bawah sheet)
 /// memakai helper navigasi yang sudah ada.
@@ -111,10 +122,10 @@ class _SemuaLencanaSheet extends StatelessWidget {
     // Scroll sebagai pengaman di HP landscape yang tingginya hanya ±360.
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -224,10 +235,10 @@ class _DetailLencana extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
         0,
-        AppSizes.pagePadding,
-        AppSizes.pagePadding,
+        AppSizes.tepiPermukaan,
+        AppSizes.tepiPermukaan,
       ),
       child: bertahapkan(
         Column(
@@ -244,7 +255,7 @@ class _DetailLencana extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSizes.l),
-            Card(
+            KartuKaca(
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(AppSizes.m),

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart' show SpringSimulation;
 
+import '../../shared/widgets/kaca_cair.dart';
 import '../constants/app_haptik.dart';
 import '../constants/app_motion.dart';
 import '../constants/app_sizes.dart';
@@ -295,8 +296,24 @@ class _GerakZoomState extends State<_GerakZoom>
     }
   }
 
+  /// Halaman di bawahnya diperlihatkan selama ditarik. 9-J13: selama itu kaca
+  /// cair tidak membelok, karena letaknya bergeser bersama halamannya.
+  void _perlihatkanBawah(bool tampil) {
+    widget.rute._perlihatkanBawah(tampil);
+    KacaCair.terhalang.value = _menarik = tampil;
+  }
+
+  bool _menarik = false;
+
   @override
   void dispose() {
+    if (_menarik) {
+      // Setelah frame ini: pendengarnya tidak boleh dibangun ulang di tengah
+      // pelepasan.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => KacaCair.terhalang.value = false,
+      );
+    }
     _kurva.dispose();
     _pulang.dispose();
     super.dispose();
@@ -316,13 +333,13 @@ class _GerakZoomState extends State<_GerakZoom>
   void _mulaiTarik() {
     _pulang.stop();
     _lewatAmbang = false;
-    widget.rute._perlihatkanBawah(true);
+    _perlihatkanBawah(true);
   }
 
   /// Jari dilepas: menutup bila melewati ambang atau dilempar [laju] px/detik.
   void _lepas(double laju) {
     if (_menutup || _geser == Offset.zero) {
-      if (!_menutup) widget.rute._perlihatkanBawah(false);
+      if (!_menutup) _perlihatkanBawah(false);
       return;
     }
     if ((_lewatAmbang || laju > _lajuLempar) && _bolehDitarik) {
@@ -339,7 +356,7 @@ class _GerakZoomState extends State<_GerakZoom>
   void _saatPulang() {
     if (_menutup) return;
     setState(() => _geser = _geserLepas * math.max(0, _pulang.value));
-    if (_pulang.value <= 0) widget.rute._perlihatkanBawah(false);
+    if (_pulang.value <= 0) _perlihatkanBawah(false);
   }
 
   // ---- Tarik ke bawah: jarinya dipantau Listener (tidak merebut gulir),
@@ -401,7 +418,7 @@ class _GerakZoomState extends State<_GerakZoom>
       // Jari kembali naik sampai isi bergulir lagi: tarikan dibatalkan.
       _acuan = null;
       _aturGeser(Offset.zero);
-      widget.rute._perlihatkanBawah(false);
+      _perlihatkanBawah(false);
     }
     return false;
   }

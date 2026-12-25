@@ -7,8 +7,10 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_haptik.dart';
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/bahan_isi.dart';
 import '../../core/theme/rute_zoom.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/suara.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/dummy/kurikulum_data.dart';
 import '../../data/models/app_user.dart';
@@ -21,18 +23,24 @@ import '../../shared/widgets/bar_aksi_bawah.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/judul_besar.dart';
 import '../../shared/widgets/kaca_buram.dart';
+import '../../shared/widgets/kartu_kaca.dart';
+import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/kolom_bergoyang.dart';
 import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/masuk_bertahap.dart';
 import '../../shared/widgets/pegas_terpilih.dart';
 import '../../shared/widgets/pulau_aksi.dart';
+import '../../shared/widgets/reaksi_maskot.dart';
 import '../../shared/widgets/sirkel_card.dart';
 import '../../shared/widgets/teks_galat.dart';
 import '../../shared/widgets/tombol_proses.dart';
 import '../../shared/widgets/ukuran_halus.dart';
 import '../../state/auth_provider.dart';
 import '../../state/sirkel_provider.dart';
+import '../maskot/jalankan_pintasan.dart';
+import '../maskot/pintasan_maskot.dart';
 import '../profil/pengajuan_mentor_screen.dart';
 import 'buat_sirkel_strings.dart';
 import 'sampul_picker_sheet.dart';
@@ -57,6 +65,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
   /// 9-E9: stepper kuota bergoyang kecil bila tombolnya ditekan di batas.
   final _goyangKuota = GlobalKey<KolomBergoyangState>();
+
   final _judul = TextEditingController();
   final _deskripsi = TextEditingController();
 
@@ -107,11 +116,18 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   static const _barisDeskripsiMaks = 5;
 
   static const _kuotaMin = 2;
-  static const _kuotaMaks = 12;
+  static const _kuotaMaks = 50;
   static const _lebarKuota = 136.0;
+
+  /// 9-J12: jarak menu dropdown dari kolomnya.
+  static const _jarakMenu = Offset(0, AppSizes.xs);
 
   /// Arah perubahan kuota terakhir: 1 = tambah (angka masuk dari bawah), −1 = kurang.
   int _arahKuota = 1;
+
+  /// 9-E13: true selama slider kuota digeser; angkanya langsung berganti, tidak
+  /// bergulir satu per satu.
+  bool _menggeserKuota = false;
 
   /// 9-E3: id sirkel yang diubah (mode ubah); null = buat baru.
   String? _idUbah;
@@ -120,6 +136,13 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
   Sirkel? _sirkelAwal;
 
   bool _sudahDisiapkan = false;
+
+  /// 9-E14: letak setiap isian wajib, untuk digulir dari pintasan maskot.
+  final _kunciIsian = {for (final i in IsianSirkel.values) i: GlobalKey()};
+
+  /// 9-J14: maskot menyapa paling banyak sekali untuk setiap pembukaan form.
+  static int _jumlahPembukaan = 0;
+  final _pembukaan = '${++_jumlahPembukaan}';
 
   bool get _modeUbah => _idUbah != null;
 
@@ -329,6 +352,26 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     );
   }
 
+  /// 9-E14: isian wajib yang belum benar (aturannya sama dengan validatornya).
+  Set<IsianSirkel> get _isianKurang => {
+    if (_mataKuliah == null) IsianSirkel.mataKuliah,
+    if (_judul.text.trim().isEmpty) IsianSirkel.judul,
+    if (_deskripsi.text.trim().length < _deskripsiMin) IsianSirkel.deskripsi,
+    if (_lokasi == null) IsianSirkel.lokasi,
+    if (_tanggal == null) IsianSirkel.tanggal,
+    if (_jam == null) IsianSirkel.jam,
+  };
+
+  void _jalankanPintasan(TujuanPintasan tujuan) {
+    if (tujuan.jenis != JenisTujuan.isian) {
+      jalankanTujuan(context, tujuan);
+      return;
+    }
+    final isian = IsianSirkel.values.asNameMap()[tujuan.id];
+    final letak = _kunciIsian[isian]?.currentContext;
+    if (letak != null) gulirKeBagian(letak);
+  }
+
   /// Tombol utama: terbitkan (buat baru) atau simpan perubahan (mode ubah).
   void _kirim() => _modeUbah ? _simpanPerubahan() : _terbitkan();
 
@@ -425,6 +468,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // menyusut dan menggambar centang, lalu berpindah ke Detail (tanpa jeda
     // bila gerak dikurangi).
     AppHaptik.berhasil();
+    Suara.putar(NadaSuara.berhasil);
     await _tombol.currentState?.sukses();
     if (!mounted) return;
     // ScaffoldMessenger diambil sebelum pindah layar karena context ini akan dibuang.
@@ -432,6 +476,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     // Ganti layar Buat Sirkel dengan Detail sirkel baru, sehingga tombol kembali
     // tidak membuka formulir lagi. Id dikirim sebagai argumen route.
     _bukaDetailBaru(id);
+    // 9-R16: maskot di Detail sirkel yang baru ikut bangga.
+    KendaliMaskot.bersama.reaksi(ReaksiMaskot.bangga);
     messenger.showSnackBar(
       const SnackBar(content: Text(BuatSirkelStrings.berhasil)),
     );
@@ -516,7 +562,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
         ? AppSizes.maxContentWidth * 2
         : AppSizes.maxContentWidth;
 
-    return Scaffold(
+    final halaman = Scaffold(
       // 9-E7: form tergulir di belakang bar aksi kaca.
       extendBody: true,
       // P6/P7: scroll agar form tetap bisa diisi di landscape 800×360.
@@ -565,6 +611,11 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           onPressed: _kirim,
         ),
       ),
+    );
+    return LingkupPintasan(
+      hitung: () => pintasanBuatSirkel(_isianKurang, pembukaan: _pembukaan),
+      jalankan: _jalankanPintasan,
+      child: halaman,
     );
   }
 
@@ -617,10 +668,10 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 
     final sirkel = _sirkelPratinjau();
     // 9-E8: pratinjau berdiri di atas sampul terpilih yang diburamkan, seperti
-    // nanti di Detail sirkel (sebelum ada sampul: polos).
+    // nanti di Detail sirkel (sebelum ada sampul: kaca isi biasa).
     return PanelKacaGambar(
       path: sirkel.cover,
-      warna: sirkel.cover.isEmpty ? scheme.surfaceContainerLow : null,
+      warna: sirkel.cover.isEmpty ? context.kacaIsi.kartu : null,
       bentuk: KacaBuram.bentukLembar,
       child: Padding(
         padding: const EdgeInsets.all(AppSizes.sm),
@@ -692,10 +743,12 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
           children: [
             // DropdownMenu bukan FormField, jadi dibungkus FormField agar ikut divalidasi Form.
             FormField<String>(
+              key: _kunciIsian[IsianSirkel.mataKuliah],
               validator: (_) => _mataKuliah == null
                   ? BuatSirkelStrings.mataKuliahWajib
                   : null,
               builder: (field) => DropdownMenu<String>(
+                alignmentOffset: _jarakMenu,
                 expandedInsets: EdgeInsets.zero,
                 requestFocusOnTap: false,
                 // 9-E3: mode ubah → mata kuliah tampil tetapi terkunci.
@@ -711,7 +764,8 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                   if (_modeUbah && _mataKuliah != null)
                     DropdownMenuEntry(value: _mataKuliah!, label: _mataKuliah!)
                   else
-                    // Hanya mata kuliah yang sudah diverifikasi untuk mentor ini.
+                    // Hanya mata kuliah yang sudah diverifikasi untuk mentor
+                    // ini.
                     for (final mk in Provider.of<AuthProvider>(
                       context,
                       listen: false,
@@ -726,6 +780,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             ),
             const SizedBox(height: AppSizes.m),
             AppTextField(
+              key: _kunciIsian[IsianSirkel.judul],
               label: BuatSirkelStrings.judulSirkel,
               icon: Icons.edit,
               controller: _judul,
@@ -744,6 +799,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // 9-E5: AppTextField (ikon sejajar baris pertama) + aturan panjang
             // sejak awal (V2).
             AppTextField(
+              key: _kunciIsian[IsianSirkel.deskripsi],
               label: BuatSirkelStrings.deskripsi,
               icon: Icons.notes,
               controller: _deskripsi,
@@ -795,6 +851,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // Umpan balik: kolom lokasi berganti (platform ↔ ruang kampus)
             // dengan fade, dan tingginya menyesuaikan halus, saat mode diganti.
             UkuranHalus(
+              key: _kunciIsian[IsianSirkel.lokasi],
               alignment: Alignment.topCenter,
               child: AnimatedSwitcher(
                 duration: AppMotion.durasi(context, AppMotion.sedang),
@@ -818,6 +875,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               children: [
                 Expanded(
                   child: _KolomPicker(
+                    key: _kunciIsian[IsianSirkel.tanggal],
                     label: BuatSirkelStrings.tanggal,
                     icon: Icons.event,
                     controller: _tanggalTeks,
@@ -830,6 +888,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
                 const SizedBox(width: AppSizes.sm),
                 Expanded(
                   child: _KolomPicker(
+                    key: _kunciIsian[IsianSirkel.jam],
                     label: BuatSirkelStrings.jam,
                     icon: Icons.schedule,
                     controller: _jamTeks,
@@ -902,6 +961,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
               alignment: Alignment.centerLeft,
               child: SizedBox(width: _lebarKuota, child: _buildKuota()),
             ),
+            _geserKuota(),
             // 9-E3: alasan batas bawah kuota di mode ubah.
             if (_modeUbah && _jumlahAnggota >= _kuotaMin) ...[
               const SizedBox(height: AppSizes.xs),
@@ -926,6 +986,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
       key: ValueKey(_mode),
       validator: (_) => _lokasi == null ? BuatSirkelStrings.lokasiWajib : null,
       builder: (field) => DropdownMenu<String>(
+        alignmentOffset: _jarakMenu,
         expandedInsets: EdgeInsets.zero,
         requestFocusOnTap: false,
         label: const Text(BuatSirkelStrings.lokasi),
@@ -968,7 +1029,35 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
     ),
   );
 
-  /// Stepper kuota (− angka +). Tombol dinonaktifkan (onPressed null) di batas 2 dan 12.
+  /// 9-E13: slider 2–50 selebar kolom untuk nilai kira-kira; stepper di atasnya
+  /// untuk angka pasnya. Keduanya mengubah nilai yang sama.
+  Widget _geserKuota() {
+    // P11: Slider. Mode ubah: batas bawahnya jumlah anggota saat ini.
+    final rentang = _kuotaMaksimal - _kuotaMinimal;
+    return Slider(
+      min: _kuotaMinimal.toDouble(),
+      max: _kuotaMaksimal.toDouble(),
+      divisions: rentang > 0 ? rentang : null,
+      value: _kuota.clamp(_kuotaMinimal, _kuotaMaksimal).toDouble(),
+      label: BuatSirkelStrings.bacaKuota(_kuota),
+      semanticFormatterCallback: (n) => BuatSirkelStrings.bacaKuota(n.round()),
+      onChangeStart: (_) => setState(() => _menggeserKuota = true),
+      onChangeEnd: (_) => setState(() => _menggeserKuota = false),
+      onChanged: rentang > 0
+          ? (n) {
+              final kuota = n.round();
+              if (kuota == _kuota) return;
+              setState(() {
+                _arahKuota = kuota > _kuota ? 1 : -1;
+                _kuota = kuota;
+              });
+            }
+          : null,
+    );
+  }
+
+  /// Stepper kuota (− angka +). Tombol dinonaktifkan (onPressed null) di batas
+  /// 2 dan 50.
   Widget _buildKuota() => KolomBergoyang(
     key: _goyangKuota,
     simpangan: KolomBergoyang.simpanganKecil,
@@ -997,7 +1086,9 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
             // (tambah → masuk dari bawah, kurang → masuk dari atas).
             child: ClipRect(
               child: AnimatedSwitcher(
-                duration: AppMotion.durasi(context, AppMotion.panjang),
+                duration: _menggeserKuota
+                    ? Duration.zero
+                    : AppMotion.durasi(context, AppMotion.panjang),
                 transitionBuilder: (child, animasi) {
                   final masuk = child.key == ValueKey(_kuota);
                   final dari = Offset(
@@ -1046,6 +1137,7 @@ class _BuatSirkelScreenState extends State<BuatSirkelScreen> {
 /// seperti tombol.
 class _KolomPicker extends StatelessWidget {
   const _KolomPicker({
+    super.key,
     required this.label,
     required this.icon,
     required this.controller,
@@ -1079,8 +1171,7 @@ class _KolomPicker extends StatelessWidget {
 }
 
 /// 8-E3: satu bagian form Buat Sirkel dalam kartu bersudut 24: judul
-/// titleMedium ExtraBold berikon, lalu isinya. 9-E8: berbahan kaca tipis
-/// (tanpa blur, karena latar halaman polos).
+/// titleMedium ExtraBold berikon, lalu isinya. 9-E15: kaca isi dari tema kartu.
 class _KartuBagianForm extends StatelessWidget {
   const _KartuBagianForm({
     required this.judul,
@@ -1095,34 +1186,28 @@ class _KartuBagianForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return KacaBuram.tipis(
-      warna: scheme.surfaceContainerLow,
-      bentuk: PanelKacaGambar.bentukKartu,
-      buram: false,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(ikon, size: AppSizes.l, color: scheme.primary),
-                  const SizedBox(width: AppSizes.s),
-                  Expanded(
-                    child: Text(
-                      judul,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
+    return KartuKaca(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizes.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(ikon, size: AppSizes.l, color: scheme.primary),
+                const SizedBox(width: AppSizes.s),
+                Expanded(
+                  child: Text(
+                    judul,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSizes.sm),
-              ...children,
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSizes.sm),
+            ...children,
+          ],
         ),
       ),
     );

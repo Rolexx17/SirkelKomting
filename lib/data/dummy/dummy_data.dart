@@ -20,6 +20,7 @@ import '../models/data_akademik.dart';
 import '../models/mata_kuliah.dart';
 import '../models/materi.dart';
 import '../models/notifikasi.dart';
+import '../models/pesan_singkat.dart';
 import '../models/sesi.dart';
 import '../models/sirkel.dart';
 import '../models/syarat_mentor.dart';
@@ -79,12 +80,13 @@ class _DataPengguna {
   /// Bagian terakhir yang dibuka per materi (id materi → indeks bagian).
   Map<String, int> bagianMateri = {};
 
+  /// 9-E20: bagian yang sudah dibaca per materi (id materi → indeks bagian).
+  /// Materinya tuntas bila semuanya ada di sini.
+  Map<String, Set<int>> bagianDibaca = {};
+
   /// 9-E3: id materi urut waktu dibuka (lama → baru, tanpa duplikat), untuk
   /// kartu "Lanjutkan bacaan" Beranda ([DummyData.materiTerakhirDibaca]).
   List<String> urutanBukaMateri = [];
-
-  /// Id materi yang sudah selesai dibaca sampai bagian terakhir (7-E3).
-  Set<String> materiSelesai = {};
 
   /// true setelah kartu "Baru di Sirkel?" di Beranda ditutup atau Panduan
   /// pengguna dibuka (7-C2).
@@ -145,6 +147,7 @@ class DummyData {
       id: 'n2',
       // Materi disediakan aplikasi, jadi notifikasi tidak menyebut pengunggah.
       teks: 'Materi baru untuk **Struktur Data**: Traversal Tree dan Graph.',
+      pesan: PesanSingkat.materiBaru('Traversal Tree dan Graph'),
       waktu: '15.20',
       grup: 'Hari ini',
       jenis: JenisNotifikasi.materi,
@@ -155,6 +158,7 @@ class DummyData {
     Notifikasi(
       id: 'n3',
       teks: 'Kamu diterima di sirkel **Basis Data · Normalisasi**.',
+      pesan: PesanSingkat.diterima('Basis Data · Normalisasi'),
       waktu: 'Kemarin',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.diterima,
@@ -167,6 +171,7 @@ class DummyData {
       // belajar ≥ 20), berformat sama dengan ProfilStrings.kabarLencanaBaru
       // (data tidak mengimpor features; kecocokannya diuji).
       teks: 'Lencana baru: **Rajin Hadir**! Mengumpulkan 20 jam belajar.',
+      pesan: PesanSingkat.lencana('Rajin Hadir'),
       waktu: '2 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.lencana,
@@ -174,6 +179,10 @@ class DummyData {
     Notifikasi(
       id: 'n5',
       teks: '**Kevin** memindahkan sesi Basis Data ke besok pukul 16.00.',
+      pesan: PesanSingkat(
+        inti: 'Jadwal sesimu berubah',
+        tentang: 'Basis Data · besok 16.00',
+      ),
       waktu: '3 hari lalu',
       grup: 'Minggu ini',
       jenis: JenisNotifikasi.jadwal,
@@ -348,6 +357,11 @@ class DummyData {
 
   /// Pengguna yang mendaftar lewat aplikasi (selain pengguna contoh).
   static List<AppUser> _penggunaBaru = [];
+
+  /// 9-R24: data terbaru pengguna yang pernah mengubah profilnya (id → data),
+  /// agar nama & avatarnya tetap sama setelah keluar lalu masuk lagi, juga bila
+  /// akun lain sempat masuk di antaranya.
+  static Map<String, AppUser> _penggunaDiubah = {};
   static Map<String, _DataPengguna> _dataPengguna = {};
 
   static List<Ulasan> _ulasanTambahan = [];
@@ -394,7 +408,7 @@ class DummyData {
   /// Semua pengguna; pengguna aktif memakai data terbarunya.
   static List<AppUser> get pengguna => [
     for (final p in [...AkunData.semuaPengguna, ..._penggunaBaru])
-      p.id == _aktif.id ? _aktif : p,
+      p.id == _aktif.id ? _aktif : _penggunaDiubah[p.id] ?? p,
   ];
 
   static AppUser? _cariPengguna(String id) =>
@@ -504,10 +518,23 @@ class DummyData {
     _gantiPenggunaAktif(_aktif.copyWith(nama: nama));
   }
 
+  /// 9-R24: mengganti avatar pengguna aktif; kosong = inisial nama.
+  static void ubahAvatar(String avatar) =>
+      _gantiPenggunaAktif(_aktif.copyWith(avatar: avatar));
+
+  /// 9-R24: foto bawaan akun yang aktif; kosong = tidak punya.
+  static String get fotoAsal =>
+      AkunData.semuaPengguna
+          .where((p) => p.id == _aktif.id)
+          .firstOrNull
+          ?.avatar ??
+      '';
+
   /// Mengganti pengguna aktif dan objeknya di `anggota`/`mentor` semua sirkel
   /// (dicocokkan lewat id), karena AppUser immutable dan disimpan sebagai objek.
   static void _gantiPenggunaAktif(AppUser baru) {
     _aktif = baru;
+    _penggunaDiubah[baru.id] = baru;
     _penggunaBaru = [for (final p in _penggunaBaru) p.id == baru.id ? baru : p];
     _sirkel = [
       for (final s in _sirkel)
@@ -576,6 +603,11 @@ class DummyData {
     final posisi = urutanNilai.indexOf(nilai);
     return posisi != -1 && posisi <= urutanNilai.indexOf(nilaiMinimalMentor);
   }
+
+  /// 9-R23: banyak mata kuliah di transkrip [akademik] yang nilainya cukup untuk
+  /// dibimbing.
+  static int jumlahNilaiMentor(DataAkademik akademik) =>
+      akademik.transkrip.values.where(_nilaiMemenuhi).length;
 
   /// Memeriksa apakah pengguna aktif boleh membimbing [mataKuliah]. Urutan
   /// pemeriksaan: semester dulu, lalu ada/tidaknya nilai, lalu besar nilainya.
@@ -1108,6 +1140,7 @@ class DummyData {
         baru,
         'Jadwal sirkel **${baru.judul}** diubah mentor: '
         '${formatTanggalJamSingkat(baru.waktuMulai)} · ${baru.lokasi}.',
+        PesanSingkat.jadwalBerubah(baru.mataKuliah, baru.waktuMulai, waktu),
       );
     }
     return const HasilUbah(StatusUbah.berhasil);
@@ -1132,15 +1165,16 @@ class DummyData {
       batal,
       'Sirkel **${batal.judul}** (${formatTanggalJamSingkat(batal.waktuMulai)}) '
       'dibatalkan mentor.',
+      PesanSingkat.dibatalkan(batal.judul),
     );
     return HasilBatal.berhasil;
   }
 
-  /// Menambah notifikasi [teks] ke data akun SETIAP anggota [sirkel] yang
+  /// Menambah notifikasi [teks] & [pesan] ke data akun SETIAP anggota [sirkel] yang
   /// punya akun terdaftar (bukan ke akun aktif). Peserta tanpa akun
   /// (PesertaContoh) tidak dicatat. Jenis jadwal + sirkelId, jadi ketukannya
   /// membuka Detail Sirkel.
-  static void _kabariAnggota(Sirkel sirkel, String teks) {
+  static void _kabariAnggota(Sirkel sirkel, String teks, PesanSingkat pesan) {
     for (final a in sirkel.anggota) {
       if (a.id == _aktif.id || !_akun.any((k) => k.userId == a.id)) continue;
       final data = _dataPengguna.putIfAbsent(a.id, () => _dataAwal(a.id));
@@ -1149,6 +1183,7 @@ class DummyData {
         Notifikasi(
           id: 'n-baru-${_nomorNotifikasi++}',
           teks: teks,
+          pesan: pesan,
           waktu: _waktuBaru,
           grup: _grupHariIni,
           jenis: JenisNotifikasi.jadwal,
@@ -1288,14 +1323,18 @@ class DummyData {
         '**Sesi ${sirkel.mataKuliah}** ${labelHariSesi(sesi.waktu, sekarang)} '
         'pukul ${formatJamMenit(sesi.waktu)}';
     final sisa = sesi.waktu.difference(sekarang).inMinutes;
-    final teks = sisa <= _pengingatMenit
-        ? '$kapan, mulai ${sisa < 1 ? 1 : sisa} menit lagi. '
-              'Siapkan soal yang mau dibahas.'
+    final sebentarLagi = sisa <= _pengingatMenit;
+    final menit = sisa < 1 ? 1 : sisa;
+    final teks = sebentarLagi
+        ? '$kapan, mulai $menit menit lagi. Siapkan soal yang mau dibahas.'
         : '$kapan. Kamu diingatkan lagi $_pengingatMenit menit sebelum mulai.';
 
     return Notifikasi(
       id: idPengingatSesi,
       teks: teks,
+      pesan: sebentarLagi
+          ? PesanSingkat.sesiSebentarLagi(menit, sirkel.judul)
+          : PesanSingkat.sesiMendatang(sesi.waktu, sekarang, sirkel.judul),
       waktu: _waktuPengingat,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.sesi,
@@ -1321,6 +1360,7 @@ class DummyData {
       teks:
           'Pengajuan mentor **disetujui**. Kamu bisa membuat sirkel untuk: '
           '${_d.mataKuliahDiajukan.join(', ')}.',
+      pesan: PesanSingkat.mentorDisetujui(_d.mataKuliahDiajukan.length),
       waktu: _waktuBaru,
       grup: _grupHariIni,
       jenis: JenisNotifikasi.mentor,
@@ -1339,6 +1379,7 @@ class DummyData {
   /// Dipanggil lewat NotifikasiProvider oleh provider lain.
   static void tambahNotifikasi({
     required String teks,
+    required PesanSingkat pesan,
     required JenisNotifikasi jenis,
     String? gambar,
     String? sirkelId,
@@ -1348,6 +1389,7 @@ class DummyData {
       Notifikasi(
         id: 'n-baru-${_nomorNotifikasi++}',
         teks: teks,
+        pesan: pesan,
         waktu: _waktuBaru,
         grup: _grupHariIni,
         jenis: jenis,
@@ -1427,12 +1469,40 @@ class DummyData {
     return null;
   }
 
-  /// true bila materi [id] sudah ditandai selesai dibaca (7-E3). Tetap true
-  /// walau materi dibaca lagi dari awal.
-  static bool materiSelesaiDibaca(String id) => _d.materiSelesai.contains(id);
+  /// 9-E20: bagian materi [id] yang sudah dibaca (indeks mulai 0), satu-satunya
+  /// sumber progres baca. Hanya bertambah, jadi membaca lagi tidak mengurangi
+  /// apa pun.
+  static Set<int> bagianDibacaMateri(String id) =>
+      Set.unmodifiable(_d.bagianDibaca[id] ?? const <int>{});
 
-  /// Menandai materi [id] selesai; false bila sudah ditandai sebelumnya.
-  static bool tandaiMateriSelesai(String id) => _d.materiSelesai.add(id);
+  /// Mencatat bagian ke-[bagian] sudah dibaca; false bila sudah tercatat, atau
+  /// materi & bagiannya tidak ada.
+  static bool tandaiBagianDibaca(String id, int bagian) {
+    final materi = cariMateri(id);
+    if (materi == null || bagian < 0 || bagian >= materi.jumlahBagian) {
+      return false;
+    }
+    return _d.bagianDibaca.putIfAbsent(id, () => {}).add(bagian);
+  }
+
+  /// true bila semua bagian materi [id] sudah dibaca (7-E3, 9-E20).
+  static bool materiSelesaiDibaca(String id) {
+    final dibaca = _d.bagianDibaca[id];
+    // Kebanyakan materi belum dibaca sama sekali: tidak perlu dicari.
+    if (dibaca == null || dibaca.isEmpty) return false;
+    final materi = cariMateri(id);
+    return materi != null && dibaca.length >= materi.jumlahBagian;
+  }
+
+  /// Mencatat semua bagian materi [id] sudah dibaca; false bila memang sudah.
+  static bool tandaiMateriSelesai(String id) {
+    if (materiSelesaiDibaca(id)) return false;
+    final jumlah = cariMateri(id)?.jumlahBagian ?? 0;
+    for (var i = 0; i < jumlah; i++) {
+      tandaiBagianDibaca(id, i);
+    }
+    return jumlah > 0;
+  }
 
   // ---------------- Lencana didapat (9-E1) ----------------
   /// Mencatat lencana [id] sebagai sudah didapat pengguna aktif. Mengembalikan
@@ -1603,6 +1673,7 @@ class DummyData {
     _sirkel = SirkelData.buat(_awalData);
     _akun = List.of(AkunData.akunAwal);
     _penggunaBaru = [];
+    _penggunaDiubah = {};
     _dataPengguna = {};
     _ulasanTambahan = [];
     _laporan = [];

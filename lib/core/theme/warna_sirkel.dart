@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+/// 9-J18: cahaya di tepi semua kaca (CahayaKaca): putih di kedua tema.
+const warnaCahayaKaca = Color(0xFFFFFFFF);
+
 /// Warna tambahan Sirkel di luar colorScheme (8-J1), dibaca lewat
 /// `context.warna` atau `Theme.of(context).extension<WarnaSirkel>()!`.
 ///
@@ -20,6 +23,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
     required this.onLembutContainer,
     required this.sorotan,
     required this.onSorotan,
+    required this.cincinKuning,
+    required this.cincinIndigo,
+    required this.cincinUngu,
   });
 
   /// Warna tema terang. [sorotan] mengikuti primary dari [scheme].
@@ -33,6 +39,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
     onLembutContainer: const Color(0xFF3A1430),
     sorotan: scheme.primary,
     onSorotan: scheme.onPrimary,
+    cincinKuning: const Color(0xFFFFC454),
+    cincinIndigo: const Color(0xFF8492FF),
+    cincinUngu: const Color(0xFFF092CE),
   );
 
   /// Warna tema gelap. [sorotan] mengikuti primaryContainer dari [scheme]
@@ -47,6 +56,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
     onLembutContainer: const Color(0xFFFFD7F0),
     sorotan: scheme.primaryContainer,
     onSorotan: scheme.onPrimaryContainer,
+    cincinKuning: const Color(0xFFFFCD6E),
+    cincinIndigo: const Color(0xFF96A4FF),
+    cincinUngu: const Color(0xFFF0A0D7),
   );
 
   /// Kuning logo: label waktu sesi, cincin hitung mundur, FAB Buat sirkel,
@@ -67,6 +79,13 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
   final Color sorotan;
   final Color onSorotan;
 
+  /// 9-J18: busur cincin logo di latar halaman (LatarHalaman). Warna logo yang
+  /// lebih jernih: digambar sangat tembus pandang, indigo dan ungu aslinya
+  /// menjadi keabu-abuan. Bukan untuk teks atau ikon.
+  final Color cincinKuning;
+  final Color cincinIndigo;
+  final Color cincinUngu;
+
   @override
   WarnaSirkel copyWith({
     Color? aksen,
@@ -78,6 +97,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
     Color? onLembutContainer,
     Color? sorotan,
     Color? onSorotan,
+    Color? cincinKuning,
+    Color? cincinIndigo,
+    Color? cincinUngu,
   }) {
     return WarnaSirkel(
       aksen: aksen ?? this.aksen,
@@ -89,6 +111,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
       onLembutContainer: onLembutContainer ?? this.onLembutContainer,
       sorotan: sorotan ?? this.sorotan,
       onSorotan: onSorotan ?? this.onSorotan,
+      cincinKuning: cincinKuning ?? this.cincinKuning,
+      cincinIndigo: cincinIndigo ?? this.cincinIndigo,
+      cincinUngu: cincinUngu ?? this.cincinUngu,
     );
   }
 
@@ -115,6 +140,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
       )!,
       sorotan: Color.lerp(sorotan, other.sorotan, t)!,
       onSorotan: Color.lerp(onSorotan, other.onSorotan, t)!,
+      cincinKuning: Color.lerp(cincinKuning, other.cincinKuning, t)!,
+      cincinIndigo: Color.lerp(cincinIndigo, other.cincinIndigo, t)!,
+      cincinUngu: Color.lerp(cincinUngu, other.cincinUngu, t)!,
     );
   }
 
@@ -135,7 +163,10 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
         other.lembutContainer == lembutContainer &&
         other.onLembutContainer == onLembutContainer &&
         other.sorotan == sorotan &&
-        other.onSorotan == onSorotan;
+        other.onSorotan == onSorotan &&
+        other.cincinKuning == cincinKuning &&
+        other.cincinIndigo == cincinIndigo &&
+        other.cincinUngu == cincinUngu;
   }
 
   @override
@@ -149,6 +180,9 @@ class WarnaSirkel extends ThemeExtension<WarnaSirkel> {
     onLembutContainer,
     sorotan,
     onSorotan,
+    cincinKuning,
+    cincinIndigo,
+    cincinUngu,
   );
 }
 
