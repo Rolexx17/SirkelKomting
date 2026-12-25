@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
@@ -309,15 +310,30 @@ class _LatarHalamanState extends State<LatarHalaman>
 
   /// Hanya guliran utama halaman: vertikal dan setinggi lebih dari separuh
   /// halamannya (bukan carousel atau daftar kecil di dalam kartu).
+  ///
+  /// Daftar yang ternyata lebih pendek dari perkiraannya kembali ke ujungnya
+  /// sendiri, dan memberi tahu di tengah layout. Saat itu ukuran halaman ini
+  /// belum boleh dibaca, jadi ditunda sampai frame itu selesai.
   bool _pantauGulir(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    final tinggi = context.size?.height ?? 0;
-    if (n.metrics.viewportDimension > tinggi / 2) {
-      _geser.value = _tersimpan[widget.kunci] = LatarHalaman.geserUntuk(
-        n.metrics.pixels,
-      );
+    final posisi = n.metrics;
+    if (posisi.axis != Axis.vertical) return false;
+    final penjadwal = SchedulerBinding.instance;
+    if (penjadwal.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      penjadwal.addPostFrameCallback((_) {
+        if (mounted) _geserLatar(posisi);
+      });
+    } else {
+      _geserLatar(posisi);
     }
     return false;
+  }
+
+  void _geserLatar(ScrollMetrics posisi) {
+    final tinggi = context.size?.height ?? 0;
+    if (posisi.viewportDimension <= tinggi / 2) return;
+    _geser.value = _tersimpan[widget.kunci] = LatarHalaman.geserUntuk(
+      posisi.pixels,
+    );
   }
 
   @override
