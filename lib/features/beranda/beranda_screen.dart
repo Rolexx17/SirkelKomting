@@ -518,8 +518,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
         const SizedBox(width: AppSizes.s),
       ],
       // 9-C16: tempat avatar kecilnya ditinggali maskot; dua lingkaran
-      // bersebelahan terlalu ramai.
-      judulRingkas: context.maskotNyala
+      // bersebelahan terlalu ramai. 9-C28: kecuali maskotnya di rail.
+      judulRingkas: context.maskotDiJudul
           ? null
           : Row(
               mainAxisSize: MainAxisSize.min,

@@ -16,9 +16,11 @@ import '../../shared/widgets/kaca_cair.dart';
 import '../../shared/widgets/kendali_maskot.dart';
 import '../../shared/widgets/ketuk_mengecil.dart';
 import '../../shared/widgets/latar_buram.dart';
+import '../../shared/widgets/lingkup_pintasan.dart';
 import '../../shared/widgets/logo_sirkel.dart';
 import '../../shared/widgets/pil_meleleh.dart';
 import '../../shared/widgets/reaksi_maskot.dart';
+import '../../shared/widgets/rumah_maskot.dart';
 import '../../shared/widgets/sembunyikan_maskot.dart';
 import '../../shared/widgets/snack_bar_urungkan.dart';
 import '../../state/auth_provider.dart';
@@ -37,6 +39,7 @@ import '../tur/tur_pengenalan.dart';
 import 'app_drawer.dart';
 import 'info_singkat.dart';
 import 'kapsul_info.dart';
+import 'rumah_rail.dart';
 import 'shell_strings.dart';
 import 'tetesan_tab.dart';
 
@@ -52,6 +55,9 @@ import 'tetesan_tab.dart';
 /// 9-C11: di ponsel, satu info singkat ([PemantauInfo], [KapsulInfo]) tampil
 /// tepat di atas kapsul itu. Kabar notifikasi baru datang dari maskot, di atas
 /// layar (BannerKabar, 9-C16).
+///
+/// 9-C28: di layar ber-rail maskotnya tinggal di rail ([RumahRail]), satu untuk
+/// keempat tab.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = tabBeranda});
 
@@ -265,7 +271,12 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     ShellStrings.profil,
   ];
 
-  static const _ukuranLogo = 40.0;
+  /// 9-C28: pintasan setiap tab, untuk maskot di rail.
+  final _pintasanTab = [for (final _ in _label) PenampungPintasan()];
+
+  /// 9-C28: true selama rail yang memegang rumah maskot; diputuskan di
+  /// [_kerangka].
+  bool _maskotDiRail = false;
 
   /// 9-C8: ikon setiap tujuan rail, diukur untuk meletakkan pil penanda.
   final _kunciIkonRail = [
@@ -431,6 +442,13 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   /// Perkiraan letak tab ke-[index] di layar: di bar bawah, atau di rail kiri
   /// (setelah ikon menu).
   Offset _letakTab(int index) {
+    // 9-C28: dari rail, ia menoleh lurus ke ikon di bawahnya.
+    if (_maskotDiRail) {
+      final ikon = KendaliMaskot.titikTengah(
+        _kunciIkonRail[index].currentContext,
+      );
+      if (ikon != null) return ikon;
+    }
     final layar = MediaQuery.sizeOf(context);
     return context.windowSize == WindowSize.compact
         ? Offset(layar.width * (index + 0.5) / _ikon.length, layar.height)
@@ -556,6 +574,14 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   }
 
   Widget _kerangka(BuildContext context) {
+    // P7: lebar layar dibaca lewat Responsive (MediaQuery.sizeOf).
+    // < 600 → NavigationBar di bawah; ≥ 600 → NavigationRail di kiri.
+    final ukuran = context.windowSize;
+    final rail = ukuran == WindowSize.compact ? null : _susunanRail(context);
+    // 9-C28: SATU keputusan untuk rail & judul keempat tab, di build yang sama.
+    final diRail = _maskotDiRail =
+        (rail?.adaLogo ?? false) && context.maskotNyala;
+
     // P6: IndexedStack membangun keempat tab sekali dan hanya menampilkan satu,
     // sehingga posisi scroll dan isian setiap tab tetap terjaga saat berpindah.
     final tumpukan = IndexedStack(
@@ -564,17 +590,20 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       children: [
         // Semua tab boleh const: datanya dibaca dari Provider (context.watch),
         // jadi tab ikut diperbarui saat data berubah tanpa perlu dibuat ulang.
-        const BerandaScreen(),
-        KeyedSubtree(
-          key: ValueKey(_versiJelajah),
-          child: JelajahScreen(
-            kataKunciAwal: _kataKunciJelajah,
-            mataKuliahAwal: _mataKuliahJelajah,
-            krsAwal: _krsJelajah,
+        for (final (i, tab) in [
+          const BerandaScreen(),
+          KeyedSubtree(
+            key: ValueKey(_versiJelajah),
+            child: JelajahScreen(
+              kataKunciAwal: _kataKunciJelajah,
+              mataKuliahAwal: _mataKuliahJelajah,
+              krsAwal: _krsJelajah,
+            ),
           ),
-        ),
-        const RuangMateriScreen(),
-        const ProfilScreen(),
+          const RuangMateriScreen(),
+          const ProfilScreen(),
+        ].indexed)
+          WadahPintasan(penampung: _pintasanTab[i], child: tab),
       ],
     );
     // 9-R11: isinya tidak dipudarkan dengan FadeTransition, karena bar & FAB
@@ -584,7 +613,10 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
     final isi = Stack(
       fit: StackFit.expand,
       children: [
-        ScaleTransition(scale: _skalaTab, child: tumpukan),
+        ScaleTransition(
+          scale: _skalaTab,
+          child: MaskotDiRail(dipegang: diRail, child: tumpukan),
+        ),
         IgnorePointer(
           child: AnimatedBuilder(
             animation: _pudarTab,
@@ -599,9 +631,6 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       ],
     );
 
-    // P7: lebar layar dibaca lewat Responsive (MediaQuery.sizeOf).
-    // < 600 → NavigationBar di bawah; ≥ 600 → NavigationRail di kiri.
-    final ukuran = context.windowSize;
     // P9: Drawer yang sama untuk ponsel (dibuka dari ikon menu Beranda) dan
     // layar lebar (dibuka dari ikon menu di NavigationRail).
     // 9-C8: grup kaca sendiri, karena drawer menumpuk di atas kaca lain.
@@ -610,7 +639,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
       hanyaMenutupi: true,
       child: GrupKaca(child: AppDrawer(shell: this)),
     );
-    if (ukuran == WindowSize.compact) {
+    if (rail == null) {
       return _denganTombolKembali(
         Scaffold(
           key: _kunciScaffold,
@@ -657,7 +686,7 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
                 ),
                 child: KacaBuram.tebal(
                   warna: Theme.of(context).colorScheme.surfaceContainer,
-                  child: _rail(tampilLabel: ukuran == WindowSize.expanded),
+                  child: _rail(rail),
                 ),
               ),
             ),
@@ -940,138 +969,155 @@ class MainShellState extends State<MainShell> with TickerProviderStateMixin {
   ///
   /// Dasar: Apple HIG & Material — navigasi utama harus selalu terlihat;
   /// tujuan yang harus digulir dulu mudah dikira tidak ada.
-  Widget _rail({required bool tampilLabel}) {
+  ///
+  /// 9-C28: dihitung dari MediaQuery sebelum disusun, karena judul keempat tab
+  /// juga perlu tahu apakah tempat logonya ada.
+  _SusunanRail _susunanRail(BuildContext context) {
+    // Sama dengan SafeArea & jarak kapsulnya di [_kerangka].
+    final tinggi =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).top -
+        MediaQuery.viewPaddingOf(context).bottom -
+        AppSizes.s * 2;
+    final baris = MediaQuery.textScalerOf(context)
+        .scale(_tinggiLabel)
+        .ceilToDouble();
+    // NavigationRail menambah jarak s di atas isinya dan di bawah [leading].
+    double perlu(double menu, double tujuan) =>
+        AppSizes.s + menu + AppSizes.s + tujuan * _ikon.length;
+    final berlabel =
+        context.isExpanded &&
+        tinggi >=
+            RumahRail.tinggi +
+                perlu(
+                  _tinggiMenu,
+                  _pilRail.height + _jarakLabel + baris + _jarakTujuanBerlabel,
+                );
+    return (
+      tinggi: math.max(tinggi, perlu(_tinggiMenuPendek, _tinggiTujuan)),
+      berlabel: berlabel,
+      adaLogo:
+          berlabel ||
+          tinggi >= RumahRail.tinggi + perlu(_tinggiMenu, _tinggiTujuan),
+      renggang:
+          !berlabel &&
+          tinggi >=
+              RumahRail.tinggi +
+                  perlu(_tinggiMenu, _tinggiTujuan + _jarakTujuan * 2),
+      menuPenuh: tinggi >= perlu(_tinggiMenu, _tinggiTujuan),
+    );
+  }
+
+  Widget _rail(_SusunanRail susunan) {
     final scheme = Theme.of(context).colorScheme;
     // Seperti TetesanTab: mode Kurangi & Kurangi transparansi = solid.
     final solid =
         context.kurangiTransparansi ||
         AppMotion.durasi(context, AppMotion.meleleh) == Duration.zero;
-    final baris = MediaQuery.textScalerOf(context)
-        .scale(_tinggiLabel)
-        .ceilToDouble();
-    return LayoutBuilder(
-      builder: (context, batas) {
-        // NavigationRail menambah jarak s di atas isinya dan di bawah [leading].
-        const logo = AppSizes.s + _ukuranLogo;
-        double perlu(double menu, double tujuan) =>
-            AppSizes.s + menu + AppSizes.s + tujuan * _ikon.length;
-
-        final tinggi = batas.maxHeight;
-        final berlabel =
-            tampilLabel &&
-            tinggi >=
-                logo +
-                    perlu(
-                      _tinggiMenu,
-                      _pilRail.height +
-                          _jarakLabel +
-                          baris +
-                          _jarakTujuanBerlabel,
-                    );
-        final adaLogo =
-            berlabel || tinggi >= logo + perlu(_tinggiMenu, _tinggiTujuan);
-        final renggang =
-            !berlabel &&
-            tinggi >=
-                logo + perlu(_tinggiMenu, _tinggiTujuan + _jarakTujuan * 2);
-        final menuPenuh = tinggi >= perlu(_tinggiMenu, _tinggiTujuan);
-
-        // Lebih pendek dari susunan terkecil (jendela sangat kecil): seluruh
-        // isinya mengecil, bukan terpotong.
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            height: math.max(tinggi, perlu(_tinggiMenuPendek, _tinggiTujuan)),
-            // 9-C8: penanda yang sama dengan tab bawah (9-C20: tanpa lensa),
-            // meluncur vertikal.
-            child: PilTerukur(
-              kunci: _kunciIkonRail,
-              indeks: _index,
-              ukuranPil: _pilRail,
-              warna: scheme.primaryContainer.withValues(
-                alpha: solid ? 1 : KeadaanTetesan.pekat,
-              ),
-              bentuk: solid ? const StadiumBorder() : context.kacaIsi.kapsul,
-              child: NavigationRail(
-                // Latar & indikatornya dari KacaBuram dan PilTerukur.
-                backgroundColor: Colors.transparent,
-                indicatorColor: Colors.transparent,
-                selectedIndex: _index,
-                onDestinationSelected: _ketukTab,
-                // P7: ≥ 840 label selalu tampil bila muat; 600–839 cukup ikon
-                // agar hemat ruang.
-                labelType: berlabel
-                    ? NavigationRailLabelType.all
-                    : NavigationRailLabelType.none,
-                leadingAtTop: false,
-                groupAlignment: 0,
-                leading: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Builder: context di bawah Scaffold agar openDrawer
-                    // ditemukan.
-                    Builder(
-                      builder: (context) => SizedBox.square(
-                        dimension: menuPenuh ? _tinggiMenu : _tinggiMenuPendek,
-                        child: KetukMengecil(
-                          child: IconButton(
-                            tooltip: ShellStrings.menu,
-                            icon: const Icon(Icons.menu),
-                            onPressed: () => Scaffold.of(context).openDrawer(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (adaLogo) ...const [
-                      SizedBox(height: AppSizes.s),
-                      // 8-C4: logo digambar dari kode (sama dengan Splash &
-                      // Drawer).
-                      LogoSirkel(ukuran: _ukuranLogo),
-                    ],
-                  ],
-                ),
-                destinations: [
-                  for (var i = 0; i < _ikon.length; i++)
-                    NavigationRailDestination(
-                      padding: renggang
-                          ? const EdgeInsets.symmetric(vertical: _jarakTujuan)
-                          : null,
-                      // Rail hanya memasang salah satu dari icon/selectedIcon,
-                      // di tempat yang sama, jadi keduanya boleh memakai kunci
-                      // pengukur yang sama.
-                      // Ikon Jelajah/Materi/Profil diberi key agar bisa disorot
-                      // tur pengenalan (9-R1); ikon terpilih dibuat terpisah
-                      // supaya key tur tidak dobel.
-                      icon: KeyedSubtree(
-                        key: _kunciIkonRail[i],
-                        child: switch (_kunciTurRail(i)) {
-                          (final ikon, _) => KeyedSubtree(
-                            key: ikon,
-                            child: Icon(_ikon[i]),
-                          ),
-                          null => Icon(_ikon[i]),
-                        },
-                      ),
-                      selectedIcon: KeyedSubtree(
-                        key: _kunciIkonRail[i],
-                        child: IkonNavTerpilih(
-                          _ikonTerpilih[i],
-                          garis: _ikon[i],
-                        ),
-                      ),
-                      // 6.3b: label juga diberi key agar sorotan tur mencakup
-                      // seluruh destinasi (ikon + label).
-                      label: Text(_label[i], key: _kunciTurRail(i)?.$2),
-                    ),
-                ],
-              ),
-            ),
+    // Lebih pendek dari susunan terkecil (jendela sangat kecil): seluruh isinya
+    // mengecil, bukan terpotong.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        height: susunan.tinggi,
+        // 9-C8: penanda yang sama dengan tab bawah (9-C20: tanpa lensa),
+        // meluncur vertikal.
+        child: PilTerukur(
+          kunci: _kunciIkonRail,
+          indeks: _index,
+          ukuranPil: _pilRail,
+          warna: scheme.primaryContainer.withValues(
+            alpha: solid ? 1 : KeadaanTetesan.pekat,
           ),
-        );
-      },
+          bentuk: solid ? const StadiumBorder() : context.kacaIsi.kapsul,
+          child: NavigationRail(
+            // Latar & indikatornya dari KacaBuram dan PilTerukur.
+            backgroundColor: Colors.transparent,
+            indicatorColor: Colors.transparent,
+            selectedIndex: _index,
+            onDestinationSelected: _ketukTab,
+            // P7: ≥ 840 label selalu tampil bila muat; 600–839 cukup ikon agar
+            // hemat ruang.
+            labelType: susunan.berlabel
+                ? NavigationRailLabelType.all
+                : NavigationRailLabelType.none,
+            leadingAtTop: false,
+            groupAlignment: 0,
+            leading: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Builder: context di bawah Scaffold agar openDrawer ditemukan.
+                Builder(
+                  builder: (context) => SizedBox.square(
+                    dimension: susunan.menuPenuh
+                        ? _tinggiMenu
+                        : _tinggiMenuPendek,
+                    child: KetukMengecil(
+                      child: IconButton(
+                        tooltip: ShellStrings.menu,
+                        icon: const Icon(Icons.menu),
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                      ),
+                    ),
+                  ),
+                ),
+                // 9-C28: rumah maskot; dimatikan → logonya. 8-C4: logo digambar
+                // dari kode (sama dengan Splash & Drawer).
+                if (_maskotDiRail)
+                  RumahRail(sumber: () => _pintasanTab[_index].sumber)
+                else if (susunan.adaLogo)
+                  const Padding(
+                    padding: EdgeInsets.only(top: RumahRail.jarakAtas),
+                    child: LogoSirkel(ukuran: RumahRail.ukuran),
+                  ),
+              ],
+            ),
+            destinations: [
+              for (var i = 0; i < _ikon.length; i++)
+                NavigationRailDestination(
+                  padding: susunan.renggang
+                      ? const EdgeInsets.symmetric(vertical: _jarakTujuan)
+                      : null,
+                  // Rail hanya memasang salah satu dari icon/selectedIcon, di
+                  // tempat yang sama, jadi keduanya boleh memakai kunci pengukur
+                  // yang sama.
+                  // Ikon Jelajah/Materi/Profil diberi key agar bisa disorot tur
+                  // pengenalan (9-R1); ikon terpilih dibuat terpisah supaya key
+                  // tur tidak dobel.
+                  icon: KeyedSubtree(
+                    key: _kunciIkonRail[i],
+                    child: switch (_kunciTurRail(i)) {
+                      (final ikon, _) => KeyedSubtree(
+                        key: ikon,
+                        child: Icon(_ikon[i]),
+                      ),
+                      null => Icon(_ikon[i]),
+                    },
+                  ),
+                  selectedIcon: KeyedSubtree(
+                    key: _kunciIkonRail[i],
+                    child: IkonNavTerpilih(_ikonTerpilih[i], garis: _ikon[i]),
+                  ),
+                  // 6.3b: label juga diberi key agar sorotan tur mencakup
+                  // seluruh destinasi (ikon + label).
+                  label: Text(_label[i], key: _kunciTurRail(i)?.$2),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
+
+/// 9-C10: bagian rail yang muat di layar ini (lihat [MainShellState]).
+typedef _SusunanRail = ({
+  double tinggi,
+  bool berlabel,
+  bool adaLogo,
+  bool renggang,
+  bool menuPenuh,
+});
 
 /// 8-C1: ikon tab terpilih yang muncul dengan skala singkat (0,8 → 1).
 /// NavigationBar/Rail menukar widget `icon` ↔ `selectedIcon` saat tab

@@ -263,6 +263,9 @@ class BannerKabarState extends State<BannerKabar>
   /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas.
   bool _keRumah = false;
 
+  /// 9-C28: ukuran layar tempat rumah tujuannya terakhir dibaca.
+  Size? _layarPulang;
+
   /// 9-C26: kabar karena aksi yang rangkaian kejadiannya sudah selesai, jadi
   /// konfirmasinya (bila ada) sudah masuk.
   String? _kabarSiap;
@@ -683,6 +686,7 @@ class BannerKabarState extends State<BannerKabar>
     if (_diam) _kabarDitahan = kabar?.id;
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
     _keRumah = rumah != null;
+    _layarPulang = _media?.size;
     _gerak.tutup(rumah ?? _tengahAtas, AppMotion.durasi(context, lama));
     _aturPenahan();
     // Kartunya (bila terbuka) tidak lagi menutupi halaman.
@@ -690,10 +694,18 @@ class BannerKabarState extends State<BannerKabar>
   }
 
   /// Selama pulang, rumahnya bisa ikut bergerak (halaman bergeser, tergulir).
+  /// 9-C28: HP diputar → rumahnya pindah (rail ↔ judul), jadi didekati bertahap.
   void _ikutiRumah() {
     if (!_gerak.menutup || !_keRumah) return;
     final rumah = _kendali.kotakRumah;
-    if (rumah != null) _gerak.asal = rumah;
+    if (rumah == null) return;
+    final layar = _media?.size;
+    if (layar == _layarPulang) {
+      _gerak.asal = rumah;
+    } else {
+      _layarPulang = layar;
+      _gerak.alihkanAsal(rumah);
+    }
   }
 
   void _saatTertutup() {

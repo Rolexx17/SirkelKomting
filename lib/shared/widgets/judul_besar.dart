@@ -23,7 +23,8 @@ import 'rumah_maskot.dart';
 ///   tampak sama sebelum & sesudah digulir: tanpa panel, kapsul, atau tombol kaca.
 /// - Ditarik melewati atas (pantul): judul besar membesar tipis, maks 5%.
 /// - 9-C16: maskot tinggal di kanan baris judul besar ([RumahMaskot]). Selagi
-///   judulnya lewat ia mengecil, lalu pindah ke kiri judul ringkas.
+///   judulnya lewat ia mengecil, lalu pindah ke kiri judul ringkas. 9-C28: tidak
+///   di tab yang maskotnya tinggal di rail ([MaskotDiRail]).
 ///
 /// Dasar: Apple HIG — kontinuitas ruang: pengguna selalu tahu sedang di
 /// halaman mana, dan isi mendapat ruang penuh saat digulir.
@@ -148,7 +149,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
     // Dibaca di sini agar perubahan tema, skala teks, dan padding layar
     // membangun ulang bar (builder di bawah berjalan saat layout).
     final ukuran = _UkuranJudul.dari(context);
-    final maskot = context.maskotNyala;
+    final maskot = context.maskotDiJudul;
     // 9-J9: tombol kembali bawaan AppBar, dibungkus agar ikut membal.
     // 9-C18: menjadi kaca saat digulir.
     final kembali =
@@ -747,7 +748,7 @@ class _JudulKecil extends StatelessWidget {
     return KapsulJudul(
       tampil: lewat,
       berkaca: !LingkupBar.diMenyatu(context),
-      awalan: context.maskotNyala
+      awalan: context.maskotDiJudul
           ? RumahMaskot(ukuran: RumahMaskot.kecil, tampil: lewat)
           : null,
       child: khusus == null

@@ -428,6 +428,9 @@ class GerakPesan {
   Rect _asal = Rect.zero;
   Rect? _asalSela;
 
+  /// Kemajuan saat [_asal] mulai didekati dari [_asalSela].
+  double _mulaiAsal = 0;
+
   bool get menutup => _menutup;
   bool get kartuTerbuka => _kartuTerbuka;
   bool get disentuh => _jari != null;
@@ -437,11 +440,23 @@ class GerakPesan {
   Rect get asal {
     final sela = _asalSela;
     if (sela == null) return _asal;
-    final maju = ((mekar.value - _mulai) / _leburAsal).clamp(0.0, 1.0);
+    // Selalu sampai sebelum geraknya selesai.
+    final porsi = math.min(_leburAsal, 1 - _mulaiAsal);
+    if (porsi <= 0) return _asal;
+    final maju = ((mekar.value - _mulaiAsal) / porsi).clamp(0.0, 1.0);
     return Rect.lerp(sela, _asal, maju)!;
   }
 
   set asal(Rect baru) => _asal = baru;
+
+  /// 9-C28: tujuannya berpindah selagi maskotnya di udara (HP diputar):
+  /// didekati bertahap dari yang sekarang, bukan melompat.
+  void alihkanAsal(Rect baru) {
+    _asalSela = asal;
+    _mulaiAsal = mekar.value;
+    _asal = baru;
+  }
+
   static const _leburAsal = 0.35;
 
   TahapPesan get tahap => _menutup
@@ -542,6 +557,7 @@ class GerakPesan {
       _asalSela = sela.pindah < 1 ? asal : null;
       _mulai = sela.pindah >= 1 ? TahapPesan.mulaiMekar : 0;
     }
+    _mulaiAsal = _mulai;
     _sela = sela;
     _tampil = true;
     _menutup = false;
@@ -565,7 +581,9 @@ class GerakPesan {
     _asal = ke;
     _sela = sela;
     // Belum memekar: maskotnya langsung berbalik.
-    _mulai = sela.lebar <= 0 && sela.bingkai <= 0 ? TahapPesan.mulaiPulang : 0;
+    _mulai = _mulaiAsal = sela.lebar <= 0 && sela.bingkai <= 0
+        ? TahapPesan.mulaiPulang
+        : 0;
     _menutup = true;
     _kartuTerbuka = _tungguKartu = false;
     geli.value = 1;

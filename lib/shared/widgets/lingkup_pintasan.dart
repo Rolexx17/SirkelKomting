@@ -64,6 +64,7 @@ class _LingkupPintasanState extends State<LingkupPintasan>
 
   Timer? _tenang;
   bool _dipantau = false;
+  PenampungPintasan? _penampung;
 
   @override
   void initState() {
@@ -77,6 +78,10 @@ class _LingkupPintasanState extends State<LingkupPintasan>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _penampung = context
+        .dependOnInheritedWidgetOfExactType<WadahPintasan>()
+        ?.penampung;
+    _penampung?.sumber = this;
     if (!_dipantau) return;
     // Mendaftar: diperiksa lagi saat halaman atau tab ini tampil di depan.
     Visibility.of(context);
@@ -97,6 +102,8 @@ class _LingkupPintasanState extends State<LingkupPintasan>
   @override
   void dispose() {
     _tenang?.cancel();
+    // Penggantinya di tab yang sama bisa sudah masuk lebih dulu.
+    if (identical(_penampung?.sumber, this)) _penampung?.sumber = null;
     if (_dipantau) {
       WidgetsBinding.instance.removeObserver(this);
       _kendali.removeListener(_periksaNanti);
@@ -151,6 +158,25 @@ class _LingkupPintasanState extends State<LingkupPintasan>
   @override
   Widget build(BuildContext context) =>
       _Lingkup(sumber: this, child: widget.child);
+}
+
+/// 9-C28: pintasan milik satu tab, untuk rumah maskot yang berada di luar tab itu
+/// (rail). Diisi [LingkupPintasan] di bawah [WadahPintasan]-nya.
+class PenampungPintasan {
+  SumberPintasan? sumber;
+}
+
+class WadahPintasan extends InheritedWidget {
+  const WadahPintasan({
+    super.key,
+    required this.penampung,
+    required super.child,
+  });
+
+  final PenampungPintasan penampung;
+
+  @override
+  bool updateShouldNotify(WadahPintasan lama) => lama.penampung != penampung;
 }
 
 class _Lingkup extends InheritedWidget {

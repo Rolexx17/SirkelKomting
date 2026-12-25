@@ -21,6 +21,26 @@ extension MaskotContext on BuildContext {
     // P10: context.select — hanya dibangun ulang saat pengaturan ini berubah.
     return konteks.select<PengaturanProvider?, bool>((p) => p?.maskot ?? true);
   }
+
+  /// 9-C28: true = judul halaman ini menyediakan tempat untuk maskot: ia menyala
+  /// dan tidak sedang tinggal di rail. Dipanggil di dalam build.
+  bool get maskotDiJudul {
+    final diRail =
+        dependOnInheritedWidgetOfExactType<MaskotDiRail>()?.dipegang ?? false;
+    return maskotNyala && !diRail;
+  }
+}
+
+/// 9-C28: keputusan MainShell bahwa rumah maskot ada di rail, untuk judul keempat
+/// tab di bawahnya. Rail dan judulnya membaca nilai yang sama di build yang sama,
+/// jadi selalu tepat satu yang punya rumah.
+class MaskotDiRail extends InheritedWidget {
+  const MaskotDiRail({super.key, required this.dipegang, required super.child});
+
+  final bool dipegang;
+
+  @override
+  bool updateShouldNotify(MaskotDiRail lama) => lama.dipegang != dipegang;
 }
 
 /// 9-C16: rumah maskot: tempatnya di dalam sebuah halaman, seperti foto profil di
@@ -31,6 +51,9 @@ extension MaskotContext on BuildContext {
 /// kiri judul ringkas; [tampil] menentukan mana yang dihuni. Di antara semua
 /// halaman hanya satu yang aktif: route teratas dan tab yang tampil. Rumah lain
 /// hanya gambar diam.
+///
+/// 9-C28: di layar ber-rail, keempat tab MainShell berbagi satu rumah di rail
+/// ([MaskotDiRail]), yang tidak ikut tergulir.
 ///
 /// Selama maskot keluar menyampaikan pesan ([KendaliMaskot.diLuar]) rumahnya
 /// kosong, tetapi ukurannya tetap.
@@ -44,6 +67,8 @@ class RumahMaskot extends StatefulWidget {
     this.tampil = true,
     this.ruangTanda,
     this.warnaRuas,
+    this.sumber,
+    this.pengganti,
   });
 
   /// Diameter maskot. Di bawah [besar] area ketuknya diperluas tempat ia
@@ -61,6 +86,14 @@ class RumahMaskot extends StatefulWidget {
 
   /// null = warna logo di atas permukaan.
   final List<Color>? warnaRuas;
+
+  /// 9-C28: pintasan yang dibuka maskotnya bila rumahnya di luar halamannya;
+  /// null = halaman tempat rumah ini berada.
+  final SumberPintasan? Function()? sumber;
+
+  /// 9-C28: yang mengisi tempatnya selama maskot disembunyikan (tur); null =
+  /// kosong.
+  final Widget? pengganti;
 
   static const besar = MaskotSirkel.ukuran;
   static const kecil = KapsulJudul.ukuranAwalan;
@@ -104,8 +137,11 @@ class RumahMaskotState extends State<RumahMaskot>
   List<Color>? get warnaRuas => widget.warnaRuas;
 
   @override
-  SumberPintasan? get sumberPintasan =>
-      mounted ? LingkupPintasan.cari(context) : null;
+  SumberPintasan? get sumberPintasan {
+    if (!mounted) return null;
+    final sumber = widget.sumber;
+    return sumber == null ? LingkupPintasan.cari(context) : sumber();
+  }
 
   @override
   String? get namaLayar =>
@@ -231,8 +267,12 @@ class RumahMaskotState extends State<RumahMaskot>
 
   @override
   Widget build(BuildContext context) {
-    final kosong = SizedBox.square(dimension: widget.ukuran);
-    if (!_nyala || _kendali.diLuar || _kendali.tersembunyi) return kosong;
+    if (!_nyala || _kendali.diLuar || _kendali.tersembunyi) {
+      return SizedBox.square(
+        dimension: widget.ukuran,
+        child: _kendali.tersembunyi ? widget.pengganti : null,
+      );
+    }
     return IgnorePointer(
       ignoring: !widget.tampil,
       child: ExcludeSemantics(
