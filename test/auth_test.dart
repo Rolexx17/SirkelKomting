@@ -5936,14 +5936,14 @@ void main() {
           epsilon: 1,
         ),
       );
-      // 9-C19: kepalanya menyatu dengan halaman, tanpa kaca buram.
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byType(KacaBuram),
-        ),
-        findsNothing,
+      // 9-C29: hanya judul ringkasnya yang berkaca; TabBar tetap menyatu dengan
+      // halaman.
+      final kaca = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(KacaBuram),
       );
+      expect(kaca, findsOneWidget);
+      expect(tester.widget<KacaBuram>(kaca).key, KapsulJudul.kunciKaca);
       // Tab lain tetap bisa dibuka dari bar yang menempel.
       await tester.tap(find.byType(Tab).last);
       await tester.pumpAndSettle();
@@ -8802,7 +8802,10 @@ void main() {
       var tadi = false;
       var lewat = Duration.zero;
       var terakhir = Duration.zero;
-      while (lewat + langkah < AppMotion.pulauAksi) {
+      // 9-J25: waktu bacanya tetap, ditambah selisih geraknya.
+      final tampil =
+          AppMotion.pulauAksi + AppMotion.selisihMaskot(AppMotion.pulau);
+      while (lewat + langkah < tampil) {
         await tester.pump(langkah);
         lewat += langkah;
         final ada =
@@ -8813,10 +8816,7 @@ void main() {
         tadi = ada;
       }
       expect(kali, 2);
-      expect(
-        terakhir,
-        lessThan(AppMotion.pulauAksi - const Duration(milliseconds: 40)),
-      );
+      expect(terakhir, lessThan(tampil - const Duration(milliseconds: 40)));
       // Pesannya sendiri masih terbuka.
       expect(tester.widget<MaskotSirkel>(keluar).efek, EfekMaskot.hati);
       await tester.pump(langkah);

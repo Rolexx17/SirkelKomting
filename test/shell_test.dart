@@ -79,6 +79,7 @@ import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_screen.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/sirkel_saya_strings.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/penilaian_sheet.dart';
 import 'package:sirkel_mobile/features/sirkel_saya/widgets/sesi_sheet.dart';
+import 'package:sirkel_mobile/features/tur/tur_kunci.dart';
 import 'package:sirkel_mobile/features/tur/tur_pengenalan.dart';
 import 'package:sirkel_mobile/features/tur/tur_strings.dart';
 import 'package:sirkel_mobile/routes/app_routes.dart';
@@ -410,9 +411,9 @@ int jumlahMateriMk(String mk) =>
     DummyData.semuaMateri.where((m) => m.mataKuliah == mk).length;
 
 /// 7-C1: menggeser carousel "Mata kuliahmu" sampai kartu [mk] terlihat, lalu
-/// mengetuknya (CarouselView membangun item secara lazy).
+/// mengetuknya (deretannya membangun item secara lazy).
 Future<void> ketukKartuMataKuliah(WidgetTester tester, String mk) async {
-  final carousel = find.byType(CarouselView);
+  final carousel = find.byKey(BerandaScreen.kunciMataKuliah);
   await Scrollable.ensureVisible(tester.element(carousel), alignment: 0.5);
   await tester.pumpAndSettle();
   final item = find.descendant(of: carousel, matching: find.text(mk));
@@ -427,8 +428,7 @@ Future<void> ketukKartuMataKuliah(WidgetTester tester, String mk) async {
     await tester.drag(carousel, const Offset(-140, 0));
     await tester.pumpAndSettle();
   }
-  // Ketukan diterima lapisan InkWell milik CarouselView yang menutupi item.
-  await tester.tap(item, warnIfMissed: false);
+  await tester.tap(item);
   await tester.pumpAndSettle();
 }
 
@@ -773,11 +773,7 @@ void _periksaRumahRailC28(WidgetTester tester, String alasan) {
   expect(_diRailC28(RumahMaskot), findsOneWidget, reason: alasan);
   expect(_diRailC28(LogoSirkel), findsNothing, reason: alasan);
   expect(find.byType(MaskotSirkel), findsOneWidget, reason: alasan);
-  expect(
-    tester.state<RumahMaskotState>(semua).aktif,
-    isTrue,
-    reason: alasan,
-  );
+  expect(tester.state<RumahMaskotState>(semua).aktif, isTrue, reason: alasan);
   final kotak = tester.getRect(semua);
   expect(kotak.width, closeTo(40, 0.01), reason: alasan);
   expect(
@@ -939,14 +935,12 @@ void main() {
         const mataKuliah = 'Kalkulus I';
 
         final item = find.descendant(
-          of: find.byType(CarouselView),
+          of: find.byKey(BerandaScreen.kunciMataKuliah),
           matching: find.text(mataKuliah),
         );
         await Scrollable.ensureVisible(tester.element(item), alignment: 0.5);
         await tester.pumpAndSettle();
-        // Ketukan diterima lapisan InkWell milik CarouselView yang menutupi item,
-        // jadi peringatan "tidak mengenai Text" dimatikan.
-        await tester.tap(item, warnIfMissed: false);
+        await tester.tap(item);
         await tester.pumpAndSettle();
         // 7-C1: kartu membuka sheet; "Lihat sirkel (N)" → Jelajah terfilter.
         await tester.tap(
@@ -1677,20 +1671,20 @@ void main() {
     });
   });
   group('Iterasi 5 (5-C4, 5-C5): KRS, notifikasi, sesi offline, penilaian', () {
-    // Lebar satu item carousel "Mata kuliahmu" (itemExtent di Beranda).
-    // 9-C5: 140 → 188 (teks 164 + padding 24) pada skala 1,0. 9-E16: 188 → 196
-    // (padding 32: teks berjarak ≥ 12 dari tepi kaca).
-    const geserItemCarousel = 196.0;
+    // Lebar satu kartu "Mata kuliahmu" + jaraknya (itemExtent di Beranda).
+    // 9-C5: 140 → 188 (teks 164 + padding 24) pada skala 1,0. 9-C31: jaraknya
+    // 12.
+    const geserItemCarousel = 200.0;
 
     testWidgets('carousel berisi mata kuliah KRS + keterangan "KRS …"', (
       tester,
     ) async {
       await pasangShell(tester, const Size(360, 800));
-      final carousel = find.byType(CarouselView);
+      final carousel = find.byKey(BerandaScreen.kunciMataKuliah);
       await Scrollable.ensureVisible(tester.element(carousel), alignment: 0.5);
       await tester.pumpAndSettle();
 
-      // CarouselView membangun item secara lazy: di 360 px hanya ±3 item yang
+      // Deretannya membangun item secara lazy: di 360 px hanya ±3 item yang
       // ada di pohon widget. Carousel digeser selebar satu item per langkah
       // sampai ujung, dan setiap mata kuliah yang pernah terbangun dicatat.
       final terlihat = <String>{};
@@ -2820,7 +2814,7 @@ void main() {
     ) async {
       daftarAkunTi2024();
       await pasangShellMk(tester);
-      final carousel = find.byType(CarouselView);
+      final carousel = find.byKey(BerandaScreen.kunciMataKuliah);
       for (final mk in DummyData.mataKuliahKrs.take(2)) {
         final n = jumlahSirkelMk(mk);
         final m = jumlahMateriMk(mk);
@@ -4481,37 +4475,43 @@ void main() {
   });
 
   group('Iterasi 8 (8-C4): audit akhir shell', () {
-    testWidgets('NavigationRail memakai LogoSirkel (bukan logo PNG) saat maskot '
-        'dimatikan (9-C28); tombol menu tetap ada', (tester) async {
-      _aturLayarUji(tester, const Size(1280, 800));
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        pasangDenganProvider(
-          MaterialApp(theme: AppTheme.light(), home: const MainShell()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final rail = find.byType(NavigationRail);
-      expect(rail, findsOneWidget);
-      expect(
-        find.descendant(of: rail, matching: find.byType(LogoSirkel)),
-        findsNothing,
-      );
-      providerDari<PengaturanProvider>(tester).aturMaskot(false);
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: rail, matching: find.byType(LogoSirkel)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: rail, matching: find.byType(Image)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: rail, matching: find.byTooltip(ShellStrings.menu)),
-        findsOneWidget,
-      );
-    });
+    testWidgets(
+      'NavigationRail memakai LogoSirkel (bukan logo PNG) saat maskot '
+      'dimatikan (9-C28); tombol menu tetap ada',
+      (tester) async {
+        _aturLayarUji(tester, const Size(1280, 800));
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          pasangDenganProvider(
+            MaterialApp(theme: AppTheme.light(), home: const MainShell()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final rail = find.byType(NavigationRail);
+        expect(rail, findsOneWidget);
+        expect(
+          find.descendant(of: rail, matching: find.byType(LogoSirkel)),
+          findsNothing,
+        );
+        providerDari<PengaturanProvider>(tester).aturMaskot(false);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: rail, matching: find.byType(LogoSirkel)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: rail, matching: find.byType(Image)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: rail,
+            matching: find.byTooltip(ShellStrings.menu),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('Panduan bergambar 360×800 (+ padding sistem): "Coba sekarang" '
         'terlihat tanpa gulir di setiap langkah', (tester) async {
@@ -8536,8 +8536,10 @@ void main() {
     // 9-C21: angka & urutannya dari purwarupa yang disetujui.
     test('TahapPesan: memipih, melompat ke tengah, cincinnya membuka, lalu '
         'memekar dengan satu pantulan 7,5%; menutup kebalikannya', () {
-      final lama = AppMotion.pulau.inMilliseconds;
+      // 9-J25: ms pada kecepatan dasar.
+      final lama = TahapPesan.msDasar(AppMotion.pulau).round();
       expect(lama, 900);
+      expect(TahapPesan.msDasar(AppMotion.pulauTutup), closeTo(460, 1e-9));
       TahapPesan pada(int ms) => TahapPesan.buka(ms / lama);
       double puncak(double Function(TahapPesan) nilai) =>
           [for (var ms = 0; ms <= lama; ms++) nilai(pada(ms))].reduce(math.max);
@@ -9670,7 +9672,9 @@ void main() {
       await tester.pumpAndSettle();
       tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
       await tester.pump();
-      await tester.pump(BannerKabar.lamaTampil);
+      await tester.pump(
+        BannerKabar.lamaTampil + AppMotion.selisihMaskot(AppMotion.pulau),
+      );
       await tester.pumpAndSettle();
       expect(kabar, findsNothing);
       await bongkarC21(tester);
@@ -10177,8 +10181,9 @@ void main() {
     );
 
     testWidgets(
-      '9-C19: kepala ber-bawah sama persis sebelum & sesudah digulir, '
-      'tanpa kaca buram; jalurnya penuh sampai tepi bawah kepala',
+      '9-C19: kepala ber-bawah sama persis sebelum & sesudah digulir; hanya '
+      'judul ringkasnya yang berkaca (9-C29); jalurnya penuh sampai tepi '
+      'bawah kepala',
       (tester) async {
         final bawah = find.byKey(SliverJudulBesar.kunciBawah);
 
@@ -10242,7 +10247,17 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(susunan(), awal, reason: alasan);
-            expect(kaca, findsNothing, reason: alasan);
+            expect(kaca, findsOneWidget, reason: alasan);
+            expect(
+              tester.widget<KacaBuram>(kaca).key,
+              KapsulJudul.kunciKaca,
+              reason: alasan,
+            );
+            expect(
+              tester.getRect(kaca).bottom,
+              lessThanOrEqualTo(tester.getRect(bawah).top),
+              reason: alasan,
+            );
             expect(dibacakanC18(tester, besar), isFalse, reason: alasan);
             expect(dibacakanC18(tester, kecil), isTrue, reason: alasan);
             final jalur = satuJalurC18(tester);
@@ -10458,11 +10473,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           cair.evaluate().length,
-          // 9-C19: kepala Sirkel saya tanpa kaca buram sama sekali.
-          inInclusiveRange(
-            nama == 'Sirkel saya' ? 0 : 1,
-            KacaCair.maksBersamaan,
-          ),
+          inInclusiveRange(1, KacaCair.maksBersamaan),
           reason: nama,
         );
         expect(tester.takeException(), isNull, reason: nama);
@@ -11916,143 +11927,151 @@ void main() {
       await bongkarC28(tester);
     });
 
-    testWidgets('area ketuknya ≥ 48 dan tidak mengambil ketukan menu di atasnya '
-        'atau jarak ke tujuan di bawahnya', (tester) async {
-      await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
-      final kotak = tester.getRect(rumah);
-      for (final titik in [
-        kotak.topCenter - const Offset(0, 7.5),
-        kotak.bottomCenter - const Offset(0, 0.5),
-        kotak.centerLeft - const Offset(3.5, 0),
-        kotak.centerRight + const Offset(3.5, 0),
-      ]) {
-        await tester.tapAt(titik);
-        await tester.pumpAndSettle();
-        expect(sapaan, findsOneWidget, reason: '$titik');
-        if (luar.evaluate().isNotEmpty) {
-          await tester.tapAt(const Offset(800, 380));
-        }
-        await tester.pump(BannerKabar.lamaTampil);
-        await tester.pumpAndSettle();
-        expect(sapaan, findsNothing, reason: '$titik');
-      }
-
-      await tester.tapAt(kotak.bottomCenter + const Offset(0, 4));
-      await tester.pumpAndSettle();
-      expect(sapaan, findsNothing);
-
-      final menu = tester.getRect(_diRailC28(IconButton));
-      await tester.tapAt(menu.bottomCenter - const Offset(0, 1));
-      await tester.pumpAndSettle();
-      expect(sapaan, findsNothing);
-      expect(find.byType(NavigationDrawer), findsOneWidget);
-      await bongkarC28(tester);
-    });
-
-    testWidgets('kabar, simpan, dan sapaan otomatis berangkat dari rail & pulang '
-        'ke sana, tetap di tengah atas, dengan urutan suara yang sama', (
-      tester,
-    ) async {
-      final suara = nyalakanSuara(tester);
-      await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
-      final asal = tester.getRect(rumah);
-      for (final (nama, tampilkan, pesan, lama, membuka)
-          in <(String, VoidCallback, Key, Duration, List<String>)>[
-            (
-              'kabar',
-              () => kabarC28(tester),
-              BannerKabar.kunciKartu,
-              BannerKabar.lamaTampil,
-              ['lompat', 'buka', 'kabar'],
-            ),
-            (
-              'simpan',
-              () => PulauAksi.dari(tester.element(rumah))
-                  .tampilkan(SirkelStrings.disimpan, hati: true),
-              BannerKabar.kunciAksi,
-              AppMotion.pulauAksi,
-              ['lompat', 'buka'],
-            ),
-            (
-              'sapaan otomatis',
-              () => expect(
-                kendali.saatMenyapa!(
-                  const PintasanMaskot('Uji sapaan'),
-                  kendali.rumahAktif!.sumberPintasan!,
-                ),
-                isTrue,
-              ),
-              BannerKabar.kunciSapaan,
-              AppMotion.sapaan,
-              ['lompat', 'buka'],
-            ),
-          ]) {
-        tampilkan();
-        await tester.pump();
-        final awal = tester.getRect(keluar);
-        expect(awal.width, closeTo(40, 0.01), reason: nama);
-        expect(
-          (awal.center - asal.center).distance,
-          lessThan(0.01),
-          reason: nama,
-        );
-        expect(badan, findsOneWidget, reason: nama);
-        await jalan(tester, const Duration(seconds: 1));
-        expect(ambilSuara(suara), membuka, reason: nama);
-        expect(
-          tester.getRect(find.byKey(pesan)).center.dx,
-          closeTo(mendatar.width / 2, 0.01),
-          reason: nama,
-        );
-
-        await tester.pump(lama);
-        await jalan(tester, const Duration(milliseconds: 448));
-        expect(
-          (tester.getCenter(keluar) - asal.center).distance,
-          lessThan(4),
-          reason: nama,
-        );
-        await tester.pumpAndSettle();
-        expect(keluar, findsNothing, reason: nama);
-        expect(ambilSuara(suara), ['tutup', 'mendarat'], reason: nama);
-        _periksaRumahRailC28(tester, nama);
-      }
-      await bongkarC28(tester);
-    });
-
-    testWidgets('diputar: tepat satu rumah aktif sejak frame pertamanya, juga di '
-        'tab yang sudah digulir', (tester) async {
-      await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
-      for (var tab = 0; tab < 4; tab++) {
-        shellC28(tester).pindahTab(tab);
-        await tester.pumpAndSettle();
-        for (final gulir in const [false, true]) {
-          if (gulir) await _gulirSampaiUjungC(tester);
-          for (final ukuran in const [potret, mendatar]) {
-            final alasan = 'tab $tab, digulir $gulir, $ukuran';
-            putar(tester, ukuran);
-            await tester.pump();
-            expect(_aktifC28(tester), hasLength(1), reason: alasan);
-            expect(
-              kendali.rumahAktif,
-              same(_aktifC28(tester).single),
-              reason: alasan,
-            );
-            expect(
-              _diRailC28(RumahMaskot),
-              ukuran == mendatar ? findsOneWidget : findsNothing,
-              reason: alasan,
-            );
-            await tester.pumpAndSettle();
-            expect(_aktifC28(tester), hasLength(1), reason: alasan);
-            expect(badan, findsOneWidget, reason: alasan);
-            expect(tester.takeException(), isNull, reason: alasan);
+    testWidgets(
+      'area ketuknya ≥ 48 dan tidak mengambil ketukan menu di atasnya '
+      'atau jarak ke tujuan di bawahnya',
+      (tester) async {
+        await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
+        final kotak = tester.getRect(rumah);
+        for (final titik in [
+          kotak.topCenter - const Offset(0, 7.5),
+          kotak.bottomCenter - const Offset(0, 0.5),
+          kotak.centerLeft - const Offset(3.5, 0),
+          kotak.centerRight + const Offset(3.5, 0),
+        ]) {
+          await tester.tapAt(titik);
+          await tester.pumpAndSettle();
+          expect(sapaan, findsOneWidget, reason: '$titik');
+          if (luar.evaluate().isNotEmpty) {
+            await tester.tapAt(const Offset(800, 380));
           }
-          _periksaRumahRailC28(tester, 'tab $tab, digulir $gulir');
+          await tester.pump(BannerKabar.lamaTampil);
+          await tester.pumpAndSettle();
+          expect(sapaan, findsNothing, reason: '$titik');
         }
-      }
-      await bongkarC28(tester);
-    });
+
+        await tester.tapAt(kotak.bottomCenter + const Offset(0, 4));
+        await tester.pumpAndSettle();
+        expect(sapaan, findsNothing);
+
+        final menu = tester.getRect(_diRailC28(IconButton));
+        await tester.tapAt(menu.bottomCenter - const Offset(0, 1));
+        await tester.pumpAndSettle();
+        expect(sapaan, findsNothing);
+        expect(find.byType(NavigationDrawer), findsOneWidget);
+        await bongkarC28(tester);
+      },
+    );
+
+    testWidgets(
+      'kabar, simpan, dan sapaan otomatis berangkat dari rail & pulang '
+      'ke sana, tetap di tengah atas, dengan urutan suara yang sama',
+      (tester) async {
+        final suara = nyalakanSuara(tester);
+        await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
+        final asal = tester.getRect(rumah);
+        for (final (nama, tampilkan, pesan, lama, membuka)
+            in <(String, VoidCallback, Key, Duration, List<String>)>[
+              (
+                'kabar',
+                () => kabarC28(tester),
+                BannerKabar.kunciKartu,
+                BannerKabar.lamaTampil,
+                ['lompat', 'buka', 'kabar'],
+              ),
+              (
+                'simpan',
+                () =>
+                    PulauAksi.dari(tester.element(rumah))
+                        .tampilkan(SirkelStrings.disimpan, hati: true),
+                BannerKabar.kunciAksi,
+                AppMotion.pulauAksi,
+                ['lompat', 'buka'],
+              ),
+              (
+                'sapaan otomatis',
+                () => expect(
+                  kendali.saatMenyapa!(
+                    const PintasanMaskot('Uji sapaan'),
+                    kendali.rumahAktif!.sumberPintasan!,
+                  ),
+                  isTrue,
+                ),
+                BannerKabar.kunciSapaan,
+                AppMotion.sapaan,
+                ['lompat', 'buka'],
+              ),
+            ]) {
+          tampilkan();
+          await tester.pump();
+          final awal = tester.getRect(keluar);
+          expect(awal.width, closeTo(40, 0.01), reason: nama);
+          expect(
+            (awal.center - asal.center).distance,
+            lessThan(0.01),
+            reason: nama,
+          );
+          expect(badan, findsOneWidget, reason: nama);
+          await jalan(tester, const Duration(seconds: 1));
+          expect(ambilSuara(suara), membuka, reason: nama);
+          expect(
+            tester.getRect(find.byKey(pesan)).center.dx,
+            closeTo(mendatar.width / 2, 0.01),
+            reason: nama,
+          );
+
+          await tester.pump(lama);
+          await jalan(tester, const Duration(milliseconds: 560));
+          expect(
+            (tester.getCenter(keluar) - asal.center).distance,
+            lessThan(4),
+            reason: nama,
+          );
+          await tester.pumpAndSettle();
+          expect(keluar, findsNothing, reason: nama);
+          expect(ambilSuara(suara), ['tutup', 'mendarat'], reason: nama);
+          _periksaRumahRailC28(tester, nama);
+        }
+        await bongkarC28(tester);
+      },
+    );
+
+    testWidgets(
+      'diputar: tepat satu rumah aktif sejak frame pertamanya, juga di '
+      'tab yang sudah digulir',
+      (tester) async {
+        await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
+        for (var tab = 0; tab < 4; tab++) {
+          shellC28(tester).pindahTab(tab);
+          await tester.pumpAndSettle();
+          for (final gulir in const [false, true]) {
+            if (gulir) await _gulirSampaiUjungC(tester);
+            for (final ukuran in const [potret, mendatar]) {
+              final alasan = 'tab $tab, digulir $gulir, $ukuran';
+              putar(tester, ukuran);
+              await tester.pump();
+              expect(_aktifC28(tester), hasLength(1), reason: alasan);
+              expect(
+                kendali.rumahAktif,
+                same(_aktifC28(tester).single),
+                reason: alasan,
+              );
+              expect(
+                _diRailC28(RumahMaskot),
+                ukuran == mendatar ? findsOneWidget : findsNothing,
+                reason: alasan,
+              );
+              await tester.pumpAndSettle();
+              expect(_aktifC28(tester), hasLength(1), reason: alasan);
+              expect(badan, findsOneWidget, reason: alasan);
+              expect(tester.takeException(), isNull, reason: alasan);
+            }
+            _periksaRumahRailC28(tester, 'tab $tab, digulir $gulir');
+          }
+        }
+        await bongkarC28(tester);
+      },
+    );
 
     testWidgets('diputar selagi pesan tampil, atau selagi maskotnya di udara: '
         'pulang ke rumah yang baru', (tester) async {
@@ -12074,21 +12093,23 @@ void main() {
           }
           await tester.pump(BannerKabar.lamaTampil);
           if (diUdara) {
-            // 230–460 ms: maskotnya melompat pulang.
-            await jalan(tester, const Duration(milliseconds: 320));
+            // Paruh kedua geraknya: maskotnya melompat pulang.
+            await jalan(tester, const Duration(milliseconds: 400));
             putar(tester, ke);
           }
           await tester.pump(satuFrame);
           expect(badan, findsOneWidget, reason: alasan);
           expect(_aktifC28(tester), hasLength(1), reason: alasan);
-          await jalan(tester, const Duration(milliseconds: 480));
+          await jalan(tester, const Duration(milliseconds: 608));
           expect(keluar, findsNothing, reason: alasan);
           await tester.pumpAndSettle();
-          expect(
-            ambilSuara(suara),
-            ['lompat', 'buka', 'kabar', 'tutup', 'mendarat'],
-            reason: alasan,
-          );
+          expect(ambilSuara(suara), [
+            'lompat',
+            'buka',
+            'kabar',
+            'tutup',
+            'mendarat',
+          ], reason: alasan);
           expect(badan, findsOneWidget, reason: alasan);
           expect(
             _diRailC28(RumahMaskot),
@@ -12110,7 +12131,7 @@ void main() {
       await tester.pump(AppMotion.pulau + satuFrame);
       gerak.tutup(lama, AppMotion.pulauTutup);
       await tester.pump();
-      await jalan(tester, const Duration(milliseconds: 320));
+      await jalan(tester, const Duration(milliseconds: 400));
       expect(gerak.menutup, isTrue);
       expect(gerak.asal, lama);
       gerak.alihkanAsal(baru);
@@ -12181,23 +12202,366 @@ void main() {
       await bongkarC28(tester);
     });
 
-    testWidgets('pembaca layar: satu tombol maskot berlabel sama, setelah tombol '
-        'menu dan sebelum tujuan pertama', (tester) async {
-      final semantik = tester.ensureSemantics();
-      await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
-      expect(find.bySemanticsLabel(NotifikasiStrings.maskot), findsOneWidget);
-      final urutan = [
-        for (final simpul in tester.semantics.simulatedAccessibilityTraversal())
-          '${simpul.getSemanticsData().label}\n'
-              '${simpul.getSemanticsData().tooltip}',
-      ];
-      int letak(String teks) => urutan.indexWhere((s) => s.contains(teks));
-      final maskot = letak(NotifikasiStrings.maskot);
-      expect(letak(ShellStrings.menu), greaterThanOrEqualTo(0));
-      expect(maskot, greaterThan(letak(ShellStrings.menu)));
-      expect(maskot, lessThan(letak(ShellStrings.jelajah)));
-      await bongkarC28(tester);
-      semantik.dispose();
+    testWidgets(
+      'pembaca layar: satu tombol maskot berlabel sama, setelah tombol '
+      'menu dan sebelum tujuan pertama',
+      (tester) async {
+        final semantik = tester.ensureSemantics();
+        await _pasangC10(tester, const MainShell(), layar: _hpLandscapeC28);
+        expect(find.bySemanticsLabel(NotifikasiStrings.maskot), findsOneWidget);
+        final urutan = [
+          for (final simpul
+              in tester.semantics.simulatedAccessibilityTraversal())
+            '${simpul.getSemanticsData().label}\n'
+                '${simpul.getSemanticsData().tooltip}',
+        ];
+        int letak(String teks) => urutan.indexWhere((s) => s.contains(teks));
+        final maskot = letak(NotifikasiStrings.maskot);
+        expect(letak(ShellStrings.menu), greaterThanOrEqualTo(0));
+        expect(maskot, greaterThan(letak(ShellStrings.menu)));
+        expect(maskot, lessThan(letak(ShellStrings.jelajah)));
+        await bongkarC28(tester);
+        semantik.dispose();
+      },
+    );
+  });
+
+  group('Iterasi 9 (9-C30): ketuk tab yang aktif → ke paling atas', () {
+    final kapsul = find.byKey(KapsulJudul.kunciKaca);
+    const sekali = ['HapticFeedbackType.selectionClick'];
+    const layarTab = <Type>[
+      BerandaScreen,
+      JelajahScreen,
+      RuangMateriScreen,
+      ProfilScreen,
+    ];
+    const ikonTab = [
+      Icons.home,
+      Icons.explore,
+      Icons.menu_book,
+      Icons.person,
+      Icons.home_outlined,
+      Icons.explore_outlined,
+      Icons.menu_book_outlined,
+      Icons.person_outline,
+    ];
+
+    MainShellState shellC30(WidgetTester tester) =>
+        tester.state<MainShellState>(find.byType(MainShell));
+
+    /// Mengetuk tujuan ke-[tab] di bar bawah atau rail.
+    Future<void> ketukC30(WidgetTester tester, int tab) async {
+      final aktif = shellC30(tester).indexAktif == tab;
+      await tester.tapAt(
+        tester.getCenter(
+          find
+              .descendant(
+                of: find.byWidgetPredicate(
+                  (w) => w is NavigationBar || w is NavigationRail,
+                ),
+                matching: find.byIcon(ikonTab[aktif ? tab : tab + 4]),
+              )
+              .first,
+        ),
+      );
+    }
+
+    ScrollPosition posisiC30(WidgetTester tester, int tab) => tester
+        .stateList<ScrollableState>(
+          find.descendant(
+            of: find.byType(layarTab[tab]),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .firstWhere(
+          (s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical,
+        )
+        .position;
+
+    /// Membuka [tab] dan menggulirnya sampai ujung.
+    Future<ScrollPosition> keUjungC30(WidgetTester tester, int tab) async {
+      shellC30(tester).pindahTab(tab);
+      await tester.pumpAndSettle();
+      final posisi = posisiC30(tester, tab);
+      posisi.jumpTo(posisi.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, greaterThan(0), reason: 'tab $tab');
+      return posisi;
+    }
+
+    List<String> catatGetarC30(WidgetTester tester) {
+      final log = <String>[];
+      final pengirim = tester.binding.defaultBinaryMessenger;
+      pengirim.setMockMethodCallHandler(SystemChannels.platform, (
+        panggilan,
+      ) async {
+        if (panggilan.method == 'HapticFeedback.vibrate') {
+          log.add('${panggilan.arguments}');
+        }
+        return null;
+      });
+      addTearDown(
+        () => pengirim.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return log;
+    }
+
+    Future<void> bongkarC30(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    testWidgets('keempat tab di bar & rail: dari jauh lewat dua tinggi layar, '
+        'sampai dalam 520 ms, bergetar sekali; di puncak diam', (tester) async {
+      final getar = catatGetarC30(tester);
+      for (final layar in const [_hpC10, _hpLandscapeC28]) {
+        await _pasangC10(tester, const MainShell(), layar: layar);
+        for (var tab = 0; tab < layarTab.length; tab++) {
+          final alasan = '$layar, tab $tab';
+          final posisi = await keUjungC30(tester, tab);
+          getar.clear();
+          await ketukC30(tester, tab);
+          await tester.pump();
+          expect(
+            posisi.pixels,
+            lessThanOrEqualTo(posisi.viewportDimension * 2 + 0.01),
+            reason: alasan,
+          );
+          expect(posisi.pixels, greaterThan(0), reason: alasan);
+          await tester.pump(AppMotion.keAtas);
+          await tester.pump();
+          expect(posisi.pixels, closeTo(0, 0.01), reason: alasan);
+          await tester.pumpAndSettle();
+          expect(kapsul, findsNothing, reason: alasan);
+          expect(shellC30(tester).indexAktif, tab, reason: alasan);
+          expect(getar, sekali, reason: alasan);
+
+          await ketukC30(tester, tab);
+          await tester.pumpAndSettle();
+          expect(posisi.pixels, closeTo(0, 0.01), reason: alasan);
+          expect(getar, sekali, reason: '$alasan, di puncak');
+        }
+      }
+      await bongkarC30(tester);
+    });
+
+    testWidgets('disentuh selagi menggulir → berhenti di sana, dan tidak '
+        'membuka kartu di bawah jarinya', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final posisi = await keUjungC30(tester, MainShell.tabJelajah);
+      await ketukC30(tester, MainShell.tabJelajah);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final jari = await tester.startGesture(const Offset(180, 420));
+      await tester.pump();
+      final berhenti = posisi.pixels;
+      expect(berhenti, greaterThan(0));
+      await tester.pump(AppMotion.keAtas);
+      expect(posisi.pixels, closeTo(berhenti, 0.01));
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, closeTo(berhenti, 1));
+      expect(find.byType(DetailSirkelScreen), findsNothing);
+      await bongkarC30(tester);
+    });
+
+    testWidgets('saringan tetap; bar bawah kembali penuh; tab lain dibuka di '
+        'posisi terakhirnya; menyeret penanda lalu kembali tidak menggulir', (
+      tester,
+    ) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      const jelajah = MainShell.tabJelajah;
+      final shell = shellC30(tester)..bukaJelajah(hanyaKrs: true);
+      await tester.pumpAndSettle();
+      bool krs() => tester
+          .widget<FilterChip>(
+            find.widgetWithText(FilterChip, JelajahStrings.chipKrs),
+          )
+          .selected;
+      double tinggiBar() => tester.getSize(find.byType(NavigationBar)).height;
+      expect(krs(), isTrue);
+      final penuh = tinggiBar();
+      await tester.dragFrom(const Offset(180, 560), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tinggiBar(), lessThan(penuh));
+      final posisi = posisiC30(tester, jelajah);
+      final lama = posisi.pixels;
+      expect(lama, greaterThan(0));
+
+      await ketukC30(tester, MainShell.tabMateri);
+      await tester.pumpAndSettle();
+      expect(shell.indexAktif, MainShell.tabMateri);
+      await ketukC30(tester, jelajah);
+      await tester.pumpAndSettle();
+      expect(shell.indexAktif, jelajah);
+      expect(posisi.pixels, lama);
+
+      final jari = await tester.startGesture(
+        tester.getCenter(
+          find
+              .descendant(
+                of: find.byType(NavigationBar),
+                matching: find.byIcon(Icons.explore),
+              )
+              .first,
+        ),
+      );
+      for (final geser in const [30.0, 60.0, -60.0, -30.0]) {
+        await jari.moveBy(Offset(geser, 0));
+        await tester.pump();
+      }
+      await jari.up();
+      await tester.pumpAndSettle();
+      expect(shell.indexAktif, jelajah);
+      expect(posisi.pixels, lama);
+
+      await ketukC30(tester, jelajah);
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, closeTo(0, 0.01));
+      expect(krs(), isTrue);
+      expect(tinggiBar(), penuh);
+      await bongkarC30(tester);
+    });
+
+    testWidgets('panel maskot yang terbuka ikut menutup, lewat tindakan yang '
+        'sama dengan pembaca layar', (tester) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final posisi = await keUjungC30(tester, MainShell.tabJelajah);
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is RumahMaskot && w.tampil),
+      );
+      await tester.pumpAndSettle();
+      final kendali = KendaliMaskot.bersama;
+      expect(kendali.kartuTerbuka, isTrue);
+      tester
+          .widget<NavigationBar>(find.byType(NavigationBar))
+          .onDestinationSelected!(MainShell.tabJelajah);
+      await tester.pump();
+      expect(kendali.kartuTerbuka, isFalse);
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, closeTo(0, 0.01));
+      expect(find.byKey(BannerKabar.kunciSapaan), findsNothing);
+      expect(find.byType(MaskotSirkel), findsOneWidget);
+      expect(kapsul, findsNothing);
+      await bongkarC30(tester);
+    });
+
+    testWidgets('animasi mati → langsung di puncak, tetap bergetar sekali', (
+      tester,
+    ) async {
+      final getar = catatGetarC30(tester);
+      await _pasangC10(
+        tester,
+        const MainShell(),
+        layar: _hpC10,
+        animasiMati: true,
+      );
+      final posisi = await keUjungC30(tester, MainShell.tabMateri);
+      getar.clear();
+      await ketukC30(tester, MainShell.tabMateri);
+      expect(posisi.pixels, 0);
+      await tester.pumpAndSettle();
+      expect(posisi.pixels, 0);
+      expect(getar, sekali);
+      await bongkarC30(tester);
+    });
+  });
+
+  group('Iterasi 9 (9-C31): kartu Mata kuliahmu sampai tepi layar', () {
+    final deretan = find.byKey(BerandaScreen.kunciMataKuliah);
+    final kartu = find.descendant(
+      of: deretan,
+      matching: find.byType(KartuKaca),
+    );
+
+    testWidgets('kartu pertama sejajar judulnya; deretannya sampai ke kedua '
+        'tepi (di samping rail); kartu terakhir bisa digulir penuh & diketuk', (
+      tester,
+    ) async {
+      for (final layar in const <_LayarC10>[
+        _hpC10,
+        _hpLandscapeC28,
+        (ukuran: Size(1280, 800), aman: EdgeInsets.zero),
+      ]) {
+        final alasan = '$layar';
+        await _pasangC10(tester, const MainShell(), layar: layar);
+        await Scrollable.ensureVisible(tester.element(deretan), alignment: 0.5);
+        await tester.pumpAndSettle();
+        final isi = tester.getRect(
+          find.descendant(
+            of: find.byType(BerandaScreen),
+            matching: find.byType(CustomScrollView),
+          ),
+        );
+        final judul = tester.getRect(find.text(BerandaStrings.mataKuliahmu));
+        final tepi = tester.getRect(deretan);
+        final rail = find.byType(NavigationRail);
+        if (rail.evaluate().isNotEmpty) {
+          expect(isi.left, greaterThanOrEqualTo(tester.getRect(rail).right));
+        }
+        expect(judul.left - isi.left, closeTo(20, 0.01), reason: alasan);
+        expect(tepi.left, closeTo(isi.left, 0.01), reason: alasan);
+        // Dua kolom: deretannya berhenti di jarak antarkolomnya.
+        final kanan = isi.width >= 840
+            ? isi.left + (isi.width - 40 - AppSizes.xl) / 2 + 40
+            : isi.right;
+        expect(tepi.right, closeTo(kanan, 0.01), reason: alasan);
+        final pertama = tester.getRect(kartu.first);
+        expect(pertama.left, closeTo(judul.left, 0.01), reason: alasan);
+        expect(pertama.width, closeTo(188, 0.01), reason: alasan);
+        expect(pertama.height, closeTo(tepi.height - 8, 0.01), reason: alasan);
+
+        final posisi = tester
+            .state<ScrollableState>(
+              find.descendant(of: deretan, matching: find.byType(Scrollable)),
+            )
+            .position;
+        expect(posisi.maxScrollExtent, greaterThan(0), reason: alasan);
+        posisi.jumpTo(posisi.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: kartu.last,
+            matching: find.text(DummyData.mataKuliahKrs.last),
+          ),
+          findsOneWidget,
+          reason: alasan,
+        );
+        expect(
+          tepi.right - tester.getRect(kartu.last).right,
+          closeTo(20, 0.01),
+          reason: alasan,
+        );
+        await tester.tap(kartu.last);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget, reason: alasan);
+        expect(tester.takeException(), isNull, reason: alasan);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('hanya dipotong di kiri & kanan: bayangan di atas & bawah '
+        'kartunya utuh; yang disorot tur tetap selebar isi halaman', (
+      tester,
+    ) async {
+      await _pasangC10(tester, const MainShell(), layar: _hpC10);
+      final potongan = tester
+          .widget<ClipRect>(
+            find.ancestor(of: deretan, matching: find.byType(ClipRect)).first,
+          )
+          .clipper!
+          .getClip(const Size(360, 160));
+      expect((potongan.left, potongan.right), (0, 360));
+      final jangkauan = RagamBayangan.kartu.jangkauan;
+      expect(potongan.top, lessThanOrEqualTo(-jangkauan));
+      expect(potongan.bottom, greaterThanOrEqualTo(160 + jangkauan));
+      final sorotan = tester.getRect(
+        find.byKey(TurKunci.berandaMataKuliah, skipOffstage: false),
+      );
+      expect((sorotan.left, sorotan.right), (20, 340));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 
@@ -12283,7 +12647,7 @@ void main() {
             expect(terpotong(find.text(label)), isFalse, reason: label);
           }
           // Item yang terbangun di carousel (lazy), semuanya selebar penuh.
-          final carousel = find.byType(CarouselView);
+          final carousel = find.byKey(BerandaScreen.kunciMataKuliah);
           var diperiksa = 0;
           for (final mk in DummyData.mataKuliahKrs) {
             final nama = find.descendant(of: carousel, matching: find.text(mk));
@@ -12517,13 +12881,16 @@ void main() {
     });
 
     // 9-C28: tinggi teks menentukan panjang gulir & susunan judulnya.
-    testWidgets('9-C28: rumah maskot di rail pada keempat tab, puncak & ujung, 4 '
-        'layar × terang & gelap, skala 1,0 & 1,3', (tester) async {
-      await _muatFontAplikasiC(tester);
-      for (final skala in const [1.0, 1.3]) {
-        await _periksaTabRailC28(tester, skala: skala);
-      }
-    });
+    testWidgets(
+      '9-C28: rumah maskot di rail pada keempat tab, puncak & ujung, 4 '
+      'layar × terang & gelap, skala 1,0 & 1,3',
+      (tester) async {
+        await _muatFontAplikasiC(tester);
+        for (final skala in const [1.0, 1.3]) {
+          await _periksaTabRailC28(tester, skala: skala);
+        }
+      },
+    );
 
     // 9-C28: di sini karena huruf font bawaan test terlalu lebar untuk baris
     // Drawer di iPhone mendatar.
@@ -12542,11 +12909,7 @@ void main() {
 
         mulaiTur(tester.element(find.byType(BerandaScreen)));
         await tester.pumpAndSettle();
-        expect(
-          tester.getRect(_diRailC28(LogoSirkel)),
-          tempat,
-          reason: alasan,
-        );
+        expect(tester.getRect(_diRailC28(LogoSirkel)), tempat, reason: alasan);
         expect(_diRailC28(MaskotSirkel), findsNothing, reason: alasan);
         expect(badan, findsOneWidget, reason: alasan);
         expect(_ikonRailC10(tester), ikon, reason: alasan);
@@ -12868,6 +13231,84 @@ void main() {
         await tester.pump();
       },
     );
+
+    // 9-C29: diukur dengan font aplikasi, karena tinggi & lebar kapsulnya
+    // mengikuti teks.
+    testWidgets('9-C29: kapsul judul di kepala yang menyatu: Jelajah, Ruang '
+        'materi, Sirkel saya, Simpanan; 360 & 412, terang & gelap, skala 1,0 & '
+        '1,3; tidak menyentuh kolom di bawahnya', (tester) async {
+      await _muatFontAplikasiC(tester);
+      final kapsul = find.byKey(KapsulJudul.kunciKaca);
+      final bawah = find.byKey(SliverJudulBesar.kunciBawah);
+      for (final ukuran in const [Size(360, 800), Size(412, 915)]) {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          for (final skala in const [1.0, _skalaFontBesarC]) {
+            for (final halaman in const <Widget>[
+              JelajahScreen(),
+              Scaffold(body: RuangMateriScreen()),
+              SirkelSayaScreen(),
+              SimpananScreen(),
+            ]) {
+              DummyData.resetUntukTes();
+              for (final id in const ['s1', 's2', 's3', 's4']) {
+                DummyData.toggleSimpanSirkel(id);
+              }
+              final alasan = '$halaman, $ukuran, ${mode.name}, skala $skala';
+              await _pasangC10(
+                tester,
+                halaman,
+                layar: (ukuran: ukuran, aman: _hpC10.aman),
+                mode: mode,
+                skala: skala,
+              );
+              expect(kapsul, findsNothing, reason: alasan);
+              final tinggiBawah = tester.getSize(bawah).height;
+
+              await tester.dragFrom(
+                const Offset(180, 560),
+                const Offset(0, -300),
+              );
+              await tester.pumpAndSettle();
+              expect(kapsul, findsOneWidget, reason: alasan);
+              final kotak = tester.getRect(kapsul);
+              final kolom = tester.getRect(bawah);
+              expect(kotak.height, KapsulJudul.tinggi, reason: alasan);
+              expect(kotak.center.dx, closeTo(ukuran.width / 2, 1));
+              expect(
+                kotak.top,
+                greaterThanOrEqualTo(_paddingSistem),
+                reason: alasan,
+              );
+              expect(
+                kotak.bottom,
+                lessThanOrEqualTo(kolom.top),
+                reason: alasan,
+              );
+              expect(kolom.height, tinggiBawah, reason: alasan);
+              expect(
+                kolom.top,
+                closeTo(_paddingSistem + kToolbarHeight, 0.01),
+                reason: alasan,
+              );
+
+              tester
+                  .stateList<ScrollableState>(find.byType(Scrollable))
+                  .firstWhere(
+                    (s) =>
+                        axisDirectionToAxis(s.axisDirection) == Axis.vertical,
+                  )
+                  .position
+                  .jumpTo(0);
+              await tester.pumpAndSettle();
+              expect(kapsul, findsNothing, reason: alasan);
+              expect(tester.takeException(), isNull, reason: alasan);
+            }
+          }
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
   });
 }
 

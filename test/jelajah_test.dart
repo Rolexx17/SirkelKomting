@@ -31,6 +31,7 @@ import 'package:sirkel_mobile/data/dummy/sirkel_data.dart';
 import 'package:sirkel_mobile/data/models/sesi.dart';
 import 'package:sirkel_mobile/data/models/sirkel.dart';
 import 'package:sirkel_mobile/data/util/waktu_data.dart';
+import 'package:sirkel_mobile/features/beranda/beranda_screen.dart';
 import 'package:sirkel_mobile/features/beranda/beranda_strings.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_screen.dart';
 import 'package:sirkel_mobile/features/buat_sirkel/buat_sirkel_strings.dart';
@@ -2577,17 +2578,17 @@ void main() {
         final ada = {for (final s in DummyData.sirkelMendatang()) s.mataKuliah};
         final krs = DummyData.mataKuliahKrs;
         final mk = krs.firstWhere(ada.contains);
-        // Kartu di awal carousel agar sudah dibangun (CarouselView lazy).
+        // Kartu di awal deretannya agar sudah dibangun (lazy).
         expect(krs.indexOf(mk), lessThan(2));
 
         await pasangBaru(tester, const MainShell());
         final item = find.descendant(
-          of: find.byType(CarouselView),
+          of: find.byKey(BerandaScreen.kunciMataKuliah),
           matching: find.text(mk),
         );
         await Scrollable.ensureVisible(tester.element(item), alignment: 0.5);
         await tester.pumpAndSettle();
-        await tester.tap(item, warnIfMissed: false);
+        await tester.tap(item);
         await tester.pumpAndSettle();
         // 7-C1: kartu membuka sheet; "Lihat sirkel (N)" → Jelajah terfilter.
         final jumlah = DummyData.sirkelMendatang()
@@ -4188,8 +4189,11 @@ void main() {
         'lib/shared/widgets/bar_mengambang.dart',
         // Hanya logo di atas cakramnya, tanpa teks.
         'lib/features/splash/splash_screen.dart',
+        // 9-J24: kapsul judul yang sedang menjadi pesan atau kembali.
+        'lib/shared/widgets/kartu_maskot.dart',
       };
-      // 9-C21: pesan maskot bukan kaca cair, dan hanya ia yang boleh sepekat itu.
+      // 9-C21: pesan maskot yang terbuka bukan kaca cair, dan hanya ia yang boleh
+      // sepekat itu.
       final pesan = cari(
         RegExp(r'KacaBuram\.pesan\('),
         dilewati: (path) =>
@@ -6339,14 +6343,14 @@ void main() {
       final chip = find.widgetWithText(FilterChip, JelajahStrings.chipKrs);
       expect(chip.hitTestable(), findsOneWidget);
       expect(tester.getRect(chip).bottom, lessThanOrEqualTo(bar.bottom));
-      // Tanpa kapsul, tombol, atau panel kaca.
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byType(KacaBuram),
-        ),
-        findsNothing,
+      // 9-C29: hanya judul ringkasnya yang berkaca, dan tidak menyentuh kolom.
+      final kaca = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(KacaBuram),
       );
+      expect(kaca, findsOneWidget);
+      expect(tester.widget<KacaBuram>(kaca).key, KapsulJudul.kunciKaca);
+      expect(tester.getRect(kaca).bottom, lessThan(cari.top));
       // Area guliran chip selebar layar, dan tidak ada yang memotongnya.
       final deretan = find.ancestor(
         of: chip,
@@ -11641,7 +11645,7 @@ void main() {
     Future<List<(String, int)>> rekamJ23(
       WidgetTester tester,
       List<PanggilanSuara> suara, [
-      Duration lama = const Duration(seconds: 1),
+      Duration lama = const Duration(milliseconds: 1300),
     ]) async {
       final mulai = tester.binding.clock.now();
       await tester.pump();
@@ -11681,9 +11685,17 @@ void main() {
       }
     }
 
-    const membukaJ23 = [('lompat', 80), ('buka', 345)];
-    const membukaKabarJ23 = [...membukaJ23, ('kabar', 480)];
-    const menutupJ23 = [('tutup', 50), ('mendarat', 460)];
+    /// 9-J25: [dasar] = ms pada kecepatan dasar → ms di layar.
+    int msJ23(num dasar) => (dasar * AppMotion.pengaliMaskot).floor();
+
+    final membukaJ23 = [('lompat', msJ23(80)), ('buka', msJ23(345))];
+    final membukaKabarJ23 = [...membukaJ23, ('kabar', msJ23(480))];
+    final menutupJ23 = [('tutup', msJ23(50)), ('mendarat', msJ23(460))];
+
+    /// Lama [tampil] pesan yang datang lewat [gerak] (ms): waktu membacanya
+    /// tetap, jadi ditambah selisih geraknya (9-J25).
+    int tampilJ23(Duration tampil, [Duration gerak = AppMotion.pulau]) =>
+        (tampil + AppMotion.selisihMaskot(gerak)).inMilliseconds;
 
     /// [harapan] digeser [ms] kemudian.
     List<(String, int)> geserJ23(List<(String, int)> harapan, int ms) => [
@@ -11703,12 +11715,12 @@ void main() {
 
     test('9-J23: saatnya sama dengan geraknya: maskot baru melompat, kapsul '
         'baru melebar & menyusut, dan ikon baru muncul tepat setelahnya', () {
-      final lama = AppMotion.pulau.inMilliseconds;
+      final lama = TahapPesan.msDasar(AppMotion.pulau);
       expect(TahapPesan.mulaiLompat * lama, closeTo(80, 1e-9));
       expect(TahapPesan.mulaiLebar * lama, closeTo(345, 1e-9));
       expect(TahapPesan.mulaiIkon * lama, closeTo(480, 1e-9));
       expect(
-        TahapPesan.mulaiSusut * AppMotion.pulauTutup.inMilliseconds,
+        TahapPesan.mulaiSusut * TahapPesan.msDasar(AppMotion.pulauTutup),
         closeTo(50, 1e-9),
       );
       for (final (saat, nilai) in <(double, double Function(TahapPesan))>[
@@ -11746,7 +11758,7 @@ void main() {
       cocokJ23(await rekamJ23(tester, suara), menutupJ23, alasan: 'panel');
       expect(sapaan, findsNothing);
 
-      final tutup = AppMotion.pulauAksi.inMilliseconds;
+      final tutup = tampilJ23(AppMotion.pulauAksi);
       for (final (nama, tampilkan) in <(String, VoidCallback)>[
         (
           'simpan',
@@ -11760,7 +11772,7 @@ void main() {
         // Clipboard dijawab lewat microtask; jamnya belum bergerak.
         await tester.idle();
         cocokJ23(
-          await rekamJ23(tester, suara, const Duration(seconds: 3)),
+          await rekamJ23(tester, suara, const Duration(seconds: 4)),
           [...membukaJ23, ...geserJ23(menutupJ23, tutup)],
           alasan: nama,
           mulaiTimer: tutup,
@@ -11776,7 +11788,7 @@ void main() {
         'konfirmasinya', (tester) async {
       final suara = nyalakanSuara(tester);
       await pasangJ14(tester, halamanJ14());
-      final tutup = BannerKabar.lamaTampil.inMilliseconds;
+      final tutup = tampilJ23(BannerKabar.lamaTampil);
       void tambah(JenisNotifikasi jenis, {bool karenaAksi = false}) =>
           notifikasiJ14(tester).tambah(
             teks: 'Kabar uji.',
@@ -11802,13 +11814,16 @@ void main() {
       tambah(JenisNotifikasi.lencana, karenaAksi: true);
       PulauAksi.dari(tester.element(rumah))
           .tampilkan(SirkelStrings.disimpan, hati: true);
-      final ganti = AppMotion.pulauAksi.inMilliseconds;
+      final ganti = tampilJ23(AppMotion.pulauAksi);
       cocokJ23(
-        await rekamJ23(tester, suara, const Duration(seconds: 7)),
+        await rekamJ23(tester, suara, const Duration(seconds: 8)),
         [
           ...membukaJ23,
           ('kabar', ganti),
-          ...geserJ23(menutupJ23, ganti + tutup),
+          ...geserJ23(
+            menutupJ23,
+            ganti + tampilJ23(BannerKabar.lamaTampil, AppMotion.gantiPesan),
+          ),
         ],
         alasan: 'simpan lalu lencana',
         mulaiTimer: ganti,
@@ -11852,12 +11867,12 @@ void main() {
       for (final (saat, membuka, menutup)
           in <(int, List<String>, List<(String, int)>)>[
             // Maskotnya belum melompat: tidak ada yang pulang.
-            (48, [], []),
+            (msJ23(48), [], []),
             // Di udara: ia langsung berbalik.
-            (208, ['lompat'], [('mendarat', 230)]),
+            (msJ23(208), ['lompat'], [('mendarat', msJ23(230))]),
             // Lingkarannya sudah berbingkai, tetapi belum melebar.
-            (320, ['lompat'], [('mendarat', 460)]),
-            (400, ['lompat', 'buka'], menutupJ23),
+            (msJ23(320), ['lompat'], [('mendarat', msJ23(460))]),
+            (msJ23(400), ['lompat', 'buka'], menutupJ23),
           ]) {
         kabarJ14(tester);
         final awal = await rekamJ23(
@@ -11890,7 +11905,7 @@ void main() {
       await rekamJ23(tester, suara);
       await tester.drag(kartu, const Offset(0, -60));
       cocokJ23(await rekamJ23(tester, suara), [
-        ('tutup', (50 * porsi).floor()),
+        ('tutup', msJ23(50 * porsi)),
         ('mendarat', AppMotion.pulauLempar.inMilliseconds),
       ], alasan: 'dilempar');
       expect(kartu, findsNothing);
@@ -11902,7 +11917,7 @@ void main() {
       final hasil = await rekamJ23(
         tester,
         suara,
-        const Duration(milliseconds: 1500),
+        const Duration(milliseconds: 1800),
       );
       expect(
         [for (final (nama, _) in hasil) nama],
@@ -11937,16 +11952,17 @@ void main() {
       // Belum melebar saat diganti: kapsulnya tetap berbunyi saat melebar, dan
       // kabarnya tidak dua kali.
       konfirmasi();
-      const sela = 208;
+      // Kelipatan satu frame, jadi saatnya tepat.
+      const sela = 272;
       cocokJ23(
         await rekamJ23(tester, suara, const Duration(milliseconds: sela)),
-        const [('lompat', 80)],
+        [('lompat', msJ23(80))],
         alasan: 'sebelum diganti',
       );
       kabarJ14(tester);
-      cocokJ23(await rekamJ23(tester, suara), const [
+      cocokJ23(await rekamJ23(tester, suara), [
         ('kabar', 0),
-        ('buka', 345 - sela),
+        ('buka', msJ23(345) - sela),
       ], alasan: 'diganti di tengah membuka');
       await habiskanJ23(tester, suara);
       await bongkarJ14(tester);
@@ -11989,7 +12005,7 @@ void main() {
         'dimatikan → tanpa "lompat" & "mendarat"', (tester) async {
       final suara = nyalakanSuara(tester);
       await pasangJ14(tester, halamanJ14());
-      const hanyaTutup = [('tutup', 50)];
+      final hanyaTutup = [('tutup', msJ23(50))];
       final navigator = tester.state<NavigatorState>(
         find.byType(Navigator).first,
       );
@@ -12017,9 +12033,9 @@ void main() {
       await tester.pumpAndSettle();
       kabarJ14(tester);
       // Tanpa lompatan, geraknya berangkat dari saat kacanya hadir (150 ms).
-      cocokJ23(await rekamJ23(tester, suara), const [
-        ('buka', 345 - 150),
-        ('kabar', 480 - 150),
+      cocokJ23(await rekamJ23(tester, suara), [
+        ('buka', msJ23(345 - 150)),
+        ('kabar', msJ23(480 - 150)),
       ], alasan: 'maskot dimatikan');
       notifikasiJ14(tester).tutupKabar();
       cocokJ23(
@@ -12058,6 +12074,547 @@ void main() {
         }
       }
       await bongkarJ14(tester);
+    });
+
+    // ---- 9-J24: pesan yang tumbuh dari kapsul judulnya ----
+
+    final kapsulJ24 = find.byKey(KapsulJudul.kunciKaca);
+    final kartuJ24 = find.byKey(BannerKabar.kunciKartu);
+
+    /// Halaman berjudul besar yang bisa digulir, berpintasan [uji].
+    Widget halamanJ24() => LingkupPintasan(
+      hitung: () => uji,
+      jalankan: (_) {},
+      child: const Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverJudulBesar(judul: 'Halaman uji'),
+            SliverToBoxAdapter(child: SizedBox(height: 3000)),
+          ],
+        ),
+      ),
+    );
+
+    /// Menggulir halaman yang tampil ke [sejauh] px, tanpa menunggu.
+    void gulirJ24(WidgetTester tester, double sejauh) {
+      final posisi = tester
+          .stateList<ScrollableState>(find.byType(Scrollable))
+          .firstWhere(
+            (s) => axisDirectionToAxis(s.axisDirection) == Axis.vertical,
+          )
+          .position;
+      posisi.jumpTo(math.min(sejauh, posisi.maxScrollExtent));
+    }
+
+    void samaJ24(Rect a, Rect b, String alasan) =>
+        expect(a, rectMoreOrLessEquals(b, epsilon: 0.5), reason: alasan);
+
+    /// [banyak] frame berturut-turut: selalu satu maskot, dan pesannya tidak
+    /// pernah melompat. Memberi kotak terakhirnya sebelum ia hilang.
+    Future<Rect> amatiJ24(
+      WidgetTester tester,
+      int banyak,
+      String alasan, {
+      Finder? pesan,
+    }) async {
+      final f = pesan ?? kartuJ24;
+      var lalu = tester.getRect(f);
+      for (var i = 0; i < banyak; i++) {
+        await tester.pump(jarak);
+        expect(
+          find.byType(MaskotSirkel),
+          findsOneWidget,
+          reason: '$alasan, $i',
+        );
+        if (f.evaluate().isEmpty) break;
+        final kini = tester.getRect(f);
+        final saat = '$alasan, frame $i: $lalu → $kini';
+        expect((kini.width - lalu.width).abs(), lessThan(60), reason: saat);
+        expect((kini.height - lalu.height).abs(), lessThan(45), reason: saat);
+        expect(
+          (kini.center - lalu.center).distance,
+          lessThan(80),
+          reason: saat,
+        );
+        lalu = kini;
+      }
+      return lalu;
+    }
+
+    /// true bila judul di kapsulnya tidak terlihat, tetapi tetap dibacakan.
+    bool judulKosongJ24(WidgetTester tester) {
+      final judul = tester.widget<Opacity>(
+        find
+            .descendant(
+              of: find.byType(KapsulJudul),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      return judul.opacity == 0 && judul.alwaysIncludeSemantics;
+    }
+
+    testWidgets('9-J24: di setiap jenis halaman berkapsul: frame pertama & '
+        'terakhirnya = kapsul judulnya; satu maskot & satu judul; tepi atasnya '
+        'tetap', (tester) async {
+      final materi = DummyData.semuaMateri.firstWhere(
+        (m) => m.jumlahBagian >= 3,
+      );
+      for (final (nama, halaman, rute, argumen, digulir)
+          in <(String, Widget, String?, Object?, bool)>[
+            for (final (nama, tab) in const [
+              ('Beranda', MainShell.tabBeranda),
+              ('Jelajah', MainShell.tabJelajah),
+              ('Ruang materi', MainShell.tabMateri),
+              ('Profil', MainShell.tabProfil),
+            ])
+              (nama, MainShell(initialIndex: tab), null, null, true),
+            (
+              'Detail sirkel',
+              const Scaffold(),
+              AppRoutes.detailSirkel,
+              's4',
+              true,
+            ),
+            (
+              'Detail materi',
+              const Scaffold(),
+              AppRoutes.detailMateri,
+              materi.id,
+              true,
+            ),
+            ('Pembaca', PembacaMateriScreen(materi: materi), null, null, false),
+            ('Denah', const DenahScreen(), null, null, false),
+            ('Bantuan', const Scaffold(), AppRoutes.bantuan, null, true),
+            ('Ketentuan', const Scaffold(), AppRoutes.ketentuan, null, true),
+          ]) {
+        await pasangJ14(tester, halaman);
+        if (rute != null) {
+          tester
+              .state<NavigatorState>(find.byType(Navigator).first)
+              .pushNamed(rute, arguments: argumen);
+          await tester.pumpAndSettle();
+        }
+        if (digulir) {
+          gulirJ24(tester, 400);
+          await tester.pumpAndSettle();
+        }
+        expect(kapsulJ24, findsOneWidget, reason: nama);
+        final asli = tester.getRect(kapsulJ24);
+        final wajah = tester.getRect(rumah);
+
+        kabarJ14(tester);
+        await tester.pump();
+        samaJ24(tester.getRect(kartuJ24), asli, '$nama, pertama');
+        samaJ24(tester.getRect(keluar), wajah, '$nama, wajah pertama');
+        expect(kapsulJ24, findsNothing, reason: nama);
+        expect(judulKosongJ24(tester), isTrue, reason: nama);
+
+        await amatiJ24(tester, 70, '$nama, membuka');
+        await tester.pumpAndSettle();
+        final diam = tester.getRect(kartuJ24);
+        expect(diam.top, closeTo(asli.top, 0.01), reason: nama);
+        expect(diam.center.dx, closeTo(180, 0.01), reason: nama);
+        expect(judulKosongJ24(tester), isTrue, reason: nama);
+
+        notifikasiJ14(tester).tutupKabar();
+        final akhir = await amatiJ24(tester, 60, '$nama, menutup');
+        expect(kartuJ24, findsNothing, reason: nama);
+        samaJ24(akhir, asli, '$nama, terakhir');
+        // Langsung diam: tidak ada yang mendarat.
+        samaJ24(tester.getRect(kapsulJ24), asli, '$nama, sesudahnya');
+        samaJ24(tester.getRect(rumah), wajah, '$nama, wajah sesudahnya');
+        expect(judulKosongJ24(tester), isFalse, reason: nama);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: nama);
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J24: kabar, simpan, panel, dan sapaan dari kapsulnya: hanya '
+        '"buka" & "tutup" ("kabar" saat ikonnya), tepat pada geraknya', (
+      tester,
+    ) async {
+      final suara = nyalakanSuara(tester);
+      await pasangJ14(tester, halamanJ24());
+      gulirJ24(tester, 400);
+      await tester.pumpAndSettle();
+      final asli = tester.getRect(kapsulJ24);
+      final membuka = [('buka', msJ23(60))];
+      final menutup = [('tutup', msJ23(50))];
+
+      kabarJ14(tester);
+      cocokJ23(await rekamJ23(tester, suara), [
+        ...membuka,
+        ('kabar', msJ23(320)),
+      ], alasan: 'kabar');
+      notifikasiJ14(tester).tutupKabar();
+      cocokJ23(await rekamJ23(tester, suara), menutup, alasan: 'kabar');
+
+      PulauAksi.dari(tester.element(rumah)).tampilkan(SirkelStrings.disimpan);
+      final tutup = tampilJ23(AppMotion.pulauAksi, AppMotion.pulauKapsul);
+      cocokJ23(
+        await rekamJ23(tester, suara, const Duration(seconds: 4)),
+        [...membuka, ...geserJ23(menutup, tutup)],
+        alasan: 'simpan',
+        mulaiTimer: tutup,
+      );
+
+      await tester.tap(rumah);
+      cocokJ23(await rekamJ23(tester, suara), membuka, alasan: 'panel');
+      await tester.pumpAndSettle();
+      expect(luar, findsOneWidget);
+      expect(tester.getRect(sapaan).top, closeTo(asli.top, 0.01));
+      await tester.tapAt(const Offset(180, 700));
+      final akhir = await amatiJ24(tester, 60, 'panel', pesan: sapaan);
+      samaJ24(akhir, asli, 'panel');
+      expect(ambilSuara(suara), ['tutup']);
+
+      expect(
+        kendali.saatMenyapa!(
+          const PintasanMaskot('Uji sapaan'),
+          kendali.rumahAktif!.sumberPintasan!,
+        ),
+        isTrue,
+      );
+      cocokJ23(await rekamJ23(tester, suara), membuka, alasan: 'sapaan');
+      await tester.pump(AppMotion.sapaan);
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['tutup']);
+      samaJ24(tester.getRect(kapsulJ24), asli, 'sesudah semuanya');
+      expect(tester.takeException(), isNull);
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J24: disela saat membuka & menutup: berangkat dari bentuk '
+        'saat itu, tidak pernah melompat', (tester) async {
+      await pasangJ14(tester, halamanJ24());
+      gulirJ24(tester, 400);
+      await tester.pumpAndSettle();
+      final asli = tester.getRect(kapsulJ24);
+      final notifikasi = notifikasiJ14(tester);
+      for (final buka in const [2, 6, 12, 20, 40]) {
+        for (final tutup in const [2, 8, 16, 26]) {
+          final alasan = 'buka $buka frame, tutup $tutup frame';
+          kabarJ14(tester);
+          await tester.pump();
+          await amatiJ24(tester, buka, alasan);
+          notifikasi.tahanKabar();
+          await amatiJ24(tester, tutup, alasan);
+          notifikasi.lepasKabar();
+          await amatiJ24(tester, 70, alasan);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(kartuJ24).top,
+            closeTo(asli.top, 0.01),
+            reason: alasan,
+          );
+          notifikasi.tutupKabar();
+          samaJ24(await amatiJ24(tester, 60, alasan), asli, alasan);
+          expect(kartuJ24, findsNothing, reason: alasan);
+          await tester.pumpAndSettle();
+        }
+      }
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J24: bentuk menutupnya mengikuti rumah yang aktif saat itu: '
+        'digulir ke puncak, dari puncak digulir, halaman lain, HP diputar, dan '
+        'rumah yang tertutup dialog', (tester) async {
+      final suara = nyalakanSuara(tester);
+      NavigatorState navigator() =>
+          tester.state<NavigatorState>(find.byType(Navigator).first);
+
+      /// Memasang halamannya di [awal] px, menampilkan kabar, lalu [ubah].
+      Future<void> siapkan(double awal, VoidCallback ubah) async {
+        await pasangJ14(tester, halamanJ24());
+        gulirJ24(tester, awal);
+        await tester.pumpAndSettle();
+        kabarJ14(tester);
+        await tester.pumpAndSettle();
+        ubah();
+        await tester.pumpAndSettle();
+        expect(find.byType(MaskotSirkel), findsOneWidget);
+        suara.clear();
+        notifikasiJ14(tester).tutupKabar();
+      }
+
+      Future<void> keRumahBesar(String alasan) async {
+        final akhir = await amatiJ24(tester, 70, alasan);
+        expect(kartuJ24, findsNothing, reason: alasan);
+        await tester.pumpAndSettle();
+        final besar = tester.getRect(rumah);
+        expect(besar.width, closeTo(44, 0.01), reason: alasan);
+        expect(
+          (akhir.center - besar.center).distance,
+          lessThan(4),
+          reason: alasan,
+        );
+        expect(kapsulJ24, findsNothing, reason: alasan);
+        expect(ambilSuara(suara), ['tutup', 'mendarat'], reason: alasan);
+      }
+
+      Future<void> keKapsul(String alasan) async {
+        final akhir = await amatiJ24(tester, 70, alasan);
+        expect(kartuJ24, findsNothing, reason: alasan);
+        samaJ24(tester.getRect(kapsulJ24), akhir, alasan);
+        await tester.pumpAndSettle();
+        expect(ambilSuara(suara), ['tutup'], reason: alasan);
+      }
+
+      await siapkan(400, () => gulirJ24(tester, 0));
+      await keRumahBesar('digulir ke puncak');
+
+      await siapkan(0, () => gulirJ24(tester, 400));
+      await keKapsul('dari puncak lalu digulir');
+
+      await siapkan(400, () => navigator().pushNamed(AppRoutes.tentang));
+      await keRumahBesar('halaman lain');
+
+      await siapkan(0, () => navigator().pushNamed(AppRoutes.denah));
+      await keKapsul('halaman lain yang berkapsul');
+
+      await siapkan(400, () => aturLayarUji(tester, hpLandscape));
+      await keKapsul('HP diputar');
+
+      await siapkan(
+        400,
+        () => showDialog<void>(
+          context: tester.element(rumah),
+          builder: (_) => const AlertDialog(title: Text('uji')),
+        ),
+      );
+      final akhir = await amatiJ24(tester, 70, 'rumah tertutup');
+      expect(akhir.center.dx, closeTo(180, 2));
+      expect(akhir.width, lessThan(10));
+      await tester.pumpAndSettle();
+      expect(ambilSuara(suara), ['tutup']);
+
+      // Rumahnya berganti di tengah geraknya.
+      for (final (awal, ke) in const [(400.0, 0.0), (0.0, 400.0)]) {
+        for (final saat in const [3, 12, 20]) {
+          final alasan = '$awal → $ke, frame $saat';
+          await siapkan(awal, () {});
+          await amatiJ24(tester, saat, alasan);
+          gulirJ24(tester, ke);
+          final akhir = await amatiJ24(tester, 90, alasan);
+          expect(kartuJ24, findsNothing, reason: alasan);
+          if (ke > 0) samaJ24(tester.getRect(kapsulJ24), akhir, alasan);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(rumah).width,
+            closeTo(ke > 0 ? 28 : 44, 0.01),
+            reason: alasan,
+          );
+          expect(find.byType(MaskotSirkel), findsOneWidget, reason: alasan);
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await bongkarJ14(tester);
+    });
+
+    testWidgets('9-J24: tombol yang tertutup pesannya menyingkir & kembali, '
+        'dari kapsul maupun rumah besar; yang tidak tertutup diam', (
+      tester,
+    ) async {
+      List<double> pekat() => [
+        for (final e in find.byType(TombolKaca).evaluate())
+          (find
+                      .descendant(
+                        of: find.byElementPredicate((x) => x == e),
+                        matching: find.byWidgetPredicate(
+                          (w) => w is Opacity && w.alwaysIncludeSemantics,
+                        ),
+                      )
+                      .evaluate()
+                      .first
+                      .widget
+                  as Opacity)
+              .opacity,
+      ];
+      for (final (ukuran, gulir, tertutup) in const [
+        (hpPortrait, 0.0, true),
+        (hpPortrait, 400.0, true),
+        (desktop, 0.0, false),
+      ]) {
+        final alasan = '$ukuran, $gulir';
+        await pasangJ14(tester, const Scaffold(), ukuran: ukuran);
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pushNamed(AppRoutes.detailSirkel, arguments: 's4');
+        await tester.pumpAndSettle();
+        gulirJ24(tester, gulir);
+        await tester.pumpAndSettle();
+        final banyak = pekat().length;
+        expect(banyak, greaterThanOrEqualTo(2), reason: alasan);
+        expect(pekat(), everyElement(1), reason: alasan);
+
+        // Cukup panjang untuk selebar pesan terlebar.
+        notifikasiJ14(tester).tambah(
+          teks: 'Kabar uji.',
+          pesan: const PesanSingkat(
+            inti: 'Kabar uji yang panjang',
+            tentang: 'Isinya juga panjang sekali',
+          ),
+          jenis: JenisNotifikasi.jadwal,
+        );
+        await tester.pumpAndSettle();
+        expect(pekat(), hasLength(banyak), reason: alasan);
+        expect(pekat(), everyElement(tertutup ? 0 : 1), reason: alasan);
+        // Tetap ada bagi pembaca layar.
+        expect(find.byTooltip(SirkelStrings.simpan), findsOneWidget);
+
+        notifikasiJ14(tester).tutupKabar();
+        await tester.pumpAndSettle();
+        expect(pekat(), everyElement(1), reason: alasan);
+      }
+      expect(tester.takeException(), isNull);
+      await bongkarJ14(tester);
+    });
+
+    // ---- 9-J25: gerak maskot lebih lambat ----
+
+    test('9-J25: semua gerak maskot dari satu pengali; yang mengikuti jari & '
+        'waktu lainnya tidak berubah', () {
+      expect(AppMotion.pengaliMaskot, 1.25);
+      for (final (gerak, dasar) in const [
+        (AppMotion.pulau, 900),
+        (AppMotion.pulauTutup, 460),
+        (AppMotion.pulauLempar, 368),
+        (AppMotion.pulauKapsul, 720),
+        (AppMotion.pulauKapsulTutup, 480),
+        (AppMotion.pulauKapsulLempar, 384),
+        (AppMotion.gantiPesan, 480),
+        (AppMotion.rautMaskot, 250),
+        (AppMotion.lirikMaskot, 150),
+        (AppMotion.cincinMaskot, 600),
+        (AppMotion.geli, 1200),
+      ]) {
+        expect(
+          gerak,
+          Duration(milliseconds: dasar) * AppMotion.pengaliMaskot,
+          reason: '$dasar',
+        );
+        expect(
+          gerak - AppMotion.selisihMaskot(gerak),
+          Duration(milliseconds: dasar),
+          reason: '$dasar',
+        );
+      }
+      // Pegas yang 1,25× lebih lama: rasio redamnya sama.
+      const p = AppMotion.pengaliMaskot;
+      const kartu = AppMotion.pegasKartu;
+      expect(kartu.stiffness, closeTo(230 / (p * p), 1e-9));
+      expect(kartu.damping, closeTo(22.45 / p, 1e-9));
+      final biasa = AppMotion.membal(awal: 0.86, puncak: 1.12);
+      final maskot = AppMotion.membalMaskot(awal: 0.86, puncak: 1.12);
+      for (var i = 1; i <= 10; i++) {
+        final t = i * 0.04;
+        expect(maskot.x(t * p), closeTo(biasa.x(t), 1e-9), reason: '$t');
+      }
+
+      expect(AppMotion.pegasTekan.stiffness, 420);
+      expect(AppMotion.tidurMaskot, const Duration(seconds: 12));
+      expect(AppMotion.pulauAksi, const Duration(seconds: 2));
+      expect(AppMotion.sapaan, const Duration(milliseconds: 2500));
+      expect(AppMotion.fakta, const Duration(seconds: 5));
+      expect(AppMotion.jedaSapaan, const Duration(milliseconds: 1200));
+      expect(BannerKabar.lamaTampil, const Duration(seconds: 4));
+      expect(AppMotion.splash, const Duration(milliseconds: 3600));
+    });
+
+    test('9-J25: TahapPesan dari kapsul: judul pergi dulu, kapsul melebar 7% '
+        'melewati ukurannya, lalu teks & ikon; menutup kebalikannya', () {
+      TahapPesan buka(num ms) => TahapPesan.bukaKapsul(ms / 720);
+      TahapPesan tutup(num ms) => TahapPesan.tutupKapsul(ms / 480);
+      double puncak(double Function(TahapPesan) nilai) =>
+          [for (var ms = 0; ms <= 720; ms++) nilai(buka(ms))].reduce(math.max);
+
+      expect(TahapPesan.msDasar(AppMotion.pulauKapsul), closeTo(720, 1e-9));
+      expect(buka(0).judul, 1);
+      expect(buka(0).lebar, 0);
+      expect(buka(0).bahan, 0);
+      expect(buka(120).judul, closeTo(0, 1e-9));
+      expect(buka(59).lebar, 0);
+      expect(buka(80).lebar, greaterThan(0));
+      expect(puncak((t) => t.lebar), closeTo(1.07, 0.005));
+      expect(buka(340).pindah, closeTo(1, 1e-9));
+      expect(buka(89).bingkai, 0);
+      expect(buka(280).bingkai, closeTo(1, 1e-9));
+      expect(buka(319).ikon, 0);
+      expect(identical(TahapPesan.bukaKapsul(1), TahapPesan.penuh), isTrue);
+
+      expect(tutup(49).lebar, 1);
+      expect(tutup(229).judul, 0);
+      final akhir = tutup(480);
+      expect(akhir.judul, closeTo(1, 1e-9));
+      for (final nilai in [
+        akhir.lebar,
+        akhir.kaca,
+        akhir.pindah,
+        akhir.bingkai,
+        akhir.bahan,
+        akhir.sisih,
+        akhir.baris1,
+        akhir.ikon,
+      ]) {
+        expect(nilai, closeTo(0, 1e-9));
+      }
+
+      // Disela di mana pun: bentuk pertamanya = bentuk yang disela.
+      for (final ms in const [30, 100, 200, 340, 500]) {
+        final sela = buka(ms);
+        final balik = TahapPesan.tutupKapsul(0, dari: sela);
+        final lagi = TahapPesan.bukaKapsul(0, dari: balik);
+        for (final t in [balik, lagi]) {
+          expect(t.lebar, closeTo(sela.lebar, 1e-9), reason: '$ms');
+          expect(t.kaca, closeTo(sela.kaca, 1e-9), reason: '$ms');
+          expect(t.pindah, closeTo(sela.pindah, 1e-9), reason: '$ms');
+          expect(t.judul, closeTo(sela.judul, 1e-9), reason: '$ms');
+          expect(t.bahan, closeTo(sela.bahan, 1e-9), reason: '$ms');
+        }
+      }
+    });
+
+    testWidgets('9-J25: raut berpindah 1,25× lebih lama, kecuali di Splash', (
+      tester,
+    ) async {
+      for (final dasar in const [false, true]) {
+        Future<void> pasangRaut(RautMaskot raut) => tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Center(
+              child: MaskotSirkel(
+                key: ValueKey(dasar),
+                raut: raut,
+                kecepatanDasar: dasar,
+              ),
+            ),
+          ),
+        );
+        await pasangRaut(RautMaskot.diam);
+        await tester.pumpAndSettle();
+        await pasangRaut(RautMaskot.senang);
+        await tester.pump(
+          AppMotion.rautMaskot - AppMotion.selisihMaskot(AppMotion.rautMaskot),
+        );
+        final pelukis = tester
+            .widgetList<CustomPaint>(
+              find.descendant(
+                of: find.byType(MaskotSirkel),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .map((c) => c.painter)
+            .whereType<PelukisMaskot>()
+            .single;
+        expect(
+          pelukis.raut == BentukRaut.untuk(RautMaskot.senang),
+          dasar,
+          reason: 'kecepatan dasar: $dasar',
+        );
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('9-J23: rangkaian pesan tidak menahan peringatan & berhasil, '
