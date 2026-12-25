@@ -517,6 +517,15 @@ Future<void> _gulirSampaiUjungJ(
 const _langkahGulirJ = 300.0;
 const _maksLangkahGulirJ = 60;
 
+/// 9-J26: gambar denah [lantai] yang sedang tampil, dan pelukisnya.
+Finder gambarDenahJ26(int lantai) => find.byWidgetPredicate((w) {
+  final pelukis = w is CustomPaint ? w.painter : null;
+  return pelukis is DenahPainter && pelukis.lantai.nomor == lantai;
+}, description: 'gambar denah lantai $lantai');
+DenahPainter pelukisDenahJ26(WidgetTester tester, int lantai) =>
+    tester.widget<CustomPaint>(gambarDenahJ26(lantai)).painter!
+        as DenahPainter;
+
 void main() {
   // Data DummyData statis; dikembalikan ke kondisi awal sebelum setiap test.
   setUp(DummyData.resetUntukTes);
@@ -2175,7 +2184,9 @@ void main() {
       expect(indeksTab(tester), 1);
       expect(find.text(DenahData.cari(s2.lokasi)!.petunjuk), findsOneWidget);
       expect(find.text(jadwalRingkas(s2)), findsOneWidget);
-      expect(find.byType(InteractiveViewer), findsOneWidget);
+      // 9-J26: denahnya diam, satu lantai yang tampil.
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(gambarDenahJ26(2), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -2205,7 +2216,7 @@ void main() {
       (tester) async {
         await pasangDetail(tester, 's2', ukuran: hpLandscape);
         await ketukLihatDenah(tester);
-        final denah = tester.getRect(find.byType(InteractiveViewer));
+        final denah = tester.getRect(gambarDenahJ26(2));
         final info = tester.getRect(find.byKey(DenahScreen.kunciInfo));
         expect(info.left, greaterThanOrEqualTo(denah.right - 1));
         expect(tester.takeException(), isNull);
@@ -13173,6 +13184,283 @@ void main() {
         ),
         siapkan: _gulirSampaiUjungJ,
       );
+    });
+
+    // ---- 9-J26: denah diam & di tengah ----
+
+    const ukuranJ26 = [Size(360, 800), Size(412, 915), hpLandscape, desktop];
+
+    Future<void> pasangJ26(
+      WidgetTester tester,
+      Size ukuran, {
+      String lokasi = 'Ruang Diskusi B',
+      ThemeMode mode = ThemeMode.light,
+      double skala = 1,
+    }) async {
+      await _muatFontAplikasiJ(tester);
+      aturLayarUji(tester, ukuran);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: pasangDenganProvider(
+            MaterialApp(
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              themeMode: mode,
+              scrollBehavior: const PerilakuGulirSirkel(),
+              home: DenahScreen(argumen: DenahArgumen(lokasi: lokasi)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> bukaLantaiJ26(WidgetTester tester, int nomor) async {
+      await tester.tap(find.text(SirkelStrings.lantai(nomor)));
+      await tester.pumpAndSettle();
+    }
+
+    /// Ruang untuk denah: antara panel lantai & kartu info (potret), atau
+    /// kolom kiri di bawah panel lantai (landscape).
+    Rect ruangJ26(WidgetTester tester, Size ukuran) {
+      final kolom = tester.getRect(find.byType(TabBarView));
+      final kartu = tester.getRect(find.byKey(DenahScreen.kunciInfo));
+      return Rect.fromLTRB(
+        kolom.left,
+        tester.getRect(find.byType(AppBar)).bottom,
+        kolom.right,
+        ukuran.width > ukuran.height ? kolom.bottom : kartu.top,
+      );
+    }
+
+    /// true bila [dalam] seluruhnya berada di [luar] (toleransi pembulatan).
+    bool didalamJ26(Rect luar, Rect dalam) {
+      final batas = luar.inflate(0.01);
+      return batas.expandToInclude(dalam) == batas;
+    }
+
+    testWidgets('9-J26: setiap lantai tepat di tengah ruangnya; tulisannya '
+        'utuh di dalam ruangnya (4 ukuran × 2 tema × skala 1,0 & 1,3)', (
+      tester,
+    ) async {
+      for (final ukuran in ukuranJ26) {
+        for (final mode in const [ThemeMode.light, ThemeMode.dark]) {
+          // Ukuran huruf "Tata Usaha" per skala teks.
+          final huruf = <double>[];
+          for (final skala in const [1.0, _skalaFontBesarJ]) {
+            await pasangJ26(tester, ukuran, mode: mode, skala: skala);
+            for (final lantai in DenahData.lantai) {
+              final alasan =
+                  '$ukuran, ${mode.name}, skala $skala, Lt. ${lantai.nomor}';
+              await bukaLantaiJ26(tester, lantai.nomor);
+              final gambar = tester.getRect(gambarDenahJ26(lantai.nomor));
+              final ruang = ruangJ26(tester, ukuran);
+              final kartu = tester.getRect(find.byKey(DenahScreen.kunciInfo));
+              expect(
+                (gambar.center - ruang.center).distance,
+                lessThan(1),
+                reason: alasan,
+              );
+              expect(didalamJ26(ruang, gambar), isTrue, reason: alasan);
+              expect(
+                gambar.overlaps(tester.getRect(find.byType(TabBar))),
+                isFalse,
+                reason: alasan,
+              );
+              expect(gambar.overlaps(kartu), isFalse, reason: alasan);
+              // Sebesar mungkin: memenuhi lebar atau tingginya, sesuai isinya.
+              expect(
+                math.min(
+                  ruang.width - gambar.width,
+                  ruang.height - gambar.height,
+                ),
+                closeTo(AppSizes.m * 2, 0.01),
+                reason: alasan,
+              );
+              expect(
+                gambar.width / gambar.height,
+                closeTo(lantai.batas.width / lantai.batas.height, 0.001),
+                reason: alasan,
+              );
+
+              final pelukis = pelukisDenahJ26(tester, lantai.nomor);
+              final label = pelukis.label(gambar.size);
+              final satuan = pelukis.skala(gambar.size);
+              expect(
+                {for (final l in label) l.nama: l.teks.replaceAll('\n', ' ')},
+                {
+                  for (final r in lantai.ruang)
+                    if (r.teks.isNotEmpty) r.nama: r.teks,
+                  if (lantai.berpintuMasuk)
+                    SirkelStrings.kamuDiSini: SirkelStrings.kamuDiSini,
+                },
+                reason: alasan,
+              );
+              for (final l in label) {
+                final sebab = '$alasan, ${l.nama}';
+                final kotakRuang = pelukis.kotak(
+                  lantai.cari(l.nama)?.kotak ?? DenahData.kotakPenanda,
+                  gambar.size,
+                );
+                expect(didalamJ26(kotakRuang, l.kotak), isTrue, reason: sebab);
+                expect(didalamJ26(l.area, l.kotak), isTrue, reason: sebab);
+                // Tidak ada kata yang terpecah: barisnya hanya dari '\n'.
+                final ukur = TextPainter(
+                  text: TextSpan(text: l.teks, style: l.gaya),
+                  textDirection: TextDirection.ltr,
+                )..layout(maxWidth: l.kotak.width + 0.5);
+                expect(
+                  ukur.computeLineMetrics().length,
+                  l.teks.split('\n').length,
+                  reason: sebab,
+                );
+                ukur.dispose();
+                expect(l.gaya.letterSpacing, 0, reason: sebab);
+                // Di bawah 10 px hanya bila hurufnya memenuhi areanya.
+                if (l.gaya.fontSize! < DenahPainter.hurufTerkecil) {
+                  expect(
+                    math.min(
+                      l.area.width - l.kotak.width,
+                      l.area.height - l.kotak.height,
+                    ),
+                    lessThan(satuan + 1),
+                    reason: sebab,
+                  );
+                }
+                if (l.nama == 'Tata Usaha') huruf.add(l.gaya.fontSize!);
+              }
+            }
+            expect(tester.takeException(), isNull, reason: '$ukuran $skala');
+          }
+          expect(huruf, hasLength(2));
+          expect(
+            huruf.last / huruf.first,
+            closeTo(_skalaFontBesarJ, 0.01),
+            reason: '$ukuran',
+          );
+        }
+      }
+    });
+
+    testWidgets('9-J26: denah diam: diseret & dicubit tidak mengubah letak, '
+        'ukuran, atau lantainya', (tester) async {
+      for (final ukuran in ukuranJ26) {
+        await pasangJ26(tester, ukuran);
+        for (final lantai in DenahData.lantai) {
+          final alasan = '$ukuran, Lt. ${lantai.nomor}';
+          await bukaLantaiJ26(tester, lantai.nomor);
+          final gambar = gambarDenahJ26(lantai.nomor);
+          final asli = tester.getRect(gambar);
+          final tengah = asli.center;
+
+          for (final geser in const [
+            Offset(-150, 0),
+            Offset(150, 0),
+            Offset(20, 90),
+          ]) {
+            final jari = await tester.startGesture(tengah);
+            for (var i = 0; i < 5; i++) {
+              await jari.moveBy(geser / 5);
+              await tester.pump(const Duration(milliseconds: 16));
+              expect(tester.getRect(gambar), asli, reason: alasan);
+            }
+            await jari.up();
+            await tester.pumpAndSettle();
+            expect(tester.getRect(gambar), asli, reason: alasan);
+          }
+
+          final kiri = await tester.startGesture(
+            tengah - const Offset(20, 0),
+            pointer: 71,
+          );
+          final kanan = await tester.startGesture(
+            tengah + const Offset(20, 0),
+            pointer: 72,
+          );
+          for (var i = 0; i < 5; i++) {
+            await kiri.moveBy(const Offset(-15, 0));
+            await kanan.moveBy(const Offset(15, 0));
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(tester.getRect(gambar), asli, reason: alasan);
+          }
+          await kiri.up();
+          await kanan.up();
+          await tester.pumpAndSettle();
+          expect(tester.getRect(gambar), asli, reason: alasan);
+        }
+        expect(tester.takeException(), isNull, reason: '$ukuran');
+      }
+    });
+
+    testWidgets('9-J26: rute kelima tujuan berujung di pintunya dan tidak '
+        'melewati tulisan; anak tangga tidak mencoret "Tangga"', (
+      tester,
+    ) async {
+      expect(DenahData.tujuan, hasLength(5));
+      for (final ukuran in ukuranJ26) {
+        for (final tujuan in DenahData.tujuan) {
+          await pasangJ26(tester, ukuran, lokasi: tujuan.lokasi);
+          for (final lantai in DenahData.lantai) {
+            final alasan = '$ukuran, ${tujuan.lokasi}, Lt. ${lantai.nomor}';
+            await bukaLantaiJ26(tester, lantai.nomor);
+            final kanvas = tester.getSize(gambarDenahJ26(lantai.nomor));
+            final pelukis = pelukisDenahJ26(tester, lantai.nomor);
+            final rute = pelukis.rute;
+            final label = pelukis.label(kanvas);
+
+            if (lantai.nomor == tujuan.lantai) {
+              final ruang = lantai.cari(tujuan.ruang)!;
+              final pintu = ruang.pintu!;
+              expect(
+                rute.first,
+                lantai.berpintuMasuk
+                    ? DenahData.pintuMasuk
+                    : DenahData.pintuTangga,
+                reason: alasan,
+              );
+              if (tujuan.luar) {
+                // Area luar: masuk sedikit, lurus melewati pintunya.
+                expect(rute.last.dy, pintu.dy, reason: alasan);
+                expect(ruang.kotak.contains(rute.last), isTrue, reason: alasan);
+              } else {
+                expect(rute.last, pintu, reason: alasan);
+              }
+            } else if (lantai.berpintuMasuk) {
+              expect(rute.first, DenahData.pintuMasuk, reason: alasan);
+              expect(rute.last, DenahData.pintuTangga, reason: alasan);
+            } else {
+              expect(rute, isEmpty, reason: alasan);
+            }
+
+            final jalur = [for (final o in rute) pelukis.titik(o, kanvas)];
+            for (var i = 1; i < jalur.length; i++) {
+              final ruas = Rect.fromPoints(jalur[i - 1], jalur[i]).inflate(1);
+              for (final l in label) {
+                expect(
+                  ruas.overlaps(l.kotak),
+                  isFalse,
+                  reason: '$alasan, ${l.nama}',
+                );
+              }
+            }
+
+            final tangga = label.singleWhere((l) => l.nama == 'Tangga').kotak;
+            final anak = pelukis.anakTangga(kanvas);
+            expect(anak.where((y) => y < tangga.top), isNotEmpty);
+            expect(anak.where((y) => y > tangga.bottom), isNotEmpty);
+            expect(
+              anak.where((y) => y >= tangga.top && y <= tangga.bottom),
+              isEmpty,
+              reason: alasan,
+            );
+          }
+          expect(tester.takeException(), isNull, reason: tujuan.lokasi);
+        }
+      }
     });
   });
 }
