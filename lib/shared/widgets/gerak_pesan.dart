@@ -7,6 +7,7 @@ import 'package:flutter/physics.dart';
 
 import '../../core/constants/app_motion.dart';
 import '../../core/constants/app_sizes.dart';
+import 'kendali_maskot.dart';
 import 'maskot_sirkel.dart';
 
 /// 9-C16: letak & ukuran pesan maskot di atas layar, satu sumber untuk tampilan
@@ -111,8 +112,15 @@ abstract final class LetakPesan {
 /// Menutup ([TahapPesan.tutup]) selama [AppMotion.pulauTutup] adalah
 /// kebalikannya. Pantulan pulangnya milik rumahnya (RumahMaskot).
 ///
-/// Keduanya bisa berangkat dari bentuk apa pun (`dari`): setiap nilai bergerak
+/// 9-J24: bila rumahnya di kapsul judul, maskotnya tidak melompat. Kapsul itu
+/// sendiri yang melebar menjadi pesan ([TahapPesan.bukaKapsul], selama
+/// [AppMotion.pulauKapsul]) dan menyusut kembali ([TahapPesan.tutupKapsul]).
+///
+/// Semuanya bisa berangkat dari bentuk apa pun (`dari`): setiap nilai bergerak
 /// searah dari sana, tidak pernah melompat atau mundur dulu.
+///
+/// 9-J25: saat-saatnya ditulis dalam milidetik pada kecepatan dasar; lamanya di
+/// layar dikalikan [AppMotion.pengaliMaskot].
 ///
 /// Dasar: Apple HIG Motion (Dynamic Island) — isi yang tumbuh dari sumbernya
 /// menjelaskan sendiri dari mana ia datang dan ke mana ia pergi.
@@ -132,17 +140,20 @@ class TahapPesan {
     this.baris2 = 1,
     this.ikon = 1,
     this.gores = 1,
+    this.mampat = 0,
+    this.judul = 0,
+    this.bahan = 1,
+    this.sisih = 1,
   });
 
   /// Kemajuan [t] 0–1 menuju [penuh]; [mulai] = kemajuan saat ia berangkat
   /// [dari] bentuk itu.
   factory TahapPesan.buka(double t, {TahapPesan dari = nol, double mulai = 0}) {
     if (t >= 1) return penuh;
-    final lamaMs = AppMotion.pulau.inMilliseconds;
+    final lamaMs = msDasar(AppMotion.pulau);
     final ms = t * lamaMs;
     double bagian(int awal, int lama, [Curve kurva = Curves.linear]) =>
         _bagian(ms, awal, lama, kurva);
-    double naik(double lama, double baru) => 1 - (1 - lama) * (1 - baru);
     final sisa = _sisaSela(ms - mulai * lamaMs);
     final melompat = bagian(_awalLompat, 230);
     final lompat = Curves.easeInOutCubic.transform(melompat);
@@ -152,25 +163,29 @@ class TahapPesan {
       pipih:
           (bagian(0, 90, AppMotion.kurva) - bagian(90, 70)) * belumPergi +
           dari.pipih * sisa,
-      pindah: naik(dari.pindah, lompat),
+      pindah: _naik(dari.pindah, lompat),
       panjang: _lengkung(melompat) * belumPergi + dari.panjang * sisa,
-      hadir: naik(dari.hadir, bagian(150, 110)),
-      kaca: naik(dari.kaca, bagian(150, 150, AppMotion.kurva)),
-      bingkai: naik(dari.bingkai, bagian(300, 120, AppMotion.kurva)),
+      hadir: _naik(dari.hadir, bagian(150, 110)),
+      kaca: _naik(dari.kaca, bagian(150, 150, AppMotion.kurva)),
+      bingkai: _naik(dari.bingkai, bagian(300, 120, AppMotion.kurva)),
       putar: gelinding * (lebar - lompat) * belumPergi + dari.putar * sisa,
-      lebar: naik(dari.lebar, lebar),
+      lebar: _naik(dari.lebar, lebar),
       tegang:
           (menebal * _lengkung(bagian(535, 230)) -
                   menipis * _lengkung(bagian(_awalLebar, 190))) *
               (1 - dari.lebar) +
           dari.tegang * sisa,
-      baris1: naik(dari.baris1, bagian(425, 220, AppMotion.kurva)),
-      baris2: naik(dari.baris2, bagian(470, 220, AppMotion.kurva)),
-      ikon: naik(
+      baris1: _naik(dari.baris1, bagian(425, 220, AppMotion.kurva)),
+      baris2: _naik(dari.baris2, bagian(470, 220, AppMotion.kurva)),
+      ikon: _naik(
         dari.ikon,
         bagian(_awalIkon, 360, const KurvaMembal(pantulIkon)),
       ),
-      gores: naik(dari.gores, bagian(560, 240, AppMotion.kurva)),
+      gores: _naik(dari.gores, bagian(560, 240, AppMotion.kurva)),
+      mampat: dari.mampat * sisa,
+      judul: dari.judul * (1 - bagian(0, 120, AppMotion.kurva)),
+      bahan: _naik(dari.bahan, bagian(150, 180, AppMotion.kurva)),
+      sisih: _naik(dari.sisih, bagian(300, 180, AppMotion.kurva)),
     );
   }
 
@@ -181,7 +196,7 @@ class TahapPesan {
     TahapPesan dari = penuh,
     double mulai = 0,
   }) {
-    final lamaMs = AppMotion.pulauTutup.inMilliseconds;
+    final lamaMs = msDasar(AppMotion.pulauTutup);
     final ms = t * lamaMs;
     double bagian(int awal, int lama, [Curve kurva = Curves.linear]) =>
         _bagian(ms, awal, lama, kurva);
@@ -204,10 +219,106 @@ class TahapPesan {
       baris2: dari.baris2 * (1 - bagian(0, 90, AppMotion.kurva)),
       ikon: dari.ikon * (1 - bagian(0, 120, AppMotion.kurva)),
       gores: dari.gores,
+      mampat: dari.mampat * sisa,
+      judul: dari.judul * (1 - bagian(0, 120, AppMotion.kurva)),
+      bahan: _naik(dari.bahan, bagian(0, 180, AppMotion.kurva)),
+      sisih: dari.sisih * (1 - bagian(150, 180, AppMotion.kurva)),
+    );
+  }
+
+  /// 9-J24: kapsul judul menjadi pesan: judulnya memudar, lalu ia melebar dengan
+  /// satu pantulan sambil meninggi ke bawah, dan maskotnya membesar ke tempatnya.
+  /// [t], [dari], dan [mulai] seperti di [TahapPesan.buka].
+  factory TahapPesan.bukaKapsul(
+    double t, {
+    TahapPesan dari = kapsul,
+    double mulai = 0,
+  }) {
+    if (t >= 1) return penuh;
+    final lamaMs = msDasar(AppMotion.pulauKapsul);
+    final ms = t * lamaMs;
+    double bagian(int awal, int lama, [Curve kurva = Curves.linear]) =>
+        _bagian(ms, awal, lama, kurva);
+    final sisa = _sisaSela(ms - mulai * lamaMs);
+    return TahapPesan(
+      pipih: dari.pipih * sisa,
+      pindah: _naik(dari.pindah, bagian(40, 300, AppMotion.kurva)),
+      panjang: dari.panjang * sisa,
+      hadir: _naik(dari.hadir, bagian(0, 110)),
+      kaca: _naik(dari.kaca, _membal(bagian(40, 430), _pantulTinggi)),
+      bingkai: _naik(dari.bingkai, bagian(90, 190, AppMotion.kurva)),
+      putar: dari.putar * sisa,
+      lebar: _naik(
+        dari.lebar,
+        _membal(bagian(_awalLebarKapsul, 560), pantulKapsul),
+      ),
+      tegang: dari.tegang * sisa,
+      baris1: _naik(dari.baris1, bagian(200, 230, AppMotion.kurva)),
+      baris2: _naik(dari.baris2, bagian(250, 230, AppMotion.kurva)),
+      ikon: _naik(
+        dari.ikon,
+        bagian(_awalIkonKapsul, 360, const KurvaMembal(pantulIkon)),
+      ),
+      gores: _naik(dari.gores, bagian(400, 240, AppMotion.kurva)),
+      mampat: _lengkung(bagian(0, 110)) * dari.judul + dari.mampat * sisa,
+      judul: dari.judul * (1 - bagian(0, 120, AppMotion.kurva)),
+      bahan: _naik(dari.bahan, bagian(40, 180, AppMotion.kurva)),
+      sisih: _naik(dari.sisih, bagian(40, 180, AppMotion.kurva)),
+    );
+  }
+
+  /// 9-J24: pesan menyusut kembali menjadi kapsul judul. [t] 1 = sama dengan
+  /// kapsul yang asli ([kapsul]).
+  factory TahapPesan.tutupKapsul(
+    double t, {
+    TahapPesan dari = penuh,
+    double mulai = 0,
+  }) {
+    final lamaMs = msDasar(AppMotion.pulauKapsulTutup);
+    final ms = t * lamaMs;
+    double bagian(int awal, int lama, [Curve kurva = Curves.linear]) =>
+        _bagian(ms, awal, lama, kurva);
+    final sisa = _sisaSela(ms - mulai * lamaMs);
+    final susut = 1 - bagian(60, 230, Curves.easeInOutCubic);
+    return TahapPesan(
+      pipih: dari.pipih * sisa,
+      pindah: dari.pindah * susut,
+      panjang: dari.panjang * sisa,
+      hadir: _naik(dari.hadir, bagian(0, 110)),
+      kaca: dari.kaca * susut,
+      bingkai: dari.bingkai * (1 - bagian(130, 150, Curves.easeInOutCubic)),
+      putar: dari.putar * sisa,
+      lebar:
+          dari.lebar *
+          (1 - _membal(bagian(_awalSusutKapsul, 420), _pantulSusut)),
+      tegang: dari.tegang * sisa,
+      baris1: dari.baris1 * (1 - bagian(0, 110, AppMotion.kurva)),
+      baris2: dari.baris2 * (1 - bagian(0, 90, AppMotion.kurva)),
+      ikon: dari.ikon * (1 - bagian(0, 120, AppMotion.kurva)),
+      gores: dari.gores,
+      mampat: dari.mampat * sisa,
+      judul: _naik(dari.judul, bagian(230, 180, AppMotion.kurva)),
+      bahan: dari.bahan * (1 - bagian(230, 180, AppMotion.kurva)),
+      sisih: dari.sisih * (1 - bagian(180, 200, AppMotion.kurva)),
     );
   }
 
   static const penuh = TahapPesan();
+
+  /// 9-J24: kapsul judul yang diam.
+  static const kapsul = TahapPesan(
+    pindah: 0,
+    kaca: 0,
+    bingkai: 0,
+    lebar: 0,
+    baris1: 0,
+    baris2: 0,
+    ikon: 0,
+    gores: 0,
+    judul: 1,
+    bahan: 0,
+    sisih: 0,
+  );
   static const nol = TahapPesan(
     pindah: 0,
     hadir: 0,
@@ -218,11 +329,21 @@ class TahapPesan {
     baris2: 0,
     ikon: 0,
     gores: 0,
+    sisih: 0,
   );
 
-  /// Lonjakan lebar kapsul & ikonnya, terhadap ukuran penuhnya.
+  /// Lonjakan lebar kapsul & ikonnya, terhadap ukuran penuhnya. 9-J24: dari
+  /// kapsul judul lonjakan lebar, tinggi, dan susutannya terhadap jaraknya.
   static const pantul = 0.075;
   static const pantulIkon = 0.165;
+  static const pantulKapsul = 0.07;
+  static const _pantulTinggi = 0.05;
+  static const _pantulSusut = 0.06;
+
+  /// 9-J24: ancang-ancang kapsul judul: lebarnya menyempit dan tepinya turun
+  /// sejauh ini (px).
+  static const sempitMampat = 6.0;
+  static const turunMampat = 1.0;
 
   /// Sejauh apa tingginya menipis selagi melebar cepat, lalu menebal sekali.
   static const menipis = 0.12;
@@ -242,25 +363,48 @@ class TahapPesan {
   /// menutup, saat kapsulnya mulai menyusut.
   static const _awalLompat = 80, _awalLebar = 345, _awalIkon = 480;
   static const _awalSusut = 50;
-  static final mulaiLompat = _awalLompat / AppMotion.pulau.inMilliseconds;
-  static final mulaiLebar = _awalLebar / AppMotion.pulau.inMilliseconds;
-  static final mulaiIkon = _awalIkon / AppMotion.pulau.inMilliseconds;
-  static final mulaiSusut = _awalSusut / AppMotion.pulauTutup.inMilliseconds;
+  static final mulaiLompat = _awalLompat / msDasar(AppMotion.pulau);
+  static final mulaiLebar = _awalLebar / msDasar(AppMotion.pulau);
+  static final mulaiIkon = _awalIkon / msDasar(AppMotion.pulau);
+  static final mulaiSusut = _awalSusut / msDasar(AppMotion.pulauTutup);
+
+  /// 9-J24: saat yang sama bila pesannya dari kapsul judul.
+  static const _awalLebarKapsul = 60, _awalIkonKapsul = 320;
+  static const _awalSusutKapsul = 50;
+  static final mulaiLebarKapsul =
+      _awalLebarKapsul / msDasar(AppMotion.pulauKapsul);
+  static final mulaiIkonKapsul =
+      _awalIkonKapsul / msDasar(AppMotion.pulauKapsul);
+  static final mulaiSusutKapsul =
+      _awalSusutKapsul / msDasar(AppMotion.pulauKapsulTutup);
 
   /// Kemajuan membuka saat maskotnya sudah sampai dan kapsulnya mulai memekar;
   /// saat kacanya mulai hadir; dan kemajuan menutup saat maskotnya berangkat
   /// pulang.
-  static final mulaiMekar = 300 / AppMotion.pulau.inMilliseconds;
-  static final mulaiKaca = 150 / AppMotion.pulau.inMilliseconds;
-  static final mulaiPulang = 230 / AppMotion.pulauTutup.inMilliseconds;
+  static final mulaiMekar = 300 / msDasar(AppMotion.pulau);
+  static final mulaiKaca = 150 / msDasar(AppMotion.pulau);
+  static final mulaiPulang = 230 / msDasar(AppMotion.pulauTutup);
 
   /// Matanya berpindah dari teks ke depan pada kemajuan ini.
-  static final selesaiMelirik = 720 / AppMotion.pulau.inMilliseconds;
+  static final selesaiMelirik = 720 / msDasar(AppMotion.pulau);
+
+  /// 9-J24: dari kapsul judul: rautnya berganti, kartunya mulai mekar, maskotnya
+  /// sampai di tempatnya, dan matanya kembali ke depan.
+  static final gantiRautKapsul = 90 / msDasar(AppMotion.pulauKapsul);
+  static final mulaiKartuKapsul = 120 / msDasar(AppMotion.pulauKapsul);
+  static final dudukKapsul = 340 / msDasar(AppMotion.pulauKapsul);
+  static final selesaiMelirikKapsul = 560 / msDasar(AppMotion.pulauKapsul);
+
+  /// 9-J25: lama [gerak] pada kecepatan dasar (ms): satuan semua saat di atas.
+  static double msDasar(Duration gerak) =>
+      gerak.inMicroseconds /
+      Duration.microsecondsPerMillisecond /
+      AppMotion.pengaliMaskot;
 
   /// 0–1: maskot sedang memipih.
   final double pipih;
 
-  /// 0 = di rumahnya, 1 = di tengah atas.
+  /// 0 = di rumahnya, 1 = di tempatnya di pesan.
   final double pindah;
 
   /// 0–1: maskot sedang memanjang searah lompatannya.
@@ -269,7 +413,8 @@ class TahapPesan {
   /// Seberapa jauh kacanya sudah hadir (KacaBuram.kekuatan).
   final double hadir;
 
-  /// 0 = lingkaran kacanya sebesar maskot, 1 = setinggi kapsul.
+  /// 0 = lingkaran kacanya sebesar maskot (9-J24: atau setinggi kapsul judul),
+  /// 1 = setinggi pesannya.
   final double kaca;
 
   /// 0 = cincin di maskotnya, 1 = bingkai di tepi kapsul (9-R19).
@@ -278,7 +423,8 @@ class TahapPesan {
   /// Putaran cincin (radian).
   final double putar;
 
-  /// 0 = lingkaran, 1 = selebar isinya; melewati 1 sekali saat membuka.
+  /// 0 = lingkaran (9-J24: atau selebar kapsul judul), 1 = selebar isinya;
+  /// melewati ujungnya sekali.
   final double lebar;
 
   /// Perubahan tinggi kapsul terhadap tingginya (negatif = menipis).
@@ -292,11 +438,36 @@ class TahapPesan {
   final double ikon;
   final double gores;
 
+  /// 9-J24: 0–1 selama kapsul judulnya mengambil ancang-ancang.
+  final double mampat;
+
+  /// 9-J24: kemunculan teks judul di kapsulnya.
+  final double judul;
+
+  /// 9-J24: 0 = bahannya kapsul judul, 1 = bahan pesan.
+  final double bahan;
+
+  /// 9-J24: seberapa jauh tombol yang tertutup pesan ini menyingkir.
+  final double sisih;
+
   /// Kemunculan baris ke-[urutan].
   double baris(int urutan) => urutan == 0 ? baris1 : baris2;
 
   static double _bagian(double ms, int awal, int lama, Curve kurva) =>
       kurva.transform(((ms - awal) / lama).clamp(0.0, 1.0));
+
+  /// [KurvaMembal] yang sisa ayunannya dihabiskan di ujungnya: di kapsul judul
+  /// ±0,3% dari jaraknya masih terlihat sebagai geseran setengah piksel.
+  static double _membal(double t, double pantul) {
+    final sisa = 1 - KurvaMembal(pantul).transform(t);
+    final habis = ((t - _mulaiHabis) / (1 - _mulaiHabis)).clamp(0.0, 1.0);
+    return 1 - sisa * (1 - Curves.easeInOutCubic.transform(habis));
+  }
+
+  static const _mulaiHabis = 0.8;
+
+  /// Dari [lama] menuju 1 sejauh [baru].
+  static double _naik(double lama, double baru) => 1 - (1 - lama) * (1 - baru);
 
   static double _lengkung(double t) => math.sin(math.pi * t);
 
@@ -304,30 +475,84 @@ class TahapPesan {
   static double _sisaSela(double ms) => 1 - (ms / 150).clamp(0.0, 1.0);
 }
 
-/// 9-C21: letak kapsul & maskotnya pada satu saat (koordinat lapisan pesan).
+/// 9-C21: letak kapsul & maskotnya pada satu saat (koordinat lapisan pesan), dan
+/// diameter maskotnya ([sisi]).
 @immutable
 class BentukPesan {
-  const BentukPesan({this.kapsul = Rect.zero, this.maskot = Offset.zero});
+  const BentukPesan({
+    this.kapsul = Rect.zero,
+    this.maskot = Offset.zero,
+    this.sisi = LetakPesan.maskot,
+  });
 
   final Rect kapsul;
   final Offset maskot;
+  final double sisi;
 
   @override
   bool operator ==(Object other) =>
-      other is BentukPesan && other.kapsul == kapsul && other.maskot == maskot;
+      other is BentukPesan &&
+      other.kapsul == kapsul &&
+      other.maskot == maskot &&
+      other.sisi == sisi;
 
   @override
-  int get hashCode => Object.hash(kapsul, maskot);
+  int get hashCode => Object.hash(kapsul, maskot, sisi);
 }
 
 /// 9-J23: saat-saat gerak pesan yang punya suara, urut waktunya: tiga selama
-/// membuka, dua selama menutup ([sampai] = maskotnya di tempat pulangnya).
+/// membuka, dua selama menutup ([sampai] = maskotnya di tempat pulangnya). 9-J24:
+/// tanpa [lompat] & [sampai] bila pesannya dari kapsul judul, karena maskotnya
+/// tidak melompat.
 enum SaatPesan { lompat, melebar, ikon, menyusut, sampai }
+
+/// 9-J24: kapsul judul tempat sebuah pesan berangkat atau pulang.
+@immutable
+class AsalKapsul {
+  const AsalKapsul({
+    required this.pemilik,
+    required this.kotak,
+    required this.maskot,
+    required this.judul,
+  });
+
+  /// Kapsul rumah yang aktif saat ini; null bila rumahnya di tempat lain.
+  static AsalKapsul? kini() {
+    final kapsul = KendaliMaskot.bersama.kapsulRumah;
+    final kotak = kapsul?.kotakKapsul;
+    if (kapsul == null || kotak == null) return null;
+    return AsalKapsul(
+      pemilik: kapsul,
+      kotak: kotak,
+      maskot: kapsul.tempatMaskot,
+      judul: kapsul.salinan,
+    );
+  }
+
+  final KapsulMaskot pemilik;
+
+  /// Kotak kacanya di layar.
+  final Rect kotak;
+
+  /// [KapsulMaskot.tempatMaskot].
+  final Rect maskot;
+
+  /// [KapsulMaskot.salinan].
+  final Widget judul;
+
+  /// Kapsul yang sama setelah halamannya bergeser: kotaknya saja yang baru.
+  AsalKapsul diGeser(Rect kotak) =>
+      AsalKapsul(pemilik: pemilik, kotak: kotak, maskot: maskot, judul: judul);
+}
+
+/// 9-J24: ukuran & letak pesan yang diteruskan bila tempat pulangnya berganti
+/// bentuk (kapsul judul ↔ rumah lain) di tengah geraknya.
+enum UkurPesan { lebar, tinggi, tengah, atas, maskot, sisi }
 
 /// 9-C21: penggerak satu pesan maskot: membuka, menutup, berganti isi, mekar
 /// menjadi kartu, dan disentuh jari. Setiap gerak bisa disela: yang baru
 /// berangkat dari bentuk & kecepatan saat itu, bukan dari awal.
-class GerakPesan {
+class GerakPesan implements PesanTampil {
   GerakPesan(TickerProvider vsync, {this.saatTertutup, this.saatLewat})
     : mekar = AnimationController(vsync: vsync),
       ganti = AnimationController(vsync: vsync, value: 1),
@@ -372,6 +597,7 @@ class GerakPesan {
   /// 9-R16: 0–1 selama maskotnya geli; 1 = tidak.
   final AnimationController geli;
 
+  @override
   late final Listenable semua = Listenable.merge([
     mekar,
     ganti,
@@ -395,8 +621,86 @@ class GerakPesan {
   double lebarLayar = 0;
 
   /// Diameter maskot pada [tahap]: dari sebesar rumahnya ke sebesar di kapsul.
-  double sisiMaskot(TahapPesan tahap) =>
-      lerpDouble(asal.shortestSide, LetakPesan.maskot, tahap.pindah)!;
+  double sisiMaskot(TahapPesan tahap) => sambung(
+    UkurPesan.sisi,
+    lerpDouble(
+      _kapsul?.maskot.width ?? asal.shortestSide,
+      LetakPesan.maskot,
+      tahap.pindah,
+    )!,
+  );
+
+  /// 9-J24: lama gerak membuka & menutup, dari kapsul judul atau rumah lain.
+  static Duration lamaBuka({required bool kapsul}) =>
+      kapsul ? AppMotion.pulauKapsul : AppMotion.pulau;
+  static Duration lamaTutup({required bool kapsul, bool dilempar = false}) =>
+      switch ((kapsul, dilempar)) {
+        (true, true) => AppMotion.pulauKapsulLempar,
+        (true, false) => AppMotion.pulauKapsulTutup,
+        (false, true) => AppMotion.pulauLempar,
+        (false, false) => AppMotion.pulauTutup,
+      };
+
+  /// 9-J24: kapsul judul tempatnya berangkat atau pulang; null = maskotnya
+  /// melompat dari rumah lain.
+  AsalKapsul? get kapsul => _kapsul;
+  AsalKapsul? _kapsul;
+
+  /// Kapsul yang judulnya terakhir digambar: tetap ada sampai judul itu selesai
+  /// memudar, juga bila tempat pulangnya sudah berganti.
+  AsalKapsul? get berjudul => _berjudul;
+  AsalKapsul? _berjudul;
+
+  /// true = pesan yang baru tertutup menjadi kapsul judul lagi, jadi rumahnya
+  /// tidak memantul.
+  bool get pulangKeKapsul => _pulangKeKapsul;
+  bool _pulangKeKapsul = false;
+
+  /// true = [buka] berikutnya tumbuh dari kapsul judul, bila diberi [asal].
+  /// Pesan yang berbalik arah memakai bentuk pulangnya.
+  bool akanDariKapsul(AsalKapsul? asal) =>
+      (_tampil && _menutup ? _kapsul : asal) != null;
+
+  void _aturKapsul(AsalKapsul? baru) {
+    _kapsul = baru;
+    if (baru != null) _berjudul = baru;
+  }
+
+  /// Jarak pesan yang terbuka dari area aman: dari kapsul judul tepi atasnya
+  /// tetap di tepi atas kapsul itu.
+  double get jarakAtas => _jarakAtas;
+  double _jarakAtas = LetakPesan.jarakAtas;
+
+  /// Diisi saat pesannya disusun.
+  @override
+  Rect? kotakPenuh;
+
+  @override
+  double get sisih => _tampil ? tahap.sisih : 0;
+
+  /// 9-J24: selisih bentuk terakhir dengan bentuk baru saat tempat pulangnya
+  /// berganti bentuk; habis dalam [_lamaSambung] ms (kecepatan dasar).
+  Map<UkurPesan, double>? _bentukSela;
+  final _selisih = <UkurPesan, double>{};
+  final _terakhir = <UkurPesan, double>{};
+  static const _lamaSambung = 220;
+
+  /// [nilai] hasil hitungan gerak yang sekarang, disambung dari bentuk sebelumnya
+  /// bila gerak ini menyela gerak yang bentuknya lain.
+  double sambung(UkurPesan ukur, double nilai) {
+    final sela = _bentukSela?[ukur];
+    if (sela == null) return _terakhir[ukur] = nilai;
+    final selisih = _selisih.putIfAbsent(ukur, () => sela - nilai);
+    return _terakhir[ukur] = nilai + selisih * sisaSambung;
+  }
+
+  /// Porsi selisih itu yang masih tersisa (0–1).
+  double get sisaSambung {
+    if (_bentukSela == null || mekar.isCompleted) return 0;
+    final lama = TahapPesan.msDasar(mekar.duration ?? Duration.zero);
+    final maju = (mekar.value - _mulai) * lama / _lamaSambung;
+    return 1 - AppMotion.kurva.transform(maju.clamp(0.0, 1.0));
+  }
 
   /// Ukuran penuh saat isinya mulai berganti.
   Size isiLama = Size.zero;
@@ -459,17 +763,36 @@ class GerakPesan {
 
   static const _leburAsal = 0.35;
 
-  TahapPesan get tahap => _menutup
-      ? TahapPesan.tutup(
-          mekar.value,
-          dari: _sela ?? TahapPesan.penuh,
-          mulai: _mulai,
-        )
-      : TahapPesan.buka(
-          mekar.value,
-          dari: _sela ?? TahapPesan.nol,
-          mulai: _mulai,
-        );
+  TahapPesan get tahap => switch ((_menutup, _kapsul == null)) {
+    (true, true) => TahapPesan.tutup(
+      mekar.value,
+      dari: _sela ?? TahapPesan.penuh,
+      mulai: _mulai,
+    ),
+    (true, false) => TahapPesan.tutupKapsul(
+      mekar.value,
+      dari: _sela ?? TahapPesan.penuh,
+      mulai: _mulai,
+    ),
+    (false, true) => TahapPesan.buka(
+      mekar.value,
+      dari: _sela ?? TahapPesan.nol,
+      mulai: _mulai,
+    ),
+    (false, false) => TahapPesan.bukaKapsul(
+      mekar.value,
+      dari: _sela ?? TahapPesan.kapsul,
+      mulai: _mulai,
+    ),
+  };
+
+  /// Kemajuan membuka saat maskotnya sudah duduk, dan saat matanya kembali ke
+  /// depan.
+  double get _saatDuduk =>
+      _kapsul == null ? TahapPesan.mulaiMekar : TahapPesan.dudukKapsul;
+  double get _saatMelirik => _kapsul == null
+      ? TahapPesan.selesaiMelirik
+      : TahapPesan.selesaiMelirikKapsul;
 
   /// Putaran cincin atau bingkainya (radian): menggelinding, dan satu putaran
   /// setiap kali isinya berganti.
@@ -489,10 +812,16 @@ class GerakPesan {
     if (!_menutup && !geli.isAnimating) geli.forward(from: 0);
   }
 
+  /// Waktu tampil paling sedikit setelah jarinya dilepas. 9-J25: maskot yang
+  /// geli sempat selesai berputar dulu.
+  Duration get sisaDilepas => geli.isAnimating
+      ? AppMotion.sisaPesan + AppMotion.selisihMaskot(AppMotion.geli)
+      : AppMotion.sisaPesan;
+
   /// 9-R16: true = [titik] (koordinat layar) di wajah maskotnya, yang sudah
   /// sampai di kapsulnya.
   bool diWajah(Offset titik) =>
-      mekar.value >= TahapPesan.mulaiMekar &&
+      mekar.value >= _saatDuduk &&
       (titik - bentuk.value.maskot).distance <= LetakPesan.maskot / 2;
 
   static const _tengahGanti = 0.5;
@@ -500,7 +829,7 @@ class GerakPesan {
   /// true = maskotnya sudah duduk di pesan yang isinya tidak sedang berganti.
   bool get sudahSampai =>
       !_menutup &&
-      mekar.value >= TahapPesan.selesaiMelirik &&
+      mekar.value >= _saatMelirik &&
       (ganti.isCompleted || ganti.value > _tengahGanti);
 
   /// Arah mata maskot: ke lompatannya, ke teksnya, lalu ke depan; atau ke jari
@@ -509,6 +838,12 @@ class GerakPesan {
     final jari = _jari;
     if (jari != null) return _arah(jari - bentuk.value.maskot);
     if (mekar.isCompleted) return Offset.zero;
+    if (_kapsul != null) {
+      // 9-J24: ia tidak melompat, jadi matanya hanya ke teksnya.
+      return !_menutup && mekar.value < _saatMelirik
+          ? const Offset(1, 0)
+          : Offset.zero;
+    }
     final tujuan = bentuk.value.kapsul.center - asal.center;
     if (_menutup) return tahap.pindah < 1 ? _arah(-tujuan) : Offset.zero;
     return mekar.value < TahapPesan.mulaiMekar
@@ -530,6 +865,8 @@ class GerakPesan {
       ? RautMaskot.malu
       : disentuh
       ? RautMaskot.kaget
+      : _kapsul != null
+      ? (mekar.value < TahapPesan.gantiRautKapsul ? RautMaskot.diam : raut)
       : mekar.value < TahapPesan.mulaiMekar
       ? RautMaskot.kabar
       : raut;
@@ -537,67 +874,132 @@ class GerakPesan {
   /// Muncul dari [dari] selama [lama] (nol = langsung penuh). Tanpa maskot
   /// ([bermaskot] false) tidak ada lompatannya. Sedang menutup → berbalik arah
   /// dari bentuk saat itu. 9-J14: [kartu] = langsung menjadi kartu dalam gerak
-  /// yang sama.
+  /// yang sama. 9-J24: [kapsul] tidak null = tumbuh dari kapsul judul itu, dan
+  /// pesannya berjarak [jarakAtas] dari area aman; [lama]-nya dari [lamaBuka].
   void buka(
     Rect dari,
     Duration lama, {
     bool bermaskot = true,
     bool kartu = false,
+    AsalKapsul? kapsul,
+    double jarakAtas = LetakPesan.jarakAtas,
   }) {
     final sela = _tampil && _menutup ? tahap : null;
     if (sela == null) {
       _asal = dari;
       _asalSela = null;
-      _mulai = bermaskot ? 0 : TahapPesan.mulaiKaca;
+      _berjudul = null;
+      _aturKapsul(kapsul);
+      _jarakAtas = jarakAtas;
+      _bentukSela = null;
+      _terakhir.clear();
+      kotakPenuh = null;
+      _mulai = bermaskot || kapsul != null ? 0 : TahapPesan.mulaiKaca;
       for (final gerak in [tekan, tarik, samping, this.kartu]) {
         gerak.value = 0;
       }
     } else {
       // Titik berangkatnya dihitung sebelum [_mulai] berganti.
-      _asalSela = sela.pindah < 1 ? asal : null;
-      _mulai = sela.pindah >= 1 ? TahapPesan.mulaiMekar : 0;
+      _teruskanBentuk(sela, _kapsul);
+      _mulai = _kapsul == null && sela.pindah >= 1 ? TahapPesan.mulaiMekar : 0;
     }
     _mulaiAsal = _mulai;
     _sela = sela;
     _tampil = true;
     _menutup = false;
     _kartuTerbuka = _tungguKartu = kartu;
+    final diKapsul = _kapsul != null;
     _tunggu([
-      if (bermaskot) (SaatPesan.lompat, TahapPesan.mulaiLompat),
+      if (bermaskot && !diKapsul) (SaatPesan.lompat, TahapPesan.mulaiLompat),
       // Berbalik arah sebelum sempat menyusut: tidak ada yang melebar.
-      if ((sela?.lebar ?? 0) < 1) (SaatPesan.melebar, TahapPesan.mulaiLebar),
-      (SaatPesan.ikon, TahapPesan.mulaiIkon),
+      if ((sela?.lebar ?? 0) < 1)
+        (
+          SaatPesan.melebar,
+          diKapsul ? TahapPesan.mulaiLebarKapsul : TahapPesan.mulaiLebar,
+        ),
+      (
+        SaatPesan.ikon,
+        diKapsul ? TahapPesan.mulaiIkonKapsul : TahapPesan.mulaiIkon,
+      ),
     ]);
     mekar
       ..duration = lama
       ..forward(from: _mulai);
   }
 
-  /// Pulang ke [ke] selama [lama], dari bentuk apa pun saat itu.
-  void tutup(Rect ke, Duration lama) {
+  /// Pulang ke [ke] selama [lama], dari bentuk apa pun saat itu. 9-J24: [kapsul]
+  /// tidak null = menyusut menjadi kapsul judul itu.
+  void tutup(Rect ke, Duration lama, {AsalKapsul? kapsul}) {
     if (!_tampil || _menutup) return;
-    final sela = tahap;
-    _asalSela = sela.pindah < 1 ? asal : null;
-    _asal = ke;
-    _sela = sela;
-    // Belum memekar: maskotnya langsung berbalik.
-    _mulai = _mulaiAsal = sela.lebar <= 0 && sela.bingkai <= 0
-        ? TahapPesan.mulaiPulang
-        : 0;
+    final sela = _berbelok(ke, kapsul);
     _menutup = true;
     _kartuTerbuka = _tungguKartu = false;
     geli.value = 1;
     lepas();
     _pegas(kartu, AppMotion.pegasKartu, 0);
-    _tunggu([
-      // Ditutup sebelum melebar atau melompat: tidak ada yang menyusut atau
-      // pulang.
-      if (sela.lebar > 0) (SaatPesan.menyusut, TahapPesan.mulaiSusut),
-      if (sela.pindah > 0) (SaatPesan.sampai, 1.0),
-    ]);
+    // Ditutup sebelum melebar atau melompat: tidak ada yang menyusut atau
+    // pulang.
+    _tungguPulang(menyusut: sela.lebar > 0, sampai: sela.pindah > 0);
     mekar
       ..duration = lama
       ..forward(from: _mulai);
+  }
+
+  /// 9-J24: tempat pulangnya berganti selagi ia pulang (digulir, pindah halaman,
+  /// HP diputar): menutup lagi dari bentuk saat itu, tanpa lompatan.
+  void alihkanPulang(Rect ke, Duration lama, {AsalKapsul? kapsul}) {
+    if (!_tampil || !_menutup) return;
+    final menyusut = _menunggu.any((s) => s.$1 == SaatPesan.menyusut);
+    final sela = _berbelok(ke, kapsul);
+    _tungguPulang(menyusut: menyusut, sampai: sela.pindah > 0);
+    mekar
+      ..duration = lama
+      ..forward(from: _mulai);
+  }
+
+  /// Kapsul judul tujuannya bergeser bersama halamannya.
+  void geserKapsul(Rect rumah, Rect kotak) {
+    _asal = rumah;
+    _aturKapsul(_kapsul?.diGeser(kotak));
+  }
+
+  /// Menyiapkan jalan pulang ke [ke]; memberi bentuk saat ini.
+  TahapPesan _berbelok(Rect ke, AsalKapsul? kapsul) {
+    final sela = tahap;
+    _teruskanBentuk(sela, kapsul);
+    _asal = ke;
+    _aturKapsul(kapsul);
+    _sela = sela;
+    // Belum memekar: maskotnya langsung berbalik.
+    _mulai = _mulaiAsal = kapsul == null && sela.lebar <= 0 && sela.bingkai <= 0
+        ? TahapPesan.mulaiPulang
+        : 0;
+    return sela;
+  }
+
+  /// Gerak yang baru, menuju atau dari [kapsul], berangkat dari bentuk saat ini:
+  /// titik asalnya didekati bertahap, atau seluruh bentuknya disambung
+  /// ([sambung]) bila ada kapsul judul di salah satu ujungnya.
+  void _teruskanBentuk(TahapPesan sela, AsalKapsul? kapsul) {
+    if (_kapsul == null && kapsul == null && _bentukSela == null) {
+      _asalSela = sela.pindah < 1 ? asal : null;
+      return;
+    }
+    _asalSela = null;
+    _bentukSela = {..._terakhir};
+    _selisih.clear();
+  }
+
+  void _tungguPulang({required bool menyusut, required bool sampai}) {
+    final diKapsul = _kapsul != null;
+    _tunggu([
+      if (menyusut)
+        (
+          SaatPesan.menyusut,
+          diKapsul ? TahapPesan.mulaiSusutKapsul : TahapPesan.mulaiSusut,
+        ),
+      if (sampai && !diKapsul) (SaatPesan.sampai, 1.0),
+    ]);
   }
 
   /// Isi kapsulnya berganti tanpa menutup. [kartuTetap] (9-J20): kartunya tetap
@@ -683,7 +1085,10 @@ class GerakPesan {
 
   void _saatMekar() {
     _umumkanSaat();
-    if (!_tungguKartu || mekar.value < TahapPesan.mulaiMekar) return;
+    final mulai = _kapsul == null
+        ? TahapPesan.mulaiMekar
+        : TahapPesan.mulaiKartuKapsul;
+    if (!_tungguKartu || mekar.value < mulai) return;
     _tungguKartu = false;
     _pegas(kartu, AppMotion.pegasKartu, 1);
   }
@@ -723,8 +1128,12 @@ class GerakPesan {
     if (status != AnimationStatus.completed) return;
     _sela = null;
     _asalSela = null;
+    _bentukSela = null;
     if (!_menutup) return;
     _tampil = false;
+    _pulangKeKapsul = _kapsul != null;
+    _kapsul = _berjudul = null;
+    kotakPenuh = null;
     for (final gerak in [tekan, tarik, samping, kartu]) {
       gerak.value = 0;
     }

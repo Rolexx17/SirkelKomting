@@ -144,6 +144,9 @@ class RumahMaskotState extends State<RumahMaskot>
   }
 
   @override
+  KapsulMaskot? get kapsul => mounted ? KapsulJudul.di(context) : null;
+
+  @override
   String? get namaLayar =>
       mounted ? ModalRoute.settingsOf(context)?.name : null;
 
@@ -173,7 +176,8 @@ class RumahMaskotState extends State<RumahMaskot>
     super.didUpdateWidget(oldWidget);
     _perbaruiTerlihat();
     if (oldWidget.tampil == widget.tampil) return;
-    if (!_gerakBoleh) {
+    // 9-J24: selama maskotnya di luar, rumahnya langsung siap menerimanya.
+    if (!_gerakBoleh || _kendali.diLuar) {
       _skala.value = widget.tampil ? 1 : 0;
     } else if (widget.tampil) {
       _skala.animateWith(
@@ -223,7 +227,7 @@ class RumahMaskotState extends State<RumahMaskot>
   void mendarat() {
     if (!mounted || !_gerakBoleh) return;
     _skala.animateWith(
-      AppMotion.membal(awal: _skalaMendarat, puncak: _puncakMendarat),
+      AppMotion.membalMaskot(awal: _skalaMendarat, puncak: _puncakMendarat),
     );
   }
 

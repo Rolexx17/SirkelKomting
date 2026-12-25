@@ -29,8 +29,38 @@ abstract interface class TempatMaskot {
   /// tidak bereaksi dengan sendirinya.
   bool get tenang;
 
+  /// 9-J24: kapsul judul tempat rumah ini berada; null = bukan di kapsul.
+  KapsulMaskot? get kapsul;
+
   /// Maskot baru saja pulang: rumahnya memantul sekali.
   void mendarat();
+}
+
+/// 9-J24: kapsul judul berisi rumah maskot (KapsulJudul). Pesannya tumbuh dari
+/// kapsul ini dan menyusut kembali ke sana.
+abstract interface class KapsulMaskot {
+  /// Kotak kacanya di layar; null selama kapsulnya tidak tampil.
+  Rect? get kotakKapsul;
+
+  /// Tempat maskotnya, dihitung dari pojok kiri atas kapsul itu.
+  Rect get tempatMaskot;
+
+  /// Isinya dengan gaya yang sama dan tempat maskot yang kosong, untuk digambar
+  /// di lapisan pesan selama kapsul aslinya kosong.
+  Widget get salinan;
+}
+
+/// 9-J24: pesan yang sedang tampil, untuk tombol di sekitarnya yang menyingkir
+/// (SisihPesan).
+abstract interface class PesanTampil {
+  /// Memberi tahu setiap kali geraknya maju.
+  Listenable get semua;
+
+  /// 0–1: seberapa jauh tombol yang tertutup sudah menyingkir.
+  double get sisih;
+
+  /// Tempat pesannya di layar bila sudah terbuka; null = belum disusun.
+  Rect? get kotakPenuh;
 }
 
 /// 9-C16: badan maskot yang sedang hidup di layar (MaskotSirkel).
@@ -72,6 +102,13 @@ class KendaliMaskot extends ChangeNotifier {
 
   /// Kotak rumah aktif di layar; null bila tidak ada yang terlihat.
   Rect? get kotakRumah => terhalang ? null : rumahAktif?.kotakTerlihat();
+
+  /// 9-J24: kapsul judul rumah aktifnya; null bila rumahnya di tempat lain atau
+  /// tidak terlihat.
+  KapsulMaskot? get kapsulRumah {
+    final kapsul = kotakRumah == null ? null : rumahAktif?.kapsul;
+    return kapsul?.kotakKapsul == null ? null : kapsul;
+  }
 
   /// Dipanggil rumahnya sendiri, juga di tengah build: tidak memberi tahu siapa
   /// pun. Yang sudah aktif tetap di urutannya.
@@ -127,6 +164,24 @@ class KendaliMaskot extends ChangeNotifier {
     _beriTahu();
   }
 
+  /// 9-J24: pesan yang sedang tampil; null = tidak ada. Diubah lewat [aturPesan].
+  final pesan = ValueNotifier<PesanTampil?>(null);
+
+  /// [lama] tidak null = hanya bila yang tampil masih pesan itu. Boleh dipanggil
+  /// di tengah build, seperti [_beriTahu].
+  void aturPesan(PesanTampil? baru, {PesanTampil? lama}) {
+    void atur() {
+      if (lama == null || identical(pesan.value, lama)) pesan.value = baru;
+    }
+
+    final penjadwal = SchedulerBinding.instance;
+    if (penjadwal.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      penjadwal.addPostFrameCallback((_) => atur());
+    } else {
+      atur();
+    }
+  }
+
   /// Aksi ketuk maskot, diisi BannerKabar; null = tidak ada yang menyampaikan
   /// sapaannya.
   VoidCallback? saatDiketuk;
@@ -149,6 +204,9 @@ class KendaliMaskot extends ChangeNotifier {
   /// BannerKabar. Tombol kembali milik kartu itu dulu, jadi halaman yang
   /// menangani tombol kembalinya sendiri (PopScope) mengabaikannya selama ini.
   bool kartuTerbuka = false;
+
+  /// 9-C30: menutup kartu itu bila sedang terbuka, diisi BannerKabar.
+  VoidCallback? tutupKartu;
 
   /// Bisa dipanggil di tengah build (initState & dispose): pendengarnya diberi
   /// tahu setelah frame itu.

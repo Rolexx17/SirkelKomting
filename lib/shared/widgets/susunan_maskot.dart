@@ -316,7 +316,7 @@ class SusunanMaskot extends StatelessWidget {
         alignment: Alignment.topLeft,
         origin: Offset(
           LetakPesan.tengahX(lebarLayar, aman),
-          aman.top + LetakPesan.jarakAtas,
+          aman.top + gerak.jarakAtas,
         ),
         child: isi,
       ),
@@ -373,7 +373,7 @@ class SusunanMaskot extends StatelessWidget {
     final arah =
         Offset(
           LetakPesan.tengahX(gerak.lebarLayar, aman),
-          aman.top + LetakPesan.jarakAtas + gerak.penuh.height / 2,
+          aman.top + gerak.jarakAtas + gerak.penuh.height / 2,
         ) -
         gerak.asal.center;
     final sudut = arah.distance == 0 ? 0.0 : arah.direction;
@@ -415,7 +415,7 @@ class _TataPesan extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
     gerak.lebarLayar = size.width;
-    final atas = aman.top + LetakPesan.jarakAtas;
+    final atas = aman.top + gerak.jarakAtas;
     final kapsul = layoutChild(
       _Bagian.pesan,
       BoxConstraints(
@@ -427,20 +427,25 @@ class _TataPesan extends MultiChildLayoutDelegate {
     final baris = gerak.tinggiBaris;
     final tarik = gerak.tarik.value;
     final turun = math.max(0.0, tarik) * porsiTurun;
-
-    // Lompatannya melengkung: naik dulu, baru menyamping.
-    final asal = gerak.asal.center;
-    final duduk = Offset(
-      LetakPesan.tengahX(size.width, aman),
-      atas + gerak.penuh.height / 2,
+    final tengahX = LetakPesan.tengahX(size.width, aman);
+    final tahap = gerak.tahap;
+    final lebarPenuh = gerak.kartuTerbuka
+        ? LetakPesan.lebarUntuk(size, aman)
+        : gerak.penuh.width;
+    gerak.kotakPenuh = Rect.fromLTWH(
+      tengahX - lebarPenuh / 2,
+      atas,
+      lebarPenuh,
+      gerak.penuh.height,
     );
-    final puncak = Offset(lerpDouble(asal.dx, duduk.dx, 0.25)!, duduk.dy);
-    final pindah = gerak.tahap.pindah;
-    final pusat = Offset.lerp(
-      Offset.lerp(asal, puncak, pindah),
-      Offset.lerp(puncak, duduk, pindah),
-      pindah,
-    )!;
+
+    // Tengah & tepi atas kapsulnya, dan jarak maskot dari tepi kirinya.
+    final (tengah, puncak, wajah) = gerak.kapsul == null
+        ? _melompat(tahap, Offset(tengahX, atas), kapsul.width, baris)
+        : _dariKapsul(gerak.kapsul!, tahap, Offset(tengahX, atas));
+    final tengahKini = gerak.sambung(UkurPesan.tengah, tengah);
+    final atasKini = gerak.sambung(UkurPesan.atas, puncak);
+    final wajahKini = gerak.sambung(UkurPesan.maskot, wajah);
 
     // Digeser ke samping tidak pernah sampai keluar layar.
     final sisa = math.max(
@@ -448,17 +453,18 @@ class _TataPesan extends MultiChildLayoutDelegate {
       (LetakPesan.batasPantul(size, aman) / gerak.skala - kapsul.width) / 2,
     );
     final letak = Offset(
-      pusat.dx - kapsul.width / 2 + gerak.samping.value.clamp(-sisa, sisa),
-      pusat.dy - baris / 2 + math.min(0.0, tarik),
+      tengahKini - kapsul.width / 2 + gerak.samping.value.clamp(-sisa, sisa),
+      atasKini + math.min(0.0, tarik),
     );
     positionChild(_Bagian.pesan, letak);
     final maskot =
         letak +
-        Offset(
-          LetakPesan.pusatMaskot(kapsul.width, baris),
-          math.min(baris, gerak.penuh.height) / 2 + turun,
-        );
-    gerak.bentuk.value = BentukPesan(kapsul: letak & kapsul, maskot: maskot);
+        Offset(wajahKini, math.min(baris, gerak.penuh.height) / 2 + turun);
+    gerak.bentuk.value = BentukPesan(
+      kapsul: letak & kapsul,
+      maskot: maskot,
+      sisi: gerak.sisiMaskot(tahap),
+    );
 
     if (!hasChild(_Bagian.maskot)) return;
     layoutChild(_Bagian.bingkai, BoxConstraints.tight(size));
@@ -472,6 +478,46 @@ class _TataPesan extends MultiChildLayoutDelegate {
       maskot.translate(-LetakPesan.maskot / 2, -LetakPesan.maskot / 2),
     );
   }
+
+  /// Dari rumah biasa: lompatannya melengkung, naik dulu baru menyamping. [penuh]
+  /// = tengah tepi atas pesan yang terbuka.
+  (double, double, double) _melompat(
+    TahapPesan tahap,
+    Offset penuh,
+    double lebar,
+    double baris,
+  ) {
+    final asal = gerak.asal.center;
+    final duduk = penuh.translate(0, gerak.penuh.height / 2);
+    final puncak = Offset(lerpDouble(asal.dx, duduk.dx, 0.25)!, duduk.dy);
+    final pusat = Offset.lerp(
+      Offset.lerp(asal, puncak, tahap.pindah),
+      Offset.lerp(puncak, duduk, tahap.pindah),
+      tahap.pindah,
+    )!;
+    return (
+      pusat.dx,
+      pusat.dy - baris / 2,
+      LetakPesan.pusatMaskot(lebar, baris),
+    );
+  }
+
+  /// 9-J24: dari kapsul judul: kapsulnya tetap di tempatnya, dan maskotnya hanya
+  /// bergeser di dalamnya.
+  (double, double, double) _dariKapsul(
+    AsalKapsul asal,
+    TahapPesan tahap,
+    Offset penuh,
+  ) => (
+    lerpDouble(asal.kotak.center.dx, penuh.dx, tahap.pindah)!,
+    lerpDouble(asal.kotak.top, penuh.dy, tahap.pindah)! +
+        TahapPesan.turunMampat * tahap.mampat,
+    lerpDouble(
+      asal.maskot.center.dx,
+      LetakPesan.tepiKiri + LetakPesan.maskot / 2,
+      tahap.pindah,
+    )!,
+  );
 
   /// Baris atasnya ikut turun sejauh porsi ini dari tarikannya.
   static const porsiTurun = 0.12;
@@ -526,6 +572,8 @@ class KapsulPesan extends StatelessWidget {
         final lama = ganti < 1 ? isiLama : null;
         final kartu = isi.kartu;
         final mekar = math.max(0.0, gerak.kartu.value);
+        final asal = gerak.kapsul;
+        final berjudul = tahap.judul > 0 ? gerak.berjudul : null;
         Widget lingkup(Widget child, {bool pergi = false}) => LingkupPesan(
           tahap: tahap,
           ganti: lama == null ? 1 : ganti,
@@ -534,6 +582,7 @@ class KapsulPesan extends StatelessWidget {
         );
         return KerangkaPesan(
           kekuatan: tahap.hadir,
+          bahan: tahap.bahan,
           garisTepi: !bermaskot || tahap.bingkai <= 0,
           child: _TataKapsul(
             gerak: gerak,
@@ -541,6 +590,10 @@ class KapsulPesan extends StatelessWidget {
               lebar: tahap.lebar,
               kaca: tahap.kaca,
               tegang: tahap.tegang,
+              mampat: tahap.mampat,
+              sambung: gerak.sisaSambung,
+              dasar: asal?.kotak.size,
+              berjudul: berjudul?.kotak.size ?? Size.zero,
               sisi: bermaskot ? gerak.sisiMaskot(tahap) : 0,
               ganti: lama == null ? 1 : ganti,
               tarik: math.max(0, gerak.tarik.value),
@@ -559,6 +612,17 @@ class KapsulPesan extends StatelessWidget {
             ikon: lama != null && ganti < LingkupPesan.gantiIkon
                 ? lingkup(lama.ikon, pergi: true)
                 : lingkup(isi.ikon),
+            // Judulnya tetap dibacakan dari halamannya.
+            judul: berjudul == null
+                ? null
+                : IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Opacity(
+                        opacity: tahap.judul.clamp(0.0, 1.0),
+                        child: berjudul.judul,
+                      ),
+                    ),
+                  ),
             // Baru dibangun saat dibuka, jadi tidak dibacakan & tidak bisa
             // diketuk sebelumnya.
             kartu: kartu != null && (gerak.kartuTerbuka || mekar > 0)
@@ -577,13 +641,22 @@ class KapsulPesan extends StatelessWidget {
   }
 }
 
-enum _Slot { teks, teksLama, ikon, kartu }
+enum _Slot { judul, teks, teksLama, ikon, kartu }
 
 /// Yang menentukan ukuran kapsul pada satu saat.
+///
+/// [dasar] = ukuran kapsul judul tempatnya tumbuh (9-J24); null = dari lingkaran
+/// di belakang maskotnya, sebesar [sisi]. [berjudul] = ukuran kapsul yang
+/// judulnya digambar. [sambung] = [GerakPesan.sisaSambung], agar disusun ulang
+/// selama bentuknya masih disambung.
 typedef _Atur = ({
   double lebar,
   double kaca,
   double tegang,
+  double mampat,
+  double sambung,
+  Size? dasar,
+  Size berjudul,
   double sisi,
   double ganti,
   double tarik,
@@ -604,6 +677,7 @@ class _TataKapsul
     required this.teks,
     required this.teksLama,
     required this.ikon,
+    required this.judul,
     required this.kartu,
   });
 
@@ -613,6 +687,7 @@ class _TataKapsul
   final Widget teks;
   final Widget? teksLama;
   final Widget ikon;
+  final Widget? judul;
   final Widget? kartu;
 
   @override
@@ -623,6 +698,7 @@ class _TataKapsul
     _Slot.teks => teks,
     _Slot.teksLama => teksLama,
     _Slot.ikon => ikon,
+    _Slot.judul => judul,
     _Slot.kartu => kartu,
   };
 
@@ -684,6 +760,7 @@ class _RenderTataKapsul extends RenderBox
         height: LetakPesan.ikon,
       ),
     );
+    ukur(_Slot.judul, BoxConstraints.tight(a.berjudul));
 
     var penuh = Size(
       math.min(a.maks, a.kiri + teks.width + LetakPesan.akhirTeks),
@@ -703,10 +780,15 @@ class _RenderTataKapsul extends RenderBox
       );
     }
 
-    // Lingkaran di belakang maskot → kapsul.
-    final lingkaran = lerpDouble(a.sisi, penuh.height, a.kaca)!;
-    final baris = lingkaran * (1 + a.tegang);
-    var lebar = lerpDouble(lingkaran, penuh.width, a.lebar)!;
+    // Kapsul judulnya, atau lingkaran di belakang maskot → kapsul.
+    final dasar = a.dasar;
+    final tegak = lerpDouble(dasar?.height ?? a.sisi, penuh.height, a.kaca)!;
+    final baris = gerak.sambung(UkurPesan.tinggi, tegak * (1 + a.tegang));
+    var lebar = gerak.sambung(
+      UkurPesan.lebar,
+      lerpDouble(dasar?.width ?? tegak, penuh.width, a.lebar)! -
+          TahapPesan.sempitMampat * a.mampat,
+    );
     var tinggi = baris;
     // Kapsul → kartu.
     if (childForSlot(_Slot.kartu) != null) {
@@ -760,6 +842,7 @@ class _RenderTataKapsul extends RenderBox
       (anak.parentData! as BoxParentData).offset = letak(anak.size);
     }
 
+    letakkan(_Slot.judul, (s) => Offset(0, tengah - s.height / 2));
     Offset diTeks(Size s) => Offset(_atur.kiri, tengah - s.height / 2);
     letakkan(_Slot.teks, diTeks);
     letakkan(_Slot.teksLama, diTeks);
@@ -811,6 +894,7 @@ class _RenderTataKapsul extends RenderBox
       },
       oldLayer: _potongan.layer,
     );
+    _lukis(context, offset, _Slot.judul);
     _lukis(context, offset, _Slot.ikon);
     _lukis(context, offset, _Slot.kartu);
   }

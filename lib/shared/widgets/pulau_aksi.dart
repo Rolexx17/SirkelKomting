@@ -123,6 +123,7 @@ class _PesanLepasState extends State<_PesanLepas>
   bool _dimulai = false;
   bool _bermaskot = true;
   bool _keRumah = false;
+  bool _dilempar = false;
 
   @override
   void didChangeDependencies() {
@@ -140,13 +141,23 @@ class _PesanLepasState extends State<_PesanLepas>
         (context.read<PengaturanProvider?>()?.maskot ?? true) &&
         !_kendali.tersembunyi;
     final dari = _tempatMaskot();
+    final kapsul = _bermaskot ? AsalKapsul.kini() : null;
     if (_bermaskot) _kendali.keluar(this);
+    final lama = AppMotion.durasi(
+      context,
+      GerakPesan.lamaBuka(kapsul: kapsul != null),
+    );
     _gerak.buka(
       dari,
-      AppMotion.durasi(context, AppMotion.pulau),
+      lama,
       bermaskot: _bermaskot,
+      kapsul: kapsul,
+      jarakAtas: kapsul == null
+          ? LetakPesan.jarakAtas
+          : kapsul.kotak.top - MediaQuery.viewPaddingOf(context).top,
     );
-    _waktu.mulai(AppMotion.pulauAksi);
+    _kendali.aturPesan(_gerak);
+    _waktu.mulai(AppMotion.pulauAksi + AppMotion.selisihMaskot(lama));
   }
 
   /// Rumah maskot yang terlihat, atau tengah atas layar.
@@ -160,22 +171,37 @@ class _PesanLepasState extends State<_PesanLepas>
         );
   }
 
-  void _tutup() => _pulang(AppMotion.pulauTutup);
+  void _tutup() => _pulang();
 
-  void _pulang(Duration lama) {
+  /// 9-J24: kapsul judul yang sedang tampil → pesannya menyusut menjadi kapsul
+  /// itu.
+  void _pulang({bool dilempar = false}) {
     _waktu.batal();
-    _gerak.tutup(_tempatMaskot(), AppMotion.durasi(context, lama));
+    _dilempar = dilempar;
+    final kapsul = _bermaskot ? AsalKapsul.kini() : null;
+    _gerak.tutup(_tempatMaskot(), _lamaPulang(kapsul), kapsul: kapsul);
   }
 
+  Duration _lamaPulang(AsalKapsul? kapsul) => AppMotion.durasi(
+    context,
+    GerakPesan.lamaTutup(kapsul: kapsul != null, dilempar: _dilempar),
+  );
+
+  void _lempar() => _pulang(dilempar: true);
+
   void _selesai() {
-    _kendali.pulang(this, memantul: _keRumah);
+    _kendali
+      ..aturPesan(null, lama: _gerak)
+      ..pulang(this, memantul: _keRumah && !_gerak.pulangKeKapsul);
     if (mounted) widget.saatSelesai();
   }
 
   @override
   void dispose() {
     _waktu.batal();
-    _kendali.pulang(this);
+    _kendali
+      ..aturPesan(null, lama: _gerak)
+      ..pulang(this);
     _gerak.dispose();
     super.dispose();
   }
@@ -193,17 +219,14 @@ class _PesanLepasState extends State<_PesanLepas>
         bermaskot: _bermaskot,
         saatDitekan: () => _waktu.tahan(PenahanWaktu.jari),
         saatDilepas: () =>
-            _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
-        saatDitutup: () => _pulang(AppMotion.pulauLempar),
+            _waktu.lanjutkan(PenahanWaktu.jari, minimal: _gerak.sisaDilepas),
+        saatDitutup: _lempar,
         child: KapsulPesan(
           gerak: _gerak,
           aman: aman,
           bermaskot: _bermaskot,
           isi: IsiPesan(
-            teks: IsiPulauAksi(
-              widget.teks,
-              onTutup: () => _pulang(AppMotion.pulauLempar),
-            ),
+            teks: IsiPulauAksi(widget.teks, onTutup: _lempar),
             ikon: const IkonPesan(),
           ),
         ),

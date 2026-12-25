@@ -46,18 +46,18 @@ class SusunanBingkai {
     required this.tebal,
   });
 
-  /// Pada [maju] 0 tepat menutupi cincin maskot yang berpusat di [maskot], pada
-  /// 1 menempel di dalam tepi [kapsul]. [putar] dalam radian; [tekan] 0–1
-  /// menebalkannya.
+  /// Pada [maju] 0 tepat menutupi cincin maskot yang berpusat di [maskot] dan
+  /// berdiameter [sisi], pada 1 menempel di dalam tepi [kapsul]. [putar] dalam
+  /// radian; [tekan] 0–1 menebalkannya.
   factory SusunanBingkai.dari({
     required Rect kapsul,
     required Offset maskot,
     required double maju,
+    double sisi = LetakPesan.maskot,
     double putar = 0,
     double tekan = 0,
   }) {
-    const d = LetakPesan.maskot;
-    const cincin = d * (1 - PelukisMaskot.rasioTebal);
+    final cincin = sisi * (1 - PelukisMaskot.rasioTebal);
     final tepi = kapsul.deflate(jarakTepi);
     final kotak = Rect.fromCenter(
       center: Offset.lerp(maskot, kapsul.center, maju)!,
@@ -83,7 +83,7 @@ class SusunanBingkai {
     return SusunanBingkai._(
       garis: garis,
       tebal: lerpDouble(
-        d * PelukisMaskot.rasioTebal,
+        sisi * PelukisMaskot.rasioTebal,
         tebalDiam + math.max(0, tekan),
         maju,
       )!,
@@ -160,6 +160,7 @@ class PelukisBingkai extends CustomPainter {
       kapsul: bentuk.kapsul,
       maskot: bentuk.maskot,
       maju: maju,
+      sisi: bentuk.sisi,
       putar: gerak.putar,
       tekan: gerak.tekan.value,
     );

@@ -19,8 +19,9 @@ import 'rumah_maskot.dart';
 ///   tombolnya menjadi kaca ([TombolBar]). Isi yang lewat di baliknya larut ke
 ///   dalam latar halaman ([JalurStatus]).
 /// - Dengan [bawah] (9-C19): kepalanya menyatu dengan halaman. Isi larut sebelum
-///   sampai ke kolom cari, filter, atau TabBar yang menempel, jadi kepalanya
-///   tampak sama sebelum & sesudah digulir: tanpa panel, kapsul, atau tombol kaca.
+///   sampai ke kolom cari, filter, atau TabBar yang menempel, jadi tidak ada panel
+///   di belakangnya. 9-C29: judul ringkas & tombolnya tetap kapsul dan kaca yang
+///   sama dengan halaman lain, tepat di atas kolom itu.
 /// - Ditarik melewati atas (pantul): judul besar membesar tipis, maks 5%.
 /// - 9-C16: maskot tinggal di kanan baris judul besar ([RumahMaskot]). Selagi
 ///   judulnya lewat ia mengecil, lalu pindah ke kiri judul ringkas. 9-C28: tidak
@@ -265,7 +266,7 @@ class _SliverJudulBesarState extends State<SliverJudulBesar> {
         menyatu: menempel != null,
       ),
     );
-    return LingkupBar(ambang: _ambang, menyatu: menempel != null, child: bar);
+    return LingkupBar(ambang: _ambang, child: bar);
   }
 
   /// Porsi tinggi judul besar yang masih di bawah bar saat judul ringkas muncul,
@@ -521,7 +522,8 @@ class _KepalaJudul extends StatelessWidget {
   /// true = ada bar ringkas berisi tombol di atas judul besarnya.
   final bool berbar;
 
-  /// Lihat [LingkupBar.menyatu].
+  /// 9-C19: true = ada kolom cari, filter, atau TabBar yang menempel, jadi isi
+  /// larut sebelum sampai ke tepi bawahnya.
   final bool menyatu;
 
   static const jarakBawah = AppSizes.s;
@@ -626,7 +628,7 @@ class _KepalaJudul extends StatelessWidget {
                               child: _maskot(
                                 masuk,
                                 dihuni: !lewat,
-                                tombolKaca: tergulir && !menyatu,
+                                tombolKaca: tergulir,
                               ),
                             ),
                         ],
@@ -726,8 +728,7 @@ class _KepalaJudul extends StatelessWidget {
   }
 }
 
-/// Judul ringkas di tengah bar, setelah judul besarnya lewat: di kapsul kaca, atau
-/// teksnya saja di kepala yang menyatu.
+/// Judul ringkas di kapsul kaca di tengah bar, setelah judul besarnya lewat.
 class _JudulKecil extends StatelessWidget {
   const _JudulKecil({
     required this.judul,
@@ -747,7 +748,6 @@ class _JudulKecil extends StatelessWidget {
     final lewat = LingkupBar.judulLewat(context);
     return KapsulJudul(
       tampil: lewat,
-      berkaca: !LingkupBar.diMenyatu(context),
       awalan: context.maskotDiJudul
           ? RumahMaskot(ukuran: RumahMaskot.kecil, tampil: lewat)
           : null,

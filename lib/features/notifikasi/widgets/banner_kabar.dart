@@ -68,8 +68,15 @@ import '../notifikasi_strings.dart';
 ///
 /// 9-J23: suaranya mengikuti geraknya ([SaatPesan]): maskot melompat, kapsul
 /// melebar, kapsul menyusut, dan maskot mendarat di rumahnya. Hanya kabar yang
-/// bernada, tepat saat ikonnya muncul. Dasar: umpan balik multisensori yang
-/// sinkron — bunyi yang datang bersama geraknya terasa berasal dari gerak itu.
+/// bernada, tepat saat ikonnya muncul. 9-J24: dari kapsul judul maskotnya tidak
+/// melompat, jadi hanya kapsulnya yang berbunyi. Dasar: umpan balik multisensori
+/// yang sinkron — bunyi yang datang bersama geraknya terasa berasal dari gerak
+/// itu.
+///
+/// 9-J24: bila rumahnya di kapsul judul yang sedang tampil (KapsulJudul),
+/// kapsul itu sendiri yang menjadi pesan, lalu kembali menjadi judul. Bentuk
+/// pulangnya mengikuti rumah yang aktif saat itu, juga bila berganti di tengah
+/// geraknya ([_ikutiRumah]).
 ///
 /// Rumahnya tidak terlihat (tergulir, atau tertutup dialog, sheet, dan Drawer) →
 /// pesannya muncul dari tengah atas dan menutup ke sana. Pindah halaman atau tab
@@ -260,8 +267,10 @@ class BannerKabarState extends State<BannerKabar>
   /// menunggu, bukan mengganti isinya.
   bool _dipulangkan = false;
 
-  /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas.
+  /// true = pesan ini pulang ke rumah yang terlihat, bukan ke tengah atas; dan
+  /// true bila ia digeser atau dilempar ke sana.
   bool _keRumah = false;
+  bool _dilempar = false;
 
   /// 9-C28: ukuran layar tempat rumah tujuannya terakhir dibaca.
   Size? _layarPulang;
@@ -305,6 +314,7 @@ class BannerKabarState extends State<BannerKabar>
       ..saatDiketuk = _ketukMaskot
       ..saatMenyapa = _sapaSendiri
       ..saatMenawarkan = _terimaTawaran
+      ..tutupKartu = _tutupKartu
       ..addListener(_saatKendaliBerubah);
     if (_auth.sudahMasuk) _jadwalFakta.mulai();
     // Antrean yang sudah berisi diperiksa setelah frame pertama (setState
@@ -341,12 +351,14 @@ class BannerKabarState extends State<BannerKabar>
       ..removeListener(_cek);
     _kendali
       ..removeListener(_saatKendaliBerubah)
+      ..aturPesan(null, lama: _gerak)
       ..pulang(this);
     if (_kendali.saatDiketuk == _ketukMaskot) _kendali.saatDiketuk = null;
     if (_kendali.saatMenyapa == _sapaSendiri) _kendali.saatMenyapa = null;
     if (_kendali.saatMenawarkan == _terimaTawaran) {
       _kendali.saatMenawarkan = null;
     }
+    if (_kendali.tutupKartu == _tutupKartu) _kendali.tutupKartu = null;
     _lepasPenahan();
     _penahan.dispose();
     _terbang.dispose();
@@ -504,20 +516,45 @@ class BannerKabarState extends State<BannerKabar>
   void _buka(_Isi isi) {
     _selesaiTerbang();
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
+    // Dibaca sebelum maskotnya keluar, karena setelah itu kapsulnya kosong.
+    final kapsul = _bermaskot ? AsalKapsul.kini() : null;
     setState(() {
       _isi = isi;
       _isiLama = null;
     });
     if (_bermaskot) _kendali.keluar(this);
     _aturDiam(isi);
-    _gerak.buka(
+    _bukaGerak(
+      isi,
       rumah ?? _tengahAtas,
-      // Animasi mati → durasi 0: langsung penuh, lama tampilnya tetap.
-      AppMotion.durasi(context, AppMotion.pulau),
-      bermaskot: _bermaskot,
+      kapsul: kapsul,
       kartu: isi.sapaan != null && isi.berkartu && !isi.sapaan!.otomatis,
     );
-    _saatTampil(isi);
+  }
+
+  /// Animasi mati → durasi 0: langsung penuh, lama tampilnya tetap.
+  void _bukaGerak(
+    _Isi isi,
+    Rect dari, {
+    AsalKapsul? kapsul,
+    bool kartu = false,
+  }) {
+    final lama = AppMotion.durasi(
+      context,
+      GerakPesan.lamaBuka(kapsul: _gerak.akanDariKapsul(kapsul)),
+    );
+    _gerak.buka(
+      dari,
+      lama,
+      bermaskot: _bermaskot,
+      kartu: kartu,
+      kapsul: kapsul,
+      jarakAtas: kapsul == null
+          ? LetakPesan.jarakAtas
+          : kapsul.kotak.top - (_media?.viewPadding.top ?? 0),
+    );
+    _kendali.aturPesan(_gerak);
+    _saatTampil(isi, lama);
   }
 
   /// Kapsulnya memekar ke isi yang baru tanpa menutup dulu.
@@ -534,13 +571,10 @@ class BannerKabarState extends State<BannerKabar>
     }
     _gerak.gantiIsi(lamanya);
     if (_gerak.menutup) {
-      _gerak.buka(
-        _tengahAtas,
-        AppMotion.durasi(context, AppMotion.pulau),
-        bermaskot: _bermaskot,
-      );
+      _bukaGerak(baru, _tengahAtas);
+    } else {
+      _saatTampil(baru, lamanya);
     }
-    _saatTampil(baru);
     // Konfirmasi & sapaan yang disela sudah sempat terbaca: tidak diulang.
     if (lama.sapaan != null && lama.sapaan == _sapaan) _sapaan = null;
     if (lama.fakta != null) _jadwalFakta.selesai();
@@ -548,20 +582,21 @@ class BannerKabarState extends State<BannerKabar>
     if (aksi != null) _notifikasi.tutupAksi(aksi.nomor);
   }
 
-  void _saatTampil(_Isi isi) {
+  /// [gerak] = lama gerak yang menampilkannya.
+  void _saatTampil(_Isi isi, Duration gerak) {
     // 9-R2 (U5): lencana baru dirayakan dengan getar sekali TEPAT saat
     // kabarnya terlihat (setelah dialog gabung ditutup), sehingga tidak
     // dobel dengan getar gabung (peak–end rule).
     if (isi.kabar?.jenis == JenisNotifikasi.lencana) AppHaptik.berhasil();
-    _waktu.mulai(
-      isi.aksi != null
-          ? AppMotion.pulauAksi
-          : isi.fakta != null
-          ? AppMotion.fakta
-          : isi.sapaan?.otomatis ?? false
-          ? AppMotion.sapaan
-          : BannerKabar.lamaTampil,
-    );
+    final tampil = isi.aksi != null
+        ? AppMotion.pulauAksi
+        : isi.fakta != null
+        ? AppMotion.fakta
+        : isi.sapaan?.otomatis ?? false
+        ? AppMotion.sapaan
+        : BannerKabar.lamaTampil;
+    // 9-J25: geraknya melambat, waktu membacanya tidak berkurang.
+    _waktu.mulai(tampil + AppMotion.selisihMaskot(gerak));
     if (_gerak.kartuTerbuka) _waktu.tahan(PenahanWaktu.kartu);
     _aturPenahan();
   }
@@ -645,13 +680,18 @@ class BannerKabarState extends State<BannerKabar>
   }
 
   /// Digeser atau dilempar ke atas (juga oleh pembaca layar): langsung pulang,
-  /// 1,25× lebih cepat. Yang mengantre tampil setelah maskotnya sampai.
+  /// lebih cepat. Yang mengantre tampil setelah maskotnya sampai.
   void _pulangkan() {
     final isi = _isi;
     if (isi == null || _gerak.menutup) return;
     _dipulangkan = true;
     _majukan(isi);
-    _tutup(lama: AppMotion.pulauLempar);
+    _tutup(dilempar: true);
+  }
+
+  /// 9-C30: kartu atau panel yang terbuka menutup; pesan lain tetap.
+  void _tutupKartu() {
+    if (_gerak.kartuTerbuka) _habis();
   }
 
   /// Waktunya habis, atau kartunya ditutup dari luar: antreannya maju, lalu
@@ -677,7 +717,7 @@ class BannerKabarState extends State<BannerKabar>
     }
   }
 
-  void _tutup({Duration lama = AppMotion.pulauTutup}) {
+  void _tutup({bool dilempar = false}) {
     if (_gerak.menutup) return;
     _waktu.batal();
     // 9-J23: kabar yang hanya ditahan dialog akan kembali.
@@ -685,22 +725,49 @@ class BannerKabarState extends State<BannerKabar>
     _diam = kabar != null && _notifikasi.kabarDitahan;
     if (_diam) _kabarDitahan = kabar?.id;
     final rumah = _bermaskot ? _kendali.kotakRumah : null;
+    final kapsul = _bermaskot ? AsalKapsul.kini() : null;
     _keRumah = rumah != null;
+    _dilempar = dilempar;
     _layarPulang = _media?.size;
-    _gerak.tutup(rumah ?? _tengahAtas, AppMotion.durasi(context, lama));
+    _gerak.tutup(rumah ?? _tengahAtas, _lamaPulang(kapsul), kapsul: kapsul);
     _aturPenahan();
     // Kartunya (bila terbuka) tidak lagi menutupi halaman.
     if (mounted) setState(() {});
   }
 
+  Duration _lamaPulang(AsalKapsul? kapsul) => AppMotion.durasi(
+    context,
+    GerakPesan.lamaTutup(kapsul: kapsul != null, dilempar: _dilempar),
+  );
+
   /// Selama pulang, rumahnya bisa ikut bergerak (halaman bergeser, tergulir).
   /// 9-C28: HP diputar → rumahnya pindah (rail ↔ judul), jadi didekati bertahap.
+  /// 9-J24: rumahnya masuk atau keluar dari kapsul judul (digulir, pindah tab
+  /// atau halaman) → bentuk pulangnya ikut berganti, dari bentuk saat itu.
   void _ikutiRumah() {
-    if (!_gerak.menutup || !_keRumah) return;
+    if (!_gerak.menutup || !_keRumah || _gerak.mekar.isCompleted) return;
     final rumah = _kendali.kotakRumah;
-    if (rumah == null) return;
+    final tujuan = _gerak.kapsul?.pemilik;
+    if (rumah == null) {
+      // Halamannya hanya tertutup dialog → tetap ke sana; kapsulnya sudah tidak
+      // ada → tengah atas.
+      if (tujuan != null && tujuan.kotakKapsul == null) {
+        _keRumah = false;
+        _gerak.alihkanPulang(_tengahAtas, _lamaPulang(null));
+      }
+      return;
+    }
     final layar = _media?.size;
-    if (layar == _layarPulang) {
+    final kapsul = _kendali.kapsulRumah;
+    final kotak = kapsul?.kotakKapsul;
+    if (!identical(kapsul, tujuan) ||
+        (kapsul != null && layar != _layarPulang)) {
+      _layarPulang = layar;
+      final baru = AsalKapsul.kini();
+      _gerak.alihkanPulang(rumah, _lamaPulang(baru), kapsul: baru);
+    } else if (kotak != null) {
+      _gerak.geserKapsul(rumah, kotak);
+    } else if (layar == _layarPulang) {
       _gerak.asal = rumah;
     } else {
       _layarPulang = layar;
@@ -711,7 +778,10 @@ class BannerKabarState extends State<BannerKabar>
   void _saatTertutup() {
     if (!mounted) return;
     setState(() => _isi = _isiLama = null);
-    _kendali.pulang(this, memantul: _keRumah);
+    _kendali
+      ..aturPesan(null, lama: _gerak)
+      // 9-J24: kapsulnya sudah menjadi judul lagi, tidak ada yang mendarat.
+      ..pulang(this, memantul: _keRumah && !_gerak.pulangKeKapsul);
     if (!_dipulangkan) return;
     // Setelah frame ini, sehingga pesan berikutnya berangkat dari rumahnya.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -988,7 +1058,7 @@ class BannerKabarState extends State<BannerKabar>
       gerak: _gerak,
       saatDitekan: () => _waktu.tahan(PenahanWaktu.jari),
       saatDilepas: () =>
-          _waktu.lanjutkan(PenahanWaktu.jari, minimal: AppMotion.sisaPesan),
+          _waktu.lanjutkan(PenahanWaktu.jari, minimal: _gerak.sisaDilepas),
       saatDitutup: _pulangkan,
       saatDitarik: isi.berkartu ? _mekarkan : null,
       bermaskot: _bermaskot,

@@ -9,6 +9,7 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/theme/bahan_isi.dart';
 import 'kaca_buram.dart';
 import 'kartu_kaca.dart';
+import 'kendali_maskot.dart';
 import 'tombol_kaca.dart';
 
 /// 9-C18: kapan judul ringkas (dan kaca bar lainnya) muncul dan hilang, menurut
@@ -43,19 +44,9 @@ class AmbangBar {
 /// 9-C18: [AmbangBar] untuk semua yang berada di dalam satu SliverAppBar: tombol,
 /// kapsul judul, dan jalur di baliknya.
 class LingkupBar extends InheritedWidget {
-  const LingkupBar({
-    super.key,
-    required this.ambang,
-    this.menyatu = false,
-    required super.child,
-  });
+  const LingkupBar({super.key, required this.ambang, required super.child});
 
   final AmbangBar ambang;
-
-  /// 9-C19: true = kepala yang menyatu dengan halamannya (ada kolom cari, filter,
-  /// atau TabBar yang menempel): di baliknya hanya latar halaman, jadi tombol &
-  /// judul ringkasnya tidak perlu kaca.
-  final bool menyatu;
 
   static double? _sisa(BuildContext context) {
     final ukuran = context
@@ -71,8 +62,8 @@ class LingkupBar extends InheritedWidget {
   }
 
   /// true = ada isi yang tergulir ke balik bar, jadi jalurnya digambar dan
-  /// tombolnya berupa kaca (kecuali [diMenyatu]). Selain setelah [judulLewat],
-  /// juga saat hanya isi tab yang tergulir (SliverJudulBesar.paksaKaca).
+  /// tombolnya berupa kaca. Selain setelah [judulLewat], juga saat hanya isi tab
+  /// yang tergulir (SliverJudulBesar.paksaKaca).
   static bool tergulir(BuildContext context) {
     final lewat = judulLewat(context);
     final diBalik =
@@ -87,19 +78,13 @@ class LingkupBar extends InheritedWidget {
   static bool ada(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LingkupBar>() != null;
 
-  /// Lihat [menyatu].
-  static bool diMenyatu(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<LingkupBar>()?.menyatu ??
-      false;
-
   @override
-  bool updateShouldNotify(LingkupBar lama) =>
-      !identical(lama.ambang, ambang) || lama.menyatu != menyatu;
+  bool updateShouldNotify(LingkupBar lama) => !identical(lama.ambang, ambang);
 }
 
 /// 9-C18: tombol ikon di bar judul besar. Di puncak halaman tanpa alas; begitu isi
-/// tergulir di baliknya menjadi [TombolKaca] yang mengambang. 9-C19: di kepala
-/// yang menyatu selalu tanpa alas.
+/// tergulir di baliknya menjadi [TombolKaca] yang mengambang (9-C29: juga di
+/// kepala yang menyatu).
 class TombolBar extends StatelessWidget {
   const TombolBar({super.key, required this.child});
 
@@ -107,10 +92,8 @@ class TombolBar extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => TombolKaca(
-    melayang: LingkupBar.tergulir(context) && !LingkupBar.diMenyatu(context),
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      TombolKaca(melayang: LingkupBar.tergulir(context), child: child);
 }
 
 /// 9-C18: judul ringkas di kapsul kaca cair di tengah bar, di antara tombol-
@@ -120,8 +103,12 @@ class TombolBar extends StatelessWidget {
 /// ke sana saat [tampil] false. Isinya disusun sekali seukuran akhirnya; yang
 /// bergerak hanya skalanya, dan setelah diam tidak meminta frame lagi.
 ///
-/// Di atas kaca cair teksnya hanya onSurface. 9-C19: [berkaca] false = teksnya
-/// saja, dengan gerak dan tempat yang sama.
+/// Di atas kaca cair teksnya hanya onSurface. 9-C29: kapsul yang sama dipakai
+/// semua judul ringkas, juga di kepala yang menyatu (kolom cari, filter, TabBar).
+///
+/// 9-J24: bila maskotnya tinggal di [awalan], pesannya tumbuh dari kapsul ini
+/// ([KapsulMaskot]). Selama itu kapsulnya kosong (tanpa kaca & teks), tetapi
+/// tempatnya tetap dan judulnya tetap dibacakan.
 ///
 /// Dasar: Apple HIG — kontinuitas ruang: nama halaman tidak pernah hilang, hanya
 /// berpindah ke tempat yang lebih kecil.
@@ -130,7 +117,6 @@ class KapsulJudul extends StatefulWidget {
     super.key,
     required this.tampil,
     this.tetap = false,
-    this.berkaca = true,
     this.awalan,
     required this.child,
   });
@@ -140,7 +126,6 @@ class KapsulJudul extends StatefulWidget {
   /// true = [child] selalu terlihat, juga tanpa kapsulnya: halaman yang tidak
   /// punya judul besar (Detail materi).
   final bool tetap;
-  final bool berkaca;
 
   /// Tempat maskot di kiri teks, sebesar [ukuranAwalan] dengan area ketuk
   /// [ketukAwalan]; null = tanpa tempat.
@@ -159,14 +144,38 @@ class KapsulJudul extends StatefulWidget {
   static const _skalaAwal = 0.6;
   static const _puncak = 1.06;
 
+  /// Awalannya sepusat dengan ujung kapsul yang membulat.
+  static const _tepiAwalan = (tinggi - ukuranAwalan) / 2;
+
+  /// Kapsul tempat [context] menjadi [awalan]-nya; tidak mendaftar sebagai
+  /// pendengar.
+  static KapsulMaskot? di(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_LingkupKapsul>()?.kapsul;
+
   @override
   State<KapsulJudul> createState() => _KapsulJudulState();
 }
 
+class _LingkupKapsul extends InheritedWidget {
+  const _LingkupKapsul({required this.kapsul, required super.child});
+
+  final KapsulMaskot kapsul;
+
+  @override
+  bool updateShouldNotify(_LingkupKapsul lama) =>
+      !identical(lama.kapsul, kapsul);
+}
+
 class _KapsulJudulState extends State<KapsulJudul>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin
+    implements KapsulMaskot {
+  static final _kendali = KendaliMaskot.bersama;
+
   // unbounded: pegasnya melewati 1 sebentar.
   late final AnimationController _hadir;
+
+  /// Badan kapsulnya, tanpa ruang ketuk di sekitarnya.
+  final _kunciBadan = GlobalKey();
 
   @override
   void initState() {
@@ -175,13 +184,67 @@ class _KapsulJudulState extends State<KapsulJudul>
       vsync: this,
       value: widget.tampil ? 1 : 0,
     );
+    _kendali.addListener(_saatKendaliBerubah);
+  }
+
+  void _saatKendaliBerubah() {
+    if (mounted && widget.awalan != null) setState(() {});
+  }
+
+  /// 9-J24: true selama pesan maskot menempati kapsul ini. Syaratnya sama dengan
+  /// rumah maskot yang aktif (RumahMaskot): halaman teratas, tab yang tampil, dan
+  /// tidak tertutup.
+  bool _kosong(BuildContext context) =>
+      Visibility.of(context) &&
+      (ModalRoute.isCurrentOf(context) ?? true) &&
+      widget.awalan != null &&
+      widget.tampil &&
+      _kendali.diLuar &&
+      !_kendali.terhalang;
+
+  @override
+  Rect? get kotakKapsul {
+    if (!mounted || !widget.tampil) return null;
+    final kotak = _kunciBadan.currentContext?.findRenderObject();
+    return kotak is RenderBox && kotak.attached && kotak.hasSize
+        ? MatrixUtils.transformRect(
+            kotak.getTransformTo(null),
+            Offset.zero & kotak.size,
+          )
+        : null;
+  }
+
+  @override
+  Rect get tempatMaskot {
+    final tinggi = kotakKapsul?.height ?? KapsulJudul.tinggi;
+    return Rect.fromLTWH(
+      KapsulJudul._tepiAwalan,
+      (tinggi - KapsulJudul.ukuranAwalan) / 2,
+      KapsulJudul.ukuranAwalan,
+      KapsulJudul.ukuranAwalan,
+    );
+  }
+
+  @override
+  Widget get salinan {
+    final media = context.getInheritedWidgetOfExactType<MediaQuery>();
+    final isi = Center(child: _susunIsi(const SizedBox.shrink()));
+    return InheritedTheme.capture(
+      from: context,
+      to: null,
+    ).wrap(media == null ? isi : MediaQuery(data: media.data, child: isi));
   }
 
   @override
   void didUpdateWidget(KapsulJudul oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tampil == widget.tampil) return;
-    if (AppMotion.durasi(context, AppMotion.lamaMembal) == Duration.zero) {
+    // 9-J24: selama maskotnya di luar kapsulnya kosong, jadi ia langsung di
+    // ukuran akhirnya, siap menerima pesan yang menyusut ke sana.
+    final langsung =
+        AppMotion.durasi(context, AppMotion.lamaMembal) == Duration.zero ||
+        (widget.awalan != null && _kendali.diLuar);
+    if (langsung) {
       _hadir.value = widget.tampil ? 1 : 0;
     } else if (widget.tampil) {
       _hadir.animateWith(
@@ -194,33 +257,36 @@ class _KapsulJudulState extends State<KapsulJudul>
 
   @override
   void dispose() {
+    _kendali.removeListener(_saatKendaliBerubah);
     _hadir.dispose();
     super.dispose();
   }
 
+  Widget _susunIsi(Widget? awalan) => Padding(
+    padding: EdgeInsets.only(
+      left: awalan == null ? AppSizes.m : KapsulJudul._tepiAwalan,
+      right: AppSizes.m,
+      top: AppSizes.xs / 2,
+      bottom: AppSizes.xs / 2,
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (awalan != null) ...[
+          SizedBox.square(dimension: KapsulJudul.ukuranAwalan, child: awalan),
+          const SizedBox(width: AppSizes.s),
+        ],
+        Flexible(child: widget.child),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final awalan = widget.awalan;
-    final isi = Padding(
-      padding: EdgeInsets.only(
-        // Awalannya sepusat dengan ujung kapsul yang membulat.
-        left: awalan == null
-            ? AppSizes.m
-            : (KapsulJudul.tinggi - KapsulJudul.ukuranAwalan) / 2,
-        right: AppSizes.m,
-        top: AppSizes.xs / 2,
-        bottom: AppSizes.xs / 2,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (awalan != null) ...[
-            SizedBox.square(dimension: KapsulJudul.ukuranAwalan, child: awalan),
-            const SizedBox(width: AppSizes.s),
-          ],
-          Flexible(child: widget.child),
-        ],
-      ),
+    final kosong = _kosong(context);
+    final isi = _susunIsi(
+      awalan == null ? null : _LingkupKapsul(kapsul: this, child: awalan),
     );
     return AnimatedBuilder(
       animation: _hadir,
@@ -235,12 +301,13 @@ class _KapsulJudulState extends State<KapsulJudul>
         final kapsul = ExcludeSemantics(
           excluding: !widget.tampil && !widget.tetap,
           child: ConstrainedBox(
+            key: _kunciBadan,
             constraints: const BoxConstraints(minHeight: KapsulJudul.tinggi),
             // P6: Stack. Ukurannya dari isinya, kacanya mengisi.
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (ada && widget.berkaca)
+                if (ada && !kosong)
                   Positioned.fill(
                     child: Transform.scale(
                       scale: skala,
@@ -253,13 +320,15 @@ class _KapsulJudulState extends State<KapsulJudul>
                     ),
                   ),
                 // Kapsulnya yang membal; opasitas hanya untuk teksnya.
-                if (widget.tetap)
-                  isi!
-                else
-                  Transform.scale(
-                    scale: skala,
-                    child: Opacity(opacity: hadir, child: isi),
+                Transform.scale(
+                  scale: widget.tetap ? 1 : skala,
+                  child: Opacity(
+                    opacity: kosong ? 0 : (widget.tetap ? 1 : hadir),
+                    // Judulnya tetap satu header bagi pembaca layar.
+                    alwaysIncludeSemantics: kosong,
+                    child: isi,
                   ),
+                ),
               ],
             ),
           ),
