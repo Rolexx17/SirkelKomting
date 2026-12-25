@@ -345,6 +345,7 @@ class _SplashScreenState extends State<SplashScreen>
                           : MaskotSirkel(
                               wujud: _wujud,
                               alas: 0,
+                              kecepatanDasar: true,
                               raut: _ms >= _lengkap
                                   ? RautMaskot.senang
                                   : RautMaskot.diam,

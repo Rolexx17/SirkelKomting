@@ -871,6 +871,7 @@ class MaskotSirkel extends StatefulWidget {
     this.gulir = 0,
     this.ruangTanda = ruangTandaBawaan,
     this.warnaRuas,
+    this.kecepatanDasar = false,
   });
 
   final RautMaskot raut;
@@ -903,6 +904,10 @@ class MaskotSirkel extends StatefulWidget {
 
   /// null = warna logo di atas permukaan (primary, lembut, aksen).
   final List<Color>? warnaRuas;
+
+  /// 9-J25: true = tanpa [AppMotion.pengaliMaskot]; untuk Splash, yang urutannya
+  /// sudah diatur sendiri.
+  final bool kecepatanDasar;
 
   static const ukuran = 44.0;
 
@@ -958,7 +963,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
     _gerakLirik = AnimationController(vsync: this, value: 1);
     _gerakCincin = AnimationController(
       vsync: this,
-      duration: AppMotion.sukses,
+      duration: _lama(AppMotion.cincinMaskot),
       value: 1,
     );
     _gerakEfek = AnimationController(
@@ -1023,12 +1028,15 @@ class MaskotSirkelState extends State<MaskotSirkel>
 
   static double _halus(double t) => AppMotion.kurva.transform(t);
 
+  Duration _lama(Duration gerak) =>
+      widget.kecepatanDasar ? gerak - AppMotion.selisihMaskot(gerak) : gerak;
+
   void _aturRaut() {
     final ke = BentukRaut.untuk(rautKini);
     if (ke == _ke) return;
     _dari = BentukRaut.antara(_dari, _ke, _halus(_gerakRaut.value));
     _ke = ke;
-    _jalankan(_gerakRaut, AppMotion.sedang);
+    _jalankan(_gerakRaut, _lama(AppMotion.rautMaskot));
   }
 
   void _aturLirik() {
@@ -1040,7 +1048,7 @@ class MaskotSirkelState extends State<MaskotSirkel>
     if (ke == _lirikKe) return;
     _lirikDari = Offset.lerp(_lirikDari, _lirikKe, _halus(_gerakLirik.value))!;
     _lirikKe = ke;
-    _jalankan(_gerakLirik, AppMotion.pendek);
+    _jalankan(_gerakLirik, _lama(AppMotion.lirikMaskot));
   }
 
   void _jalankan(AnimationController kontrol, Duration lama) {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
+import 'package:flutter/physics.dart'
+    show Simulation, SpringSimulation, Tolerance;
 import 'package:flutter/widgets.dart';
 
 /// Pola gerak bersama (design system): semua animasi umpan balik di aplikasi
@@ -127,18 +128,46 @@ class AppMotion {
   /// (tab bawah, rail, tanggal, titik Onboarding).
   static const meleleh = Duration(milliseconds: 450);
 
+  // ---- 9-J25: gerak maskot ----
+  // SATU pengali untuk semua geraknya: pesan yang membuka, menutup, dan berganti
+  // isi, kartunya, pantulan mendarat, serta peralihan raut & liriknya. Angka di
+  // bawah ini, dan tahap di TahapPesan, ditulis pada kecepatan dasar (pengali 1).
+  //
+  // Tidak ikut: yang mengikuti jari, kedip, tidur, lama pesan tampil, jeda sapaan
+  // & fakta, dan urutan Splash.
+
+  /// Satu milidetik pada kecepatan dasar, dalam mikrodetik.
+  static const _msMaskot = 1250;
+  static const pengaliMaskot = _msMaskot / 1000;
+
   /// 9-C16: maskot melompat dari rumahnya dan pesannya memekar di atas
   /// (tahapannya di TahapPesan); pulangnya lebih cepat ([pulauTutup]).
-  /// 9-C21: 700 → 900, dan isinya berganti selama [gantiPesan].
-  static const pulau = Duration(milliseconds: 900);
-  static const pulauTutup = Duration(milliseconds: 460);
-  static const gantiPesan = Duration(milliseconds: 480);
+  /// 9-C21: isinya berganti selama [gantiPesan].
+  static const pulau = Duration(microseconds: 900 * _msMaskot);
+  static const pulauTutup = Duration(microseconds: 460 * _msMaskot);
+  static const gantiPesan = Duration(microseconds: 480 * _msMaskot);
 
   /// Digeser atau dilempar ke atas: pulangnya 1,25× lebih cepat.
-  static const pulauLempar = Duration(milliseconds: 368);
+  static const pulauLempar = Duration(microseconds: 368 * _msMaskot);
+
+  /// 9-J24: hal yang sama bila pesannya tumbuh dari kapsul judul.
+  static const pulauKapsul = Duration(microseconds: 720 * _msMaskot);
+  static const pulauKapsulTutup = Duration(microseconds: 480 * _msMaskot);
+  static const pulauKapsulLempar = Duration(microseconds: 384 * _msMaskot);
+
+  /// Raut & lirikan yang berpindah, dan cincinnya yang ikut berputar sekali.
+  static const rautMaskot = Duration(microseconds: 250 * _msMaskot);
+  static const lirikMaskot = Duration(microseconds: 150 * _msMaskot);
+  static const cincinMaskot = Duration(microseconds: 600 * _msMaskot);
+
+  /// Selisih [gerak] dengan kecepatan dasarnya. Ditambahkan ke lama tampil pesan,
+  /// jadi waktu untuk membacanya tidak ikut berkurang.
+  static Duration selisihMaskot(Duration gerak) =>
+      gerak * (1 - 1 / pengaliMaskot);
 
   /// 9-C21: pegas pesan maskot di bawah jari: ditekan (rasio redam 0,62), ditarik
-  /// ke bawah (0,55), digeser ke samping (0,5), dan mekar menjadi kartu (0,74).
+  /// ke bawah (0,55), digeser ke samping (0,5); dan mekar menjadi kartu (0,74),
+  /// yang mengikuti [pengaliMaskot].
   static const pegasTekan = SpringDescription(
     mass: 1,
     stiffness: 420,
@@ -156,9 +185,13 @@ class AppMotion {
   );
   static const pegasKartu = SpringDescription(
     mass: 1,
-    stiffness: 230,
-    damping: 22.45,
+    stiffness: 230 / (pengaliMaskot * pengaliMaskot),
+    damping: 22.45 / pengaliMaskot,
   );
+
+  /// 9-C30: halaman tab menggulir ke puncak, paling lama selama ini; dari yang
+  /// dekat lebih singkat.
+  static const keAtas = Duration(milliseconds: 520);
 
   /// Kapsul navigasi mengecil/membesar saat isi digulir.
   static const kapsul = Duration(milliseconds: 280);
@@ -324,7 +357,7 @@ class AppMotion {
 
   /// 9-R16: maskot di pesannya geli (raut, lalu cincinnya berputar sekali) saat
   /// wajahnya diketuk tiga kali, masing-masing paling lama [ketukBeruntun].
-  static const geli = Duration(milliseconds: 1200);
+  static const geli = Duration(microseconds: 1200 * _msMaskot);
   static const ketukBeruntun = Duration(milliseconds: 450);
 
   /// Simulasi pegas dari [awal] ke [akhir] yang melewatinya tepat sampai
@@ -381,6 +414,16 @@ class AppMotion {
     );
   }
 
+  /// 9-J25: [membal] dengan bentuk yang sama, tetapi mengikuti [pengaliMaskot].
+  static Simulation membalMaskot({
+    required double awal,
+    double akhir = 1,
+    required double puncak,
+  }) => _SimulasiLambat(
+    membal(awal: awal, akhir: akhir, puncak: puncak),
+    pengaliMaskot,
+  );
+
   /// Lonjakan pegas yang dilepas diam dari jarak 1, untuk rasio redam [redam].
   static double _lonjakanAlami(double redam) =>
       math.exp(-redam * math.pi / math.sqrt(1 - redam * redam));
@@ -420,6 +463,24 @@ class AppMotion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false
       ? Duration.zero
       : durasi;
+}
+
+/// 9-J25: [dasar] yang berjalan [pengali] kali lebih lama, dengan bentuk yang
+/// sama.
+class _SimulasiLambat extends Simulation {
+  _SimulasiLambat(this.dasar, this.pengali);
+
+  final Simulation dasar;
+  final double pengali;
+
+  @override
+  double x(double time) => dasar.x(time / pengali);
+
+  @override
+  double dx(double time) => dasar.dx(time / pengali) / pengali;
+
+  @override
+  bool isDone(double time) => dasar.isDone(time / pengali);
 }
 
 /// 9-J9: pegas sebagai [Curve]: melewati tujuan sejauh [lonjakan] (porsi dari
